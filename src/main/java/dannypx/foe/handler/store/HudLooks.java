@@ -50,6 +50,9 @@ public final class HudLooks {
         /// Its lines split into two columns side by side (half on the left, the rest on the right), for HUDs of many
         /// short lines (the quests).
         public boolean twoColumns = false;
+        /// With HUDs inside it: its pictures (the pet and its item) beside its text, as when it's on its own, instead
+        /// of in a row under its title.
+        public boolean iconsBeside = false;
         /// Your own picture in the box (a file in config/fishonmcextras/hud_images, "" for none): its size (percent of
         /// the box's width), where it sits (percent across and down the room left), how solid it is, whether it goes
         /// over the text or behind it, and whether it fills the whole box (a background).
@@ -87,7 +90,7 @@ public final class HudLooks {
         public boolean isDefault() {
             return lineSpacing == 2 && padding == 0 && boxColor == 0 && opacity == -1 && borderColor == 0xFFFFFF
                     && titleColor == -1 && "AUTO".equals(align) && picture.isEmpty() && hidden.isEmpty()
-                    && (title == null || title.isEmpty()) && !noTitle && !columns && !twoColumns && (image == null || image.isEmpty())
+                    && (title == null || title.isEmpty()) && !noTitle && !columns && !twoColumns && !iconsBeside && (image == null || image.isEmpty())
                 && (style == null || "DEFAULT".equals(style)) && "DEFAULT".equals(frameMode()) && !hasFlair()
                 && (badges == null || "DEFAULT".equals(badges));
         }
@@ -148,7 +151,7 @@ public final class HudLooks {
     private static void copyInto(Look from, Look to) {
         to.lineSpacing = from.lineSpacing; to.padding = from.padding; to.boxColor = from.boxColor; to.opacity = from.opacity;
         to.borderColor = from.borderColor; to.titleColor = from.titleColor; to.align = from.align; to.picture = from.picture;
-        to.title = from.title; to.noTitle = from.noTitle; to.columns = from.columns; to.twoColumns = from.twoColumns; to.hidden = new ArrayList<>(from.hidden);
+        to.title = from.title; to.noTitle = from.noTitle; to.columns = from.columns; to.twoColumns = from.twoColumns; to.iconsBeside = from.iconsBeside; to.hidden = new ArrayList<>(from.hidden);
         to.image = from.image; to.imageSize = from.imageSize; to.imageX = from.imageX; to.imageY = from.imageY;
         to.imageOpacity = from.imageOpacity; to.imageInFront = from.imageInFront; to.imageFill = from.imageFill;
         to.style = from.style; to.border = from.border; to.frame = from.frame; to.badges = from.badges;

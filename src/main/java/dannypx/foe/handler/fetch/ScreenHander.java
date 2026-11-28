@@ -53,6 +53,9 @@ public class ScreenHander extends Handler {
             InventoryScreenRenderHandler.instance().init(inventoryScreen);
             ScreenMouseEvents.afterMouseScroll(inventoryScreen).register(dannypx.foe.helper.SafeScreen.scroll("ScreenHander:44", InventoryScreenRenderHandler.instance()::onMouseScrolled));
             ScreenMouseEvents.afterMouseClick(inventoryScreen).register(dannypx.foe.helper.SafeScreen.click("ScreenHander:45", InventoryScreenRenderHandler.instance()::onMouseClicked));
+            ScreenMouseEvents.allowMouseClick(inventoryScreen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:calc click", InventoryScreenRenderHandler.instance()::allowClick));
+            net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(inventoryScreen).register((s, event) ->
+                    dannypx.foe.helper.Safe.get("ScreenHander:calc key", () -> InventoryScreenRenderHandler.instance().allowKey(s, event), true));
             ScreenEvents.remove(inventoryScreen).register(dannypx.foe.helper.SafeScreen.remove("ScreenHander:46", InventoryScreenRenderHandler.instance()::onClose));
         } else if(screen instanceof ContainerScreen genericContainerScreen) {
             GenericContainerScreenHandler.instance().init(genericContainerScreen);
@@ -69,15 +72,34 @@ public class ScreenHander extends Handler {
                 MenuDumpHandler.instance().look(s);
                 dannypx.foe.handler.logic.FoeProfiler.end("screen menu dump", _p);
             }));
+            // right-click an empty quest slot: start the same kind of quest
+            ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:quest start", dannypx.foe.handler.logic.QuestQuickStart::allowClick));
             // FOE+'s presets panel over the Fishing Presets menu
             var presetsPanel = dannypx.foe.handler.renderer.PresetsPanelHandler.instance();
             ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:64", presetsPanel::render));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:65", presetsPanel::allowClick));
             ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:66", (s, event) -> presetsPanel.allowOther(s, event.x(), event.y())));
             ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:67", (s, event, dx, dy) -> presetsPanel.allowOther(s, event.x(), event.y())));
+            // FOE+'s trade screen over the trade menu
+            var trade = dannypx.foe.handler.renderer.TradeScreen.instance();
+            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:trade", trade::render));
+            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:trade look", trade::renderLook));
+            ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:trade click", trade::allowClick));
+            ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:trade release", (s, event) -> trade.allowOther(s, event.x(), event.y())));
+            ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:trade drag", (s, event, dx, dy) -> trade.allowOther(s, event.x(), event.y())));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:68", travelMap::allowClick));
             ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:69", (s, event) -> travelMap.allowOther(s)));
             ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:70", (s, event, dx, dy) -> travelMap.allowOther(s)));
+        } else if (screen instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen) {
+            // FOE+'s money box over the trade's "Your offer:" anvil
+            var offer = dannypx.foe.handler.renderer.MoneyOfferScreen.instance();
+            dannypx.foe.helper.Safe.run("ScreenHander:offer init", () -> offer.init(screen));
+            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:offer", offer::render));
+            ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:offer click", offer::allowClick));
+            ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:offer release", (s, event) -> offer.allowOther(s)));
+            ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:offer drag", (s, event, dx, dy) -> offer.allowOther(s)));
+            net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) ->
+                    dannypx.foe.helper.Safe.get("ScreenHander:offer key", () -> offer.allowKey(s, event), true));
         }
 
         this.dispatchLastScreen(screen.getTitle());

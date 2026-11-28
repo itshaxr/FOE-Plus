@@ -367,6 +367,8 @@ public final class DryStreakImporter {
                     return;
                 }
                 StatsDataHandler stats = StatsDataHandler.instance();
+                // a copy first, so Undo Last Import (or Restore FOE+ Stats) can put it back
+                StatsSnapshots.take(StatsSnapshots.BEFORE_DRY_IMPORT);
                 Result result = apply(source.get(), stats.getStatsData());
                 stats.markChanged();
                 message(Component.literal("Imported " + result.set() + " dry streaks"

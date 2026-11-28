@@ -20,6 +20,10 @@ public abstract class AbstractContainerScreenMixin {
     private void injectRenderSlotEquippedPet(net.minecraft.client.gui.GuiGraphics guiGraphics, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             if(ConnectionHandler.instance().isOnServer() && Configs.mainConfig.enableMod.get()) {
+                // rarity circles (from tacklebox): not the first and last hotbar slot or the helmet, always the server's
+                int i = slot.getContainerSlot();
+                if (!(slot.container instanceof net.minecraft.world.entity.player.Inventory && (i == 0 || i == 8 || i == 39)))
+                    dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawRarityCircle(guiGraphics, slot.getItem(), slot.x, slot.y);
                 dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawEquippedPetHighlight(guiGraphics, slot.getItem(), slot.x, slot.y);
             }
     
@@ -43,10 +47,66 @@ public abstract class AbstractContainerScreenMixin {
                 dannypx.foe.handler.renderer.ContainerBoxes.draw((AbstractContainerScreen<?>) (Object) this, guiGraphics);
             // The presets panel hides the tooltips under it too, where the mouse is on it.
             if (dannypx.foe.handler.renderer.PresetsPanelHandler.instance().covers((net.minecraft.client.gui.screens.Screen) (Object) this, mouseX, mouseY)) ci.cancel();
+            // FOE+'s trade screen and money box show their own tooltips; nothing under them shows one.
+            if (dannypx.foe.handler.renderer.TradeScreen.instance().covers((net.minecraft.client.gui.screens.Screen) (Object) this, mouseX, mouseY)) ci.cancel();
+            if (dannypx.foe.handler.renderer.MoneyOfferScreen.instance().covers((net.minecraft.client.gui.screens.Screen) (Object) this)) ci.cancel();
     
         } catch (Throwable foe$t) {
             if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
             dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectRenderTooltipUnderTravelMap", foe$t);
+        }
+    }
+
+    /// Between two presets pages the server can open another of its screens for a frame or two (its rod screen, when a
+    /// rod preset is worn): the presets screen goes on being drawn in its place, so nothing flashes up.
+    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
+    private void injectPresetsBridgeBackground(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        try {
+            var presets = dannypx.foe.handler.renderer.PresetsPanelHandler.instance().bridge((net.minecraft.client.gui.screens.Screen) (Object) this);
+            if (presets == null) return;
+            presets.renderBackground(guiGraphics, mouseX, mouseY, delta);
+            ci.cancel();
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectPresetsBridgeBackground", foe$t);
+        }
+    }
+
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void injectPresetsBridge(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        try {
+            var handler = dannypx.foe.handler.renderer.PresetsPanelHandler.instance();
+            var presets = handler.bridge((net.minecraft.client.gui.screens.Screen) (Object) this);
+            if (presets == null) return;
+            presets.render(guiGraphics, mouseX, mouseY, delta);
+            handler.render(presets, guiGraphics, mouseX, mouseY, delta);
+            ci.cancel();
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectPresetsBridge", foe$t);
+        }
+    }
+
+    /// The wood trade screen's frame and slots, over the menu's own picture and under its items.
+    @Inject(method = "renderBackground", at = @At("TAIL"))
+    private void injectTradeBackground(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        try {
+            dannypx.foe.handler.renderer.TradeValueBox.drawBackground(guiGraphics, (AbstractContainerScreen<?>) (Object) this);
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectTradeBackground", foe$t);
+        }
+    }
+
+    /// Under FOE+'s wood trade screen, the server's menu picture (drawn as the menu's title) and the labels are left out.
+    @Inject(method = "renderLabels", at = @At("HEAD"), cancellable = true)
+    private void injectRenderLabelsUnderQuests(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
+        try {
+            // the wood trade screen writes its own heading
+            if (dannypx.foe.handler.renderer.TradeValueBox.wood((net.minecraft.client.gui.screens.Screen) (Object) this)) ci.cancel();
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectRenderLabelsUnderQuests", foe$t);
         }
     }
 

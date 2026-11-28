@@ -78,6 +78,29 @@ public final class TradeValueBox {
         return Math.round(v);
     }
 
+    private static final java.util.regex.Pattern MONEY = java.util.regex.Pattern.compile(
+            "^\\s*Money:\\s*\\$?\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([A-Za-z]*)\\.?\\s*$");
+
+    /// Package-private for tests: the trade's money button's amount ("Money: 100" → 100, "Money: 1.5K" → 1500,
+    /// "Money: 6MIO" → 6000000: the server writes millions as MIO), or -1 for anything else.
+    static long moneyOf(String name) {
+        if (name == null) return -1;
+        var m = MONEY.matcher(name);
+        if (!m.matches()) return -1;
+        double v = Double.parseDouble(m.group(1).replace(",", ""));
+        String u = m.group(2) == null ? "" : m.group(2).toLowerCase(Locale.ROOT);
+        double times = switch (u) {
+            case "" -> 1;
+            case "k", "thousand" -> 1e3;
+            case "m", "mio", "mil", "mill", "mn", "million", "millions" -> 1e6;
+            case "b", "bil", "bn", "mrd", "billion", "billions" -> 1e9;
+            case "t", "tril", "trillion" -> 1e12;
+            default -> -1;
+        };
+        if (times < 0) return -1;
+        return Math.round(v * times);
+    }
+
     static Side[] read(AbstractContainerScreen<?> screen) {
         Side you = new Side(), them = new Side();
         for (Slot slot : screen.getMenu().slots) {
@@ -115,6 +138,12 @@ public final class TradeValueBox {
             }
             return;
         }
+        // the trade's money button: "Money: 100" ("Money: 1.5K")
+        long offered = moneyOf(st.getHoverName().getString());
+        if (offered >= 0) {
+            side.money += offered;
+            return;
+        }
         // money offered: the trade's own item, its amount in its name or text
         TagObject server = ValidateItem.isType(st).value1() ? ValidateItem.isType(st).value2() : null;
         if (server == null) {
@@ -149,6 +178,71 @@ public final class TradeValueBox {
         return high > low ? money(low) + "–" + PetPrices.format(high) : money(low);
     }
 
+    /// The trade menu is showing in FOE+'s wood look.
+    public static boolean wood(net.minecraft.client.gui.screens.Screen screen) {
+        return screen instanceof AbstractContainerScreen<?> && Configs.mainConfig.enableMod.get()
+                && Configs.inventoryScreenConfig.woodTradeScreen.get() && partner(screen.getTitle().getString()) != null;
+    }
+
+    // the wood look (the same as FOE+'s quests board)
+    static final int EDGE = 0xFF160E09, RIM = 0xFF5A3E2B, BODY = 0xFF3A281D, INNER = 0xFF2A1C14, BAND = 0xFF22160E,
+            BAND_LIGHT = 0xFF4A3324, WELL = 0xFF2A1C14, WELL_DARK = 0xFF120B07, WELL_LIP = 0xFF4A3324,
+            PAPER = 0xFFEAD9B2, PAPER_HI = 0xFFF7EBCF, PAPER_LO = 0xFFCBB58A, INK = 0xFF2B1D12;
+
+    /// The wood frame, the heading ("You ⇄ InfernalShadow") and a well for every slot, under the menu's items.
+    public static void drawBackground(GuiGraphics g, AbstractContainerScreen<?> screen) {
+        if (!wood(screen)) return;
+        String partner = partner(screen.getTitle().getString());
+        var pos = (dannypx.foe.mixin.accessor.ContainerScreenPosAccessor) screen;
+        int x = pos.foe$leftPos(), y = pos.foe$topPos(), w = pos.foe$imageWidth(), h = pos.foe$imageHeight();
+        // under FOE+'s trade screen only your inventory's part shows: its frame starts below the screen
+        boolean panel = TradeScreen.instance().active(screen);
+        if (panel) {
+            int cut = screen.getMenu().slots.size() > 54 ? 6 * 18 + 27 : 0;
+            h -= cut;
+            y += cut;
+        }
+        g.fill(x - 3, y - 3, x + w + 3, y + h + 3, EDGE);
+        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, RIM);
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, BODY);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, INNER);
+        g.fill(x + 2, y + 2, x + w - 2, y + h - 2, BODY);
+        if (panel) {
+            for (Slot slot : screen.getMenu().slots) {
+                if (!(slot.container instanceof Inventory)) continue;
+                int sx = pos.foe$leftPos() + slot.x - 1, sy = pos.foe$topPos() + slot.y - 1;
+                g.fill(sx, sy, sx + 18, sy + 18, EDGE);
+                g.fill(sx + 1, sy + 1, sx + 17, sy + 17, WELL);
+                g.fill(sx + 1, sy + 1, sx + 17, sy + 2, WELL_DARK);
+                g.fill(sx + 1, sy + 1, sx + 2, sy + 17, WELL_DARK);
+                g.fill(sx + 1, sy + 16, sx + 17, sy + 17, WELL_LIP);
+                g.fill(sx + 16, sy + 1, sx + 17, sy + 17, WELL_LIP);
+            }
+            return;
+        }
+        // the heading band
+        g.fill(x + 4, y + 3, x + w - 4, y + 15, EDGE);
+        g.fill(x + 5, y + 4, x + w - 5, y + 14, BAND);
+        g.fill(x + 5, y + 4, x + w - 5, y + 5, BAND_LIGHT);
+        Font font = Minecraft.getInstance().font;
+        Component head = Component.literal("You").withColor(0xF3E6CF)
+                .append(Component.literal("  ⇄  ").withColor(0xA8957A))
+                .append(Component.literal(font.plainSubstrByWidth(partner, w - 70)).withColor(0xE8B96A));
+        g.drawString(font, head, x + (w - font.width(head)) / 2, y + 5, 0xFFFFFFFF, false);
+        // a well under every slot; the middle column (the trade's own buttons) a plain dark strip
+        for (Slot slot : screen.getMenu().slots) {
+            int sx = x + slot.x - 1, sy = y + slot.y - 1;
+            boolean middle = !(slot.container instanceof Inventory) && slot.getContainerSlot() % 9 == 4;
+            g.fill(sx, sy, sx + 18, sy + 18, middle ? WELL_DARK : EDGE);
+            if (middle) continue;
+            g.fill(sx + 1, sy + 1, sx + 17, sy + 17, WELL);
+            g.fill(sx + 1, sy + 1, sx + 17, sy + 2, WELL_DARK);
+            g.fill(sx + 1, sy + 1, sx + 2, sy + 17, WELL_DARK);
+            g.fill(sx + 1, sy + 16, sx + 17, sy + 17, WELL_LIP);
+            g.fill(sx + 16, sy + 1, sx + 17, sy + 17, WELL_LIP);
+        }
+    }
+
     public static void render(GuiGraphics g, AbstractContainerScreen<?> screen) {
         if (!Configs.inventoryScreenConfig.showTradeValue.get()) return;
         String partner = partner(screen.getTitle().getString());
@@ -156,11 +250,59 @@ public final class TradeValueBox {
         Side[] s = read(screen);
         var pos = (dannypx.foe.mixin.accessor.ContainerScreenPosAccessor) screen;
         int left = pos.foe$leftPos(), right = left + pos.foe$imageWidth(), top = pos.foe$topPos();
-        draw(g, Math.max(2, left - 4 - W), top, "You give", s[0], null);
-        draw(g, right + 4, top, partner + " gives", s[1], s[0]);
+        boolean wood = wood(screen);
+        // FOE+'s trade screen has the tags built in
+        if (TradeScreen.instance().active(screen)) return;
+        int gap = wood ? 7 : 4;
+        draw(g, Math.max(2, left - gap - W), top, wood ? "YOU GIVE" : "You give", s[0], null, wood);
+        draw(g, right + gap, top, wood ? "THEY GIVE" : partner + " gives", s[1], s[0], wood);
+        if (wood && !(s[0].empty() && s[1].empty())) verdict(g, s[1], s[0], (left + right) / 2, top + pos.foe$imageHeight() + 7);
     }
 
-    private static void draw(GuiGraphics g, int x, int top, String title, Side side, Side yours) {
+    /// A side's parchment price tag at (x, y), for FOE+'s trade screen.
+    static void drawTag(GuiGraphics g, int x, int y, int width, String title, Side side) {
+        draw(g, x, y, width, title, side, null, true);
+    }
+
+    /// How tall a side's tag is.
+    static int tagHeight(Side side) {
+        int rows = 0;
+        if (side.fishCount > 0) rows++;
+        if (side.baitCount > 0) rows++;
+        if (side.petCount > 0) rows++;
+        if (side.money > 0) rows++;
+        if (side.other > 0) rows++;
+        return 18 + Math.max(1, rows) * ROW + 6 + 13 + 3;
+    }
+
+    static void verdictAt(GuiGraphics g, Side theirs, Side yours, int cx, int y) {
+        verdict(g, theirs, yours, cx, y);
+    }
+
+    /// The wood look's verdict, on a parchment tag under the menu: what you come out with.
+    private static void verdict(GuiGraphics g, Side theirs, Side yours, int cx, int y) {
+        Font font = Minecraft.getInstance().font;
+        long mid = (theirs.low() + theirs.high()) / 2 - (yours.low() + yours.high()) / 2;
+        Component text = mid == 0 ? Component.literal("Even trade").withColor(0x5A4632)
+                : Component.literal(mid > 0 ? "You gain about " : "You lose about ").withColor(INK & 0xFFFFFF)
+                        .append(Component.literal(money(Math.abs(mid))).withStyle(st -> st.withColor(mid > 0 ? 0x2E7D1E : 0xB3261E).withBold(true)));
+        int w = font.width(text) + 20, x = cx - w / 2;
+        paper(g, x, y, w, 16);
+        g.drawString(font, text, x + 10, y + 4, 0xFFFFFFFF, false);
+    }
+
+    private static void paper(GuiGraphics g, int x, int y, int w, int h) {
+        g.fill(x, y, x + w, y + h, 0xFF2A1C14);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, PAPER);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, PAPER_HI);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, PAPER_LO);
+    }
+
+    private static void draw(GuiGraphics g, int x, int top, String title, Side side, Side yours, boolean wood) {
+        draw(g, x, top, W, title, side, yours, wood);
+    }
+
+    private static void draw(GuiGraphics g, int x, int top, int W, String title, Side side, Side yours, boolean wood) {
         Font font = Minecraft.getInstance().font;
         List<Component[]> rows = new ArrayList<>();
         if (side.fishCount > 0) rows.add(row("Fish", money(Math.round(side.fish)), "×" + side.fishCount));
@@ -168,32 +310,43 @@ public final class TradeValueBox {
         if (side.petCount > 0) rows.add(row("Pets", range(side.petLow, side.petHigh), "×" + side.petCount));
         if (side.money > 0) rows.add(row("Money", money(side.money), ""));
         if (side.other > 0) rows.add(row("Other", "—", "×" + side.other));
-        boolean compare = yours != null && !(side.empty() && yours.empty());
+        boolean compare = !wood && yours != null && !(side.empty() && yours.empty());
         // one clean line each, all at full size: what, how many (grey), what it's worth (gold, on the right)
         int h = 18 + Math.max(1, rows.size()) * ROW + 6 + 13 + (compare ? 12 : 0) + 3;
-        g.fill(x + 1, top + 1, x + W - 1, top + h - 1, 0xC0101418);
-        g.fill(x + 1, top, x + W - 1, top + 1, 0xFF5A6770);
-        g.fill(x + 1, top + h - 1, x + W - 1, top + h, 0xFF5A6770);
-        g.fill(x, top + 1, x + 1, top + h - 1, 0xFF5A6770);
-        g.fill(x + W - 1, top + 1, x + W, top + h - 1, 0xFF5A6770);
-        Component head = Component.literal(font.plainSubstrByWidth(title, W - 10)).withStyle(ChatFormatting.BOLD);
-        g.drawString(font, head, x + W / 2 - font.width(head) / 2, top + 5, 0xFFFFFFFF, true);
+        int label, count, value, total, line;
+        if (wood) {
+            // a parchment tag, dark ink
+            paper(g, x, top, W, h);
+            label = INK; count = 0xFF7A6648; value = 0xFF8A5A00; total = 0xFF2E7D1E; line = 0xFFB49C6F;
+            g.drawString(font, title, x + 6, top + 6, 0xFF7A3E12, false);
+        } else {
+            g.fill(x + 1, top + 1, x + W - 1, top + h - 1, 0xC0101418);
+            g.fill(x + 1, top, x + W - 1, top + 1, 0xFF5A6770);
+            g.fill(x + 1, top + h - 1, x + W - 1, top + h, 0xFF5A6770);
+            g.fill(x, top + 1, x + 1, top + h - 1, 0xFF5A6770);
+            g.fill(x + W - 1, top + 1, x + W, top + h - 1, 0xFF5A6770);
+            label = 0xFFAAAAAA; count = 0xFF555555; value = 0xFFFFAA00; total = 0xFF55FF55; line = 0x40FFFFFF;
+            Component head = Component.literal(font.plainSubstrByWidth(title, W - 10)).withStyle(ChatFormatting.BOLD);
+            g.drawString(font, head, x + W / 2 - font.width(head) / 2, top + 5, 0xFFFFFFFF, true);
+        }
+        boolean shadow = !wood;
         int y = top + 18;
         if (rows.isEmpty()) {
-            g.drawString(font, Component.literal("Nothing yet").withStyle(ChatFormatting.DARK_GRAY), x + 5, y, 0xFFFFFFFF, true);
+            g.drawString(font, "Nothing yet", x + 6, y, wood ? 0xFF7A6648 : 0xFF555555, shadow);
             y += ROW;
         }
         for (Component[] r : rows) {
-            g.drawString(font, r[0], x + 5, y, 0xFFFFFFFF, true);
-            if (!r[2].getString().isEmpty()) g.drawString(font, r[2], x + 5 + font.width(r[0]) + 4, y, 0xFFFFFFFF, true);
-            g.drawString(font, r[1], x + W - 5 - font.width(r[1]), y, 0xFFFFFFFF, true);
+            g.drawString(font, r[0].getString(), x + 6, y, label, shadow);
+            if (!r[2].getString().isEmpty()) g.drawString(font, r[2].getString(), x + 6 + font.width(r[0]) + 4, y, count, shadow);
+            g.drawString(font, r[1].getString(), x + W - 6 - font.width(r[1]), y, value, shadow);
             y += ROW;
         }
         y += 3;
-        g.fill(x + 5, y - 2, x + W - 5, y - 1, 0x40FFFFFF);
-        Component sum = Component.literal(range(side.low(), side.high()) + (side.other > 0 ? "+" : "")).withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
-        g.drawString(font, Component.literal("Total").withStyle(ChatFormatting.WHITE), x + 5, y + 2, 0xFFFFFFFF, true);
-        g.drawString(font, sum, x + W - 5 - font.width(sum), y + 2, 0xFFFFFFFF, true);
+        if (wood) for (int dx = 6; dx < W - 6; dx += 4) g.fill(x + dx, y - 2, x + dx + 2, y - 1, line);
+        else g.fill(x + 5, y - 2, x + W - 5, y - 1, line);
+        Component sum = Component.literal(range(side.low(), side.high()) + (side.other > 0 ? "+" : "")).withStyle(ChatFormatting.BOLD);
+        g.drawString(font, "Total", x + 6, y + 2, wood ? INK : 0xFFFFFFFF, shadow);
+        g.drawString(font, sum, x + W - 6 - font.width(sum), y + 2, total, shadow);
         if (compare) {
             // what you come out with: their side less yours (pets at the middle of their range)
             long mid = (side.low() + side.high()) / 2 - (yours.low() + yours.high()) / 2;

@@ -91,6 +91,22 @@ public class DataFileHandler extends Handler {
         return false;
     }
 
+    /// What's held now for this file, as the text saved to disk.
+    public String json(DataModels.DataModelType dataModelType) {
+        return dataModelToJson(this.getData(dataModelType));
+    }
+
+    /// Takes this text in as what's held for the file (read the same way as the file itself), and writes it.
+    public void load(DataModels.DataModelType dataModelType, String json) {
+        setData(dataModelType, json);
+        writeNow(dataModelType);
+    }
+
+    /// The player's own data folder (config/fishonmcextras/data/<uuid>), or null before the player is known.
+    public Path userDir(UUID uuid) {
+        return uuid == null ? null : getUserConfigDir(uuid);
+    }
+
     /// A copy of what's held now, as "<file>.<tag>.json" next to the file; never overwrites an earlier copy.
     public void saveCopy(DataModels.DataModelType dataModelType, String tag) {
         DataModels.DataModel data = this.getData(dataModelType);

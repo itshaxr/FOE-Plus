@@ -35,39 +35,69 @@ public final class SimpleTagFont {
             0xF033, 0xF034, 0xF035, 0xF036, 0xF037,         // common … mythical
             0xF092, 0xF098, 0xF102, 0xF179);                // special, alternate, spooky, frozen
 
+    /// An Admiral who picked their own colour: the server draws their tag as a row of 1-pixel strips in that colour
+    /// (U+F210, each followed by a step back) and the word on top (U+F209).
+    private static final char STRIP = '\uF210', ADMIRAL_WORD = '\uF209';
+    /// FOE+'s clean square for it: the box in their colour, a step back, and the white "A" over it.
+    private static final char TINT_BOX = '\uE930', BACK = '\uE932', ADMIRAL_A = '\uE931';
+
+    private static boolean isStep(char c) {
+        return c >= '\uEEE0' && c <= '\uEEEF';
+    }
+
     /// Returns {@code text} with the chosen tag glyphs drawn in the clean font (unchanged if none).
     public static Component apply(Component text, boolean ranks, boolean rarities) {
         if (text == null || (!ranks && !rarities)) return text;
 
-        List<String> pieces = new ArrayList<>();
-        List<Style> styles = new ArrayList<>();
-        boolean[] changed = {false};
+        // every character with its style
+        StringBuilder chars = new StringBuilder();
+        List<Style> charStyles = new ArrayList<>();
         text.visit((style, content) -> {
-            StringBuilder run = new StringBuilder();
-            for (int i = 0; i < content.length(); i++) {
-                char c = content.charAt(i);
-                boolean target = (ranks && RANK_CHARS.contains((int) c)) || (rarities && RARITY_CHARS.contains((int) c));
-                if (target) {
-                    if (run.length() > 0) {
-                        pieces.add(run.toString());
-                        styles.add(style);
-                        run.setLength(0);
-                    }
-                    pieces.add(String.valueOf(c));
-                    styles.add(style.withFont(FONT));
-                    changed[0] = true;
-                } else {
-                    run.append(c);
-                }
-            }
-            if (run.length() > 0) {
-                pieces.add(run.toString());
-                styles.add(style);
-            }
+            for (int i = 0; i < content.length(); i++) { chars.append(content.charAt(i)); charStyles.add(style); }
             return Optional.empty();
         }, Style.EMPTY);
 
-        if (!changed[0]) return text;
+        List<String> pieces = new ArrayList<>();
+        List<Style> styles = new ArrayList<>();
+        boolean changed = false;
+        StringBuilder run = new StringBuilder();
+        Style runStyle = null;
+        for (int i = 0; i < chars.length(); i++) {
+            char c = chars.charAt(i);
+            Style style = charStyles.get(i);
+            if (ranks && c == STRIP) {
+                // the coloured Admiral tag: strips and steps back, then the word
+                int j = i;
+                while (j < chars.length() && (chars.charAt(j) == STRIP || isStep(chars.charAt(j)))) j++;
+                if (j < chars.length() && chars.charAt(j) == ADMIRAL_WORD) {
+                    if (!run.isEmpty()) { pieces.add(run.toString()); styles.add(runStyle); run.setLength(0); }
+                    Style tag = Style.EMPTY.withFont(FONT);
+                    pieces.add(String.valueOf(TINT_BOX));
+                    styles.add(style.getColor() != null ? tag.withColor(style.getColor()) : tag.withColor(0xAD5AF6));
+                    pieces.add(String.valueOf(BACK));
+                    styles.add(tag);
+                    pieces.add(String.valueOf(ADMIRAL_A));
+                    styles.add(tag.withColor(0xFFFFFF));
+                    changed = true;
+                    i = j;
+                    continue;
+                }
+            }
+            boolean target = (ranks && RANK_CHARS.contains((int) c)) || (rarities && RARITY_CHARS.contains((int) c));
+            if (target) {
+                if (!run.isEmpty()) { pieces.add(run.toString()); styles.add(runStyle); run.setLength(0); }
+                pieces.add(String.valueOf(c));
+                styles.add(style.withFont(FONT));
+                changed = true;
+            } else {
+                if (!run.isEmpty() && !style.equals(runStyle)) { pieces.add(run.toString()); styles.add(runStyle); run.setLength(0); }
+                runStyle = style;
+                run.append(c);
+            }
+        }
+        if (!run.isEmpty()) { pieces.add(run.toString()); styles.add(runStyle); }
+
+        if (!changed) return text;
         MutableComponent out = Component.empty();
         for (int i = 0; i < pieces.size(); i++) out.append(Component.literal(pieces.get(i)).setStyle(styles.get(i)));
         return out;

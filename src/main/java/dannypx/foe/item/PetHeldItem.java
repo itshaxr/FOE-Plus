@@ -35,6 +35,23 @@ public final class PetHeldItem {
         return pet == null ? ItemStack.EMPTY : decode(pet);
     }
 
+    /// The colour of the held item's rarity, from the rarity badge on its tooltip (the server's COMMON … MYTHICAL
+    /// badges, U+F033 … U+F037): a Prospecting Amulet is RARE, blue. -1 when there's no item or no badge.
+    public static int rarityColor(ItemStack held) {
+        if (held == null || held.isEmpty()) return -1;
+        var lore = held.get(net.minecraft.core.component.DataComponents.LORE);
+        if (lore == null) return -1;
+        String[] names = {"common", "rare", "epic", "legendary", "mythical"};
+        for (net.minecraft.network.chat.Component line : lore.lines()) {
+            String t = line.getString();
+            for (int i = 0; i < t.length(); i++) {
+                char c = t.charAt(i);
+                if (c >= '\uF033' && c <= '\uF037') return dannypx.foe.helper.FoeLocations.rarityColor(names[c - '\uF033']);
+            }
+        }
+        return -1;
+    }
+
     /// The colour of the held item's name (the server colours it by rarity: a Fabled Amulet is
     /// red), or -1 when there's no item or its name has no colour.
     public static int nameColor(ItemStack held) {

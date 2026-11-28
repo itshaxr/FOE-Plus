@@ -91,6 +91,8 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
             // the Stats tab on the inventory's right edge, and its stats when open
             InventoryStatsTab.render(guiGraphics, font, invRight(), invTop(), INVENTORY_HEIGHT,
                     minecraft.getWindow().getGuiScaledWidth(), mouseX, mouseY);
+            // the calculator's tab under it, and the calculator when open
+            InventoryCalculator.render(guiGraphics, font, invRight(), invTop(), minecraft.getWindow().getGuiScaledWidth(), mouseX, mouseY);
             this.renderButtonBoxString(guiGraphics);
             if(Configs.inventoryScreenConfig.showMoonTimer.get()) this.renderMoonTimer(guiGraphics);
             // No help box here (unlike the Personal Vault): it's too big to fit anywhere around
@@ -105,6 +107,18 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
 
     private int invTop() {
         return minecraft.getWindow().getGuiScaledHeight() / 2 - INVENTORY_TOP;
+    }
+
+    /// The calculator's tab and keys take their clicks before the inventory does (none reaches a slot or drops an item).
+    public boolean allowClick(Screen screen, net.minecraft.client.input.MouseButtonEvent context) {
+        if (!ready() || !Configs.mainConfig.enableMod.get()) return true;
+        return !InventoryCalculator.click(context.x(), context.y(), invRight(), invTop(), minecraft.getWindow().getGuiScaledWidth());
+    }
+
+    /// While the calculator is open, the keys it knows are typed into it (not the search bar's, while that's in use).
+    public boolean allowKey(Screen screen, net.minecraft.client.input.KeyEvent event) {
+        if (!ready() || !Configs.mainConfig.enableMod.get() || dannypx.foe.handler.logic.SearchHandler.instance().isFocused()) return true;
+        return !InventoryCalculator.key(event.key(), event.modifiers());
     }
 
     public boolean onMouseClicked(Screen screen, net.minecraft.client.input.MouseButtonEvent context, boolean consumed) {

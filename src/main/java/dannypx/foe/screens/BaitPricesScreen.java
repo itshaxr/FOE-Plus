@@ -357,7 +357,9 @@ public class BaitPricesScreen extends Screen {
             Rarity r = rarityOf(bait);
             try {
                 Pack pack = packOf(bait);
-                if (isChummer(bait)) {
+                if (isChummer(bait) && dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel()) {
+                    g.renderItem(dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon(), left + 14, y + 2);
+                } else if (isChummer(bait)) {
                     g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dannypx.foe.screens.element.hud.ChummerPanelElement.BUCKET,
                             left + 14, y + 2, 0f, 0f, 16, 16, 16, 16);
                 } else {

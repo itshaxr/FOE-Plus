@@ -241,11 +241,16 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
                             Component.literal(String.valueOf(Math.round(element.yPos * 100f)))),
                     TextHelper.concat(Component.literal("Grows: ").withStyle(ChatFormatting.GRAY),
                             Component.literal(growsUp(element.alignment) ? "Up (new lines push it up)" : "Down (new lines go below)")),
+                    TextHelper.concat(Component.literal("Wider lines: ").withStyle(ChatFormatting.GRAY),
+                            Component.literal(widens(element.alignment))),
                     Component.empty(),
                     Component.literal("Hold Left Click and Drag to change position").withStyle(ChatFormatting.ITALIC),
                     Component.literal(flipVertical(element.alignment) != null && alignmentList.contains(flipVertical(element.alignment))
                             ? "Right Click to make it grow " + (growsUp(element.alignment) ? "down" : "up")
                             : "Right Click to cycle Alignment").withStyle(ChatFormatting.ITALIC),
+                    nextSide(element.alignment) != null
+                            ? Component.literal("Shift + Right Click to make it widen " + widens(nextSide(element.alignment)).toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.ITALIC)
+                            : Component.empty(),
                     Component.literal("Middle Click to open " + element.message.getString() + " config")
                             .withStyle(ChatFormatting.ITALIC)
 
@@ -305,8 +310,20 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
             } else if (click.button() == 1) {
                 this.playDownSound(Minecraft.getInstance().getSoundManager());
 
+                Alignment side = click.hasShiftDown() ? nextSide(element.alignment) : null;
                 Alignment flipped = flipVertical(element.alignment);
-                if (flipped != null && alignmentList.contains(flipped)) {
+                if (side != null) {
+                    // grows the other way across (right from its left side, left from its right side, or both ways
+                    // from its middle), staying just where it is
+                    int screenW = minecraft.getWindow().getGuiScaledWidth();
+                    int left = getX();
+                    element.alignment = side;
+                    element.xPos = switch (side) {
+                        case TOP_RIGHT, BOTTOM_RIGHT -> (screenW - (left + element.width)) / (float) screenW;
+                        case TOP, BOTTOM -> (left + element.width / 2f) / screenW;
+                        default -> left / (float) screenW;
+                    };
+                } else if (flipped != null && alignmentList.contains(flipped)) {
                     // grows the other way (down from its top, or up from its bottom), staying just where it is
                     int screenH = minecraft.getWindow().getGuiScaledHeight();
                     int top = getY();
@@ -431,6 +448,31 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
             case BOTTOM -> Alignment.TOP;
             default -> null;
         };
+    }
+
+    /// Which way the box widens for longer lines.
+    static String widens(Alignment a) {
+        return switch (a) {
+            case TOP_RIGHT, BOTTOM_RIGHT, RIGHT -> "To the left";
+            case TOP, BOTTOM, CENTER -> "Both ways";
+            default -> "To the right";
+        };
+    }
+
+    /// The next corner across on the same edge (left, then middle, then right) this box can use, or null.
+    private Alignment nextSide(Alignment a) {
+        Alignment[] row = switch (a) {
+            case TOP_LEFT, TOP, TOP_RIGHT -> new Alignment[]{Alignment.TOP_LEFT, Alignment.TOP, Alignment.TOP_RIGHT};
+            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> new Alignment[]{Alignment.BOTTOM_LEFT, Alignment.BOTTOM, Alignment.BOTTOM_RIGHT};
+            default -> null;
+        };
+        if (row == null) return null;
+        int at = java.util.Arrays.asList(row).indexOf(a);
+        for (int k = 1; k < row.length; k++) {
+            Alignment next = row[(at + k) % row.length];
+            if (alignmentList.contains(next)) return next;
+        }
+        return null;
     }
 
     private Alignment nextAlignment() {

@@ -185,6 +185,8 @@ public final class FoerStatsImporter {
             StatsDataHandler stats = StatsDataHandler.instance();
             StatsDataHandler.StatsDataModel current = stats.getStatsData();
             if (backup) backupCurrent(current.uuid);
+            // a copy first, so Undo Last Import (or Restore FOE+ Stats) can put it back
+            StatsSnapshots.take(StatsSnapshots.BEFORE_STATS_IMPORT);
 
             StatsDataHandler.StatsDataModel imported = new Gson().fromJson(Files.readString(candidate.file()), StatsDataHandler.StatsDataModel.class);
             if (imported == null) return;

@@ -99,20 +99,69 @@ public class AutotipHandler {
                 .anyMatch(name -> name.equalsIgnoreCase(player));
     }
 
-    /// The player the last announced tip went to, and until when the server's "PAY » You sent..." line for it is
-    /// hidden (the [FOE+] AUTO TIP line says the same).
-    private String payLineFor = null;
-    private long payLineUntil = 0L;
+    /// The tip just sent, waiting for the server's answer to its /pay, and until when.
+    private Tip pending = null;
+    private long pendingUntil = 0L;
 
-    /// Whether `text` is the server's "PAY » You sent $1.17K to Steve!" for the tip just announced (then it's hidden,
-    /// once).
+    /// The server's answer to the tip just sent. "PAY » You sent $500 to Steve!": it went through, and FOE+'s
+    /// [FOE+] AUTO TIP line says so in its place (the server's is hidden). "PAY » Steve is not online.": it didn't,
+    /// so it isn't counted towards the session limit and FOE+ says it couldn't tip them (the server's line stays).
     public boolean hidePayLine(String text) {
-        if (payLineFor == null || System.currentTimeMillis() > payLineUntil) return false;
+        if (pending == null) return false;
+        if (System.currentTimeMillis() > pendingUntil) { pending = null; return false; }
         String t = text.trim();
-        if (!t.startsWith("PAY") || !t.contains("You sent")) return false;
-        if (!t.toLowerCase(Locale.ROOT).contains(payLineFor.toLowerCase(Locale.ROOT))) return false;
-        payLineFor = null;
-        return true;
+        if (!t.startsWith("PAY")) return false;
+        String lower = t.toLowerCase(Locale.ROOT);
+        if (!lower.contains(pending.player().toLowerCase(Locale.ROOT))) return false;
+        Tip tip = pending;
+        if (t.contains("You sent")) {
+            pending = null;
+            if (!Configs.autotipConfig.announceTips.get()) return false;
+            // [FOE+] AUTO TIP Tipped Steve $500 · reaction
+            dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("AUTO TIP", dannypx.foe.helper.FoeChat.GOLD)
+                    .append(dannypx.foe.helper.FoeChat.text("Tipped "))
+                    .append(dannypx.foe.helper.FoeChat.white(tip.player()))
+                    .append(Component.literal(" $" + String.format(Locale.ROOT, "%,d", (long) tip.amount())).withStyle(ChatFormatting.GREEN))
+                    .append(dannypx.foe.helper.FoeChat.sep())
+                    .append(reasonComponent(tip.reason())));
+            return true;
+        }
+        if (lower.contains("not online") || lower.contains("not found") || lower.contains("never played")) {
+            pending = null;
+            sessionTotal -= tip.amount();
+            log.remove(tip);
+            if (Configs.autotipConfig.announceTips.get()) {
+                dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("AUTO TIP", dannypx.foe.helper.FoeChat.GOLD)
+                        .append(dannypx.foe.helper.FoeChat.text("Couldn't tip "))
+                        .append(dannypx.foe.helper.FoeChat.white(tip.player()))
+                        .append(dannypx.foe.helper.FoeChat.sep())
+                        .append(dannypx.foe.helper.FoeChat.text("the server says they're not online")));
+            }
+        }
+        return false;
+    }
+
+    /// The name to /pay: the player's own name from the player list (the name in chat can be a nickname, or
+    /// differ in case), or the name as it was in chat when they aren't in the list.
+    static String payName(String shown) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) return shown;
+        var online = mc.getConnection().getOnlinePlayers();
+        for (var info : online) if (info.getProfile().name().equalsIgnoreCase(shown)) return info.getProfile().name();
+        String want = shown.toLowerCase(Locale.ROOT);
+        String found = null;
+        for (var info : online) {
+            String name = info.getProfile().name();
+            String tab = info.getTabListDisplayName() == null ? "" : info.getTabListDisplayName().getString();
+            // the name in the list's own line (a nickname there), or a name with a prefix the server adds
+            // (".Steve" for a Bedrock player)
+            if (java.util.Arrays.asList(tab.toLowerCase(Locale.ROOT).split("[^a-z0-9_]+")).contains(want)
+                    || name.toLowerCase(Locale.ROOT).endsWith(want) && name.length() <= want.length() + 1) {
+                if (found != null && !found.equals(name)) return shown;   // two could be meant: as it was in chat
+                found = name;
+            }
+        }
+        return found != null ? found : shown;
     }
 
     /// Sends queued tips, one per /pay cooldown.
@@ -144,25 +193,16 @@ public class AutotipHandler {
             return;
         }
 
+        tip = new Tip(payName(tip.player()), tip.amount(), tip.reason(), tip.time());
         lastPayTime = now;
         sessionTotal += tip.amount();
         log.add(tip);
         if (log.size() > 20) log.removeFirst();
         mc.getConnection().sendCommand("pay " + tip.player() + " " + tip.amount());
         dannypx.foe.handler.store.NotifySounds.play("auto_tip");
-
-        if (Configs.autotipConfig.announceTips.get()) {
-            // the server's own "PAY » You sent $500 to Steve!" for it says the same, so it's hidden
-            payLineFor = tip.player();
-            payLineUntil = now + 15_000L;
-            // [FOE+] AUTO TIP Tipped Steve $500 · reaction
-            dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("AUTO TIP", dannypx.foe.helper.FoeChat.GOLD)
-                    .append(dannypx.foe.helper.FoeChat.text("Tipped "))
-                    .append(dannypx.foe.helper.FoeChat.white(tip.player()))
-                    .append(Component.literal(" $" + String.format(Locale.ROOT, "%,d", (long) tip.amount())).withStyle(ChatFormatting.GREEN))
-                    .append(dannypx.foe.helper.FoeChat.sep())
-                    .append(reasonComponent(tip.reason())));
-        }
+        // FOE+ says it was tipped once the server says it went through (hidePayLine)
+        pending = tip;
+        pendingUntil = now + 15_000L;
     }
 
     /// "common chummer" -> <common badge> chummer (the server's rarity badge, as in chat and on

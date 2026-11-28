@@ -156,6 +156,11 @@ public abstract class PanelElement extends Element {
     }
 
     /// Optional item boxes beside the text, side by side (the pet HUD shows the pet and its held item).
+    /// It has pictures (the pet and its item, the bait).
+    public boolean hasIcons() {
+        return !icons().isEmpty();
+    }
+
     protected List<PanelIcon> icons() {
         return List.of();
     }
@@ -349,6 +354,9 @@ public abstract class PanelElement extends Element {
 
     /// Whether its pictures are in a row at its top (it has HUDs inside it) instead of beside its text.
     private boolean iconsInRow = false;
+    /// With HUDs inside it and its pictures beside its text: how many lines are its own (the pictures sit beside
+    /// those), else -1.
+    private int ownLinesBeside = -1;
 
     private int iconSpace() {
         if (iconsInRow) return 0;
@@ -390,10 +398,48 @@ public abstract class PanelElement extends Element {
     /// Whether this HUD's rarity badges are short: its own Badges setting (HUD Editor), or Short rarity badges when
     /// that's Default.
     protected boolean shortBadgesOn() {
-        String own = look().badges;
+        String own = badges();
         if ("SHORT".equals(own)) return true;
         if ("FULL".equals(own)) return false;
+        // inside another HUD: as that HUD's Badges setting says (it's set on the HUD they're shown in)
+        String host = HudCombine.hostOf(lookId());
+        if (host != null) {
+            String theirs = dannypx.foe.handler.store.HudLooks.get(host).badges;
+            if ("SHORT".equals(theirs)) return true;
+            if ("FULL".equals(theirs)) return false;
+        }
         return dannypx.foe.config.Configs.hudConfig.shortRarityBadges.get();
+    }
+
+    /// This HUD's own Badges setting (DEFAULT, SHORT or FULL; null is DEFAULT): its own settings entry when it has one,
+    /// else its look (HUD Editor).
+    public String badges() {
+        var cfg = badgesConfig();
+        return cfg != null ? cfg.get().name() : look().badges;
+    }
+
+    /// Sets this HUD's own Badges setting (DEFAULT, SHORT or FULL).
+    public void setBadges(String value) {
+        var cfg = badgesConfig();
+        if (cfg != null) {
+            cfg.accept(dannypx.foe.type.BadgeLength.valueOf(value));
+            dannypx.foe.config.Configs.hudConfig.save();
+        } else dannypx.foe.handler.store.HudLooks.edit(lookId()).badges = value;
+    }
+
+    /// The HUD's own settings entry for its badges (the Quests panels have one), or null.
+    protected me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BadgeLength> badgesConfig() {
+        return null;
+    }
+
+    /// Whether this HUD, or one inside it, shows rarity badges (so the HUD Editor offers its Badges setting).
+    public boolean badgesHere() {
+        if (usesBadges()) return true;
+        for (String id : HudCombine.members(lookId())) {
+            PanelElement m = HudCombine.part(id, true);
+            if (m != null && m.usesBadges()) return true;
+        }
+        return false;
     }
 
     /// FOE+'s own font of little badges (its short rarity badges among them).
@@ -548,6 +594,7 @@ public abstract class PanelElement extends Element {
         ruleOwners.clear();
         iconRows.clear();
         List<Component> lines = new ArrayList<>(laidOut(this, partLines()));
+        int ownCount = lines.size();
         // the HUDs inside this one, each under a line with its title
         List<PanelElement> owners = new ArrayList<>(java.util.Collections.nCopies(lines.size(), (PanelElement) null));
         boolean hasMembers = false;
@@ -573,7 +620,8 @@ public abstract class PanelElement extends Element {
         }
         // with HUDs inside it, its own pictures go in a row at its top too (beside the text they ran down the
         // whole box, over the HUDs inside it)
-        iconsInRow = hasMembers && !this.icons().isEmpty();
+        iconsInRow = hasMembers && !this.icons().isEmpty() && !look().iconsBeside;
+        ownLinesBeside = hasMembers && !iconsInRow && !this.icons().isEmpty() ? ownCount : -1;
         if (iconsInRow) {
             lines.addFirst(iconRow(this));
             owners.addFirst(this);
@@ -1083,7 +1131,10 @@ public abstract class PanelElement extends Element {
             // the caption (if any) and the boxes under it, together in the middle of the box's height
             Component caption = iconCaption();
             int captionH = caption == null ? 0 : font.lineHeight + 2;
-            int iconBoxY = top + PADDING - 1 + (innerHeight + lineHeight - ICON_SIZE - captionH) / 2 - 2 + captionH;
+            // beside its own lines only when it has HUDs inside it (its title and own lines, not theirs)
+            int besideH = ownLinesBeside < 0 ? innerHeight
+                    : Math.min(innerHeight, (ownLinesBeside + (look().noTitle ? 0 : 1) - 1) * lineHeight);
+            int iconBoxY = top + PADDING - 1 + (besideH + lineHeight - ICON_SIZE - captionH) / 2 - 2 + captionH;
             if (caption != null) iconBoxY = Math.max(iconBoxY, top + PADDING + 1 + captionH);
             int x = right ? contentRight - iconsWidth : contentLeft;
             if (caption != null) {
@@ -1121,6 +1172,9 @@ public abstract class PanelElement extends Element {
             if (right) textRightEdge -= iconSpace;
             else textLeft += iconSpace;
         }
+        // with HUDs inside it and its pictures beside its text, the pictures are beside its own lines only: the HUDs
+        // inside it (their titled lines and their lines) use the box's whole width, out to its edge
+        final int ownLeft = textLeft, ownRight = textRightEdge, fullLeft = contentLeft, fullRight = contentRight;
 
         boolean textRight = right && alignTextToAnchor();
         int y = top + PADDING + pad;
@@ -1129,6 +1183,9 @@ public abstract class PanelElement extends Element {
         for (Component line : lines) {
             // a HUD inside this one with its own box colour: its part of the box in that colour
             PanelElement sectionOf = isRule(line) ? ruleOwners.get(line) : isIconRow(line) ? iconRows.get(line) : lineOwners.get(line);
+            boolean memberLine = ownLinesBeside >= 0 && sectionOf != null && sectionOf != this;
+            textLeft = memberLine ? fullLeft : ownLeft;
+            textRightEdge = memberLine ? fullRight : ownRight;
             if (sectionOf != null && sectionOf != this) {
                 var pl = sectionOf.look();
                 if (ownBox(pl, look)) {
@@ -1185,7 +1242,7 @@ public abstract class PanelElement extends Element {
                 y += lineHeight + iconRowRoom(line);
                 continue;
             }
-            if (foeR && first) {
+            if (foeR && first && !look.noTitle) {
                 // FOE-R's heading: "- Title -", bold small caps, centred over the panel
                 int w = dannypx.foe.helper.TextHelper.getWidth(font, line, true);
                 dannypx.foe.helper.GuiGraphicsHelper.drawString(guiGraphics, font, line, boxLeft + (boxRight - boxLeft - w) / 2, y,
@@ -1196,7 +1253,10 @@ public abstract class PanelElement extends Element {
             }
             first = false;
             PanelElement owner = lineOwners.getOrDefault(line, this);
-            Prep pr = prep(line, font, look.columns, look.textAlign() == dannypx.foe.type.TextAlign.AUTO);
+            // a line with a part on the right ("Luck 124 ⇥ Updated 19s") keeps it at the right edge when its own HUD
+            // follows the corner, inside another HUD too
+            var alignOf = owner != this ? owner.look() : look;
+            Prep pr = prep(line, font, look.columns, alignOf.textAlign() == dannypx.foe.type.TextAlign.AUTO);
             if (pr.joined != null) line = pr.joined;
             int room = !tiny && pr.inline ? PIC_ROOM : 0;
             y += room / 2;

@@ -243,6 +243,12 @@ public class ContestTrackerHandler {
         lastShownWasSeparator = true;
     }
 
+    /// Package-private for tests: a line that can't be part of a /contest answer: the server telling everyone about
+    /// a catch or pull ("TROPHY! Name caught a Northern Pike").
+    static boolean notOurs(String text) {
+        return text.strip().matches("(?i).*\\b(caught|pulled) an?\\b.*");
+    }
+
     /// Server lines that belong to a fishing contest: announcements ("FISHING CONTEST", "CONTEST »")
     /// and the lines of a /contest you ran yourself.
     static boolean isContestLine(String text) {
@@ -290,6 +296,9 @@ public class ContestTrackerHandler {
             return false;
         }
 
+        // the server telling everyone about a catch or a pull, landing in the middle of our answer: never part of
+        // it, so it shows
+        if (notOurs(text)) return false;
         this.onReceiveMessage(message);
         if (text.startsWith("You → ")) {
             hidingOutput = false;

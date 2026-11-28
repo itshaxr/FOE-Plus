@@ -13,6 +13,7 @@ import java.util.List;
 /// DailyQuestTrackerHudHandler (AGPL-3.0). Open the main menu once per session to fill it.
 public class DailyQuestPanelElement extends PanelElement {
     @Override public boolean usesBadges() { return true; }
+    @Override protected me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BadgeLength> badgesConfig() { return Configs.hudConfig.dailyQuestBadges; }
 
     public DailyQuestPanelElement() {
         this(false);

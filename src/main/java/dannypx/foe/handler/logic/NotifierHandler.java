@@ -99,8 +99,11 @@ public class NotifierHandler extends Handler {
         Component tagComponent = !Objects.equals(fish.getVariant(), "normal")
                 ? TextHelper.concat(fish.getVariantComponent(), Component.literal(" "), fish.getRarityComponent())
                 : TextHelper.concat(fish.getRarityComponent());
-        Component rarityComponent = fish.getRarityComponent();
-        Component variantComponent = fish.getVariantComponent();
+        // the badges under the name hold the rarity and, on a variant, its badge (RARE TROPHY): each dry streak
+        // line gets only its own badge (RARE 1, TROPHY 6,299)
+        Component[] badges = splitVariantBadge(fish.getRarityComponent());
+        Component rarityComponent = badges[0];
+        Component variantComponent = badges[1].getString().isEmpty() ? fish.getVariantComponent() : badges[1];
         Component sizeComponent = fish.getFishSizeComponent();
 
         Component lengthComponent = TextHelper.concat(
@@ -195,6 +198,7 @@ public class NotifierHandler extends Handler {
             Component rating = pet.getRatingComponent();
             if (!rating.getString().isBlank()) line.append(Component.literal(" ")).append(dannypx.foe.helper.FoeChat.ratingLetter(rating));
             line.append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
+            appendMax(line, pet);
             dannypx.foe.helper.FoeChat.send(line);
         }
     }
@@ -215,6 +219,19 @@ public class NotifierHandler extends Handler {
                 .append(dannypx.foe.helper.FoeChat.itemIcon(fish.getItemStack()))
                 .append(fish.getName())
                 .append(dannypx.foe.helper.FoeChat.dryStreak(dryStreak)));
+    }
+
+    /// {the badges without a variant's, the variant's badge}: "RARE TROPHY" → {RARE, TROPHY}, each in its own style.
+    static Component[] splitVariantBadge(Component badges) {
+        MutableComponent rest = Component.empty(), variant = Component.empty();
+        badges.visit((style, text) -> {
+            StringBuilder a = new StringBuilder(), b = new StringBuilder();
+            text.codePoints().forEach(cp -> (VARIANT_BADGES.containsValue(new String(Character.toChars(cp))) ? b : a).appendCodePoint(cp));
+            if (!a.isEmpty()) rest.append(Component.literal(a.toString()).withStyle(style));
+            if (!b.isEmpty()) variant.append(Component.literal(b.toString()).withStyle(style));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return new Component[]{rest, variant};
     }
 
     /// The server's badge box for a variant (the same glyphs it uses on items), so the line always
@@ -264,9 +281,16 @@ public class NotifierHandler extends Handler {
                 .append(Component.literal(String.format(java.util.Locale.ROOT, "%.1f%%", pet.getTotalPercent() * 100f)).withStyle(ChatFormatting.WHITE));
         Component rating = pet.getRatingComponent();
         if (!rating.getString().isBlank()) line.append(Component.literal(" ")).append(dannypx.foe.helper.FoeChat.ratingLetter(rating));
-        line.append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY))
-                .append(dannypx.foe.helper.FoeChat.dryStreak(petDryStreak));
+        line.append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
+        appendMax(line, pet);
+        line.append(dannypx.foe.helper.FoeChat.dryStreak(petDryStreak));
         dannypx.foe.helper.FoeChat.send(line);
+    }
+
+    /// " ♣ Max Luck" / " ⚓ Max Scale" / " ♣⚓ Perfect" after a pet's line when its rolls are as good as they get.
+    private static void appendMax(MutableComponent line, PetTagObject pet) {
+        Component max = dannypx.foe.screens.element.hud.PetPanelElement.maxTag(pet);
+        if (max != null) line.append(Component.literal(" ")).append(max);
     }
 
     /// The server's rarity badge for the pet (the same glyphs as on items and in chat).

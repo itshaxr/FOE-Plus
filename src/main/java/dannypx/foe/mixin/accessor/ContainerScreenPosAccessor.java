@@ -15,4 +15,7 @@ public interface ContainerScreenPosAccessor {
 
     @Accessor("imageWidth")
     int foe$imageWidth();
+
+    @Accessor("imageHeight")
+    int foe$imageHeight();
 }

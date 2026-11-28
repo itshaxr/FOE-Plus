@@ -57,7 +57,7 @@ public class EventsPanelElement extends PanelElement {
 
     static final List<String> EVENT_BOOSTERS = List.of("money", "xp", "luck", "scale");
 
-    /// "⚡ Money Booster 2x · 59:12": a global booster and its time left, counting down.
+    /// "$ Money Booster 2x · 59:12" (or "$ Booster 2x · 59:12"): a global booster and its time left, counting down.
     static Component booster(String kind, double multiplier, long msLeft) {
         String name = switch (kind) {
             case "luck" -> "Luck";
@@ -74,7 +74,20 @@ public class EventsPanelElement extends PanelElement {
         };
         String times = multiplier <= 0 ? "" : " " + (multiplier == Math.rint(multiplier)
                 ? String.valueOf((long) multiplier) : String.valueOf(multiplier)) + "x";
-        return join(Component.literal("⚡ " + name + " Booster").withColor(color),
+        // its own picture, as on the server's profile: ♣ Luck, ⚓ Scale, the flask for XP, $ for Money
+        Component icon = switch (kind) {
+            case "luck" -> dannypx.foe.helper.NameTagMarker.club(color);
+            case "scale" -> dannypx.foe.helper.NameTagMarker.anchor(color);
+            case "xp" -> Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS).withColor(color));
+            default -> Component.literal("$").withColor(color);
+        };
+        // the four pictures aren't the same width: each padded to the widest, so the names line up
+        int col = dannypx.foe.helper.NameTagMarker.widest(dannypx.foe.helper.NameTagMarker.club(color),
+                dannypx.foe.helper.NameTagMarker.anchor(color), Component.literal("$"),
+                Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS)));
+        icon = dannypx.foe.helper.NameTagMarker.padIcon(icon, col);
+        String title = Configs.hudConfig.eventsShortBoosters.get() ? "Booster" : name + " Booster";
+        return join(icon, Component.literal(" " + title).withColor(color),
                 Component.literal(times).withStyle(ChatFormatting.WHITE),
                 Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY),
                 Component.literal(StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD));
@@ -87,12 +100,46 @@ public class EventsPanelElement extends PanelElement {
                 Component.literal(text).withStyle(ChatFormatting.GRAY));
     }
 
-    /// "Fish Frenzy at Hawaii 33:37"
+    /// FOE+'s small pictures (the fish for a Fish Frenzy, as the cryptids have theirs).
+    private static final net.minecraft.network.chat.FontDescription STAT_ICONS = new net.minecraft.network.chat.FontDescription.Resource(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "stat_icons"));
+
+    /// " at Hawaii", or nothing with places turned off; " at GL" with short place names.
+    private static Component at(String location) {
+        if (!Configs.hudConfig.eventsShowPlaces.get()) return Component.empty();
+        return join(Component.literal(" at ").withStyle(ChatFormatting.DARK_GRAY), place(location));
+    }
+
+    /// Short place names for the Events panel: the first word where it says which place, letters where it doesn't.
+    static final String[][] SHORT_PLACES = {
+            {"Toledo Bend Reservoir", "Toledo"}, {"Toledo Bend", "Toledo"}, {"Great Lakes", "GL"}, {"Key West", "KW"},
+            {"Mediterranean Sea", "Med"}, {"Lofoten Islands", "Lofoten"}, {"Danube River", "Danube"},
+            {"Amazon River", "Amazon"}, {"Murray River", "Murray"}, {"Kenai River", "Kenai"}, {"Nile River", "Nile"},
+            {"Cypress Lake", "Cypress"}, {"Lake Biwa", "Biwa"}};
+
+    /// Package-private for tests: a place's short name ("Great Lakes" → "GL"), or the name as it is.
+    static String shortPlace(String location) {
+        if (location == null) return "";
+        for (String[] s : SHORT_PLACES) if (location.trim().equalsIgnoreCase(s[0])) return s[1];
+        return location;
+    }
+
+    /// The place in its own colours (as in /tt), short when Short place names is on.
+    private static Component place(String location) {
+        if (!Configs.hudConfig.eventsShortPlaces.get()) return FoeLocations.styledName(location);
+        String s = shortPlace(location);
+        // a name cut at its end ("Toledo") keeps the colours letter by letter; letters ("GL") take the place's colour
+        if (location.toLowerCase(java.util.Locale.ROOT).startsWith(s.toLowerCase(java.util.Locale.ROOT))) return FoeLocations.styledName(s);
+        int c = FoeLocations.nameColor(FoeLocations.fromName(location));
+        return c < 0 ? Component.literal(s).withStyle(ChatFormatting.AQUA) : Component.literal(s).withColor(c);
+    }
+
+    /// "🐟 Fish Frenzy at Hawaii 33:37"
     static Component frenzy(String location, long msLeft) {
-        return join(Component.literal("Fish Frenzy").withColor(FRENZY_COLOR),
-                Component.literal(" at ").withStyle(ChatFormatting.DARK_GRAY),
-                FoeLocations.styledName(location),
-                Component.literal(" " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD));
+        return join(Component.literal("\uE01C").withStyle(st -> st.withFont(STAT_ICONS).withColor(FRENZY_COLOR)),
+                Component.literal(" Fish Frenzy").withColor(FRENZY_COLOR),
+                at(location),
+                Component.literal((Configs.hudConfig.eventsShowPlaces.get() ? " " : " · ") + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD));
     }
 
     /// "♣ Blooming Oasis · +100% Pet Luck · 14:30" (the description can be turned off)
@@ -111,37 +158,35 @@ public class EventsPanelElement extends PanelElement {
                         : Component.empty());
     }
 
-    /// "🦶 Witching Hour at Cypress Lake · 2:10 left"
+    /// "🦶 Witching Hour at Cypress Lake · 2:10"
     static Component cryptid(AlertHandler.Alert alert, String location, long msLeft) {
         return join(alert.iconText(), Component.literal(alert.displayName).withColor(alert.color),
-                Component.literal(" at ").withStyle(ChatFormatting.DARK_GRAY),
-                FoeLocations.styledName(location),
-                msLeft > 0 ? Component.literal(" · " + AlertHandler.timeLeft(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
+                at(location),
+                msLeft > 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
     }
 
     /// "★ Fabled Fish at Danube River · up 12:03"
     static Component fabled(String location, long msSince) {
         return join(Component.literal("★ Fabled Fish").withColor(FABLED_COLOR),
-                Component.literal(" at ").withStyle(ChatFormatting.DARK_GRAY),
-                FoeLocations.styledName(location.isEmpty() ? "Unknown location" : location),
+                at(location.isEmpty() ? "Unknown location" : location),
                 msSince >= 0
                         ? Component.literal(" · up " + StoreTimerHandler.clock(msSince)).withStyle(ChatFormatting.GOLD)
                         : Component.literal(" · until caught").withStyle(ChatFormatting.GOLD));
     }
 
-    /// "⚡ Thunderstorm · +100 Bite Speed · 4:12 left" (or "· up 3:12" while how long it lasts isn't
+    /// "⚡ Thunderstorm · +100 Bite Speed · 4:12" (or "· up 3:12" while how long it lasts isn't
     /// known yet). The weather is the same everywhere, so no place. The description can be turned off.
     static Component weather(dannypx.foe.handler.logic.WeatherEventHandler.Kind kind, long msLeft, long msSince) {
         return join(Component.literal(kind.icon + " " + kind.displayName).withColor(kind.color),
                 description(kind.description),
-                msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft) + " left").withStyle(ChatFormatting.GOLD)
+                msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD)
                         : Component.literal(" · up " + StoreTimerHandler.clock(Math.max(0L, msSince))).withStyle(ChatFormatting.GOLD));
     }
 
-    /// "○ Blood Moon · 5:10 left" (or just the name while how long moons last isn't known).
+    /// "○ Blood Moon · 5:10" (or just the name while how long moons last isn't known).
     static Component moon(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon, long msLeft) {
         return join(Component.literal("○ " + moon.displayName).withColor(moon.color),
-                msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft) + " left").withStyle(ChatFormatting.GOLD) : Component.empty());
+                msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
     }
 
     @Override
@@ -170,7 +215,7 @@ public class EventsPanelElement extends PanelElement {
             // up by the schedule, chat not in yet (which moon it is comes with that line)
             else if (dannypx.foe.handler.logic.MoonTimerHandler.instance().scheduledUp())
                 lines.add(join(Component.literal("○ Moon").withColor(0xDDDDDD),
-                        Component.literal(" · " + StoreTimerHandler.clock(AlertHandler.instance().moonMsLeft()) + " left").withStyle(ChatFormatting.GOLD)));
+                        Component.literal(" · " + StoreTimerHandler.clock(AlertHandler.instance().moonMsLeft())).withStyle(ChatFormatting.GOLD)));
         }
         StoreTimerHandler boosters = StoreTimerHandler.instance();
         // Every global booster that's on: Money, XP, Luck and Scale (Luck and Scale also show next to

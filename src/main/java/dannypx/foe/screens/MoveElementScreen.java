@@ -90,6 +90,9 @@ public class MoveElementScreen extends DefaultModScreen {
 
     /// A small button on a HUD in the mover (move a part up or down, two columns, split it off): where, what it shows,
     /// what it says when pointed at, and what it does.
+    /// The buttons' pictures: a bright off-white (pure white fills don't show in every setup).
+    static final int ICON = 0xFFEAEAEA;
+
     private record PartButton(int x, int y, String glyph, int colour, boolean on, String tip, Runnable action) {
         static final int SIZE = 11;
 
@@ -124,19 +127,33 @@ public class MoveElementScreen extends DefaultModScreen {
             if (!top && idx < 0) continue;
             String name = dannypx.foe.screens.element.hud.HudCombine.name(id);
             List<PartButton> row = new ArrayList<>();
-            if (!top) row.add(new PartButton(0, 0, "▲", 0xFFFFFFFF, false,
+            if (!top) row.add(new PartButton(0, 0, "up", ICON, false,
                     idx == 0 ? "Move " + name + " to the top" : "Move " + name + " up",
                     () -> dannypx.foe.screens.element.hud.HudCombine.up(id)));
-            if (!members.isEmpty() && (top || idx < members.size() - 1)) row.add(new PartButton(0, 0, "▼", 0xFFFFFFFF, false,
+            if (!members.isEmpty() && (top || idx < members.size() - 1)) row.add(new PartButton(0, 0, "down", ICON, false,
                     "Move " + name + " down", () -> dannypx.foe.screens.element.hud.HudCombine.down(id)));
-            boolean two = dannypx.foe.handler.store.HudLooks.get(id).twoColumns;
-            row.add(new PartButton(0, 0, "cols", two ? 0xFF6BE36B : 0xFFFFFFFF, two,
-                    two ? name + ": back to one column" : name + ": two columns (for lots of short lines)",
-                    () -> {
-                        var look = dannypx.foe.handler.store.HudLooks.edit(id);
-                        look.twoColumns = !look.twoColumns;
-                        dannypx.foe.handler.store.HudLooks.save();
-                    }));
+            if (top && !members.isEmpty() && p.hasIcons()) {
+                // the top HUD with pictures (Pet, Bait): wide, its pictures beside its text as when it's on its own,
+                // or (off) in a row under its title
+                boolean beside = dannypx.foe.handler.store.HudLooks.get(id).iconsBeside;
+                row.add(new PartButton(0, 0, "cols", beside ? 0xFF6BE36B : ICON, beside,
+                        beside ? name + ": pictures back in a row under its title" : name + ": wide (pictures beside its text)",
+                        () -> {
+                            var look = dannypx.foe.handler.store.HudLooks.edit(id);
+                            look.iconsBeside = !look.iconsBeside;
+                            look.twoColumns = false;
+                            dannypx.foe.handler.store.HudLooks.save();
+                        }));
+            } else {
+                boolean two = dannypx.foe.handler.store.HudLooks.get(id).twoColumns;
+                row.add(new PartButton(0, 0, "cols", two ? 0xFF6BE36B : ICON, two,
+                        two ? name + ": back to one column" : name + ": two columns (for lots of short lines)",
+                        () -> {
+                            var look = dannypx.foe.handler.store.HudLooks.edit(id);
+                            look.twoColumns = !look.twoColumns;
+                            dannypx.foe.handler.store.HudLooks.save();
+                        }));
+            }
             if (!top) row.add(new PartButton(0, 0, "split", 0xFFFF6B6B, false, "Split " + name + " off (back to its own place)",
                     () -> dannypx.foe.screens.element.hud.HudCombine.split(id)));
             // right-aligned on the part's line, inside the box
@@ -162,23 +179,53 @@ public class MoveElementScreen extends DefaultModScreen {
         for (PartButton b : partButtons) {
             boolean hot = b.over(mouseX, mouseY);
             int s = PartButton.SIZE;
-            g.fill(b.x(), b.y(), b.x() + s, b.y() + s, hot ? 0xF0505A60 : 0xE0202428);
-            g.renderOutline(b.x(), b.y(), s, s, hot ? 0xFFFFFFFF : b.on() ? 0xFF6BE36B : 0xFF7A8590);
-            // the game's font has no ⫼ or ✕: those two are drawn
-            switch (b.glyph()) {
-                case "cols" -> {
-                    g.fill(b.x() + 3, b.y() + 3, b.x() + 5, b.y() + s - 3, b.colour());
-                    g.fill(b.x() + s - 5, b.y() + 3, b.x() + s - 3, b.y() + s - 3, b.colour());
-                }
-                case "split" -> {
-                    for (int i = 0; i < 5; i++) {
-                        g.fill(b.x() + 3 + i, b.y() + 3 + i, b.x() + 4 + i, b.y() + 4 + i, b.colour());
-                        g.fill(b.x() + s - 4 - i, b.y() + 3 + i, b.x() + s - 3 - i, b.y() + 4 + i, b.colour());
-                    }
-                }
-                default -> g.drawString(this.font, b.glyph(), b.x() + (s - this.font.width(b.glyph())) / 2 + 1, b.y() + 2, b.colour(), false);
-            }
+            drawPartButton(g, this.font, b.x(), b.y(), b.glyph(), b.colour(), b.on(), hot);
             if (hot) g.setTooltipForNextFrame(this.font, Component.literal(b.tip()), mouseX, mouseY);
+        }
+    }
+
+    /// One part button: a dark square with an edge (green when it's on, white when pointed at) and its picture,
+    /// drawn in pixels (a server's font can draw ▲ ▼ as something else).
+    static void drawPartButton(GuiGraphics g, net.minecraft.client.gui.Font font, int x, int y, String glyph, int colour, boolean on, boolean hot) {
+        int s = PartButton.SIZE;
+        int edge = hot ? 0xFFF2F2F2 : on ? 0xFF6BE36B : 0xFFA8B4C0;
+        g.fill(x, y, x + s, y + s, hot ? 0xF8505A60 : 0xF8181C20);
+        g.fill(x, y, x + s, y + 1, edge);
+        g.fill(x, y + s - 1, x + s, y + s, edge);
+        g.fill(x, y + 1, x + 1, y + s - 1, edge);
+        g.fill(x + s - 1, y + 1, x + s, y + s - 1, edge);
+        int c = (colour & 0xFFFFFF) == 0xFFFFFF ? ICON : colour | 0xFF000000;
+        switch (glyph) {
+            case "up" -> {
+                // an arrow, point up: the head, then its stem
+                for (int i = 0; i < 3; i++) g.fill(x + 5 - i, y + 2 + i, x + 6 + i, y + 3 + i, c);
+                g.fill(x + 5, y + 5, x + 6, y + 9, c);
+            }
+            case "down" -> {
+                g.fill(x + 5, y + 2, x + 6, y + 6, c);
+                for (int i = 0; i < 3; i++) g.fill(x + 5 - i, y + 8 - i, x + 6 + i, y + 9 - i, c);
+            }
+            case "cols" -> {
+                g.fill(x + 3, y + 3, x + 5, y + s - 3, c);
+                g.fill(x + s - 5, y + 3, x + s - 3, y + s - 3, c);
+            }
+            case "beside" -> {
+                // lines of text on the left, a picture on the right
+                g.fill(x + 2, y + 3, x + 5, y + 4, c);
+                g.fill(x + 2, y + 5, x + 5, y + 6, c);
+                g.fill(x + 2, y + 7, x + 5, y + 8, c);
+                g.fill(x + 6, y + 3, x + 9, y + 4, c);
+                g.fill(x + 6, y + 7, x + 9, y + 8, c);
+                g.fill(x + 6, y + 4, x + 7, y + 7, c);
+                g.fill(x + 8, y + 4, x + 9, y + 7, c);
+            }
+            case "split" -> {
+                for (int i = 0; i < 5; i++) {
+                    g.fill(x + 3 + i, y + 3 + i, x + 4 + i, y + 4 + i, c);
+                    g.fill(x + s - 4 - i, y + 3 + i, x + s - 3 - i, y + 4 + i, c);
+                }
+            }
+            default -> g.drawString(font, glyph, x + (s - font.width(glyph)) / 2 + 1, y + 2, c, false);
         }
     }
 

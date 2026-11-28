@@ -648,6 +648,14 @@ public class AlertHandler {
     }
 
     /// Where an alert is (a Fabled event's location comes from its chat message; may be null).
+    /// Whether FOE+'s own line for an event at this place is about to come (it's on, and not announced yet): that
+    /// line carries the [Teleport] button, so the server's line about it needs no second one.
+    public boolean announcingSoon(FoeLocations.Location place) {
+        if (place == null || !Configs.hudConfig.alertChat.get()) return false;
+        for (Active a : active()) if (!announced.contains(a.alert()) && locationOf(a.alert()) == place) return true;
+        return false;
+    }
+
     public FoeLocations.Location locationOf(Alert alert) {
         return alert == Alert.FABLED ? FoeLocations.fromName(fabledLocationName) : alert.location;
     }
@@ -670,13 +678,20 @@ public class AlertHandler {
 
         // Chat line + sound when an alert starts.
         Set<Alert> current = EnumSet.noneOf(Alert.class);
-        for (Active active : active()) {
+        List<Active> starting = new ArrayList<>(active());
+        // A clock window starts on time: the boss bar only steps every few seconds, so waiting for it to show the
+        // start made the alert late. When the measured clock says the start has come, it's announced then (the bar
+        // catches up a moment later). If the bar never does, it's dropped quietly after a while.
+        for (Active early : predictedStarts(now)) if (starting.stream().noneMatch(a -> a.alert() == early.alert())) starting.add(early);
+        for (Active active : starting) {
             current.add(active.alert());
             lastLeft.put(active.alert(), active.msLeft());
             if (announced.contains(active.alert())) continue;
-            // Only announce once it has really started (held for a moment), never for a blip.
+            // A clock window read off the bar is announced once it has held for a moment, never for a blip;
+            // moons, rainbows and Fabled events come from the server's own messages and schedule, so right away.
             long since = activeSince.computeIfAbsent(active.alert(), a -> now);
-            if (now - since < ANNOUNCE_AFTER_MS) continue;
+            boolean predicted = predictedAt.containsKey(active.alert());
+            if (active.alert().kind == Kind.CLOCK && !predicted && now - since < ANNOUNCE_AFTER_MS) continue;
             announced.add(active.alert());
             if (Configs.hudConfig.alertChat.get()) {
                 // [FOE+] WITCHING HOUR Cypress Lake · 2:10 left [Teleport]
@@ -693,6 +708,8 @@ public class AlertHandler {
         // (only when it really ran out: not when it just stops showing, like when you leave its place)
         for (Alert a : announced) {
             if (current.contains(a)) continue;
+            // a start that was called early and never showed on the bar: no end sound for it
+            if (predictedAt.containsKey(a)) continue;
             long left = lastLeft.getOrDefault(a, -1L);
             if (left < 0 || left <= 20_000L) dannypx.foe.handler.store.NotifySounds.play(soundId(a) + "_end");
         }
@@ -702,6 +719,36 @@ public class AlertHandler {
     }
 
     private static final long ANNOUNCE_AFTER_MS = 2_000L;
+    /// How long an early start waits for the boss bar to show it before it's dropped.
+    private static final long PREDICT_WAIT_MS = 20_000L;
+    /// Clock windows called as started before the bar showed it, and when.
+    private final java.util.Map<Alert, Long> predictedAt = new java.util.EnumMap<>(Alert.class);
+
+    /// Clock windows whose start has come by the measured clock but not on the bar yet (only while the clock reads
+    /// steadily). Once the bar shows one, it's an ordinary active alert.
+    private List<Active> predictedStarts(long now) {
+        List<Active> out = new ArrayList<>();
+        int minute = gameMinute();
+        if (minute < 0) return out;
+        boolean steady = clockSampleReady && jumpMinute < 0;
+        for (Alert alert : Alert.values()) {
+            if (alert.kind != Kind.CLOCK || !enabled(alert)) continue;
+            int window = windowMinutes(minute, alert.startHour, alert.endHour);
+            // on the bar now, or not near its start any more: forget the early call
+            if (window > 0 || -window > NORMAL_STEP_MINUTES) { predictedAt.remove(alert); continue; }
+            Long at = predictedAt.get(alert);
+            if (at == null) {
+                // the time since the bar's last step has reached the start
+                if (!steady || gameMinutesToMs(-window) > 0) continue;
+                predictedAt.put(alert, now);
+                at = now;
+            }
+            if (now - at > PREDICT_WAIT_MS) continue; // the bar never showed it: let it go
+            int length = Math.floorMod(alert.endHour * 60 - alert.startHour * 60, 1440);
+            out.add(new Active(alert, Math.round(length * learned().msPerGameMinute) - (now - at)));
+        }
+        return out;
+    }
 
     /// The alert's sound in O → Customize → Sounds (both Bessies share one).
     static String soundId(Alert alert) {

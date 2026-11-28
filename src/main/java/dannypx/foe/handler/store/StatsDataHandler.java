@@ -61,6 +61,7 @@ public class StatsDataHandler extends Handler {
             this.fixDefault();
             needsUpdate = true;
         }
+        dannypx.foe.helper.Safe.run("stats snapshots", dannypx.foe.handler.io.StatsSnapshots::tick);
         if (statsData.uuid != null) {
             String shown = dannypx.foe.handler.fetch.ScoreboardHandler.instance().getCatches().getString().trim();
             if (!shown.isEmpty()) keepInLineWith(shown, System.currentTimeMillis());

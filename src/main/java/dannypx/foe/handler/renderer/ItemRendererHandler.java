@@ -45,7 +45,6 @@ public class ItemRendererHandler extends Handler {
     // Max pet stat markers, ported from FOECollab (AGPL-3.0)
     private final Identifier maxLuckMarker = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/max_luck");
     private final Identifier maxScaleMarker = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/max_scale");
-    private final Identifier maxPerfectMarker = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/max_hundred");   // FOE's 💯, in both icon styles
     private final Identifier rarityMarker = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/rarity");
     /// FOE's rarity marker: a small corner in the top left, for the FOE icon style.
     private final Identifier rarityMarkerFoe = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/rarity_foe");
@@ -57,10 +56,57 @@ public class ItemRendererHandler extends Handler {
     //endregion
 
     //region Methods
+    /// Rarity circles are on (from tacklebox): they take the place of the rarity dot or corner.
+    static boolean circlesOn() {
+        return Configs.rendererConfig.rarityCircles.get();
+    }
+
+    /// A see-through circle (or square) in the item's rarity colour behind it, while Rarity circles are on. Drawn
+    /// before the item, in slots and the hotbar. Fishing rods keep their rarity marker instead (a circle behind a rod
+    /// fills the slot).
+    public void drawRarityCircle(GuiGraphics g, ItemStack stack, int x, int y) {
+        if (!circlesOn() || stack.isEmpty() || stack.is(net.minecraft.world.item.Items.FISHING_ROD)) return;
+        int rgb = rarityColor(stack);
+        // -1 is "no rarity" (a colour comes with its alpha, so as a number it's below 0 too: only -1 means none)
+        if (rgb == -1) return;
+        rgb &= 0xFFFFFF;
+        int alpha = Math.max(0, Math.min(255, Configs.rendererConfig.rarityCircleOpacity.get() * 255 / 100));
+        if (Configs.rendererConfig.rarityCircleShape.get() == dannypx.foe.type.RarityLook.SQUARE) {
+            // 14x14 and centred, so squares in neighbouring slots keep a gap
+            if (Configs.rendererConfig.rarityCircleGradient.get()) g.fillGradient(x + 1, y + 1, x + 15, y + 15, rgb, alpha << 24 | rgb);
+            else g.fill(x + 1, y + 1, x + 15, y + 15, alpha << 24 | rgb);
+            return;
+        }
+        for (int row = 0; row < 16; row++) {
+            double dy = row + 0.5 - 8;
+            int half = (int) Math.round(Math.sqrt(64 - dy * dy));
+            g.fill(x + 8 - half, y + row, x + 8 + half, y + row + 1, alpha << 24 | rgb);
+        }
+    }
+
+    /// The item's rarity colour (ARGB), or -1 when it has none (or its type is in Items without rarity markers).
+    int rarityColor(ItemStack stack) {
+        Pair<Boolean, TagObject> validateItem = ValidateItem.isServerItem(stack, true);
+        String rarity = validateItem.value2().getRarity();
+        if (rarity.isBlank() || this.checkIfBlacklisted(validateItem.value2())) return -1;
+        String key = rarity.toLowerCase(Locale.US);
+        Integer known = rarityColors.get(key);
+        if (known != null) return known;
+        Component rarityComponent = Component.literal(ConstantDataHandler.instance().getConstantData().fishData
+                .getOrDefault(FishTagObject.RARITY, new HashMap<>())
+                .getOrDefault(key, Component.empty()).getString().trim());
+        if (rarityComponent.getString().isBlank()) rarityComponent = Component.literal(validateItem.value2().getRarityComponent().getString());
+        int color = rarityComponent.getString().isEmpty() ? -1 : GlyphHelper.getColor(rarityComponent.getString()).orElse(-1);
+        if (color != -1) rarityColors.put(key, color);
+        return color;
+    }
+
     public void drawRarityMarker(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showRarityMarker.get()) {
             return;
         }
+        // the circle behind it says its rarity instead (a rod keeps its marker)
+        if (circlesOn() && !stack.is(net.minecraft.world.item.Items.FISHING_ROD)) return;
 
         Pair<Boolean, TagObject> validateItem = ValidateItem.isServerItem(stack, true);
 
@@ -189,7 +235,8 @@ public class ItemRendererHandler extends Handler {
         }
     }
 
-    /// Clover = max luck, anchor = max scale, 💯 = both, a perfect pet (climate AND location base at 100%).
+    /// Clover = max luck, anchor = max scale (climate AND location base at 100%); a pet with both shows both, the
+    /// anchor over the clover.
     /// Ported from FOECollab's ItemMarkerHandler.
     public void drawMaxPetStats(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showMaxPetStatsMarker.get()) {
@@ -204,22 +251,27 @@ public class ItemRendererHandler extends Handler {
         boolean maxLuck = pet.getClimatePercentMaxLuck() >= 1.0f && pet.getLocationPercentMaxLuck() >= 1.0f;
         boolean maxScale = pet.getClimatePercentMaxScale() >= 1.0f && pet.getLocationPercentMaxScale() >= 1.0f;
 
-        Identifier marker = maxLuck && maxScale ? maxPerfectMarker
-                : maxLuck ? maxLuckMarker
-                : maxScale ? maxScaleMarker
-                : null;
-        if (marker == maxPerfectMarker && perfectInPlaceOfRating()) {
-            // inspecting pets: the 💯 takes the rating number's place (bottom right), bigger, and the number isn't drawn
-            int size = 12;
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, marker, x + 17 - size, y + 17 - size, size, size, CommonColors.WHITE);
-            return;
-        }
-        if(marker != null) {
-            int iconSize = 7;
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, marker, x, y + 16 - iconSize, iconSize, iconSize, CommonColors.WHITE);
+        // In the bottom-left corner, as small as the rod parts' icons. A perfect pet (Max Luck and Max Scale): both in
+        // the max purple, the clover on top and the anchor under it. Only one of them: that one alone in the corner,
+        // in its own colour (the green clover, the blue anchor).
+        int size = 6, bottom = y + 16;
+        if (maxLuck && maxScale && Configs.rendererConfig.perfectPetHundred.get()) {
+            // a small 100, in place of the two
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MAX_HUNDRED, x, bottom - 8, 8, 8, CommonColors.WHITE);
+        } else if (maxLuck && maxScale) {
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MAX_LUCK_PURPLE, x, bottom - 2 * size, size, size, CommonColors.WHITE);
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MAX_SCALE_PURPLE, x, bottom - size, size, size, CommonColors.WHITE);
+        } else if (maxLuck) {
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, maxLuckMarker, x, bottom - size, size, size, CommonColors.WHITE);
+        } else if (maxScale) {
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, maxScaleMarker, x, bottom - size, size, size, CommonColors.WHITE);
         }
     }
 
+    /// The max purple clover and anchor (the rod parts' maxed icons), for pets at Max Luck / Max Scale.
+    private static final Identifier MAX_HUNDRED = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/max_hundred");
+    private static final Identifier MAX_LUCK_PURPLE = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/roll_luck_max");
+    private static final Identifier MAX_SCALE_PURPLE = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/roll_scale_max");
     private static final Identifier MAX_ROLL_DOT = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/max_roll_dot");
     private final Map<String, Identifier> rollIcons = new HashMap<>();
 
@@ -290,12 +342,6 @@ public class ItemRendererHandler extends Handler {
         }
     }
 
-    /// Inspecting pets with the perfect pet marker on: a perfect pet shows its 💯 where its rating number goes.
-    private static boolean perfectInPlaceOfRating() {
-        return Configs.rendererConfig.showMaxPetStatsMarker.get()
-                && dannypx.foe.handler.logic.KeyBindHandler.instance().isInspecting(dannypx.foe.type.InspectAlways.Kind.PET);
-    }
-
     static boolean perfect(PetTagObject pet) {
         return pet.getClimatePercentMaxLuck() >= 1.0f && pet.getLocationPercentMaxLuck() >= 1.0f
                 && pet.getClimatePercentMaxScale() >= 1.0f && pet.getLocationPercentMaxScale() >= 1.0f;
@@ -303,9 +349,6 @@ public class ItemRendererHandler extends Handler {
 
     public void drawPetRating(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
         Pair<Boolean, PetTagObject> validatedPet = ValidateItem.isPet(stack);
-        // a perfect pet's 💯 is drawn in the number's place (drawMaxPetStats)
-        if (validatedPet.value1() && perfectInPlaceOfRating() && perfect(validatedPet.value2())) return;
-
         if(validatedPet.value1()
                 && !validatedPet.value2().getRatingComponent().getString().isBlank()
         ) {

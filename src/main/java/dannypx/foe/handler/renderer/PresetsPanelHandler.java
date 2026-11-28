@@ -349,6 +349,7 @@ public final class PresetsPanelHandler {
         }
         if (!last && screen.getMenu().getSlot(slot).getItem().isEmpty()) { pending = null; return; }   // no such button here
         mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, slot, last ? pending.button() : 0, ClickType.PICKUP, mc.player);
+        lastClickAt = now;
         if (last) {
             // A tick clicked to wear a preset: make sure the star follows.
             if (pending.col() == 0 && !page.active()[pending.preset() % 5]) {
@@ -443,11 +444,42 @@ public final class PresetsPanelHandler {
         return true;
     }
 
+    //region Between pages
+    /// The presets screen last shown, when it was, and when the panel (or you) last clicked in it.
+    private java.lang.ref.WeakReference<ContainerScreen> lastScreen = new java.lang.ref.WeakReference<>(null);
+    private long lastShownAt, lastClickAt;
+    /// A screen of the server's that came up just after a click in the presets (wearing a rod preset opens the server's
+    /// rod screen for a moment before the presets come back), and when it came up.
+    private Screen bridging;
+    private long bridgeSince;
+    static final long BRIDGE_MS = 1000L;
+
+    /// The presets screen to keep showing in place of this one, or null. Wearing a rod preset makes the server open
+    /// its "Your Fishing Rod" screen for a frame or two before the presets come back: that flashed up between them.
+    /// For up to a second after a click, a screen of the server's that isn't the presets is drawn as the presets
+    /// screen it came from; if it's still up after that, it's shown as it is.
+    public ContainerScreen bridge(Screen screen) {
+        if (!(screen instanceof ContainerScreen) || isPresets(screen) || look() == CLASSIC) return null;
+        if (!Configs.mainConfig.enableMod.get() || !Configs.mainConfig.presetsPanel.get()) return null;
+        ContainerScreen last = lastScreen.get();
+        if (last == null || last == screen) return null;
+        long now = System.currentTimeMillis();
+        if (screen != bridging) {
+            // only one that comes up straight after a click in the presets
+            if (now - lastShownAt > 400L || now - lastClickAt > 3000L) return null;
+            bridging = screen;
+            bridgeSince = now;
+        }
+        return now - bridgeSince < BRIDGE_MS ? last : null;
+    }
+    //endregion
+
     //region Drawing
     public void render(Screen screen, GuiGraphics g, int mouseX, int mouseY, float delta) {
         if (!isPresets(screen)) return;
         ContainerScreen chest = (ContainerScreen) screen;
         long now = System.currentTimeMillis();
+        if (screen != bridging) { lastScreen = new java.lang.ref.WeakReference<>(chest); lastShownAt = now; }
         if (now - lastSeen > 500L) { reopened(); openedAt = now; openedFor = chest.getMenu().containerId; }   // the menu was closed and opened again
         lastSeen = now;
         Minecraft mc = Minecraft.getInstance();
@@ -467,17 +499,53 @@ public final class PresetsPanelHandler {
             return;                                           // otherwise not the menu FOE+ knows: leave it alone
         }
         lastGoodAt = now;
-        lastMode = view < 0 ? page.mode() : view;
-        remember(chest.getMenu(), page);
-        step(chest, page, now);
+        // The server changes its menu a few slots at a time after a click (and lifts the clicked button onto the
+        // mouse for a moment): the panel only takes a page in once it has stopped changing, and shows what it
+        // last knew until then, so nothing half-changed ever flashes up.
+        int content = contentHash(chest.getMenu());
+        if (content != lastContent) { lastContent = content; contentSince = now; }
+        boolean settled = now - contentSince >= STABLE_MS;
+        // drawn in place of the server's screen for a moment (see bridge): shown only, no clicks from it
+        boolean live = Minecraft.getInstance().screen == screen;
+        if (settled && live) {
+            lastMode = view < 0 ? page.mode() : view;
+            remember(chest.getMenu(), page);
+            step(chest, page, now);
+        }
         ItemStack carried = chest.getMenu().getCarried();
-        drawPanel(g, font, screen.width, screen.height, view < 0 ? page.mode() : view, mouseX, mouseY, !carried.isEmpty());
+        // the server's own buttons (a tick, an arrow) lifted by a click aren't yours to hold: not drawn, no tooltip
+        boolean button = !carried.isEmpty() && serverButton(carried);
+        boolean busy = !settled || button;
+        drawPanel(g, font, screen.width, screen.height, view < 0 ? (lastMode) : view, mouseX, mouseY, !carried.isEmpty() || busy);
         // What you're holding on the mouse stays on top of the panel (a piece on its way into a preset).
-        if (!carried.isEmpty()) {
+        if (!carried.isEmpty() && !button) {
             g.nextStratum();
             g.renderItem(carried, mouseX - 8, mouseY - 8);
             g.renderItemDecorations(font, carried, mouseX - 8, mouseY - 8);
         }
+    }
+
+    /// How long the menu's items must stay the same before the panel takes the page in.
+    static final long STABLE_MS = 90L;
+    private int lastContent;
+    private long contentSince;
+
+    /// All 54 menu slots and what's on the mouse, as one number: it changes whenever any of them does.
+    private static int contentHash(ChestMenu menu) {
+        int h = 1;
+        for (int i = 0; i < 54 && i < menu.slots.size(); i++) {
+            ItemStack st = menu.getSlot(i).getItem();
+            h = h * 31 + (st.isEmpty() ? 0 : ItemStack.hashItemAndComponents(st) * 7 + st.getCount());
+        }
+        ItemStack c = menu.getCarried();
+        return h * 31 + (c.isEmpty() ? 0 : ItemStack.hashItemAndComponents(c));
+    }
+
+    /// One of the presets menu's own buttons (a preset's tick or star, a page arrow, the switch), not a piece.
+    static boolean serverButton(ItemStack st) {
+        SlotInfo i = info(st);
+        return PRESET_NUMBER.matcher(i.lore()).find() || i.name().contains("Switch to") || i.name().contains("Page")
+                || i.name().contains("Next") || i.name().contains("Back") || i.name().contains("Previous");
     }
 
     // The panel's colours: warm dark wood, with gold for what is chosen.
@@ -779,7 +847,10 @@ public final class PresetsPanelHandler {
     //region Clicks
     /// False when the click was the panel's (the menu under it must not get it).
     public boolean allowClick(Screen screen, MouseButtonEvent event) {
+        // the server's screen for a moment between presets pages: nothing on it can be clicked (it isn't shown)
+        if (bridge(screen) != null) return false;
         if (!isPresets(screen)) return true;
+        lastClickAt = System.currentTimeMillis();
         ContainerScreen chest = (ContainerScreen) screen;
         if (look() == CLASSIC) {
             Minecraft mcc = Minecraft.getInstance();

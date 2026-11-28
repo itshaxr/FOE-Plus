@@ -123,7 +123,7 @@ public class FoeSettingsScreen extends Screen {
     }
 
     /// Options no longer used (kept in the file so old settings load).
-    static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl");
+    static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub");
     /// The developer options from the general page.
     static final List<Node> DEV_MAIN = new ArrayList<>();
 

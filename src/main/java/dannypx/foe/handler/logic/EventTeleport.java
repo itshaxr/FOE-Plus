@@ -61,8 +61,12 @@ public final class EventTeleport {
         Long last = offered.get(place);
         if (last != null && now - last < AGAIN_MS) return;
         offered.put(place, now);
-        // after the server's line, not before it
-        CodeExecuterHandler.runLater(1, () -> dannypx.foe.helper.FoeChat.send(line(place)));
+        // after the server's line, not before it; none when FOE+'s own line about the event (a fabled fish, a
+        // cryptid) is on its way with its button (it was offering two)
+        CodeExecuterHandler.runLater(2, () -> {
+            if (AlertHandler.instance().announcingSoon(place)) return;
+            dannypx.foe.helper.FoeChat.send(line(place));
+        });
     }
 
     static MutableComponent line(FoeLocations.Location place) {

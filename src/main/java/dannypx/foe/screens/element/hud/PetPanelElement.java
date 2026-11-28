@@ -88,8 +88,12 @@ public class PetPanelElement extends PanelElement {
         if (!hasPet()) return List.of();
         PetTagObject pet = InventoryHandler.instance().getCurrentPet();
         if (!dannypx.foe.config.Configs.hudConfig.petPanelItemBox.get()) return List.of(new PanelIcon(pet.getItemStack(), frameColor(pet)));
+        ItemStack held = PetHeldItem.of(pet);
+        // gold; only with "Item box in its rarity's colour" on, the item's rarity colour (from the rarity badge on its
+        // tooltip)
+        int heldRgb = dannypx.foe.config.Configs.hudConfig.petPanelItemRarityColor.get() ? PetHeldItem.rarityColor(held) : -1;
         return List.of(new PanelIcon(pet.getItemStack(), frameColor(pet)),
-                new PanelIcon(PetHeldItem.of(pet), HELD_ITEM_BORDER));
+                new PanelIcon(held, heldRgb >= 0 ? 0xFF000000 | heldRgb : HELD_ITEM_BORDER));
     }
 
     /// The pet's frame: its rating's colour (default) or its rarity's; whichever it can't read, the other; else grey.
@@ -162,8 +166,18 @@ public class PetPanelElement extends PanelElement {
     /// "Max Luck" / "Max Scale" / "Perfect" just above the pet, when its rolls here are as good as they get.
     @Override
     protected Component iconCaption() {
-        if (!hasPet()) return null;
-        return maxTag(InventoryHandler.instance().getCurrentPet());
+        if (!hasPet() || besideInBox()) return null;
+        return hudTag(InventoryHandler.instance().getCurrentPet());
+    }
+
+    /// Wide inside a box with other HUDs (its pictures beside its text): "Max Luck" goes after the pet's name.
+    private boolean besideInBox() {
+        return look().iconsBeside && !HudCombine.members(lookId()).isEmpty();
+    }
+
+    /// The HUD's Max Luck / Max Scale: the symbol and the words, or just the symbol with that setting on.
+    private static Component hudTag(PetTagObject pet) {
+        return Configs.hudConfig.petPanelMaxIconsOnly.get() ? maxIcons(pet) : maxTag(pet);
     }
 
     private static ChatFormatting progressColor(double value) {
@@ -186,13 +200,18 @@ public class PetPanelElement extends PanelElement {
         float needed = pet.contains(PetTagObject.XP_NEED) ? pet.getFloat(PetTagObject.XP_NEED) : 0f;
         Component rating = pet.getRatingComponent();
         ItemStack held = PetHeldItem.of(pet);
-        return petLines(pet.getRarityComponent(), pet.getName(), pet.getLevel(), current, needed,
+        List<Component> out = petLines(pet.getRarityComponent(), pet.getName(), pet.getLevel(), current, needed,
                 rating.getString().isBlank() ? null : rating, pet.getTotalPercent(),
                 held.isEmpty() || !dannypx.foe.config.Configs.hudConfig.petPanelItemLine.get() ? null : held.getHoverName(), xpStyle());
+        // wide inside a box: "♣ Max Luck" after the name, not over the pictures
+        Component tag = besideInBox() ? hudTag(pet) : null;
+        if (tag != null && !out.isEmpty()) out.set(0, join(out.get(0), Component.literal(" "), tag));
+        return out;
     }
 
-    /// "♣ Max Luck" / "⚓ Max Scale" / "♣⚓ Perfect" when the pet's rolls here are as good as they get.
-    private static Component maxTag(PetTagObject pet) {
+    /// "♣ Max Luck" / "⚓ Max Scale" / "♣⚓ Perfect" when the pet's rolls here are as good as they get (also at the
+    /// end of FOE+'s pet chat lines).
+    public static Component maxTag(PetTagObject pet) {
         try {
             // max only when both its luck stats are (the climate one and the location one), and the same for scale
             boolean luck = maxed(pet.getClimatePercentMaxLuck(), pet.getLocationPercentMaxLuck());

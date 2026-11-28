@@ -17,9 +17,27 @@ public final class PetSourceHandler {
 
     public enum Source { FISHED, CONTEST, EVENT, QUEST, UNKNOWN }
 
-    /// "PET DROP! You pulled a ...": a pet you fished up. Only yours: the server also tells everyone when someone
-    /// else pulls a big one ("PET DROP! Name pulled a MYTHICAL ..."), and that line is never hidden or counted.
-    static final Pattern PET_DROP = Pattern.compile("^\\s*PET DROP!\\s*You\\b", Pattern.CASE_INSENSITIVE);
+    /// "PET DROP! You pulled a ...": a pet fished up. Only yours counts: the server also tells everyone when someone
+    /// else pulls a big one ("PET DROP! Name caught a MYTHICAL ..."), and that line is never hidden or counted.
+    static final Pattern PET_DROP = Pattern.compile("^\\s*PET DROP!\\s*([A-Za-z0-9_]+)\\b", Pattern.CASE_INSENSITIVE);
+
+    /// Whether a "PET DROP!" line is your own: "You pulled a ..." or, for the big ones the server tells everyone
+    /// about, your name ("PET DROP! phckd caught a MYTHICAL Eagle Pet"). Package-private for tests.
+    static boolean ownDrop(String text, String you) {
+        java.util.regex.Matcher m = PET_DROP.matcher(text);
+        if (!m.find()) return false;
+        String who = m.group(1);
+        return who.equalsIgnoreCase("you") || (you != null && !you.isEmpty() && who.equalsIgnoreCase(you));
+    }
+
+    private static String myName() {
+        try {
+            var p = net.minecraft.client.Minecraft.getInstance().player;
+            return p == null ? null : p.getGameProfile().name();
+        } catch (RuntimeException | NoClassDefFoundError e) {
+            return null;                                    // (the tests run without the game)
+        }
+    }
     /// A contest's results or prizes ("CONTEST » You placed #2", "Contest rewards", "won the contest").
     static final Pattern CONTEST = Pattern.compile("\\bcontest\\b.*\\b(reward|rewards|prize|prizes|won|winner|winners|placed|place|results?|#\\d)\\b"
             + "|\\b(reward|rewards|prize|won|placed)\\b.*\\bcontest\\b", Pattern.CASE_INSENSITIVE);
@@ -44,7 +62,9 @@ public final class PetSourceHandler {
         if (text == null) return false;
         text = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim();
         var c = dannypx.foe.config.Configs.hudConfig;
-        return PET_DROP.matcher(text).find() && !text.contains(": ") && c.showPetCatchChat.get() && c.hideServerPullLines.get();
+        // only the "You pulled" line: the server's announcement to everyone with your name in it (a mythical pet)
+        // stays, with FOE+'s own line after it
+        return ownDrop(text, null) && !text.contains(": ") && c.showPetCatchChat.get() && c.hideServerPullLines.get();
     }
 
     /// Every game message (never hides any).
@@ -58,7 +78,8 @@ public final class PetSourceHandler {
         String text = ChatFormatting.stripFormatting(raw == null ? "" : raw);
         if (text == null || text.isBlank()) return;
         text = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim();
-        if (PET_DROP.matcher(text).find()) { dropAt = now; lookSoon(); return; }
+        if (ownDrop(text, myName())) { dropAt = now; lookSoon(); return; }
+        if (PET_DROP.matcher(text).find()) return;          // someone else's pet
         // a player's chat ("[Rank] Name: I won a contest...") never counts as the server's words; the server's own
         // contest and event lines have no "Name: " in them
         if (text.contains(": ")) return;

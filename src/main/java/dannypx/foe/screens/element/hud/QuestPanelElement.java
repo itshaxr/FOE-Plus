@@ -15,6 +15,7 @@ import java.util.List;
 /// (open the quest menu once per location to fill it).
 public class QuestPanelElement extends PanelElement {
     @Override public boolean usesBadges() { return true; }
+    @Override protected me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BadgeLength> badgesConfig() { return Configs.hudConfig.questPanelBadges; }
 
     public QuestPanelElement() {
         this(false);

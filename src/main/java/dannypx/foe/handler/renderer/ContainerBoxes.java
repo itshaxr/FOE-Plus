@@ -27,9 +27,19 @@ public final class ContainerBoxes {
                 || screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) return;
         TradeValueBox.render(g, screen);
         boolean[] w = which(screen.getTitle().getString(), screen instanceof ContainerScreen);
-        boolean fish = w[0] && FishValueBox.shown(screen);
-        if (fish) FishValueBox.render(g, screen, ((ContainerScreen) screen).getMenu().getRowCount(), "Chest");
-        // bait: on a baitbox's Package, a chest or the vault only (not the auction house, shops or other menus)
-        if (w[1] || dannypx.foe.handler.logic.BaitboxHandler.instance().packageOpen(screen)) BaitValueBox.render(g, screen, w[1], fish);
+        // one Value panel right of the menu: the fish (chests only) and the bait (a baitbox's Package, a chest or the
+        // vault; not the auction house, shops or other menus)
+        java.util.List<ValuePanel.Section> sections = new java.util.ArrayList<>();
+        if (w[0] && FishValueBox.shown(screen)) sections.add(ValuePanel.fish(FishValueBox.count(screen), "Chest"));
+        boolean pkg = dannypx.foe.handler.logic.BaitboxHandler.instance().packageOpen(screen);
+        if (w[1] || pkg) {
+            ValuePanel.Section bait = ValuePanel.bait(dannypx.foe.handler.logic.BaitboxHandler.baitIn(screen.getMenu()),
+                    dannypx.foe.handler.logic.BaitboxHandler.worthIn(screen.getMenu()));
+            if (bait != null) sections.add(bait);
+        }
+        if (sections.isEmpty()) return;
+        var pos = (dannypx.foe.mixin.accessor.ContainerScreenPosAccessor) screen;
+        ValuePanel.draw(g, pos.foe$leftPos() + pos.foe$imageWidth() + 4, pos.foe$topPos(),
+                net.minecraft.network.chat.Component.literal(pkg ? "Package Value" : "Value"), sections);
     }
 }

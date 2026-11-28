@@ -27,6 +27,13 @@
     {"type":"bitmap","file":"fishonmcextras:font/tag/albino_short.png","ascent":7,"height":7,"chars":["\uF041"]},
     {"type":"bitmap","file":"fishonmcextras:font/tag/melanistic_short.png","ascent":7,"height":7,"chars":["\uF042"]},
     {"type":"bitmap","file":"fishonmcextras:font/tag/trophy_short.png","ascent":7,"height":7,"chars":["\uF043"]},
-    {"type":"bitmap","file":"fishonmcextras:font/tag/fabled_short.png","ascent":7,"height":7,"chars":["\uF044"]}
+    {"type":"bitmap","file":"fishonmcextras:font/tag/fabled_short.png","ascent":7,"height":7,"chars":["\uF044"]},
+    {"type":"bitmap","file":"fishonmcextras:font/tag/staff_designer.png","ascent":7,"height":7,"chars":["\uE920"]},
+    {"type":"bitmap","file":"fishonmcextras:font/tag/staff_designer_full.png","ascent":7,"height":7,"chars":["\uE921"]},
+    {"type":"bitmap","file":"fishonmcextras:font/tag/builder_yellow.png","ascent":7,"height":7,"chars":["\uE922"]},
+    {"type":"bitmap","file":"fishonmcextras:font/tag/builder_yellow_full.png","ascent":7,"height":7,"chars":["\uE923"]},
+    {"type":"bitmap","file":"fishonmcextras:font/tag/rank_tint_box.png","ascent":7,"height":7,"chars":["\uE930"]},
+    {"type":"bitmap","file":"fishonmcextras:font/tag/admiral_letter.png","ascent":7,"height":7,"chars":["\uE931"]},
+    {"type":"space","advances":{"\uE932":-10}}
   ]
 }

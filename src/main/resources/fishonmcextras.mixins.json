@@ -16,6 +16,7 @@
   },
   "client": [
     "accessor.AbstractSelectionListAccessor",
+    "accessor.AnvilScreenAccessor",
     "accessor.SingleQuadParticleAccessor",
     "accessor.BossHealthOverlayAccessor",
     "accessor.ContainerScreenPosAccessor",

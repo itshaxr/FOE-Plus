@@ -273,11 +273,22 @@ public class MiniEventHandler {
             }
             return true;
         }
-        // Any other line in the answer is a mission's name ("— ⛏ Kenai River GIGANTIC", its
-        // first mark being the server's status icon); it only counts once its progress line
-        // follows. Hidden only when the answer is ours.
+        // A mission's name starts with the server's dash ("— ⛏ Kenai River GIGANTIC", then its status icon); it
+        // only counts once its progress line follows, and is hidden only when the answer is ours. Anything else
+        // (a player's chat, the server telling everyone about a catch) isn't part of the answer: it ends it and
+        // always shows.
+        if (!missionName(text)) {
+            finishCapture();
+            return false;
+        }
         pendingName = dropLeading(line, leadingSpaces(text));
         return ours;
+    }
+
+    /// Package-private for tests: whether a line of a /minievent answer is a mission's name ("— ⛏ Kenai River").
+    static boolean missionName(String text) {
+        String t = text.strip();
+        return !t.isEmpty() && "—–-".indexOf(t.charAt(0)) >= 0 && !t.contains("»");
     }
 
     /// Package-private for tests: a mission's new progress from the server's message, put in place of the one

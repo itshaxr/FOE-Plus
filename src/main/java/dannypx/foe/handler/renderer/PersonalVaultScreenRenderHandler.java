@@ -53,9 +53,9 @@ public class PersonalVaultScreenRenderHandler extends ScreenHandler {
             List<AbstractWidget> widgets = new ArrayList<>();
             if (Configs.inventoryScreenConfig.showSearchBar.get()) {
                 searchBarWidget = SearchHandler.getSearchBar(
-                        minecraft.getWindow().getGuiScaledWidth() / 2 - 80,
+                        minecraft.getWindow().getGuiScaledWidth() / 2 - 88,
                         minecraft.getWindow().getGuiScaledHeight() / 2 - 133,
-                        160,
+                        176,
                         20
                 );
                 widgets.add(searchBarWidget);

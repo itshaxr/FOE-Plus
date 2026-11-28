@@ -160,4 +160,20 @@ public class GuiGraphicsHelper {
             guiGraphics.pose().popMatrix();
         }
     }
+
+    /// An item's own tooltip, drawn now (not queued for the frame): a screen drawn over a menu after the
+    /// menu's tooltips were already drawn still shows the item's tooltip, in the item's own frame.
+    public static void itemTooltipNow(GuiGraphics g, Font font, net.minecraft.world.item.ItemStack stack, int x, int y) {
+        if (stack == null || stack.isEmpty()) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        dannypx.foe.handler.renderer.SkinTooltip.hover(stack);
+        List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> lines = new ArrayList<>();
+        for (Component c : net.minecraft.client.gui.screens.Screen.getTooltipFromItem(mc, stack))
+            lines.add(net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent.create(c.getVisualOrderText()));
+        stack.getTooltipImage().ifPresent(img -> lines.add(lines.isEmpty() ? 0 : 1, net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent.create(img)));
+        if (lines.isEmpty()) return;
+        g.nextStratum();
+        g.renderTooltip(font, lines, x, y, net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE,
+                stack.get(net.minecraft.core.component.DataComponents.TOOLTIP_STYLE));
+    }
 }

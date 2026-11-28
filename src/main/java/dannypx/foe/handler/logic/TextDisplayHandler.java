@@ -46,6 +46,19 @@ public class TextDisplayHandler extends Handler {
 
     /// The FOE+ developer (@phckd): their name tag gets a rainbow + instead of the gold one.
     public static final UUID DEV_UUID = UUID.fromString("2ec73f99-8e46-49ca-993a-618df38d6171");
+    /// Players given the developer's rainbow + too (their tag animates like the developer's; nothing else of the
+    /// developer's comes with it).
+    public static final java.util.List<UUID> RAINBOW = java.util.List.of(
+            UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"),
+            UUID.fromString("29e5272a-543f-4ba9-a3cb-cd5ec8d3dde1"),
+            UUID.fromString("97650fa3-384c-436e-8016-ebdaa2dbad49"),
+            UUID.fromString("1444eb9a-fc24-47ac-8962-63160df55dcd"));   // also a beta tester: the rainbow comes first
+
+    /// The developer, or a player given the rainbow +.
+    public static boolean rainbow(UUID uuid) {
+        return uuid != null && (uuid.equals(DEV_UUID) || RAINBOW.contains(uuid));
+    }
+
     /// How often the developer's rainbow + changes colour.
     private static final long DEV_MARKER_FRAME_MS = 50L;
     private String lastSpecialNames = null;
@@ -69,8 +82,22 @@ public class TextDisplayHandler extends Handler {
         return mc == null ? null : mc.getUser().getName();
     }
 
-    private static String devName() {
-        return nameOf(DEV_UUID);
+    /// Names of the rainbow + players who are online (the developer first).
+    private static java.util.List<String> devNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        String dev = nameOf(DEV_UUID);
+        if (dev != null && !dev.isEmpty()) names.add(dev);
+        for (UUID uuid : RAINBOW) {
+            String name = nameOf(uuid);
+            if (name != null && !name.isEmpty()) names.add(name);
+        }
+        return names;
+    }
+
+    private static UUID rainbowUuid(String name) {
+        if (name != null && name.equalsIgnoreCase(nameOf(DEV_UUID))) return DEV_UUID;
+        for (UUID uuid : RAINBOW) if (name != null && name.equalsIgnoreCase(nameOf(uuid))) return uuid;
+        return DEV_UUID;
     }
 
     /// Names of the beta testers who are online.
@@ -281,7 +308,7 @@ public class TextDisplayHandler extends Handler {
         int ownColor = dannypx.foe.config.Configs.rendererConfig.foePlusColor.get();
         boolean own = mc != null && mc.player != null && uuid.equals(mc.player.getUUID());
         int picked = chosenColor(uuid, ownColor);
-        if (uuid.equals(DEV_UUID)) {
+        if (rainbow(uuid)) {
             return markerOr(uuid, dannypx.foe.helper.NameTagMarker.isListColor(picked) ? dannypx.foe.helper.NameTagMarker.colorMarker(picked)
                     : dannypx.foe.helper.NameTagMarker.devMarker(System.currentTimeMillis()));
         }
@@ -336,26 +363,28 @@ public class TextDisplayHandler extends Handler {
     }
 
     public Component apply(Component original) {
-        return applyFor(original, devName(), betaNames(), System.currentTimeMillis(),
+        return applyFor(original, devNames(), betaNames(), System.currentTimeMillis(),
                 dannypx.foe.config.Configs.rendererConfig.showFoePlusMarker.get(), ownName(),
                 dannypx.foe.config.Configs.rendererConfig.foePlusColor.get());
     }
 
-    /// Package-private for tests: the developer's and beta testers' names if they're online.
-    Component applyFor(Component original, String devName, java.util.List<String> betaNames, long nowMs, boolean markers,
+    /// Package-private for tests: the rainbow + players' (the developer's) and beta testers' names if they're online.
+    Component applyFor(Component original, java.util.List<String> devNames, java.util.List<String> betaNames, long nowMs, boolean markers,
                        String ownName, int ownColor) {
         String s = original.getString();
         if (!s.contains(MARKER)) return original;
-        boolean dev = isDevTag(s, devName);
+        String devName = devNames.stream().filter(n -> isDevTag(s, n)).findFirst().orElse(null);
+        boolean dev = devName != null;
+        UUID devId = dev ? rainbowUuid(devName) : DEV_UUID;
         String beta = dev ? null : betaNames.stream().filter(n -> isDevTag(s, n)).findFirst().orElse(null);
         if (!dev && beta == null && !this.matches(s)) return original;
         Component named;
         if (!markers) named = original;
         else if (dev) {
-            // The developer: rainbow, unless they picked one of the normal colours.
-            int picked = chosenColor(DEV_UUID, ownColor);
-            named = customColor(DEV_UUID) >= 0
-                    ? dannypx.foe.helper.NameTagMarker.insertAfter(original, devName, dannypx.foe.helper.NameTagMarker.rgbMarker(customColor(DEV_UUID)))
+            // The developer (or a rainbow + player): rainbow, unless they picked one of the normal colours.
+            int picked = chosenColor(devId, ownColor);
+            named = customColor(devId) >= 0
+                    ? dannypx.foe.helper.NameTagMarker.insertAfter(original, devName, dannypx.foe.helper.NameTagMarker.rgbMarker(customColor(devId)))
                     : dannypx.foe.helper.NameTagMarker.isListColor(picked)
                     ? dannypx.foe.helper.NameTagMarker.insertAfter(original, devName, dannypx.foe.helper.NameTagMarker.colorMarker(picked))
                     : dannypx.foe.helper.NameTagMarker.insertDevMarker(original, devName, nowMs);
@@ -401,11 +430,11 @@ public class TextDisplayHandler extends Handler {
 
     public Entry get(Display.TextDisplay display, Component source, int lineWidth, BiFunction<Component, Integer, Display.TextDisplay.CachedInfo> splitter) {
         // The developer or a beta tester joining or leaving changes their tag: build the tags again.
-        String devName = devName();
+        java.util.List<String> devNames = devNames();
         java.util.List<String> betaNames = betaNames();
         // the settings are part of it too, so turning the + or the icon off shows at once
-        String special = devName + "|" + betaNames + "|" + dannypx.foe.config.Configs.rendererConfig.showFoePlusMarker.get()
-                + "|" + SHOW_ICON.getAsBoolean();
+        String special = devNames + "|" + betaNames + "|" + dannypx.foe.config.Configs.rendererConfig.showFoePlusMarker.get()
+                + "|" + SHOW_ICON.getAsBoolean() + "|" + dannypx.foe.helper.DuoBadge.name();
         if (!special.equals(lastSpecialNames)) {
             lastSpecialNames = special;
             this.CACHE.clear();
@@ -418,13 +447,13 @@ public class TextDisplayHandler extends Handler {
         }
 
         boolean markers = dannypx.foe.config.Configs.rendererConfig.showFoePlusMarker.get();
-        Component prefixed = this.applyFor(shortNames(source), devName, betaNames, now, markers, ownName(),
+        Component prefixed = this.applyFor(dannypx.foe.helper.DuoBadge.applyTag(shortNames(source)), devNames, betaNames, now, markers, ownName(),
                 dannypx.foe.config.Configs.rendererConfig.foePlusColor.get());
         Display.TextDisplay.CachedInfo info =
                 prefixed == source ? null : splitter.apply(prefixed, lineWidth);
         // Only the developer's tag animates (and is rebuilt a few times a second); every other
         // tag is built once and kept.
-        boolean animated = prefixed != source && isDevTag(source.getString(), devName) && markers;
+        boolean animated = prefixed != source && devNames.stream().anyMatch(n -> isDevTag(source.getString(), n)) && markers;
 
         e = new Entry(source, lineWidth, prefixed, info, animated, now);
         this.CACHE.put(display, e);

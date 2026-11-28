@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 /**
  * Your pet price table (O → Tools → Pet Prices, or U): what a pet sells for by its rating, as a Common's price (a low,
  * and a high when it's a range), times its rarity (×2 Rare, ×4 Epic, ×8 Legendary, ×16 Mythical), plus a bonus for
- * Max Luck and one for Max Scale. Every number can be changed in game; the starting ones are the community's prices
+ * Max Luck and one for Max Scale (a Common's, times the rarity too). Every number can be changed in game; the starting ones are the community's prices
  * (they move with what people will pay). Saved in config/fishonmcextras/pet_prices.json.
  */
 public final class PetPrices {
@@ -135,10 +135,11 @@ public final class PetPrices {
     }
 
     /// {low, high} for a band and rarity, with the Max Luck / Max Scale bonuses (high equals low when it's no range).
+    /// The bonuses are a Common's, so they go up with the rarity like the price does (a Rare Max Luck: +100K).
     public static long[] price(int row, int rarity, boolean maxLuck, boolean maxScale) {
         Row r = rows().get(row);
         long m = multiplier(rarity);
-        long bonus = (maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0);
+        long bonus = ((maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0)) * m;
         long low = r.low * m + bonus;
         long high = (r.high > 0 ? r.high : r.low) * m + bonus;
         return new long[]{low, high};

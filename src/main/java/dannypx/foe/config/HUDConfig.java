@@ -153,22 +153,13 @@ public class HUDConfig extends Config {
     @Name("Show Pet Element")
     public ValidatedBoolean showPetElement = new ValidatedBoolean(true);
 
-    @Name("X Position in %")
-    public ValidatedInt petElementXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Y Position in %")
-    public ValidatedInt petElementYPosition = new ValidatedInt(15, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Anchor point")
-    public ValidatedChoice<Alignment> petElementAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getTopCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    @Name("Pet XP")
+    @Desc("§7BAR_AND_NUMBERS: the bar and (251.50K/470.00K)\nBAR: just the bar\nHIDDEN: no XP bar")
+    public ValidatedEnum<dannypx.foe.type.PetXpStyle> petElementXp = new ValidatedEnum<>(dannypx.foe.type.PetXpStyle.BAR, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("XP bar colour")
     @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
     public ValidatedString petElementXpBarColor = new ValidatedString("");
-
-    @Name("Pet XP")
-    @Desc("§7BAR_AND_NUMBERS: the bar and (251.50K/470.00K)\nBAR: just the bar\nHIDDEN: no XP bar")
-    public ValidatedEnum<dannypx.foe.type.PetXpStyle> petElementXp = new ValidatedEnum<>(dannypx.foe.type.PetXpStyle.BAR, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Colour around the pet")
     @Desc("§7Rating: the colour of the pet's rating (Excellent is aqua), the default. Rarity: the colour of its rarity (Legendary is orange)")
@@ -192,6 +183,15 @@ public class HUDConfig extends Config {
 
     @Name("Box opacity in %")
     public ValidatedInt petElementOpacity = new ValidatedInt(81, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("X Position in %")
+    public ValidatedInt petElementXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt petElementYPosition = new ValidatedInt(15, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> petElementAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getTopCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @ConfigGroup.Pop
     @Name("Scale")
@@ -379,18 +379,6 @@ public class HUDConfig extends Config {
     @Name("Show Contest Panel")
     public ValidatedBoolean showContestPanel = new ValidatedBoolean(true);
 
-    @Name("X Position in %")
-    public ValidatedInt contestPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Y Position in %")
-    public ValidatedInt contestPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Anchor point")
-    public ValidatedChoice<Alignment> contestPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
-
-    @Name("Background opacity in %")
-    public ValidatedInt contestPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
     @Name("Refresh every minute")
     @Desc("§7Quietly run /contest once a minute during a contest (the chat output is hidden)")
     public ValidatedBoolean contestAutoRefresh = new ValidatedBoolean(true);
@@ -415,6 +403,18 @@ public class HUDConfig extends Config {
     @Desc("§7Google Sheets link (shared 'anyone with the link'). Columns: Location, Family, Fish, Rarity, Habitat, Bait Strategy")
     public ValidatedString contestBaitSheetUrl = new ValidatedString.Builder("https://docs.google.com/spreadsheets/d/1CJDgpV0FFdlJ4RuuZIHJEoZ02FJiCWRG/edit?usp=sharing").withCorrector().build();
 
+    @Name("X Position in %")
+    public ValidatedInt contestPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt contestPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> contestPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt contestPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
     @ConfigGroup.Pop
     @Name("Scale")
     @Desc("§7This will scale based on the ratio. So 0.5 would be half the size")
@@ -430,6 +430,10 @@ public class HUDConfig extends Config {
     @Name("Number each mission")
     @Desc("§7#1, #2... before each mission in the Daily Quests panel")
     public ValidatedBoolean dailyQuestNumbers = new ValidatedBoolean(false);
+
+    @Name("Short rarity badges")
+    @Desc("§7Short: the rarity badges in this panel are the first letter on the rarity's colour. Full: the server's badges. Default: as Short rarity badges says for every HUD")
+    public ValidatedEnum<dannypx.foe.type.BadgeLength> dailyQuestBadges = new ValidatedEnum<>(dannypx.foe.type.BadgeLength.DEFAULT, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Place names in the middle")
     @Desc("§7Each place's name (Hawaii, Anywhere) centred over its quests, whatever the panel's text alignment")
@@ -463,18 +467,6 @@ public class HUDConfig extends Config {
     @Name("Show All-Time Stats Panel")
     public ValidatedBoolean showStatsPanel = new ValidatedBoolean(true);
 
-    @Name("X Position in %")
-    public ValidatedInt statsPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Y Position in %")
-    public ValidatedInt statsPanelYPosition = new ValidatedInt(18, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Anchor point")
-    public ValidatedChoice<Alignment> statsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
-
-    @Name("Background opacity in %")
-    public ValidatedInt statsPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
     @Name("Text alignment")
     @Desc("§7Follow corner (right when the panel is on the right), or always left, centred or right")
     public ValidatedEnum<dannypx.foe.type.TextAlign> statsPanelTextAlign = new ValidatedEnum<>(dannypx.foe.type.TextAlign.AUTO, ValidatedEnum.WidgetType.CYCLING);
@@ -493,6 +485,18 @@ public class HUDConfig extends Config {
     @Name("Show Lightning Bottles")
     @Desc("§7How many you've pulled, and the dry streak (catches in a thunderstorm or supercell since the last one)")
     public ValidatedBoolean statsPanelShowBottles = new ValidatedBoolean(true);
+
+    @Name("X Position in %")
+    public ValidatedInt statsPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt statsPanelYPosition = new ValidatedInt(18, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> statsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt statsPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @ConfigGroup.Pop
     @Name("Scale")
@@ -533,6 +537,10 @@ public class HUDConfig extends Config {
     @Desc("§7The location's name at the top of the panel")
     public ValidatedBoolean questPanelShowLocation = new ValidatedBoolean(false);
 
+    @Name("Short rarity badges")
+    @Desc("§7Short: the rarity badges in this panel are the first letter on the rarity's colour. Full: the server's badges. Default: as Short rarity badges says for every HUD")
+    public ValidatedEnum<dannypx.foe.type.BadgeLength> questPanelBadges = new ValidatedEnum<>(dannypx.foe.type.BadgeLength.DEFAULT, ValidatedEnum.WidgetType.CYCLING);
+
     @Name("X Position in %")
     public ValidatedInt questPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
@@ -557,34 +565,25 @@ public class HUDConfig extends Config {
     @Name("Show Pet Panel")
     public ValidatedBoolean showPetPanel = new ValidatedBoolean(true);
 
-    @Name("X Position in %")
-    public ValidatedInt petPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Y Position in %")
-    public ValidatedInt petPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Anchor point")
-    public ValidatedChoice<Alignment> petPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
-
-    @Name("Background opacity in %")
-    public ValidatedInt petPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
     @Name("Pet XP")
     @Desc("§7BAR_AND_NUMBERS: the bar and (251.50K/470.00K)\nBAR: just the bar\nHIDDEN: no XP, the level goes after the name")
     public ValidatedEnum<dannypx.foe.type.PetXpStyle> petPanelXp = new ValidatedEnum<>(dannypx.foe.type.PetXpStyle.BAR, ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("XP bar colour")
+    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    public ValidatedString petPanelXpBarColor = new ValidatedString("");
 
     @Name("Colour around the pet")
     @Desc("§7Rating: the colour of the pet's rating (Excellent is aqua), the default. Rarity: the colour of its rarity (Legendary is orange). The FOE-R pet box uses it too")
     public ValidatedEnum<dannypx.foe.type.PetFrameColor> petPanelFrameColor = new ValidatedEnum<>(dannypx.foe.type.PetFrameColor.RATING, ValidatedEnum.WidgetType.CYCLING);
 
-    // a new name, so it's back on (green) for everyone
-    @Name("Green Max Luck")
-    @Desc("§7\"Max Luck\" above the pet in green, with a green ♣. Off: the clover and text in the Luck colour")
-    public ValidatedBoolean petPanelGreenLuck = new ValidatedBoolean(true);
-
     @Name("Show the item box")
     @Desc("§7The box beside the pet with the item it holds")
     public ValidatedBoolean petPanelItemBox = new ValidatedBoolean(true);
+
+    @Name("Item box in its rarity's colour")
+    @Desc("§7The box round the item the pet holds in the colour of the item's rarity (a Rare Prospecting Amulet: blue). Off: gold")
+    public ValidatedBoolean petPanelItemRarityColor = new ValidatedBoolean(false);
 
     @Name("Box size")
     @Desc("§7How big the boxes with the pet and the item it holds are, in pixels")
@@ -606,9 +605,26 @@ public class HUDConfig extends Config {
     @Desc("§7The line with the name of the item the pet holds")
     public ValidatedBoolean petPanelItemLine = new ValidatedBoolean(true);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
-    public ValidatedString petPanelXpBarColor = new ValidatedString("");
+    @Name("Max Luck / Scale: just the symbol")
+    @Desc("§7Only the ♣ / ⚓ for a pet whose rolls are as good as they get. Off: the symbol and the words (\"♣ Max Luck\")")
+    public ValidatedBoolean petPanelMaxIconsOnly = new ValidatedBoolean(false);
+
+    // a new name, so it's back on (green) for everyone
+    @Name("Green Max Luck")
+    @Desc("§7\"Max Luck\" above the pet in green, with a green ♣. Off: the clover and text in the Luck colour")
+    public ValidatedBoolean petPanelGreenLuck = new ValidatedBoolean(true);
+
+    @Name("X Position in %")
+    public ValidatedInt petPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt petPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> petPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt petPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @ConfigGroup.Pop
     @Name("Scale")
@@ -720,6 +736,18 @@ public class HUDConfig extends Config {
     @Name("Show event descriptions")
     @Desc("§7What an event does, next to its name: \"Shards 1 in 25\" for a Gold Rush, \"+100% Pet Luck\" for a Blooming Oasis")
     public ValidatedBoolean eventsDescriptions = new ValidatedBoolean(false);
+
+    @Name("Show where events are")
+    @Desc("§7The place after an event: \"Witching Hour at Cypress Lake\". Off: just \"Witching Hour · 0:36\" (the HUD only; chat still says where)")
+    public ValidatedBoolean eventsShowPlaces = new ValidatedBoolean(true);
+
+    @Name("Short place names")
+    @Desc("§7The place's short name: \"Toledo\" for Toledo Bend Reservoir, \"GL\" for Great Lakes, \"KW\" for Key West, \"Med\" for Mediterranean Sea (with Show where events are on)")
+    public ValidatedBoolean eventsShortPlaces = new ValidatedBoolean(false);
+
+    @Name("Short booster names")
+    @Desc("§7\"$ Booster 2x · 59:12\" in place of \"$ Money Booster 2x · 59:12\": the picture says which booster it is")
+    public ValidatedBoolean eventsShortBoosters = new ValidatedBoolean(false);
 
     @Name("Check /events quietly now and then")
     @Desc("§7/events and /active, after you join and every 15 minutes, never while a menu is open; their answers are hidden. Syncs the frenzy, the Tackle Shop / Cosmetic Store timers and the booster timers")
@@ -841,6 +869,10 @@ public class HUDConfig extends Config {
     @Name("Show Community Catches")
     public ValidatedBoolean showCommunityPanel = new ValidatedBoolean(true);
 
+    @Name("XP bar colour")
+    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    public ValidatedString communityPanelXpBarColor = new ValidatedString("");
+
     @Name("X Position in %")
     public ValidatedInt communityPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
@@ -853,10 +885,6 @@ public class HUDConfig extends Config {
     @Name("Background opacity in %")
     public ValidatedInt communityPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
-    public ValidatedString communityPanelXpBarColor = new ValidatedString("");
-
     @ConfigGroup.Pop
     @Name("Scale")
     public ValidatedFloat communityPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
@@ -867,18 +895,6 @@ public class HUDConfig extends Config {
 
     @Name("Show Social Panel")
     public ValidatedBoolean showCrewPanel = new ValidatedBoolean(true);
-
-    @Name("X Position in %")
-    public ValidatedInt crewPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Y Position in %")
-    public ValidatedInt crewPanelYPosition = new ValidatedInt(62, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Anchor point")
-    public ValidatedChoice<Alignment> crewPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
-
-    @Name("Background opacity in %")
-    public ValidatedInt crewPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Names shown at once")
     @Desc("§7How many people the Social HUD lists at a time; with more, scroll it (open chat and use the mouse wheel over it)")
@@ -891,6 +907,18 @@ public class HUDConfig extends Config {
     @Name("Don't show crew")
     @Desc("§7On: the Social HUD lists only your friends, without \"Member in Range\" (a crew member who's your friend still shows)")
     public ValidatedBoolean crewPanelHideCrew = new ValidatedBoolean(false);
+
+    @Name("X Position in %")
+    public ValidatedInt crewPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt crewPanelYPosition = new ValidatedInt(62, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> crewPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt crewPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @ConfigGroup.Pop
     @Name("Scale")
@@ -908,7 +936,12 @@ public class HUDConfig extends Config {
     public ValidatedBoolean luckScaleAutoRefresh = new ValidatedBoolean(true);
 
     @Name("Show when the numbers were read from /menu")
+    @Desc("§7The line at the bottom: \"Updated 43m ago via /menu\". Off: no line")
     public ValidatedBoolean luckScalePanelBreakdown = new ValidatedBoolean(true);
+
+    @Name("Just \"Updated 43m\"")
+    @Desc("§7That line shorter: only \"Updated\" and the time, without \"ago via /menu\", at the box's top right (beside Luck)")
+    public ValidatedBoolean luckScaleUpdatedShort = new ValidatedBoolean(false);
 
     // a new name, so it's on (green, like the pet panel's) for everyone
     @Name("Green clover for Luck")
@@ -967,24 +1000,6 @@ public class HUDConfig extends Config {
     @Desc("§7A saltwater rod (line, pole, reel or bait) at a freshwater place, or the other way round")
     public ValidatedBoolean showWrongRodWarning = new ValidatedBoolean(true);
 
-    @Name("Show inventory almost full warning")
-    public ValidatedBoolean showInventoryWarning = new ValidatedBoolean(true);
-
-    @Name("Big inventory warning at the top of the screen")
-    @Desc("§7Off (default): the usual line in the Wrong Gear box while it's low. On: like the daily quest warning, big red text at the top for 5 seconds when you get to the warning, and again each time a slot fills")
-    public ValidatedBoolean inventoryWarningBig = new ValidatedBoolean(false);
-
-    @Name("Warn at this many free slots or fewer")
-    public ValidatedInt inventoryWarningThreshold = new ValidatedInt(3, 35, 1, ValidatedNumber.WidgetType.SLIDER);
-
-    @Desc("§7Off: no sound for the inventory warning at all. Which sound it is: O → Sounds")
-    @Name("Play a warning sound")
-    public ValidatedBoolean inventoryWarningSound = new ValidatedBoolean(true);
-
-    @Name("Play it again on each catch while it's full")
-    @Desc("§7On: the sound plays when you get to the warning, then again each time you catch something (or a slot fills) while it's that full. Off: only when you get to it. It never repeats on a timer")
-    public ValidatedBoolean inventoryWarningRepeat = new ValidatedBoolean(true);
-
     @Desc("§7Moved to O → Customize → Sounds (this only set what it started as)")
     @Name("Warning sound")
     public ValidatedEnum<WarningSound> inventoryWarningSoundType = new ValidatedEnum<>(WarningSound.DIDGERIDOO, ValidatedEnum.WidgetType.CYCLING);
@@ -1005,12 +1020,30 @@ public class HUDConfig extends Config {
     @Name("Scale")
     public ValidatedFloat gearWarningScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
-    @Name("Inventory Warning Box")
-    @Desc("§7The inventory almost full warning in a box of its own, away from the wrong gear warnings (off: it's a line in the Wrong Gear box)")
+    @Name("Inventory Warning")
+    @Desc("§7The inventory almost full warning: when it shows, how (a line in the Wrong Gear box, its own box, or big red text at the top) and its sound")
     public ConfigGroup inventoryWarningGroup = new ConfigGroup("inventory_warning_group");
 
+    @Name("Show inventory almost full warning")
+    public ValidatedBoolean showInventoryWarning = new ValidatedBoolean(true);
+
+    @Name("Big inventory warning at the top of the screen")
+    @Desc("§7Off (default): the usual line in the Wrong Gear box while it's low. On: like the daily quest warning, big red text at the top for 5 seconds when you get to the warning, and again each time a slot fills")
+    public ValidatedBoolean inventoryWarningBig = new ValidatedBoolean(false);
+
+    @Name("Warn at this many free slots or fewer")
+    public ValidatedInt inventoryWarningThreshold = new ValidatedInt(3, 35, 1, ValidatedNumber.WidgetType.SLIDER);
+
+    @Desc("§7Off: no sound for the inventory warning at all. Which sound it is: O → Sounds")
+    @Name("Play a warning sound")
+    public ValidatedBoolean inventoryWarningSound = new ValidatedBoolean(true);
+
+    @Name("Play it again on each catch while it's full")
+    @Desc("§7On: the sound plays when you get to the warning, then again each time you catch something (or a slot fills) while it's that full. Off: only when you get to it. It never repeats on a timer")
+    public ValidatedBoolean inventoryWarningRepeat = new ValidatedBoolean(true);
+
     @Name("Show it in its own box")
-    @Desc("§7Off (default): the line in the Wrong Gear box. On: its own box, that you can move anywhere in Move HUD Elements")
+    @Desc("§7Off (default): a line in the Wrong Gear box. On: its own box (and never in the Wrong Gear box), that you can move anywhere in Move HUD Elements, placed with the settings below")
     public ValidatedBoolean showInventoryWarningPanel = new ValidatedBoolean(false);
 
     @Name("X Position in %")
@@ -1264,6 +1297,11 @@ public class HUDConfig extends Config {
 
     @Name("Fabled (red)")
     public ValidatedBoolean variantPulseFabled = new ValidatedBoolean(true);
+
+    @Name("Pulse style")
+    @Desc("§7Heartbeat: a glow from every edge beating like a heart, with a fine line at the very edge. Chasing light: two streaks of light racing round the edge, over a soft glow")
+    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.PulseStyle> variantPulseStyle =
+            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.PulseStyle.HEARTBEAT, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Pulse strength in %")
     public ValidatedInt variantPulseOpacity = new ValidatedInt(40, 100, 5, ValidatedNumber.WidgetType.SLIDER);

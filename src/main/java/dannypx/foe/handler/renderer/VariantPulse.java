@@ -24,16 +24,18 @@ public final class VariantPulse {
     private VariantPulse() {}
 
     public enum Variant {
-        ALBINO(0xFFFFFF), MELANISTIC(0x000000), TROPHY(0xFFC93C), FABLED(0xFC3E35);
+        ALBINO(0xFFFFFF, 0xFFFFFF), MELANISTIC(0x000000, 0x9A86C8), TROPHY(0xFFC93C, 0xFFD866), FABLED(0xFC3E35, 0xFF6A5E);
 
-        public final int rgb;
+        /// Its glow, and the fine line at the very edge in the heartbeat (melanistic's pale violet: black would
+        /// vanish there).
+        public final int rgb, rim;
 
-        Variant(int rgb) { this.rgb = rgb; }
+        Variant(int rgb, int rim) { this.rgb = rgb; this.rim = rim; }
     }
 
     /// How far (blocks, sideways) a badge may be from your bobber, and how long a pulse is.
     static final double NEAR = 2.5;
-    static final long PULSE_MS = 1100, MAX_MS = 90_000, END_FADE_MS = 400;
+    static final long MAX_MS = 90_000, END_FADE_MS = 400;
 
     private static Variant on;
     private static long since, endedAt;
@@ -140,29 +142,106 @@ public final class VariantPulse {
         FishingHook mine = mc.player == null ? null : mc.player.fishing;
         if (endedAt == 0 && (mine == null || mine.getId() != hookId)) endedAt = now;
         float peak = c.variantPulseOpacity.get() / 100f;
+        boolean chase = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE;
+        long period = chase ? CHASE_MS : BEAT_MS;
         long t = now - since;
-        float a;
+        float fade = 1f;
         if (!c.variantPulseKeep.get()) {
-            // one pulse
-            if (t >= PULSE_MS) { stop(); return; }
-            float s = (float) Math.sin(Math.PI * t / (double) PULSE_MS);
-            a = s * s;
-        } else {
-            a = wave(t % PULSE_MS);
-            if (endedAt != 0) {
-                float left = 1 - (now - endedAt) / (float) END_FADE_MS;
-                if (left <= 0) { stop(); return; }
-                a *= left;
-            }
+            // once round (or one beat), then gone
+            if (t >= period) { stop(); return; }
+            float x = t / (float) period;
+            fade = x < 0.85f ? 1f : (1 - x) / 0.15f;
+        } else if (endedAt != 0) {
+            fade = 1 - (now - endedAt) / (float) END_FADE_MS;
+            if (fade <= 0) { stop(); return; }
         }
-        BigCatchMoment.edgeGlow(g, Math.round(a * peak * 255), on.rgb);
+        float x = (t % period) / (float) period;
+        if (chase) chase(g, x, peak * fade, on);
+        else heartbeat(g, x, peak * fade, on);
     }
 
-    /// One pulse: up smoothly, then down; never fully gone in between, so it reads as a heartbeat, not a flash.
-    static float wave(long t) {
-        float x = t / (float) PULSE_MS;
-        float s = (float) Math.sin(Math.PI * x);
-        return 0.25f + 0.75f * s * s;
+    /// One heartbeat: a quick double beat, then a rest.
+    static final long BEAT_MS = 1250;
+    /// Once round the edge.
+    static final long CHASE_MS = 1800;
+
+    // the heartbeat's glow and fine edge line over one beat (x 0-1): lub, dub, rest
+    private static final float[] BEAT_AT = {0f, 0.09f, 0.18f, 0.27f, 0.55f, 1f};
+    private static final float[] GLOW = {0.30f, 1f, 0.50f, 0.95f, 0.30f, 0.30f};
+    private static final float[] RIM = {0.15f, 0.90f, 0.35f, 0.80f, 0.15f, 0.15f};
+
+    /// Package-private for tests: a beat curve's value at x (0-1), eased between its points.
+    static float curve(float[] at, float[] v, float x) {
+        for (int i = 1; i < at.length; i++) {
+            if (x <= at[i]) {
+                float f = (x - at[i - 1]) / (at[i] - at[i - 1]);
+                f = f * f * (3 - 2 * f);
+                return v[i - 1] + (v[i] - v[i - 1]) * f;
+            }
+        }
+        return v[v.length - 1];
+    }
+
+    private static void heartbeat(GuiGraphics g, float x, float strength, Variant v) {
+        BigCatchMoment.edgeGlow(g, Math.round(curve(BEAT_AT, GLOW, x) * strength * 255), v.rgb);
+        int a = Math.round(curve(BEAT_AT, RIM, x) * Math.min(1f, strength * 1.6f) * 255);
+        int w = g.guiWidth(), h = g.guiHeight();
+        frame(g, 0, w, h, 2, argb(a, v.rim));
+        frame(g, 2, w, h, 2, argb(a / 3, v.rim));
+    }
+
+    /// A ring `t` thick, `in` in from the screen's edge.
+    private static void frame(GuiGraphics g, int in, int w, int h, int t, int color) {
+        if ((color >>> 24) == 0) return;
+        g.fill(in, in, w - in, in + t, color);
+        g.fill(in, h - in - t, w - in, h - in, color);
+        g.fill(in, in + t, in + t, h - in - t, color);
+        g.fill(w - in - t, in + t, w - in, h - in - t, color);
+    }
+
+    /// Two streaks of light, opposite each other, racing round the edge with a fading tail, over a soft glow that
+    /// breathes. In the variant's own colour (melanistic's black).
+    private static void chase(GuiGraphics g, float x, float strength, Variant v) {
+        float breathe = 0.5f + 0.5f * (float) Math.sin(2 * Math.PI * x);
+        BigCatchMoment.edgeGlow(g, Math.round((0.35f + 0.3f * breathe) * strength * 255), v.rgb);
+        int w = g.guiWidth(), h = g.guiHeight();
+        int perim = 2 * (w + h);
+        float bright = Math.min(1f, strength * 2.2f);
+        for (int k = 0; k < 2; k++) {
+            float head = (x + k * 0.5f) * perim;
+            // a soft halo in two widths, then the bright line
+            streak(g, head, perim, w, h, Math.max(50, perim / 5), 18, bright * 0.18f, v.rgb);
+            streak(g, head, perim, w, h, Math.max(45, perim / 5), 10, bright * 0.32f, v.rgb);
+            streak(g, head, perim, w, h, Math.max(40, perim / 6), 4, bright, v.rgb);
+        }
+    }
+
+    /// One streak: its head at `head` along the edge (clockwise from the top left), fading out over `tail` behind
+    /// it, `thick` in from the edge.
+    private static void streak(GuiGraphics g, float head, int perim, int w, int h, int tail, int thick, float strength, int rgb) {
+        final int step = 2;
+        for (int d = -6; d < tail; d += step) {
+            float f = d < 0 ? 1 + d / 6f : 1 - d / (float) tail;
+            int a = Math.round(f * f * strength * 255);
+            if (a <= 0) continue;
+            int s = Math.floorMod(Math.round(head - d), perim);
+            edgeDot(g, s, w, h, step, thick, argb(a, rgb));
+        }
+    }
+
+    /// A piece `len` long and `thick` deep at `s` along the edge (clockwise from the top left corner).
+    private static void edgeDot(GuiGraphics g, int s, int w, int h, int len, int thick, int color) {
+        if (s < w) { g.fill(s, 0, s + len, thick, color); return; }
+        s -= w;
+        if (s < h) { g.fill(w - thick, s, w, s + len, color); return; }
+        s -= h;
+        if (s < w) { g.fill(w - s - len, h - thick, w - s, h, color); return; }
+        s -= w;
+        g.fill(0, h - s - len, thick, h - s, color);
+    }
+
+    private static int argb(int a, int rgb) {
+        return Math.max(0, Math.min(255, a)) << 24 | (rgb & 0xFFFFFF);
     }
 
     /// The fish was caught.

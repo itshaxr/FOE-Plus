@@ -83,6 +83,9 @@ public abstract class GuiMixin {
     private void injectRenderSlotEquippedPet(GuiGraphics guiGraphics, int x, int y, DeltaTracker deltaTracker, net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack, int seed, CallbackInfo ci) {
         try {
             if(ConnectionHandler.instance().isOnServer() && Configs.mainConfig.enableMod.get()) {
+                // rarity circles (from tacklebox): not the first and last hotbar slot, always the server's
+                if (stack != player.getInventory().getItem(0) && stack != player.getInventory().getItem(8))
+                    dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawRarityCircle(guiGraphics, stack, x, y);
                 dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawEquippedPetHighlight(guiGraphics, stack, x, y);
             }
     

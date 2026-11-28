@@ -122,6 +122,10 @@ public final class CatchRing {
             shown += (p - shown) * 0.25f;
             float in = Math.min(1f, (now - shownAt) / 160f);
             float pop = 0.6f + 0.4f * easeOutBack(in);
+            // the fish holding it still (the server's bar not moving): the ring pulses, so it reads as a fight,
+            // never as frozen
+            if (Math.abs(p - reelValue) > 0.004f) { reelValue = p; reelChangedAt = now; }
+            else if (now - reelChangedAt > 350L) pop += 0.07f * (float) Math.sin(now / 70.0);
             colours = reel();
             draw(g, shown, in, pop, now, 0f);
             colours = GREEN;
@@ -148,13 +152,23 @@ public final class CatchRing {
             heldLogAt = now;
             dannypx.foe.handler.logic.LoggerHandler.info("Catch ring: a fish is coming but the blue part is held back just after reeling in");
         }
-        if (coming >= 0) lastComingAt = now;
-        else if (approachAt != 0 && mc.player.fishing != null && now - lastComingAt < (approachShown > 0.8f ? HOLD_BITE_MS : HOLD_GAP_MS)) {
-            // the trail lost for a moment, or the fish at the bobber with the reel bar still to come: kept as it was
-            coming = approachShown;
+        if (coming >= 0) {
+            lastComingAt = now;
+            // a new reading of the trail: where it is, and how long the fish has still to swim from there
+            if (approachAt == 0 || Math.abs(coming - comingValue) > 0.001f) {
+                comingValue = coming;
+                comingChangedAt = now;
+                comingLeftMs = (long) (dannypx.foe.handler.logic.FishApproach.secondsLeft() * 1000f);
+            }
+            coming = swum(now);
+        } else if (approachAt != 0 && mc.player.fishing != null && now - lastComingAt < (approachShown > 0.8f ? HOLD_BITE_MS : HOLD_GAP_MS)) {
+            // the trail lost for a moment (its last splashes by the bobber often can't be seen), or the fish at the
+            // bobber with the reel bar still to come: it keeps swimming in at its own speed, to full at the bite
+            coming = swum(now);
         }
         if (coming >= 0) {
             if (approachAt == 0) { approachAt = now; approachShown = 0f; }
+            else coming = Math.max(coming, approachShown);   // the same fish: never back
             approachShown += (coming - approachShown) * 0.3f;
             float in = Math.min(1f, (now - approachAt) / 160f);
             float pop = 0.6f + 0.4f * easeOutBack(in);
@@ -166,6 +180,20 @@ public final class CatchRing {
     }
 
     private static long approachAt = 0, lastComingAt = 0;
+    /// The fish's last place on its trail (0-1), when it was read, and how long it had left to the bobber then.
+    private static float comingValue = 0f;
+    private static long comingChangedAt = 0L, comingLeftMs = 0L;
+    /// The reel bar's last value, and when it last moved.
+    private static float reelValue = 0f;
+    private static long reelChangedAt = 0L;
+
+    /// How far the fish has come by now: its last place on the trail, and on from there at its own speed (a tenth of
+    /// a block a tick) since; full when it gets to the bobber.
+    private static float swum(long now) {
+        if (comingLeftMs <= 0) return comingValue;
+        float t = Math.min(1f, (now - comingChangedAt) / (float) comingLeftMs);
+        return comingValue + (1f - comingValue) * t;
+    }
     /// When the reel bar was last up, and how long after it no fish counts as coming (the catch's own splashes).
     private static long reelEndedAt = 0;
     private static int reelHook = Integer.MIN_VALUE;

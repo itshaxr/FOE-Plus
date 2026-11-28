@@ -71,6 +71,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.ChatCompletionsHandler::tick));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.MinigameDumpHandler.instance().tick(mc)));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> { if (mc.player != null) dannypx.foe.handler.logic.CommunityRateHandler.instance().tick(); }));
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> dannypx.foe.helper.Safe.run("tick QuestQuickStart", dannypx.foe.handler.logic.QuestQuickStart::tick));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dannypx.foe.helper.Safe.run("tick Baitbox", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.BaitboxHandler.instance().tick(mc); dannypx.foe.handler.logic.FoeProfiler.end("tick Baitbox", _p); }));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.MemoryGuard::tick));
         // a trip from the crew island that landed at spawn: on to where it was going
@@ -146,6 +147,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
             long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
             dannypx.foe.helper.Safe.run("item tooltip", () -> this.onItemTooltip(stack, context, type, lines));
+            dannypx.foe.helper.Safe.run("quest start tooltip", () -> dannypx.foe.handler.logic.QuestQuickStart.tooltip(stack, lines));
             dannypx.foe.helper.Safe.run("item dump", () -> dannypx.foe.handler.logic.ItemDumpHandler.instance().onTooltip(stack));
             dannypx.foe.handler.logic.FoeProfiler.end("items: tooltips", _p);
         });

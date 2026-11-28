@@ -83,7 +83,7 @@ public abstract class PlayerTabOverlayMixin {
         try {
             if (!ConnectionHandler.instance().isOnServer() || !Configs.mainConfig.enableMod.get()) return;
             net.minecraft.network.chat.Component name = cir.getReturnValue();
-            net.minecraft.network.chat.Component out = name;
+            net.minecraft.network.chat.Component out = dannypx.foe.helper.DuoBadge.apply(name, Configs.rendererConfig.cleanTabListTags.get());
             if (Configs.rendererConfig.cleanTabListTags.get()) out = dannypx.foe.helper.SimpleTagFont.apply(out, true, true);
             net.minecraft.network.chat.Component marker = dannypx.foe.handler.logic.TextDisplayHandler.instance().tabMarker(playerInfo.getProfile().id());
             if (marker != null) out = dannypx.foe.helper.NameTagMarker.afterName(out, playerInfo.getProfile().name(),

@@ -41,7 +41,7 @@ public class PlusColorScreen extends Screen {
     }
 
     private boolean isDev() {
-        return TextDisplayHandler.DEV_UUID.equals(me());
+        return TextDisplayHandler.rainbow(me());   // the developer, or a player given the rainbow +
     }
 
     private boolean isBeta() {

@@ -60,12 +60,18 @@ public class LuckScalePanelElement extends PanelElement {
             lines.add(join(label("ᴏᴘᴇɴ "), Component.literal("/menu").withStyle(ChatFormatting.AQUA), label(" ᴛᴏ ʟᴏᴀᴅ")));
             return lines;
         }
-        lines.add(withBooster(luckLine("ʟᴜᴄᴋ ", profile.getLuck()), true));
+        Component luck = withBooster(luckLine("ʟᴜᴄᴋ ", profile.getLuck()), true);
+        boolean shortAge = Configs.hudConfig.luckScalePanelBreakdown.get() && Configs.hudConfig.luckScaleUpdatedShort.get()
+                && !profile.isFromOtherLocation();
+        // short: "Updated 43m" on the right of the Luck line, at the box's top right
+        if (shortAge) luck = join(luck, TAB, label("ᴜᴘᴅᴀᴛᴇᴅ "),
+                Component.literal(age(System.currentTimeMillis() - profile.getReadAt())).withStyle(ChatFormatting.GREEN));
+        lines.add(luck);
         lines.add(withBooster(scaleLine("ѕᴄᴀʟᴇ ", profile.getScale()), false));
         if (profile.isFromOtherLocation()) {
             lines.add(join(Component.literal("⚠ ").withStyle(ChatFormatting.YELLOW), label("ᴀʀᴇᴀ ᴄʜᴀɴɢᴇᴅ, ᴏᴘᴇɴ "),
                     Component.literal("/menu").withStyle(ChatFormatting.AQUA)));
-        } else if (Configs.hudConfig.luckScalePanelBreakdown.get()) {
+        } else if (Configs.hudConfig.luckScalePanelBreakdown.get() && !shortAge) {
             lines.add(join(label("ᴜᴘᴅᴀᴛᴇᴅ "), Component.literal(age(System.currentTimeMillis() - profile.getReadAt())).withStyle(ChatFormatting.GREEN),
                     label(" ᴀɢᴏ ᴠɪᴀ "), Component.literal("/menu").withStyle(ChatFormatting.AQUA)));
         }

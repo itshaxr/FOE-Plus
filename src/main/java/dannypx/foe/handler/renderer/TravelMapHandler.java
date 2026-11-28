@@ -559,14 +559,25 @@ public final class TravelMapHandler {
             // In order (a Fabled fish, a frenzy, the place's event, the mini event): two on at once share the
             // square, the first on its left half and the second on its right.
             List<PlaceEvents.Banner> on = placeEvents(e);
-            if (!on.isEmpty()) {
-                int c = on.get(0).color() & 0xFFFFFF;
-                int c2 = on.size() > 1 ? on.get(1).color() & 0xFFFFFF : c;
-                int glow = glowAlpha(System.currentTimeMillis()) << 24;
-                g.fill(cx - BOX - 3, cy - BOX - 3, cx, cy + BOX + 3, glow | c);
-                g.fill(cx, cy - BOX - 3, cx + BOX + 3, cy + BOX + 3, glow | c2);
-                g.fill(cx - BOX - 2, cy - BOX - 2, cx, cy + BOX + 2, 0xFF000000 | (hot ? lighten(c) : c));
-                g.fill(cx, cy - BOX - 2, cx + BOX + 2, cy + BOX + 2, 0xFF000000 | (hot ? lighten(c2) : c2));
+            // a contest there: gold, drawn just as an event is (the same soft glow and edge), on the right half
+            // beside an event's colour when there's one too
+            boolean contest = e.spot() != null && PlaceEvents.contest(dannypx.foe.helper.FoeLocations.fromName(e.spot().label())) != null;
+            List<Integer> colours = new ArrayList<>();
+            for (PlaceEvents.Banner b : on) colours.add(b.color() & 0xFFFFFF);
+            // (two events already share the square: the trophy on its corner still says there's a contest)
+            if (contest && colours.size() < 2) colours.add(CONTEST_GOLD);
+            if (!colours.isEmpty()) {
+                int c = colours.get(0);
+                int c2 = colours.size() > 1 ? colours.get(1) : c;
+                int glowA = glowAlpha(System.currentTimeMillis());
+                // gold is far brighter than the events' colours: a contest's glow is a third as strong, and its edge a
+                // calmer gold, so it sits beside them without shouting
+                int g1 = (c == CONTEST_GOLD ? glowA / 3 : glowA) << 24, g2 = (c2 == CONTEST_GOLD ? glowA / 3 : glowA) << 24;
+                int e1 = c == CONTEST_GOLD ? CONTEST_EDGE : c, e2 = c2 == CONTEST_GOLD ? CONTEST_EDGE : c2;
+                g.fill(cx - BOX - 3, cy - BOX - 3, cx, cy + BOX + 3, g1 | c);
+                g.fill(cx, cy - BOX - 3, cx + BOX + 3, cy + BOX + 3, g2 | c2);
+                g.fill(cx - BOX - 2, cy - BOX - 2, cx, cy + BOX + 2, 0xFF000000 | (hot ? lighten(e1) : e1));
+                g.fill(cx, cy - BOX - 2, cx + BOX + 2, cy + BOX + 2, 0xFF000000 | (hot ? lighten(e2) : e2));
             } else if (current && !hot) g.fill(cx - BOX - 2, cy - BOX - 2, cx + BOX + 2, cy + BOX + 2, 0xFF7A4A12);
             g.fill(cx - BOX - 1, cy - BOX - 1, cx + BOX + 1, cy + BOX + 1, frame);
             g.fill(cx - BOX, cy - BOX, cx + BOX, cy + BOX, hot ? 0xFF4A3524 : current ? 0xFF3A2812 : 0xFF2B1D12);
@@ -682,6 +693,11 @@ public final class TravelMapHandler {
     }
 
     /// Package-private for tests: the glow's opacity, breathing between faint and half over 1.6 seconds.
+    /// A contest's gold on the map (the trophy's colour).
+    static final int CONTEST_GOLD = 0xE8A92A;
+    /// The contest square's edge: a deeper, quieter gold.
+    static final int CONTEST_EDGE = 0x9C7424;
+
     static int glowAlpha(long now) {
         double t = (Math.sin(now / 1600.0 * 2 * Math.PI) + 1) / 2;
         return (int) Math.round(0x30 + t * 0x60);

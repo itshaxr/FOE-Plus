@@ -88,6 +88,8 @@ public final class FoeStatsImporter {
             JsonObject foe = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             StatsDataHandler stats = StatsDataHandler.instance();
             var data = stats.getStatsData();
+            // a copy first, so Undo Last Import (or Restore FOE+ Stats) can put it back
+            StatsSnapshots.take(StatsSnapshots.BEFORE_STATS_IMPORT);
 
             // Dry streaks: FOE stores the fish count at each last catch, not the streak itself.
             int streaks = DryStreakImporter.apply(DryStreakImporter.readFoe(file, 0L, foe), data).set();

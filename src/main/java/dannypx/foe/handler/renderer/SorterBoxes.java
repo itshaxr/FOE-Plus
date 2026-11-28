@@ -1,7 +1,6 @@
 package dannypx.foe.handler.renderer;
 
 import dannypx.foe.handler.logic.VaultSortHandler;
-import dannypx.foe.screens.widget.TitledBoxWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -11,83 +10,128 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * The Bait Sorter and Armor Sorter (left) and Pet Sorter (right) boxes beside a container: the Personal Vault and
- * chests. Shift-click any button for the reverse order.
+ * The Sort panel beside a container (the Personal Vault and chests), left of it: Bait / Pets / Armor tabs, and the
+ * chosen kind's sort buttons two to a row (the vault adds Save Layout). Shift-click any sort for the reverse order.
+ * The tab you picked stays picked for the next chest.
  */
 public final class SorterBoxes {
     private SorterBoxes() {}
 
-    private static final int SORT_WIDTH = 76;      // "Armor Sorter" fits its box
-    private static final int BOX_WIDTH = SORT_WIDTH + 8;
-    private static final int BOX_HEIGHT = 18 + 3 * 24 + 2;
-    private static final int STEP = 22;
+    /// The panel: as wide as two sort buttons, and as tall as its most buttons (Pets: three rows) so it never jumps.
+    static final int W = 118, PAD = 4, TAB_H = 13, BTN_W = 54, BTN_H = 14, STEP = 17;
+    private static final String[] TABS = {"Bait", "Pets", "Armor"};
 
-    private static int boxHeight(int buttons) { return 18 + buttons * STEP + 2; }
+    /// The tab shown (0 Bait, 1 Pets, 2 Armor).
+    private static int tab = 0;
 
-    /// Adds both boxes for a container {@code rows} rows tall (centred on screen, like vanilla);
+    /// Adds the panel for a container {@code rows} rows tall (centred on screen, like vanilla);
     /// {@code what} is how the tooltips call it ("page" for the vault, "chest").
     public static void add(List<AbstractWidget> widgets, int rows, String what) {
         Minecraft mc = Minecraft.getInstance();
         int left = mc.getWindow().getGuiScaledWidth() / 2 - 88;
-        int right = mc.getWindow().getGuiScaledWidth() / 2 + 88;
         int top = mc.getWindow().getGuiScaledHeight() / 2 - (114 + rows * 18) / 2;
-        int baitBoxX = left - 4 - BOX_WIDTH;
-        int petBoxX = right + 4;
+        int x = left - 4 - W;
         String these = "this " + what + "'s";
-
         boolean vault = what.equals("page");
-        int baitBoxHeight = vault ? 18 + 4 * 24 + 2 : BOX_HEIGHT;
-        widgets.add(new TitledBoxWidget(baitBoxX, top, BOX_WIDTH, baitBoxHeight, Component.literal("Bait Sorter")));
-        widgets.add(bait("⇅ Amount", VaultSortHandler.Mode.AMOUNT,
-                "Sort " + these + " baits by amount, most first.\nShift-click: fewest first.\nPets and other items stay put.\nThe bait sorter (B) keeps this order.", baitBoxX + 4, top + 18));
-        widgets.add(bait("⇅ Rarity", VaultSortHandler.Mode.RARITY,
-                "Sort " + these + " baits by rarity, rarest first.\nShift-click: most common first.\nPets and other items stay put.\nThe bait sorter (B) keeps this order.", baitBoxX + 4, top + 42));
-        widgets.add(bait("⇅ Name", VaultSortHandler.Mode.NAME,
-                "Sort " + these + " baits by name, grouped by kind\n(every Crankbait together), A to Z.\nShift-click: Z to A.\nPets and other items stay put.\nThe bait sorter (B) keeps this order.", baitBoxX + 4, top + 66));
+        String hint = vault ? "Shift-click a sort for the reverse order. Saved layouts are kept per page."
+                : "Shift-click a sort for the reverse order.";
+        int tabY = top + dannypx.foe.screens.widget.SortPanelWidget.HEAD + 5;
+        int by = tabY + TAB_H + 5;
+        var panel = new dannypx.foe.screens.widget.SortPanelWidget(x, top, W, 40, Component.literal("SORT"), hint, 30);
+        widgets.add(panel);
 
-        if (vault) {
-            widgets.add(Button.builder(Component.literal("Save Layout"), b -> dannypx.foe.handler.logic.VaultLayoutHandler.saveOrForget(Minecraft.getInstance().hasShiftDown()))
-                    .bounds(baitBoxX + 4, top + 90, SORT_WIDTH, 20)
-                    .tooltip(Tooltip.create(Component.literal("Save this page as it is now: from then on\nthe bait sorter (B) puts every item back in\nthe slot you saved it in, until you use\none of the sort buttons.\nShift-click: forget this page's layout."))).build());
+        // each kind's buttons, two to a row; only the chosen tab's are shown
+        @SuppressWarnings("unchecked")
+        List<Button>[] sets = new List[]{new java.util.ArrayList<Button>(), new java.util.ArrayList<Button>(), new java.util.ArrayList<Button>()};
+        sets[0].add(bait("⇅ Amount", VaultSortHandler.Mode.AMOUNT,
+                "Sort " + these + " baits by amount, most first.\nShift-click: fewest first.\nPets and other items stay put.\nThe bait sorter (B) keeps this order.", 0, 0));
+        sets[0].add(bait("⇅ Rarity", VaultSortHandler.Mode.RARITY,
+                "Sort " + these + " baits by rarity, rarest first.\nShift-click: most common first.\nPets and other items stay put.\nThe bait sorter (B) keeps this order.", 0, 0));
+        sets[0].add(bait("⇅ Name", VaultSortHandler.Mode.NAME,
+                "Sort " + these + " baits by name, grouped by kind\n(every Crankbait together), A to Z.\nShift-click: Z to A.\nPets and other items stay put.\nThe bait sorter (B) keeps this order.", 0, 0));
+        sets[1].add(pet("⇅ Percent", VaultSortHandler.Mode.PERCENT,
+                "Sort " + these + " pets by percent, highest first.\nShift-click: lowest first.\nBaits and other items stay put.", 0, 0));
+        sets[1].add(pet("⇅ Luck", VaultSortHandler.Mode.LUCK,
+                "Sort " + these + " pets by luck (climate and\nlocation together), highest first.\nShift-click: lowest first.\nBaits and other items stay put.", 0, 0));
+        sets[1].add(pet("⇅ Scale", VaultSortHandler.Mode.SCALE,
+                "Sort " + these + " pets by scale (climate and\nlocation together), highest first.\nShift-click: lowest first.\nBaits and other items stay put.", 0, 0));
+        sets[1].add(pet("⇅ Rarity", VaultSortHandler.Mode.RARITY,
+                "Sort " + these + " pets by rarity, rarest first\n(same rarity: highest percent first).\nShift-click: most common first.\nBaits and other items stay put.", 0, 0));
+        sets[1].add(pet("⇅ Name", VaultSortHandler.Mode.NAME,
+                "Sort " + these + " pets by name, A to Z.\nShift-click: Z to A.\nBaits and other items stay put.", 0, 0));
+        sets[2].add(armor("⇅ Percent", VaultSortHandler.Mode.PERCENT,
+                "Sort " + these + " armor by quality %, highest first.\nShift-click: lowest first.\nEverything else stays put.", 0, 0));
+        sets[2].add(armor("⇅ Rarity", VaultSortHandler.Mode.RARITY,
+                "Sort " + these + " armor by rarity, rarest first\n(same rarity: highest quality first).\nShift-click: most common first.\nEverything else stays put.", 0, 0));
+        sets[2].add(armor("⇅ Climate", VaultSortHandler.Mode.CLIMATE,
+                "Sort " + these + " armor by climate, A to Z\n(same climate: highest quality first).\nShift-click: Z to A.\nEverything else stays put.", 0, 0));
+        sets[2].add(armor("⇅ Rolls", VaultSortHandler.Mode.ROLLS,
+                "Sort " + these + " armor by its rolled bonuses,\nadded up (+8% and +9.5% count 17.5),\nbest first.\nShift-click: lowest first.\nEverything else stays put.", 0, 0));
+        for (List<Button> set : sets) {
+            for (int i = 0; i < set.size(); i++) {
+                set.get(i).setRectangle(BTN_W, BTN_H, x + PAD + (i % 2) * (BTN_W + 2), by + (i / 2) * STEP);
+            }
         }
 
-        // Under the Bait Sorter: the Armor Sorter.
-        int armorTop = top + baitBoxHeight + 4;
-        widgets.add(new TitledBoxWidget(baitBoxX, armorTop, BOX_WIDTH, boxHeight(4), Component.literal("Armor Sorter")));
-        widgets.add(armor("⇅ Percent", VaultSortHandler.Mode.PERCENT,
-                "Sort " + these + " armor by quality %, highest first.\nShift-click: lowest first.\nEverything else stays put.", baitBoxX + 4, armorTop + 18));
-        widgets.add(armor("⇅ Rarity", VaultSortHandler.Mode.RARITY,
-                "Sort " + these + " armor by rarity, rarest first\n(same rarity: highest quality first).\nShift-click: most common first.\nEverything else stays put.", baitBoxX + 4, armorTop + 18 + STEP));
-        widgets.add(armor("⇅ Climate", VaultSortHandler.Mode.CLIMATE,
-                "Sort " + these + " armor by climate, A to Z\n(same climate: highest quality first).\nShift-click: Z to A.\nEverything else stays put.", baitBoxX + 4, armorTop + 18 + STEP * 2));
-        widgets.add(armor("⇅ Rolls", VaultSortHandler.Mode.ROLLS,
-                "Sort " + these + " armor by its rolled bonuses,\nadded up (+8% and +9.5% count 17.5),\nbest first.\nShift-click: lowest first.\nEverything else stays put.", baitBoxX + 4, armorTop + 18 + STEP * 3));
+        // the tabs: the chosen one green, the others show their kind's buttons
+        dannypx.foe.screens.widget.FlatButton[] saveRef = new dannypx.foe.screens.widget.FlatButton[1];
+        dannypx.foe.screens.widget.FlatButton[] tabs = new dannypx.foe.screens.widget.FlatButton[TABS.length];
+        int tabW = (W - 2 * PAD - 2 * 2) / 3;
+        for (int t = 0; t < TABS.length; t++) {
+            final int which = t;
+            tabs[t] = new dannypx.foe.screens.widget.FlatButton(x + PAD + t * (tabW + 2), tabY, tabW, TAB_H, Component.literal(TABS[t]),
+                    dannypx.foe.screens.widget.FlatButton.Look.TAB, b -> {
+                tab = which;
+                show(tabs, sets, panel, saveRef[0], top, by, hint);
+            });
+            widgets.add(tabs[t]);
+        }
+        for (List<Button> set : sets) widgets.addAll(set);
 
-        widgets.add(new TitledBoxWidget(petBoxX, top, BOX_WIDTH, boxHeight(5), Component.literal("Pet Sorter")));
-        widgets.add(pet("⇅ Percent", VaultSortHandler.Mode.PERCENT,
-                "Sort " + these + " pets by percent, highest first.\nShift-click: lowest first.\nBaits and other items stay put.", petBoxX + 4, top + 18));
-        widgets.add(pet("⇅ Luck", VaultSortHandler.Mode.LUCK,
-                "Sort " + these + " pets by luck (climate and\nlocation together), highest first.\nShift-click: lowest first.\nBaits and other items stay put.", petBoxX + 4, top + 18 + STEP));
-        widgets.add(pet("⇅ Scale", VaultSortHandler.Mode.SCALE,
-                "Sort " + these + " pets by scale (climate and\nlocation together), highest first.\nShift-click: lowest first.\nBaits and other items stay put.", petBoxX + 4, top + 18 + STEP * 2));
-        widgets.add(pet("⇅ Rarity", VaultSortHandler.Mode.RARITY,
-                "Sort " + these + " pets by rarity, rarest first\n(same rarity: highest percent first).\nShift-click: most common first.\nBaits and other items stay put.", petBoxX + 4, top + 18 + STEP * 3));
-        widgets.add(pet("⇅ Name", VaultSortHandler.Mode.NAME,
-                "Sort " + these + " pets by name, A to Z.\nShift-click: Z to A.\nBaits and other items stay put.", petBoxX + 4, top + 18 + STEP * 4));
+        if (vault) {
+            var save = new dannypx.foe.screens.widget.FlatButton(x + PAD, by, W - 2 * PAD, BTN_H, Component.literal("Save layout"),
+                    dannypx.foe.screens.widget.FlatButton.Look.SAVE,
+                    b -> dannypx.foe.handler.logic.VaultLayoutHandler.saveOrForget(Minecraft.getInstance().hasShiftDown()));
+            save.setTooltip(Tooltip.create(Component.literal("Save this page as it is now: from then on\nthe bait sorter (B) puts every item back in\nthe slot you saved it in, until you use\none of the sort buttons.\nShift-click: forget this page's layout.")));
+            widgets.add(save);
+            saveRef[0] = save;
+        }
+        show(tabs, sets, panel, saveRef[0], top, by, hint);
+    }
+
+    /// Shows the chosen tab's buttons, the tab itself green; Save Layout and the hint go right under them.
+    private static void show(dannypx.foe.screens.widget.FlatButton[] tabs, List<Button>[] sets,
+                             dannypx.foe.screens.widget.SortPanelWidget panel, Button save, int top, int by, String hint) {
+        for (int t = 0; t < tabs.length; t++) {
+            boolean on = t == tab;
+            tabs[t].setLook(on ? dannypx.foe.screens.widget.FlatButton.Look.TAB_ON : dannypx.foe.screens.widget.FlatButton.Look.TAB);
+            for (Button b : sets[t]) b.visible = on;
+        }
+        int rows = (sets[tab].size() + 1) / 2;
+        int y = by + rows * STEP;
+        if (save != null) { save.setY(y + 1); y += BTN_H + 5; }
+        int hintTop = y + 2 - top;
+        panel.layout(hintTop, hintTop + dannypx.foe.screens.widget.SortPanelWidget.hintHeight(hint, W));
     }
 
     private static Button armor(String label, VaultSortHandler.Mode mode, String tooltip, int x, int y) {
-        return Button.builder(Component.literal(label), b -> VaultSortHandler.sortArmor(mode, Minecraft.getInstance().hasShiftDown()))
-                .bounds(x, y, SORT_WIDTH, 20).tooltip(Tooltip.create(Component.literal(tooltip))).build();
+        var b = new dannypx.foe.screens.widget.FlatButton(x, y, BTN_W, BTN_H, Component.literal(label), dannypx.foe.screens.widget.FlatButton.Look.SORT,
+                btn -> VaultSortHandler.sortArmor(mode, Minecraft.getInstance().hasShiftDown()));
+        b.setTooltip(Tooltip.create(Component.literal(tooltip)));
+        return b;
     }
 
     private static Button bait(String label, VaultSortHandler.Mode mode, String tooltip, int x, int y) {
-        return Button.builder(Component.literal(label), b -> VaultSortHandler.sort(mode, Minecraft.getInstance().hasShiftDown()))
-                .bounds(x, y, SORT_WIDTH, 20).tooltip(Tooltip.create(Component.literal(tooltip))).build();
+        var b = new dannypx.foe.screens.widget.FlatButton(x, y, BTN_W, BTN_H, Component.literal(label), dannypx.foe.screens.widget.FlatButton.Look.SORT,
+                btn -> VaultSortHandler.sort(mode, Minecraft.getInstance().hasShiftDown()));
+        b.setTooltip(Tooltip.create(Component.literal(tooltip)));
+        return b;
     }
 
     private static Button pet(String label, VaultSortHandler.Mode mode, String tooltip, int x, int y) {
-        return Button.builder(Component.literal(label), b -> VaultSortHandler.sortPets(mode, Minecraft.getInstance().hasShiftDown()))
-                .bounds(x, y, SORT_WIDTH, 20).tooltip(Tooltip.create(Component.literal(tooltip))).build();
+        var b = new dannypx.foe.screens.widget.FlatButton(x, y, BTN_W, BTN_H, Component.literal(label), dannypx.foe.screens.widget.FlatButton.Look.SORT,
+                btn -> VaultSortHandler.sortPets(mode, Minecraft.getInstance().hasShiftDown()));
+        b.setTooltip(Tooltip.create(Component.literal(tooltip)));
+        return b;
     }
 }

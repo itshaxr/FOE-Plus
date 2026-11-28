@@ -9,6 +9,7 @@ From tacklebox:
   (`handler/store/NotifySounds.java`).
 - The water rings at your bobber and on a catch (`handler/renderer/WaterRings.java`, Renderer → Water Rings).
 - The see-through fishing line colour (`helper/LineColour.java`).
+- The rarity circles behind items (`handler/renderer/ItemRendererHandler.java`, Visuals → Item Markers → Rarity circles behind items).
 - The idea for the dry streak lines in chat (shards, Prospecting Amulets).
 
 They were rewritten for FOE+ (Mojang mappings, Fzzy Config, FOE+'s own settings).

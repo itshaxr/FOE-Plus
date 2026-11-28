@@ -48,21 +48,21 @@ public class ChummerPanelElement extends PanelElement {
         if (c == null) return List.of();
         // with the top bar on, it's in the bar (between your name and the location) instead, when it fits there
         if (TopBarElement.shown() && TopBarElement.chummerInBar) return List.of();
-        return List.of(line(c.getRarity(), c.remainingMs()));
+        return List.of(line(handler.icon(c), c.getRarity(), c.remainingMs()));
     }
 
     @Override
     protected List<Component> previewLines() {
-        return List.of(line("epic", 4 * 60_000L + 32_000L));
+        return List.of(line(dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon(), "epic", 4 * 60_000L + 32_000L));
     }
 
     /// FOE+'s chummer bucket (tools/chummer_icon.py: the server's grey bucket with red chum, at twice its detail).
     public static final net.minecraft.resources.Identifier BUCKET = net.minecraft.resources.Identifier.fromNamespaceAndPath("foeplus", "textures/gui/chummer_bucket.png");
 
-    /// "[bucket] [EPIC] 4:32": small, like the bait panel. The chummer bucket, its rarity's badge and the time left
+    /// "[picture] [EPIC] 4:32": small, like the bait panel. The chummer's own model, its rarity's badge and the time left
     /// (green, then yellow under two minutes, red under one).
-    static Component line(String rarityText, long msLeft) {
-        return join(inlinePicture(BUCKET), Component.literal(" "), text(rarityText, msLeft));
+    static Component line(net.minecraft.world.item.ItemStack icon, String rarityText, long msLeft) {
+        return join(inlineItem(icon), Component.literal(" "), text(rarityText, msLeft));
     }
 
     /// The server's rarity badges, as on its items.

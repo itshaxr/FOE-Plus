@@ -178,10 +178,16 @@ public class FoeMainScreen extends Screen {
                 out.add(new TileSpec("Amulet Stars", null, Items.NETHER_STAR, "The star on a pet holding an amulet: a colour for each amulet", true,
                         b -> mc.setScreen(new AmuletStarsScreen(this))));
                 out.add(new TileSpec("Item Icons", FoeMainScreen::iconStyleLabel, Items.AMETHYST_SHARD,
-                        "FOE+'s markers on items, or FOE's", true,
+                        "FOE+'s markers on items, FOE's, or rarity circles behind them", true,
                         b -> {
-                            Configs.rendererConfig.iconStyle.accept(Configs.rendererConfig.iconStyle.get().next());
-                            Configs.rendererConfig.save();
+                            // FOE+ → FOE → Circles (behind items, in place of either's rarity mark) → FOE+
+                            var r = Configs.rendererConfig;
+                            if (r.rarityCircles.get()) {
+                                r.rarityCircles.accept(false);
+                                r.iconStyle.accept(dannypx.foe.type.IconStyle.FOE_PLUS);
+                            } else if (r.iconStyle.get() == dannypx.foe.type.IconStyle.FOE) r.rarityCircles.accept(true);
+                            else r.iconStyle.accept(dannypx.foe.type.IconStyle.FOE);
+                            r.save();
                         }));
                 out.add(new TileSpec("HUD Style", FoeMainScreen::hudStyleLabel, Items.PAINTING,
                         "FOE+'s panels and top bar, or FOE-R's look with profile, pet and location boxes", true,
@@ -194,22 +200,57 @@ public class FoeMainScreen extends Screen {
                         }));
             }
             case STATS -> {
-                out.add(tile("Import Dry Streaks", Items.CLOCK, "From your newest FOE or FOE-R install", b -> dannypx.foe.handler.io.DryStreakImporter.importNow()));
-                out.add(tile("Edit Dry Streaks", Items.NAME_TAG, "Set your dry streaks by hand", b -> mc.setScreen(new DryStreakEditScreen(this))));
-                out.add(tile("Edit All-Time Stats", Items.KNOWLEDGE_BOOK, "Fix any total that counted wrong", b -> mc.setScreen(new StatsEditScreen(this))));
+                out.add(tile("Import Dry Streaks", Items.CLOCK, "From your newest FOE or FOE-R install", b -> {
+                    // it writes over your dry streaks here: asked first, so a stray click changes nothing
+                    Screen back = this;
+                    mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+                        mc.setScreen(back);
+                        if (yes) dannypx.foe.handler.io.DryStreakImporter.importNow();
+                    }, Component.literal("Import dry streaks?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                            Component.literal("Your FOE+ dry streaks are set to the ones from your newest FOE or FOE-R install (only the ones FOE+ has seen something newer for are kept). Your streaks now are saved first: Undo Last Import puts them back."),
+                            Component.literal("Import").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
+                }));
                 // one button for both: FOE's dry streaks, fish time and fish/hour, and FOE-R's stats (if it has more fish)
-                out.add(tile("Import previous FOE/FOE-R stats", Items.BOOK, "From FOE and FOE-R. Shift-click: pick a FOE-R install's folder yourself",
+                out.add(tile("Import All Stats", Items.BOOK, "From FOE / FOE-R (Shift: pick a folder)",
                         b -> {
                             if (net.minecraft.client.Minecraft.getInstance().hasShiftDown() && net.minecraft.client.Minecraft.getInstance().player != null) {
                                 dannypx.foe.handler.io.FoerStatsImporter.chooseFolder(net.minecraft.client.Minecraft.getInstance().player.getUUID());
                             } else {
-                                // FOE's when it has a file; FOE-R's always (it says what it found, and offers the folder
-                                // window when neither turns up)
-                                boolean foe = dannypx.foe.handler.io.FoeStatsImporter.available();
-                                if (foe) dannypx.foe.handler.io.FoeStatsImporter.importNow(false);
-                                dannypx.foe.handler.io.FoerStatsImporter.importNow(!foe);
+                                // it can write over your stats here: asked first, so a stray click changes nothing
+                                Screen back = this;
+                                mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+                                    mc.setScreen(back);
+                                    if (!yes) return;
+                                    // FOE's when it has a file; FOE-R's always (it says what it found, and offers the folder
+                                    // window when neither turns up)
+                                    boolean foe = dannypx.foe.handler.io.FoeStatsImporter.available();
+                                    if (foe) dannypx.foe.handler.io.FoeStatsImporter.importNow(false);
+                                    dannypx.foe.handler.io.FoerStatsImporter.importNow(!foe);
+                                }, Component.literal("Import your FOE / FOE-R stats?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                                        Component.literal("Your FOE+ stats are filled in from FOE and FOE-R (FOE-R's replace them when it has more fish). Your stats now are saved first: Undo Last Import puts them back."),
+                                        Component.literal("Import").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
                             }
                         }));
+                out.add(tile("Undo Last Import", Items.RECOVERY_COMPASS, "Your stats as they were just before it", b -> {
+                    var last = dannypx.foe.handler.io.StatsSnapshots.lastImport();
+                    if (last == null) {
+                        StatsRestoreScreen.message(Component.literal("There's no import to undo.").withStyle(ChatFormatting.GRAY));
+                        return;
+                    }
+                    Screen back = this;
+                    mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+                        if (yes) StatsRestoreScreen.message(dannypx.foe.handler.io.StatsSnapshots.undoLastImport()
+                                ? Component.literal("Undid the import: your stats are back to how they were on " + StatsRestoreScreen.when(last.at()) + ".").withStyle(ChatFormatting.GREEN)
+                                : Component.literal("Couldn't undo the import; nothing was changed.").withStyle(ChatFormatting.RED));
+                        mc.setScreen(back);
+                    }, Component.literal("Undo the last import?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                            Component.literal("Your FOE+ stats and dry streaks go back to how they were just before the import on "
+                                    + StatsRestoreScreen.when(last.at()) + ". Anything caught since then is lost from the counts."),
+                            Component.literal("Undo").withStyle(ChatFormatting.GOLD), Component.literal("Cancel")));
+                }));
+                out.add(tile("Restore FOE+ Stats", Items.CHEST, "From a copy saved as you play", b -> mc.setScreen(new StatsRestoreScreen(this))));
+                out.add(tile("Edit Dry Streaks", Items.NAME_TAG, "Set your dry streaks by hand", b -> mc.setScreen(new DryStreakEditScreen(this))));
+                out.add(tile("Edit All-Time Stats", Items.KNOWLEDGE_BOOK, "Fix any total that counted wrong", b -> mc.setScreen(new StatsEditScreen(this))));
                 out.add(tile("Reset Fish Timer", Items.COMPASS, "Start fish/hour from zero", b -> dannypx.foe.handler.logic.FishSessionHandler.instance().reset()));
             }
             case SOCIAL -> {
@@ -266,7 +307,8 @@ public class FoeMainScreen extends Screen {
 
     //region Labels that show a setting's value
     private static Component iconStyleLabel() {
-        return Component.literal("Icons: ").append(Component.literal(Configs.rendererConfig.iconStyle.get().displayName()).withStyle(ChatFormatting.AQUA));
+        String style = Configs.rendererConfig.rarityCircles.get() ? "Circles" : Configs.rendererConfig.iconStyle.get().displayName();
+        return Component.literal("Icons: ").append(Component.literal(style).withStyle(ChatFormatting.AQUA));
     }
 
     private static Component hideOfflineLabel() {
@@ -315,7 +357,7 @@ public class FoeMainScreen extends Screen {
     /// pick a normal colour).
     private Component plusLabel() {
         java.util.UUID me = this.minecraft != null && this.minecraft.player != null ? this.minecraft.player.getUUID() : null;
-        boolean dev = me != null && me.equals(dannypx.foe.handler.logic.TextDisplayHandler.DEV_UUID);
+        boolean dev = dannypx.foe.handler.logic.TextDisplayHandler.rainbow(me);   // the rainbow + (the developer and anyone given it)
         boolean beta = me != null && dannypx.foe.handler.logic.TextDisplayHandler.BETA_TESTERS.contains(me);
         int value = Configs.rendererConfig.foePlusColor.get();
         Component sign;

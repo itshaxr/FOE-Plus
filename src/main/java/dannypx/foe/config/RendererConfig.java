@@ -59,20 +59,82 @@ public class RendererConfig extends Config {
     @Name("The rod z position  after rod scaling")
     public ValidatedNumber<Float> lineZPosition = new ValidatedFloat(0.00f, 0.50f, -0.50f, ValidatedNumber.WidgetType.SLIDER);
 
-    @Name("Item Marker")
-    @Desc("§7This is the small markers on items")
+    @Name("Item Markers")
+    @Desc("§7The little marks FOE+ draws on items in your inventory, chests and menus: their rarity, pet ratings, max stats")
     public ConfigGroup itemMarkerGroup = new ConfigGroup("item_marker_group");
 
-    @Name("Show Equipped Pet Item")
-    public ValidatedBoolean showPetEquippedMarker = new ValidatedBoolean(true);
+    @Name("Item icon style")
+    @Desc("§7How the markers on items look: FOE+ (the rarity dot and the rating letter) or FOE (the rarity corner and a corner in the rating's colour, for players coming from FOE). The held-item star takes the amulet's colour in both. Also in O → Icons")
+    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.IconStyle> iconStyle =
+            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.IconStyle.FOE_PLUS, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("Fishing line colour")
-    @Desc("§7Your own fishing line in your colour (only on your screen). Default is the game's own")
-    public ValidatedString fishingLineColor = new ValidatedString("");
+    @Name("Show Rarity marker")
+    @Desc("§7The item's rarity as a dot (FOE+) or a corner (FOE), as Item icon style says")
+    public ValidatedBoolean showRarityMarker = new ValidatedBoolean(true);
+
+    // From tacklebox by landofif (MIT), with its permission.
+    @Name("Rarity circles behind items")
+    @Desc("§7A see-through circle in the item's rarity colour behind it, in place of the rarity dot or corner (FOE+ and FOE look alike) while it's on")
+    public ValidatedBoolean rarityCircles = new ValidatedBoolean(false);
+
+    @Name("Rarity circles: shape")
+    @Desc("§7A round circle, or a square around the item")
+    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.RarityLook> rarityCircleShape =
+            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.RarityLook.CIRCLE, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("Rarity circles: strength in %")
+    public ValidatedInt rarityCircleOpacity = new ValidatedInt(40, 100, 5, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Rarity circles: fade (square)")
+    @Desc("§7The square fades in from clear at its top. Square only")
+    public ValidatedBoolean rarityCircleGradient = new ValidatedBoolean(false);
+
+    @Name("Show Equipped Pet Item")
+    @Desc("§7A star on a pet that's holding an item (an amulet)")
+    public ValidatedBoolean showPetEquippedMarker = new ValidatedBoolean(true);
 
     @Name("Equipped pet item star colour")
     @Desc("§7The star on a pet holding an item: Default is the held item's own colour (pink for a Bigfoot Amulet); pick one to use it for every pet")
     public ValidatedString petEquippedMarkerColor = new ValidatedString("");
+
+    @Name("Gold ring on equipped pet")
+    public ValidatedBoolean showEquippedPetHighlight = new ValidatedBoolean(true);
+
+    @Name("Always show pet rating letter")
+    public ValidatedBoolean showPetRatingLetter = new ValidatedBoolean(true);
+
+    @Name("Show max Luck/Scale pet marker")
+    public ValidatedBoolean showMaxPetStatsMarker = new ValidatedBoolean(true);
+
+    @Name("100 on perfect pets")
+    @Desc("§7A pet at Max Luck and Max Scale gets a small 💯 in its bottom left corner, in place of the purple clover and anchor")
+    public ValidatedBoolean perfectPetHundred = new ValidatedBoolean(false);
+
+    @Name("Green clover for Max Luck on pets")
+    @Desc("§7The Max Luck clover on a pet in your inventory in green. Off: in the max purple, like the Max Scale anchor and maxed rod parts")
+    public ValidatedBoolean maxLuckGreenClub = new ValidatedBoolean(false);
+
+    @Name("Show max stat rod part marker")
+    @Desc("§7A purple dot in the top-right corner of rod parts rolled at the highest their rarity can roll, and on rods with two different max stats (only with the calibration icons off: those turn purple instead)")
+    public ValidatedBoolean showMaxRodPartMarker = new ValidatedBoolean(true);
+
+    @Name("Show rod part calibration icon")
+    @Desc("§7A small icon in the bottom-right of a rod part (and of a rod, for its parts) for what it's calibrated for: XP, money, luck, scale, prospect, albino, melanistic, trophy or bite/reel speed. All purple when rolled at its max")
+    public ValidatedBoolean showRodPartRollIcon = new ValidatedBoolean(true);
+
+    @Name("Skin-coloured pet tooltips")
+    @Desc("§7A pet wearing a skin: its tooltip framed in the skin's colours")
+    public ValidatedBoolean skinTooltipFrames = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Items without rarity markers")
+    @Desc("§7Item types that never get a rarity marker or circle, separated by commas.\n\nIf you don't know what item type certain items are, check in the Debug Screen.\n\n1. Turn on Debug mode in Debug Configurations\n2. Hold an item\n3. Go to the Debug Screen\n4. Scroll to InventoryHandler\n5. You can read the item type in Current Held Item")
+    public ValidatedString blackListItems = new ValidatedString.Builder("")
+            .withCorrector().build();
+
+    @Name("FOE+ Players")
+    @Desc("§7How players who use FOE+ show up: the + and icon by their name, and your own + colour")
+    public ConfigGroup foePlusPlayersGroup = new ConfigGroup("foe_plus_players_group");
 
     @Name("+ above FOE+ users' heads")
     @Desc("§7Players near you who use this mod get a + after their name above their head")
@@ -86,60 +148,18 @@ public class RendererConfig extends Config {
     @Desc("§7Players who use this mod get their + after their name in the tab list (Tab)")
     public ValidatedBoolean showFoePlusTabMarker = new ValidatedBoolean(true);
 
-    @Name("Floating text backgrounds")
-    @Desc("§7The dark box behind server text like FISH MERCHANT. Some shaders (Photon) draw it solid black. AUTO hides it only while a shader pack is on")
-    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.TextBackgroundMode> textDisplayBackground =
-            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.TextBackgroundMode.AUTO, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
-
-    @Name("Your + colour")
-    @Desc("§7The colour of the + after your name, for everyone with FOE+ (pick it in the O menu). -1 = default")
-    public ValidatedInt foePlusColor = new ValidatedInt(-1, 16, -1);
-
     /// Your + in a colour of your own from the colour wheel ("#FF77CC"; "" for one from the list). Picked in the O
     /// menu, so it has no line of its own in the settings.
     public ValidatedString foePlusCustomColor = new ValidatedString("");
 
-    @Name("Clean tab list tags")
-    @Desc("§7Show rank tags in the tab list as FOE's compact lettered squares")
-    public ValidatedBoolean cleanTabListTags = new ValidatedBoolean(true);
-
-    @Name("Gold ring on equipped pet")
-    public ValidatedBoolean showEquippedPetHighlight = new ValidatedBoolean(true);
-
-    @Name("Always show pet rating letter")
-    public ValidatedBoolean showPetRatingLetter = new ValidatedBoolean(true);
-
-    @Name("Show max Luck/Scale pet marker")
-    public ValidatedBoolean showMaxPetStatsMarker = new ValidatedBoolean(true);
-
-    @Name("Show max stat rod part marker")
-    @Desc("§7A purple dot in the top-right corner of rod parts rolled at the highest their rarity can roll, and on rods with two different max stats (only with the calibration icons off: those turn purple instead)")
-    public ValidatedBoolean showMaxRodPartMarker = new ValidatedBoolean(true);
-
-    @Name("Show rod part calibration icon")
-    @Desc("§7A small icon in the bottom-right of a rod part (and of a rod, for its parts) for what it's calibrated for: XP, money, luck, scale, prospect, albino, melanistic, trophy or bite/reel speed. All purple when rolled at its max")
-    public ValidatedBoolean showRodPartRollIcon = new ValidatedBoolean(true);
-
-    @Name("Show Rarity marker")
-    public ValidatedBoolean showRarityMarker = new ValidatedBoolean(true);
-
-    @Name("Item icon style")
-    @Desc("§7How the markers on items look: FOE+ (the rarity dot and the rating letter) or FOE (the rarity corner and a corner in the rating's colour, for players coming from FOE). The held-item star takes the amulet's colour in both. Also in O → Icons")
-    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.IconStyle> iconStyle =
-            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.IconStyle.FOE_PLUS, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
-
-    @Name("Skin-coloured pet tooltips")
-    @Desc("§7A pet wearing a skin: its tooltip framed in the skin's colours")
-    public ValidatedBoolean skinTooltipFrames = new ValidatedBoolean(true);
-
     @ConfigGroup.Pop
-    @Name("Blacklist items from rendering rarity marker")
-    @Desc("§7Blacklist item types here.\nYou can put item types here separated by commas.\n\nIf you don't know what item type certain items are, check in the Debug Screen.\n\n1. Turn on Debug mode in Debug Configurations\n2. Hold an item\n3. Go to the Debug Screen\n4. Scroll to InventoryHandler\n5. You can read the item type in Current Held Item")
-    public ValidatedString blackListItems = new ValidatedString.Builder("")
-            .withCorrector().build();
+    @Name("Your + colour")
+    @Desc("§7The colour of the + after your name, for everyone with FOE+ (pick it in the O menu). -1 = default")
+    public ValidatedInt foePlusColor = new ValidatedInt(-1, 16, -1);
 
-    @Name("Entity Model Renderer")
-    @Desc("§7This is the model renderer for entities")
+
+    @Name("Pets, Players & Bobbers")
+    @Desc("§7Pets following you, name plates, your fishing line, hook and bobber, and the server's floating text")
     public ConfigGroup entityModelGroup = new ConfigGroup("entity_model_renderer_group");
 
     @Name("Show pet")
@@ -150,6 +170,15 @@ public class RendererConfig extends Config {
 
     @Name("Show nameplate on players")
     public ValidatedBoolean showPlayerNamePlate = new ValidatedBoolean(true);
+
+    @Name("Floating text backgrounds")
+    @Desc("§7The dark box behind server text like FISH MERCHANT. Some shaders (Photon) draw it solid black. AUTO hides it only while a shader pack is on")
+    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.TextBackgroundMode> textDisplayBackground =
+            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.TextBackgroundMode.AUTO, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("Fishing line colour")
+    @Desc("§7Your own fishing line in your colour (only on your screen). Default is the game's own")
+    public ValidatedString fishingLineColor = new ValidatedString("");
 
     @Name("Use the 3D fishing hook texture")
     public ValidatedBoolean showNewFishingHook = new ValidatedBoolean(true);
@@ -270,16 +299,20 @@ public class RendererConfig extends Config {
     @Name("Show stack count on bait")
     public ValidatedBoolean showStackCountOnBait = new ValidatedBoolean(true);
 
-    @Name("Tab Renderer")
-    @Desc("§7This is the renderer for tab")
+    @Name("Tab List")
+    @Desc("§7The player list you see while holding Tab")
     public ConfigGroup tabRendererGroup = new ConfigGroup("tab_renderer_group");
+
+    @Name("Clean tab list tags")
+    @Desc("§7Show rank tags in the tab list as FOE's compact lettered squares")
+    public ValidatedBoolean cleanTabListTags = new ValidatedBoolean(true);
 
     @ConfigGroup.Pop
     @Name("Show online crew members")
     public ValidatedBoolean showOnlineCrewMembers = new ValidatedBoolean(true);
 
-    @Name("Chat Renderer")
-    @Desc("§7This is the renderer for chat")
+    @Name("Chat")
+    @Desc("§7Marks FOE+ adds to chat")
     public ConfigGroup chatRendererGroup = new ConfigGroup("chat_renderer_group");
 
     @ConfigGroup.Pop

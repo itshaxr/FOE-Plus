@@ -121,7 +121,7 @@ public final class InventoryStatsTab {
         g.fill(t[0] - 1, t[1] + 1, t[0] + t[2], t[1] + t[3] - 1, fill);
         g.drawString(font, Component.literal("S").withStyle(open ? ChatFormatting.YELLOW : ChatFormatting.WHITE), t[0] + 4, t[1] + 5, 0xFFFFFFFF, true);
         if (in(mouseX, mouseY, t)) g.setTooltipForNextFrame(font, Component.literal(open ? "Hide your fishing stats" : "Show your fishing stats"), mouseX, mouseY);
-        if (!open) return;
+        if (!open || InventoryCalculator.isOpen()) return;
 
         int[] p = panel(invRight, invTop, invHeight, screenW);
         if (p == null) return;
@@ -215,6 +215,8 @@ public final class InventoryStatsTab {
     public static boolean click(double mx, double my, int invRight, int invTop) {
         if (!in(mx, my, tab(invRight, invTop))) return false;
         Configs.inventoryScreenConfig.showFishingStatsList.accept(!open());
+        // one panel beside the inventory at a time: the calculator closes while the stats are open
+        if (open()) InventoryCalculator.close();
         Configs.inventoryScreenConfig.save();
         scroll = 0;
         net.minecraft.client.Minecraft.getInstance().getSoundManager().play(

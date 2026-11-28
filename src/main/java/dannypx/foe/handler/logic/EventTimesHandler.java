@@ -2,6 +2,7 @@ package dannypx.foe.handler.logic;
 
 import dannypx.foe.config.Configs;
 import dannypx.foe.handler.fetch.TabOverlayHandler;
+import dannypx.foe.helper.FoeLocations;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 
@@ -58,6 +59,8 @@ public class EventTimesHandler {
     static final Pattern FABLED_LINE = Pattern.compile("^\\s*FABLED\\s*[»>]", Pattern.CASE_INSENSITIVE);
     /// The whole /events answer arrives at once; anything this long after its header is something else.
     static final long ANSWER_MS = 2_000L;
+    static final Pattern FRENZY_ANY = Pattern.compile("^\\s*(?:FISH\\s+)?FRENZY\\s*[»>]\\s*(.*?)\\s*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FRENZY_ON = Pattern.compile("\\b(start|started|starting|begun|began|begins|active|now)\\b", Pattern.CASE_INSENSITIVE);
     static final Pattern FRENZY_OVER = Pattern.compile("^\\s*FISH FRENZY\\s*[»>].*\\b(ended|over|finished)\\b.*$", Pattern.CASE_INSENSITIVE);
 
     /// An event shown by a symbol on the boss bar that lasts a set time (Blooming Oasis ♣,
@@ -148,9 +151,11 @@ public class EventTimesHandler {
             if (ms >= 0) StoreTimerHandler.instance().syncCosmeticStore(ms);
             return ours;
         }
-        if (FRENZY_OVER.matcher(text).matches()) {
-            frenzyEndsAt = 0L;
-            frenzyLocation = "";
+        // The server writes "FISH FRENZY »" in /events but just "FRENZY »" when one starts or ends
+        // ("FRENZY » The Fish Frenzy has ended at Murray River"), so both are read.
+        m = FRENZY_ANY.matcher(text);
+        if (m.matches()) {
+            onFrenzyLine(m.group(1), now);
             return ours;
         }
         m = OASIS.matcher(text);
@@ -164,11 +169,6 @@ public class EventTimesHandler {
             onGoldRush(m.group(1), now);
             return ours;
         }
-        m = FRENZY.matcher(text);
-        if (m.matches()) {
-            onFrenzy(m.group(2).trim(), m.group(3), now);
-            return ours;
-        }
         // Inside our own answer: blank lines, and other event lines ("FABLED » ..."), which are
         // handed to the alerts first since a hidden line never reaches them.
         if (ours && inOurAnswer) {
@@ -179,6 +179,31 @@ public class EventTimesHandler {
             }
         }
         return false;
+    }
+
+    /// The text after "FRENZY »" or "FISH FRENZY »": a frenzy ending, or one on (just started, or listed by /events with
+    /// the time left in brackets). The place is found by its name anywhere in the line. Package-private for tests.
+    void onFrenzyLine(String body, long now) {
+        FoeLocations.Location place = null;
+        String lower = body.toLowerCase(Locale.ROOT);
+        for (FoeLocations.Location l : FoeLocations.Location.values()) {
+            String name = FoeLocations.displayName(l);
+            if (name != null && lower.contains(name.toLowerCase(Locale.ROOT))) { place = l; break; }
+        }
+        String name = place == null ? "" : FoeLocations.displayName(place);
+        if (ENDED.matcher(body).find()) {
+            // only the frenzy we know of (or any, when the line names no place)
+            if (place == null || name.equalsIgnoreCase(frenzyLocation) || frenzyLocation.isEmpty()) {
+                frenzyEndsAt = 0L;
+                frenzyLocation = "";
+            }
+            return;
+        }
+        if (place == null && !FRENZY_ON.matcher(body).find()) return;
+        Matcher time = BRACKETS.matcher(body);
+        String left = null;
+        while (time.find()) if (parseDuration(time.group(1)) > 0) left = time.group(1);
+        onFrenzy(place == null ? (frenzyLocation.isEmpty() ? "Unknown" : frenzyLocation) : name, left, now);
     }
 
     /// A frenzy at {@code location}: with "23m 44s" left as /events says, or the full hour when
