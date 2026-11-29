@@ -167,6 +167,9 @@ public class MiniEventHandler {
     public boolean onGameMessage(Component message) {
         long now = System.currentTimeMillis();
         boolean ours = now < hideUntil;
+        // a late answer's blank padding (a few seconds past the window): hidden, not an empty chat line
+        String whole = ChatFormatting.stripFormatting(message.getString());
+        if (whole != null && whole.isBlank() && now < hideUntil + EventTimesHandler.BLANK_GRACE_MS) return true;
         boolean hide = false, announcement = false;
         for (MutableComponent line : splitLines(message)) {
             String text = ChatFormatting.stripFormatting(line.getString());

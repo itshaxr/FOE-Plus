@@ -61,7 +61,8 @@ public class CommunityEventHandler {
         String text = ChatFormatting.stripFormatting(raw);
         if (text == null) return false;
         boolean ours = System.currentTimeMillis() < hideUntil;
-        if (ours && text.isBlank()) return true; // padding around our own answer
+        // padding around our own answer (a few seconds past the window too, for a late answer)
+        if (text.isBlank() && System.currentTimeMillis() < hideUntil + EventTimesHandler.BLANK_GRACE_MS) return true;
         Matcher m = TOTAL.matcher(text);
         if (m.matches()) {
             String newKind = m.group(1).trim();

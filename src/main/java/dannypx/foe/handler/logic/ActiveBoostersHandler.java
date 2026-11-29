@@ -53,6 +53,8 @@ public final class ActiveBoostersHandler {
         String whole = ChatFormatting.stripFormatting(message.getString());
         if (whole == null) return false;
         boolean ours = System.currentTimeMillis() < hideUntil;
+        // a late answer's blank padding (a few seconds past the window): hidden, not an empty chat line
+        if (whole.isBlank() && System.currentTimeMillis() < hideUntil + EventTimesHandler.BLANK_GRACE_MS) return true;
         // The answer may come as one message with line breaks: every line is read.
         boolean hide = false;
         for (String line : whole.split("\n")) {
@@ -76,6 +78,8 @@ public final class ActiveBoostersHandler {
         if (ours && answering) {
             String lower = text.toLowerCase(Locale.ROOT);
             if (text.isBlank()) return true;
+            // a reward ("+ 1x Money Booster") or any other news coming in the same moment is never part of /active
+            if (EventTimesHandler.news(text)) return false;
             if (lower.contains("booster") || lower.contains("no active") || lower.contains("nothing active")) {
                 sawAnswer = true;
                 return true;

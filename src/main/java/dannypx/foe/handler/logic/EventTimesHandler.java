@@ -35,6 +35,8 @@ public class EventTimesHandler {
     private static final long REFRESH_MS = 15L * 60L * 1000L;
     private static final long FIRST_CHECK_MS = 2_500L;
     private static final long HIDE_WINDOW_MS = 3_000L;
+    /// Blank lines are hidden this much longer after a quiet check (a late answer's padding).
+    static final long BLANK_GRACE_MS = 5_000L;
 
     static final Pattern HEADER = Pattern.compile("^\\s*EVENT TIMES\\s*\\(\\d+/\\d+\\)\\s*$", Pattern.CASE_INSENSITIVE);
     static final Pattern TACKLE = Pattern.compile("^\\s*Tackle Shop Restock\\s*[→>»-]+\\s*(.+?)\\s*$", Pattern.CASE_INSENSITIVE);
@@ -132,9 +134,9 @@ public class EventTimesHandler {
         long now = System.currentTimeMillis();
         noteAnswer(text, now);
         boolean ours = now < hideUntil;
-        // The server pads its answer with blank lines (before the header too): inside our own
-        // answer's window they're hidden, or an empty chat line shows every 15 minutes.
-        if (ours && text.isBlank()) return true;
+        // The server pads its answer with blank lines (before the header too): they're hidden, or an empty chat line
+        // shows every 15 minutes; a few seconds past the window too, for when the server answers late.
+        if (text.isBlank() && now < hideUntil + BLANK_GRACE_MS) return true;
         if (HEADER.matcher(text).matches()) {
             inOurAnswer = ours;
             return ours;
@@ -173,12 +175,22 @@ public class EventTimesHandler {
         // handed to the alerts first since a hidden line never reaches them.
         if (ours && inOurAnswer) {
             if (text.isBlank()) return true;
-            if (EVENT_LINE.matcher(text).find()) {
+            // the server's own news that happens to come in the same moment (a mini event's MISSION COMPLETE, a
+            // contest) is never part of /events: it always shows
+            if (EVENT_LINE.matcher(text).find() && !news(text)) {
                 AlertHandler.instance().onReceiveMessage(message);
                 return true;
             }
         }
         return false;
+    }
+
+    /// The server's own news, never a line of /events' or /active's answer: a mini event's or the daily missions'
+    /// mission update, a pet drop, a rare catch, a reward line ("+ 1x ..."). Package-private for tests.
+    static boolean news(String text) {
+        String u = text.toUpperCase(Locale.ROOT);
+        return u.contains("MINI EVENT") || u.contains("MISSION") || u.contains("PET DROP") || u.contains("RARE CATCH")
+                || text.strip().startsWith("+");
     }
 
     /// The text after "FRENZY »" or "FISH FRENZY »": a frenzy ending, or one on (just started, or listed by /events with
