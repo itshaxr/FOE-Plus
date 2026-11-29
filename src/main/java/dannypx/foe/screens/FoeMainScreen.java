@@ -370,8 +370,8 @@ public class FoeMainScreen extends Screen {
             sign = dannypx.foe.helper.NameTagMarker.colorMarker(value);
             name = dannypx.foe.helper.NameTagMarker.plusColor(value).name();
         } else if (dev) {
-            sign = dannypx.foe.helper.NameTagMarker.devMarker(System.currentTimeMillis());
-            name = "Rainbow";
+            sign = dannypx.foe.handler.logic.TextDisplayHandler.specialMarker(me, System.currentTimeMillis());
+            name = dannypx.foe.handler.logic.TextDisplayHandler.specialName(me);
         } else {
             sign = dannypx.foe.helper.NameTagMarker.BETA_MARKER;
             name = "Green";

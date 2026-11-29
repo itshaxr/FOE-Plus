@@ -36,6 +36,44 @@ public final class DuoBadge {
     private static final FontDescription FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "tags"));
 
+    /// A player whose badge moves between two colours: the server's badge it takes the place of, and {from, to}.
+    record Moving(UUID who, char badge, int from, int to) {}
+
+    static final List<Moving> MOVING = List.of(
+            // Manager: Manager red to Admiral purple and back (the server's own badge colours), sliding across it
+            new Moving(UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), '\uF023', 0xE54B5D, 0xAD3BE2));
+
+    /// The Manager badge drawn column by column (FOE+'s tags font): each column of its background in its own colour,
+    /// then the white letters over them. Full is the server's 44-pixel badge, clean the 9-pixel lettered square.
+    private static final int FULL_COLS = 44, CLEAN_COLS = 9;
+    private static final char FULL_COL = '\uE940', CLEAN_COL = '\uE970', FULL_LETTERS = '\uE980', CLEAN_LETTERS = '\uE981',
+            STEP_BACK = '\uE990', FULL_BACK = '\uE991', FULL_PAD = '\uE992', CLEAN_BACK = '\uE993', CLEAN_PAD = '\uE994';
+
+    /// The moving badge as it is now: a gradient from one colour to the other across it, sliding along (a full turn
+    /// every 3 seconds). Takes as much room as the server's badge.
+    public static Component movingBadge(boolean clean, int from, int to, long nowMs) {
+        int n = clean ? CLEAN_COLS : FULL_COLS;
+        char col = clean ? CLEAN_COL : FULL_COL;
+        MutableComponent out = Component.empty();
+        Style base = Style.EMPTY.withFont(FONT).withShadowColor(0).withBold(false).withItalic(false);
+        for (int i = 0; i < n; i++) {
+            double t = 0.5 - 0.5 * Math.cos(2 * Math.PI * ((nowMs % 3000L) / 3000.0 - i / (2.0 * n)));
+            out.append(Component.literal(String.valueOf((char) (col + i))).setStyle(base.withColor(mix(from, to, t))));
+            out.append(Component.literal(String.valueOf(STEP_BACK)).setStyle(base));
+        }
+        out.append(Component.literal(String.valueOf(clean ? CLEAN_BACK : FULL_BACK)).setStyle(base));
+        out.append(Component.literal(String.valueOf(clean ? CLEAN_LETTERS : FULL_LETTERS)).setStyle(base.withColor(0xFFFFFF)));
+        out.append(Component.literal(String.valueOf(clean ? CLEAN_PAD : FULL_PAD)).setStyle(base));
+        return out;
+    }
+
+    private static int mix(int a, int b, double t) {
+        int r = (int) Math.round((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t);
+        int g = (int) Math.round((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t);
+        int bl = (int) Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+        return r << 16 | g << 8 | bl;
+    }
+
     /// A player's name now, from the player list (or yours, if it's you), or null when they aren't online.
     static String nameOf(UUID who) {
         Minecraft mc = Minecraft.getInstance();
@@ -50,6 +88,7 @@ public final class DuoBadge {
     public static String name() {
         StringBuilder out = new StringBuilder();
         for (Custom c : CUSTOM) out.append(nameOf(c.who())).append('|');
+        for (Moving m : MOVING) out.append(nameOf(m.who())).append('|');
         return out.toString();
     }
 
@@ -61,6 +100,13 @@ public final class DuoBadge {
             String name = nameOf(c.who());
             if (name != null) out = apply(out, c, name, clean);
         }
+        long now = System.currentTimeMillis();
+        for (Moving m : MOVING) {
+            String name = nameOf(m.who());
+            if (name == null) continue;
+            java.util.Set<Integer> at = badgeBefore(out.getString(), m.badge(), name);
+            if (!at.isEmpty()) out = swap(out, at, () -> movingBadge(clean, m.from(), m.to(), now));
+        }
         return out;
     }
 
@@ -69,6 +115,16 @@ public final class DuoBadge {
     public static Component applyTag(Component text) {
         if (text == null) return null;
         Component out = text;
+        long now = System.currentTimeMillis();
+        for (Moving m : MOVING) {
+            String name = nameOf(m.who());
+            if (name == null) continue;
+            String all = out.getString();
+            if (all.indexOf(m.badge()) < 0 || !named(all, name).find()) continue;
+            java.util.Set<Integer> at = new java.util.HashSet<>();
+            for (int i = 0; i < all.length(); i++) if (all.charAt(i) == m.badge()) at.add(i);
+            out = swap(out, at, () -> movingBadge(false, m.from(), m.to(), now));
+        }
         for (Custom c : CUSTOM) {
             String name = nameOf(c.who());
             if (name == null) continue;
@@ -87,39 +143,44 @@ public final class DuoBadge {
 
     /// Package-private for tests: the same, for one player with a known name.
     static Component apply(Component text, Custom c, String name, boolean clean) {
-        String all = text.getString();
-        if (all.indexOf(c.badge()) < 0) return text;
-        Matcher m = named(all, name);
-        java.util.Set<Integer> at = new java.util.HashSet<>();
-        while (m.find()) {
-            // the badge just before the name: only spaces and other badges between them
-            int k = m.start() - 1;
-            while (k >= 0 && all.charAt(k) != c.badge() && (Character.isWhitespace(all.charAt(k)) || isGlyph(all.charAt(k)))) k--;
-            if (k >= 0 && all.charAt(k) == c.badge()) at.add(k);
-        }
+        java.util.Set<Integer> at = badgeBefore(text.getString(), c.badge(), name);
         if (at.isEmpty()) return text;
         return swap(text, at, clean ? c.clean() : c.full());
     }
 
+    /// Where this badge sits just before the player's name (only spaces and other badges between them).
+    private static java.util.Set<Integer> badgeBefore(String all, char badge, String name) {
+        java.util.Set<Integer> at = new java.util.HashSet<>();
+        if (all.indexOf(badge) < 0) return at;
+        Matcher m = named(all, name);
+        while (m.find()) {
+            int k = m.start() - 1;
+            while (k >= 0 && all.charAt(k) != badge && (Character.isWhitespace(all.charAt(k)) || isGlyph(all.charAt(k)))) k--;
+            if (k >= 0 && all.charAt(k) == badge) at.add(k);
+        }
+        return at;
+    }
+
     /// The text with the characters at these places made this badge.
     private static Component swap(Component text, java.util.Set<Integer> at, char badge) {
-        List<String> pieces = new ArrayList<>();
-        List<Style> styles = new ArrayList<>();
+        return swap(text, at, () -> Component.literal(String.valueOf(badge)).setStyle(Style.EMPTY.withFont(FONT).withColor(ChatFormatting.WHITE)));
+    }
+
+    /// The text with the characters at these places made into what `badge` gives (keeping the rest's own styles).
+    private static Component swap(Component text, java.util.Set<Integer> at, java.util.function.Supplier<Component> badge) {
+        MutableComponent out = Component.empty();
         int[] pos = {0};
         text.visit((style, content) -> {
             StringBuilder run = new StringBuilder();
             for (int i = 0; i < content.length(); i++, pos[0]++) {
                 if (at.contains(pos[0])) {
-                    if (!run.isEmpty()) { pieces.add(run.toString()); styles.add(style); run.setLength(0); }
-                    pieces.add(String.valueOf(badge));
-                    styles.add(style.withFont(FONT).withColor(ChatFormatting.WHITE));
+                    if (!run.isEmpty()) { out.append(Component.literal(run.toString()).setStyle(style)); run.setLength(0); }
+                    out.append(badge.get());
                 } else run.append(content.charAt(i));
             }
-            if (!run.isEmpty()) { pieces.add(run.toString()); styles.add(style); }
+            if (!run.isEmpty()) out.append(Component.literal(run.toString()).setStyle(style));
             return Optional.empty();
         }, Style.EMPTY);
-        MutableComponent out = Component.empty();
-        for (int i = 0; i < pieces.size(); i++) out.append(Component.literal(pieces.get(i)).setStyle(styles.get(i)));
         return out;
     }
 

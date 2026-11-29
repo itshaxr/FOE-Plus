@@ -78,7 +78,7 @@ public class PlusColorScreen extends Screen {
 
         int i = 0;
         if (special) {
-            addOption(i++, left, NameTagMarker.SPECIAL, isDev() ? "Rainbow" : "Green");
+            addOption(i++, left, NameTagMarker.SPECIAL, isDev() ? TextDisplayHandler.specialName(me()) : "Green");
         }
         for (int c = 0; c < NameTagMarker.PLUS_COLORS.size(); c++) {
             addOption(i++, left, c, NameTagMarker.PLUS_COLORS.get(c).name());
@@ -158,7 +158,7 @@ public class PlusColorScreen extends Screen {
         String name = this.minecraft.player != null ? this.minecraft.player.getName().getString() : this.minecraft.getUser().getName();
         Component sign;
         if (current == CUSTOM) sign = NameTagMarker.rgbMarker(custom());
-        else if (current == NameTagMarker.SPECIAL) sign = isDev() ? NameTagMarker.devMarker(now) : NameTagMarker.BETA_MARKER;
+        else if (current == NameTagMarker.SPECIAL) sign = isDev() ? TextDisplayHandler.specialMarker(me(), now) : NameTagMarker.BETA_MARKER;
         else sign = NameTagMarker.colorMarker(current);
         Component preview = Component.empty().append(Component.literal(name).withStyle(ChatFormatting.WHITE))
                 .append(NameTagMarker.GAP).append(sign);

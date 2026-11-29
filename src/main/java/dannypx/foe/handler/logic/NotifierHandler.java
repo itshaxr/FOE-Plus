@@ -207,7 +207,7 @@ public class NotifierHandler extends Handler {
             "albino", 0xF2F2F2, "melanistic", 0x5A5A6E, "trophy", 0xFFC93C, "fabled", 0xFC3E35);
 
     /// Chat line for every variant fish (albino, melanistic, trophy, fabled): the fish, its
-    /// variant and the dry streak (fish since your last of that variant, this catch included).
+    /// variant and the dry streak (fish caught since your last of that variant, before this one: as the HUD shows).
     public void chatVariant(FishTagObject fish, int dryStreak) {
         String variant = fish.getVariant().toLowerCase(java.util.Locale.ROOT);
         if (!Configs.hudConfig.showVariantCatchChat.get() || minecraft.player == null || !VARIANT_COLORS.containsKey(variant)) return;

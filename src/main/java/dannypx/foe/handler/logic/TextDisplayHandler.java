@@ -54,9 +54,26 @@ public class TextDisplayHandler extends Handler {
             UUID.fromString("97650fa3-384c-436e-8016-ebdaa2dbad49"),
             UUID.fromString("1444eb9a-fc24-47ac-8962-63160df55dcd"));   // also a beta tester: the rainbow comes first
 
-    /// The developer, or a player given the rainbow +.
+    /// Players given a + of their own that moves between two colours, like the rainbow one does through all of them:
+    /// {from, to}.
+    public static final java.util.Map<UUID, int[]> GRADIENT = java.util.Map.of(
+            // Manager red to Admiral purple (the colours of the server's own Manager and Admiral badges)
+            UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), new int[]{0xE54B5D, 0xAD3BE2});
+
+    /// The developer, or a player given the rainbow + (or a moving + of their own).
     public static boolean rainbow(UUID uuid) {
-        return uuid != null && (uuid.equals(DEV_UUID) || RAINBOW.contains(uuid));
+        return uuid != null && (uuid.equals(DEV_UUID) || RAINBOW.contains(uuid) || GRADIENT.containsKey(uuid));
+    }
+
+    /// This player's moving +: their own two colours, or the rainbow.
+    public static Component specialMarker(UUID uuid, long nowMs) {
+        int[] g = uuid == null ? null : GRADIENT.get(uuid);
+        return g == null ? dannypx.foe.helper.NameTagMarker.devMarker(nowMs) : dannypx.foe.helper.NameTagMarker.gradientMarker(g[0], g[1], nowMs);
+    }
+
+    /// The name of this special +: Rainbow, or the player's own.
+    public static String specialName(UUID uuid) {
+        return uuid != null && GRADIENT.containsKey(uuid) ? "Manager → Admiral" : "Rainbow";
     }
 
     /// How often the developer's rainbow + changes colour.
@@ -91,12 +108,17 @@ public class TextDisplayHandler extends Handler {
             String name = nameOf(uuid);
             if (name != null && !name.isEmpty()) names.add(name);
         }
+        for (UUID uuid : GRADIENT.keySet()) {
+            String name = nameOf(uuid);
+            if (name != null && !name.isEmpty()) names.add(name);
+        }
         return names;
     }
 
     private static UUID rainbowUuid(String name) {
         if (name != null && name.equalsIgnoreCase(nameOf(DEV_UUID))) return DEV_UUID;
         for (UUID uuid : RAINBOW) if (name != null && name.equalsIgnoreCase(nameOf(uuid))) return uuid;
+        for (UUID uuid : GRADIENT.keySet()) if (name != null && name.equalsIgnoreCase(nameOf(uuid))) return uuid;
         return DEV_UUID;
     }
 
@@ -310,7 +332,7 @@ public class TextDisplayHandler extends Handler {
         int picked = chosenColor(uuid, ownColor);
         if (rainbow(uuid)) {
             return markerOr(uuid, dannypx.foe.helper.NameTagMarker.isListColor(picked) ? dannypx.foe.helper.NameTagMarker.colorMarker(picked)
-                    : dannypx.foe.helper.NameTagMarker.devMarker(System.currentTimeMillis()));
+                    : specialMarker(uuid, System.currentTimeMillis()));
         }
         if (BETA_TESTERS.contains(uuid)) {
             return markerOr(uuid, dannypx.foe.helper.NameTagMarker.isListColor(picked) ? dannypx.foe.helper.NameTagMarker.colorMarker(picked)
@@ -387,7 +409,7 @@ public class TextDisplayHandler extends Handler {
                     ? dannypx.foe.helper.NameTagMarker.insertAfter(original, devName, dannypx.foe.helper.NameTagMarker.rgbMarker(customColor(devId)))
                     : dannypx.foe.helper.NameTagMarker.isListColor(picked)
                     ? dannypx.foe.helper.NameTagMarker.insertAfter(original, devName, dannypx.foe.helper.NameTagMarker.colorMarker(picked))
-                    : dannypx.foe.helper.NameTagMarker.insertDevMarker(original, devName, nowMs);
+                    : dannypx.foe.helper.NameTagMarker.insertAfter(original, devName, specialMarker(devId, nowMs));
         } else if (beta != null) {
             // A beta tester: green, unless they picked one of the normal colours.
             UUID betaId = betaUuid(beta);

@@ -144,6 +144,15 @@ public final class NameTagMarker {
         return plus(rgb);
     }
 
+    /// A + that moves between two colours and back (one full sweep every 3 seconds, easing at each end).
+    public static Component gradientMarker(int from, int to, long nowMs) {
+        float t = (float) (0.5 - 0.5 * Math.cos((nowMs % 3000L) / 3000.0 * 2 * Math.PI));
+        int r = Math.round((from >> 16 & 255) + ((to >> 16 & 255) - (from >> 16 & 255)) * t);
+        int g = Math.round((from >> 8 & 255) + ((to >> 8 & 255) - (from >> 8 & 255)) * t);
+        int b = Math.round((from & 255) + ((to & 255) - (from & 255)) * t);
+        return plus(r << 16 | g << 8 | b);
+    }
+
     /// Puts the developer's rainbow + right after their name (a whole-word match), or returns the
     /// tag unchanged when their name isn't in it.
     public static Component insertDevMarker(Component original, String devName, long nowMs) {

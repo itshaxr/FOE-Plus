@@ -88,19 +88,20 @@ public class StatsDataHandler extends Handler {
     }
 
     public Triplet<Pair<String, Integer>, Pair<String, Integer>, Pair<String, Integer>> setFish(FishTagObject fish) {
-        // Dry streak of this fish's variant: fish since the last one, counting this catch.
+        // Dry streak of this fish's variant: the fish caught since the last one, before this catch (the same number
+        // the All-Time Stats HUD showed just before it: two in a row is 0, as the HUD shows 0 after the first).
         Map<String, Stat<Integer, Integer>> variants = statsData.fishData.getOrDefault(FishTagObject.VARIANT, Map.of());
         Stat<Integer, Integer> lastOfVariant = variants.get(fish.getVariant());
         int variantDryStreak = lastOfVariant == null || lastOfVariant.amount() == null || lastOfVariant.amount() == 0
-                ? statsData.fishTotal + 1 : statsData.fishTotal + 1 - lastOfVariant.caughtOn();
+                ? statsData.fishTotal : statsData.fishTotal - lastOfVariant.caughtOn();
         // Fabled's only counts fish caught while a Fabled event is on where you are (⭐ on the boss bar), and ends
         // at the Fabled: its "last caught on" moves along with every other fish, so those don't add to it.
         boolean fabled = FABLED.equalsIgnoreCase(fish.getVariant());
-        if (fabled) variantDryStreak = lastOfVariant == null ? 1 : Math.max(1, statsData.fishTotal + 1 - lastOfVariant.caughtOn());
+        if (fabled) variantDryStreak = lastOfVariant == null ? 0 : Math.max(0, statsData.fishTotal - lastOfVariant.caughtOn());
         // Same for Gigantic size.
         Stat<Integer, Integer> lastGigantic = statsData.fishData.getOrDefault(FishTagObject.FISH_SIZE, Map.of()).get("gigantic");
         int giganticDryStreak = lastGigantic == null || lastGigantic.amount() == null || lastGigantic.amount() == 0
-                ? statsData.fishTotal + 1 : statsData.fishTotal + 1 - lastGigantic.caughtOn();
+                ? statsData.fishTotal : statsData.fishTotal - lastGigantic.caughtOn();
         statsData.fishTotal++;
         countEventCatch();
         if (!fabled && !fabledEventOn()) skipFabled(statsData);
@@ -134,7 +135,8 @@ public class StatsDataHandler extends Handler {
         markStreakKnown("fish:" + category + ":" + field);
         this.needsUpdate = true;
 
-        return Pair.of(field, statsData.fishTotal - fieldStat.caughtOn());
+        // fish caught since the last before this catch (this catch is already counted in fishTotal): as the HUD showed
+        return Pair.of(field, Math.max(0, statsData.fishTotal - 1 - fieldStat.caughtOn()));
     }
 
     public Pair<Pair<String, Integer>, Pair<String, Integer>> setPet(PetTagObject pet) {
