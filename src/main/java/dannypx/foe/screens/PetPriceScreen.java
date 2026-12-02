@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Pet Prices (O → Tools, or U): your price table. Rating bands down the side with a Common's price (low, and high for
- * a range), what that comes to for each rarity across, then the rarity multipliers and the Max Luck / Max Scale
+ * a range), what that comes to for each rarity across, then the rarity multipliers and the Max Luck / Max Scale / Level 100
  * bonuses. Click any number to change it (Enter or a click elsewhere keeps it; Esc puts it back). Your equipped pet's
  * band and price are lit up, with its price worked out at the bottom.
  */
@@ -37,7 +37,7 @@ public class PetPriceScreen extends Screen {
     private String editing;
     private double scroll;
     private int petRow = -1, petRarity = -1;
-    private boolean petLuck, petScale;
+    private boolean petLuck, petScale, petLevel;
 
     public PetPriceScreen(Screen parent) {
         super(Component.literal("Pet Prices"));
@@ -64,6 +64,28 @@ public class PetPriceScreen extends Screen {
     private int multY() { return bodyBottom() + 8; }
     private int bonusY() { return bodyBottom() + 28; }
     private int petY() { return bodyBottom() + 48; }
+
+    /// The three bonus boxes (Max Luck, Max Scale, Level 100) share the row in thirds; short labels when narrow.
+    private static final String[] BONUS_KEYS = {"luck", "scale", "level"};
+    private Component bonusLabel(int i) {
+        boolean shortLabels = false;
+        int third = (panelW() - 28) / 3;
+        for (int k = 0; k < 3; k++) if (font.width(bonusLabel(k, false)) + 6 + FIELD_W > third - 6) shortLabels = true;
+        return bonusLabel(i, shortLabels);
+    }
+    private Component bonusLabel(int i, boolean shortLabels) {
+        int text = TEXT & 0xFFFFFF;
+        return switch (i) {
+            case 0 -> Component.literal("♣ ").withColor(0x55FF55).append(Component.literal(shortLabels ? "Luck +" : "Max Luck adds").withColor(text));
+            case 1 -> Component.literal("⚓ ").withColor(0x4C88F1).append(Component.literal(shortLabels ? "Scale +" : "Max Scale adds").withColor(text));
+            default -> Component.literal("★ ").withColor(0xFFC93C).append(Component.literal(shortLabels ? "Lvl 100 +" : "Level 100 adds").withColor(text));
+        };
+    }
+    private int bonusX(int i) { return tx() + i * ((panelW() - 28) / 3); }
+    private int bonusFieldX(int i) { return bonusX(i) + font.width(bonusLabel(i)) + 6; }
+    private static long bonusValue(int i) {
+        return i == 0 ? PetPrices.maxLuckBonus() : i == 1 ? PetPrices.maxScaleBonus() : PetPrices.maxLevelBonus();
+    }
     //endregion
 
     @Override
@@ -86,7 +108,7 @@ public class PetPriceScreen extends Screen {
 
     private void readPet() {
         petRow = petRarity = -1;
-        petLuck = petScale = false;
+        petLuck = petScale = petLevel = false;
         try {
             if (!InventoryHandler.instance().hasPet()) return;
             PetTagObject pet = InventoryHandler.instance().getCurrentPet();
@@ -95,6 +117,7 @@ public class PetPriceScreen extends Screen {
             boolean[] max = PetPanelElement.maxedLuckScale(pet);
             petLuck = max[0];
             petScale = max[1];
+            petLevel = pet.getLevel() >= 100;
         } catch (RuntimeException ignored) {
             // no pet to read
         }
@@ -113,6 +136,7 @@ public class PetPriceScreen extends Screen {
             case "mult" -> String.valueOf(PetPrices.multiplier(Integer.parseInt(k[1])));
             case "luck" -> PetPrices.format(PetPrices.maxLuckBonus());
             case "scale" -> PetPrices.format(PetPrices.maxScaleBonus());
+            case "level" -> PetPrices.format(PetPrices.maxLevelBonus());
             default -> "";
         };
     }
@@ -146,6 +170,7 @@ public class PetPriceScreen extends Screen {
             case "mult" -> { if (v > 0) PetPrices.setMultiplier(Integer.parseInt(k[1]), v); }
             case "luck" -> { if (v >= 0) PetPrices.setMaxLuckBonus(v); }
             case "scale" -> { if (v >= 0) PetPrices.setMaxScaleBonus(v); }
+            case "level" -> { if (v >= 0) PetPrices.setMaxLevelBonus(v); }
             default -> { }
         }
         PetPrices.save();
@@ -170,8 +195,10 @@ public class PetPriceScreen extends Screen {
         for (int r = 0; r < PetPrices.RARITIES.length; r++) {
             if (in(mx, my, colX(r), multY() - 1, 40, 13)) { open("mult:" + r, colX(r), multY() - 1); return true; }
         }
-        if (in(mx, my, tx() + 92, bonusY() - 1, FIELD_W, 13)) { open("luck", tx() + 92, bonusY() - 1); return true; }
-        if (in(mx, my, tx() + 344, bonusY() - 1, FIELD_W, 13)) { open("scale", tx() + 344, bonusY() - 1); return true; }
+        for (int i = 0; i < 3; i++) {
+            int fx = bonusFieldX(i);
+            if (in(mx, my, fx, bonusY() - 1, FIELD_W, 13)) { open(BONUS_KEYS[i], fx, bonusY() - 1); return true; }
+        }
         close(true);
         return super.mouseClicked(event, doubled);
     }
@@ -264,10 +291,10 @@ public class PetPriceScreen extends Screen {
         // multipliers and bonuses
         g.drawString(font, "ʀᴀʀɪᴛʏ ×", tx, multY() + 2, DIM, false);
         for (int r = 0; r < PetPrices.RARITIES.length; r++) field(g, "mult:" + r, "×" + PetPrices.multiplier(r), colX(r), multY() - 1, 40);
-        g.drawString(font, Component.literal("♣ ").withColor(0x55FF55).append(Component.literal("Max Luck adds").withColor(TEXT & 0xFFFFFF)), tx, bonusY() + 2, -1, false);
-        field(g, "luck", PetPrices.format(PetPrices.maxLuckBonus()), tx + 92, bonusY() - 1, FIELD_W);
-        g.drawString(font, Component.literal("⚓ ").withColor(0x4C88F1).append(Component.literal("Max Scale adds").withColor(TEXT & 0xFFFFFF)), tx + 250, bonusY() + 2, -1, false);
-        field(g, "scale", PetPrices.format(PetPrices.maxScaleBonus()), tx + 344, bonusY() - 1, FIELD_W);
+        for (int i = 0; i < 3; i++) {
+            g.drawString(font, bonusLabel(i), bonusX(i), bonusY() + 2, -1, false);
+            field(g, BONUS_KEYS[i], PetPrices.format(bonusValue(i)), bonusFieldX(i), bonusY() - 1, FIELD_W);
+        }
 
         // your pet
         int y = petY();
@@ -292,9 +319,10 @@ public class PetPriceScreen extends Screen {
                     .append(Component.literal("  " + (int) Math.floor(pet.getTotalPercent() * 100 + 1e-6) + "%").withStyle(ChatFormatting.WHITE));
             if (petLuck) line.append(Component.literal("  ♣ Max Luck").withColor(0x55FF55));
             if (petScale) line.append(Component.literal("  ⚓ Max Scale").withColor(0x4C88F1));
+            if (petLevel) line.append(Component.literal("  ★ Level 100").withColor(0xFFC93C));
             if (petRow < 0 || petRarity < 0) return line.append(Component.literal("  (no price for it in the table)").withStyle(ChatFormatting.GRAY));
             return line.append(Component.literal("  →  ").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal(PetPrices.format(PetPrices.price(petRow, petRarity, petLuck, petScale))).withStyle(ChatFormatting.GREEN));
+                    .append(Component.literal(PetPrices.format(PetPrices.price(petRow, petRarity, petLuck, petScale, petLevel))).withStyle(ChatFormatting.GREEN));
         } catch (RuntimeException e) {
             return Component.literal("Equip a pet to see its price here.").withColor(DIM & 0xFFFFFF);
         }

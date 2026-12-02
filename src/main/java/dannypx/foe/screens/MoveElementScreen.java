@@ -392,6 +392,12 @@ public class MoveElementScreen extends DefaultModScreen {
                     hud.inventoryWarningPanelAlignment, hud.inventoryWarningPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.ChummerPanelElement(true), hud.showChummerPanel, hud.chummerPanelXPosition, hud.chummerPanelYPosition,
                 hud.chummerPanelAlignment, hud.chummerPanelScale, Alignment.getCornersAndCenters());
+        addPanel(new dannypx.foe.screens.element.hud.FpsPanelElement(true), hud.showFpsPanel, hud.fpsPanelXPosition, hud.fpsPanelYPosition,
+                hud.fpsPanelAlignment, hud.fpsPanelScale, Alignment.getCorners());
+        addPanel(new dannypx.foe.screens.element.hud.InstancePanelElement(true), hud.showInstancePanel, hud.instancePanelXPosition, hud.instancePanelYPosition,
+                hud.instancePanelAlignment, hud.instancePanelScale, Alignment.getCorners());
+        addPanel(new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true), hud.showLastCaughtPanel, hud.lastCaughtPanelXPosition, hud.lastCaughtPanelYPosition,
+                hud.lastCaughtPanelAlignment, hud.lastCaughtPanelScale, Alignment.getCorners());
         // the FOE-R HUD Style's boxes: only there (and so only here) with that style
         if (dannypx.foe.screens.element.hud.FoeRBoxes.on()) {
             addPanel(new dannypx.foe.screens.element.hud.ProfileElement(true), hud.showProfileElement, hud.profileElementXPosition, hud.profileElementYPosition,

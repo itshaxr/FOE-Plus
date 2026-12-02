@@ -204,7 +204,17 @@ public class InventoryHandler extends Handler {
             if(!pet.isEmpty() && !ItemStack.isSameItemSameComponents(currentPet.getItemStack(), pet)) {
                 Pair<Boolean, @Nullable PetTagObject> validatedPet = ValidateItem.isPet(pet);
                 if(validatedPet.value1()) {
-                    this.setCurrentPet(validatedPet.value2());
+                    // the same pet (same id) going from below level 100 to 100: its sound
+                    PetTagObject was = currentPet, now = validatedPet.value2();
+                    try {
+                        if (was.getItemStack() != ItemStack.EMPTY && was.getID() != null && was.getID().equals(now.getID())
+                                && was.getName().getString().equals(now.getName().getString())
+                                && was.getLevel() > 0 && was.getLevel() < 100 && now.getLevel() >= 100)
+                            dannypx.foe.handler.store.NotifySounds.play("pet_level_100");
+                    } catch (RuntimeException ignored) {
+                        // no id on one of them: nothing to compare
+                    }
+                    this.setCurrentPet(now);
                 }
             }
         } else if(ProfileDataHandler.instance().getProfileData().activePetSlot == -1

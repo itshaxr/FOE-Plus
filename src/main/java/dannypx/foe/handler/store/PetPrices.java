@@ -44,6 +44,8 @@ public final class PetPrices {
         List<Row> rows = new ArrayList<>();
         long[] multipliers = {1, 2, 4, 8, 16};
         long maxLuckBonus = 50_000, maxScaleBonus = 50_000;
+        /// What a level 100 pet adds (a Common's, like the other two); nothing until you set it.
+        long maxLevelBonus = 0;
     }
 
     static Supplier<Path> FILE = () -> net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
@@ -110,6 +112,8 @@ public final class PetPrices {
     public static long maxScaleBonus() { return saved().maxScaleBonus; }
     public static void setMaxLuckBonus(long v) { saved().maxLuckBonus = v; }
     public static void setMaxScaleBonus(long v) { saved().maxScaleBonus = v; }
+    public static long maxLevelBonus() { return saved().maxLevelBonus; }
+    public static void setMaxLevelBonus(long v) { saved().maxLevelBonus = v; }
 
     public static void reset() {
         saved = defaults();
@@ -137,9 +141,14 @@ public final class PetPrices {
     /// {low, high} for a band and rarity, with the Max Luck / Max Scale bonuses (high equals low when it's no range).
     /// The bonuses are a Common's, so they go up with the rarity like the price does (a Rare Max Luck: +100K).
     public static long[] price(int row, int rarity, boolean maxLuck, boolean maxScale) {
+        return price(row, rarity, maxLuck, maxScale, false);
+    }
+
+    /// The same, with the level 100 bonus when the pet is level 100.
+    public static long[] price(int row, int rarity, boolean maxLuck, boolean maxScale, boolean maxLevel) {
         Row r = rows().get(row);
         long m = multiplier(rarity);
-        long bonus = ((maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0)) * m;
+        long bonus = ((maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0) + (maxLevel ? maxLevelBonus() : 0)) * m;
         long low = r.low * m + bonus;
         long high = (r.high > 0 ? r.high : r.low) * m + bonus;
         return new long[]{low, high};

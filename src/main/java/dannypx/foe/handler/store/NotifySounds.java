@@ -89,6 +89,8 @@ public final class NotifySounds {
             new Kind("pet_pulled", "Pet pulled", Group.CATCHES, 0xB04CFF, false),
             new Kind("perfect_pet", "Perfect pet pulled", Group.CATCHES, 0xFF55FF, true),
             new Kind("reward_pet", "Contest / event / quest pet", Group.CATCHES, 0xFFAA00, false),
+            new Kind("quest_complete", "Quest completed", Group.CATCHES, 0x55FF55, true),
+            new Kind("pet_level_100", "Pet reaches level 100", Group.CATCHES, 0xB04CFF, true),
 
             new Kind("friend_online", "Friend online", Group.SOCIAL, 0x55FFFF, false),
             new Kind("friend_offline", "Friend offline", Group.SOCIAL, 0x55FFFF, false),
@@ -309,6 +311,9 @@ public final class NotifySounds {
                         case "trophy" -> { s.sound = "minecraft:block.note_block.bell"; s.volume = 0.7f; s.pitch = 1.0f;
                             s.echoPitch = 1.26f; s.echoVolume = 1f; s.echo2Pitch = 1.5f; }
                         case "mythical" -> { s.sound = "minecraft:entity.player.levelup"; s.volume = 0.8f; }
+                        case "quest_complete" -> { s.sound = "minecraft:block.note_block.bell"; s.volume = 0.7f; s.pitch = 1.2f;
+                            s.echoPitch = 1.5f; s.echoVolume = 1f; }
+                        case "pet_level_100" -> { s.sound = "minecraft:ui.toast.challenge_complete"; s.volume = 0.8f; }
                         case "gigantic" -> { s.sound = "minecraft:block.amethyst_block.chime"; s.pitch = 0.8f; }
                         case "albino", "melanistic" -> { s.sound = "minecraft:block.note_block.chime"; s.volume = 0.6f;
                             s.pitch = 1.2f; s.echoPitch = 1.25f; s.echoVolume = 1f; }

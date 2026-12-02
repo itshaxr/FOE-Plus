@@ -44,6 +44,9 @@ public final class HudCombine {
         PARTS.put("ChummerPanelElement", ChummerPanelElement::new);
         PARTS.put("BaitPanelElement", BaitPanelElement::new);
         PARTS.put("PetPanelElement", PetPanelElement::new);
+        PARTS.put("FpsPanelElement", FpsPanelElement::new);
+        PARTS.put("InstancePanelElement", InstancePanelElement::new);
+        PARTS.put("LastCaughtPanelElement", LastCaughtPanelElement::new);
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

@@ -475,8 +475,12 @@ public class HUDConfig extends Config {
     public ValidatedBoolean statsPanelShowGigantic = new ValidatedBoolean(true);
 
     @Name("Show percentages")
-    @Desc("§7The % after each count (and the catch rate after Caught), in the All-Time Stats and Session Stats HUDs. Off: only the counts and dry streaks")
+    @Desc("§7The % after each count, in the All-Time Stats and Session Stats HUDs. Off: only the counts and dry streaks (the catch rate after Caught has its own setting)")
     public ValidatedBoolean statsPanelShowPercent = new ValidatedBoolean(true);
+
+    @Name("Show catch rate")
+    @Desc("§7The catch rate after Caught (\"Caught 12345 87.2%\"), in the All-Time Stats and Session Stats HUDs")
+    public ValidatedBoolean statsPanelShowCatchRate = new ValidatedBoolean(true);
 
     @Name("Show Infusion Capsules")
     @Desc("§7How many you've pulled, and the dry streak (Blood Moon catches since the last one)")
@@ -888,6 +892,93 @@ public class HUDConfig extends Config {
     @ConfigGroup.Pop
     @Name("Scale")
     public ValidatedFloat communityPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
+
+    @Name("FPS Panel")
+    @Desc("§7Your frames per second")
+    public ConfigGroup fpsPanelGroup = new ConfigGroup("fps_panel_group");
+
+    @Name("Show FPS")
+    public ValidatedBoolean showFpsPanel = new ValidatedBoolean(false);
+
+    @Name("Colour by speed")
+    @Desc("§7Green at 60 FPS and up, yellow from 30, red below")
+    public ValidatedBoolean fpsPanelColour = new ValidatedBoolean(true);
+
+    @Name("X Position in %")
+    public ValidatedInt fpsPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt fpsPanelYPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> fpsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt fpsPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @ConfigGroup.Pop
+    @Name("Scale")
+    public ValidatedFloat fpsPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
+
+    @Name("Instance Panel")
+    @Desc("§7The instance you're on (\"Instance 5\"), from the tab list")
+    public ConfigGroup instancePanelGroup = new ConfigGroup("instance_panel_group");
+
+    @Name("Show Instance")
+    public ValidatedBoolean showInstancePanel = new ValidatedBoolean(false);
+
+    @Name("X Position in %")
+    public ValidatedInt instancePanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt instancePanelYPosition = new ValidatedInt(6, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> instancePanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt instancePanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @ConfigGroup.Pop
+    @Name("Scale")
+    public ValidatedFloat instancePanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
+
+    @Name("Last Caught Panel")
+    @Desc("§7The last fish you caught: its rarity and variant, name, size, fish group and nature")
+    public ConfigGroup lastCaughtPanelGroup = new ConfigGroup("last_caught_panel_group");
+
+    @Name("Show Last Caught")
+    public ValidatedBoolean showLastCaughtPanel = new ValidatedBoolean(false);
+
+    @Name("Show rarity and variant tags")
+    public ValidatedBoolean lastCaughtPanelShowTags = new ValidatedBoolean(true);
+
+    @Name("Show size")
+    @Desc("§7Its size (Adult, Gigantic...), weight and length")
+    public ValidatedBoolean lastCaughtPanelShowSize = new ValidatedBoolean(true);
+
+    @Name("Show fish group")
+    public ValidatedBoolean lastCaughtPanelShowGroup = new ValidatedBoolean(true);
+
+    @Name("Show nature")
+    @Desc("§7The fish's nature (Calm, Hardy, Jolly...), which changes how its fight goes")
+    public ValidatedBoolean lastCaughtPanelShowNature = new ValidatedBoolean(true);
+
+    @Name("X Position in %")
+    public ValidatedInt lastCaughtPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt lastCaughtPanelYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> lastCaughtPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt lastCaughtPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @ConfigGroup.Pop
+    @Name("Scale")
+    public ValidatedFloat lastCaughtPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
     @Name("Social Panel")
     @Desc("§7Who of your crew and friends is on, and the instance they're on; whether a crew member is in range")

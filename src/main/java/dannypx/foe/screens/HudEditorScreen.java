@@ -41,7 +41,8 @@ public class HudEditorScreen extends Screen {
                 new EventsPanelElement(true), new LuckScalePanelElement(true), new AlertPanelElement(true),
                 new MiniEventPanelElement(true), new PetPanelElement(true), new BaitPanelElement(true),
                 new GearWarningPanelElement(true), new dannypx.foe.screens.element.hud.InventoryWarningPanelElement(true),
-                new dannypx.foe.screens.element.hud.ChummerPanelElement(true));
+                new dannypx.foe.screens.element.hud.ChummerPanelElement(true), new dannypx.foe.screens.element.hud.FpsPanelElement(true),
+                new dannypx.foe.screens.element.hud.InstancePanelElement(true), new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true));
     }
 
     static final int[] BOX_COLORS = {0x000000, 0x0B1A33, 0x0E2A1A, 0x2E0E0E, 0x25103A, 0x0A2C2E, 0x2A2A2A, 0x2E2010};
@@ -489,7 +490,8 @@ public class HudEditorScreen extends Screen {
         if (addOpen) {
             List<String> can = new ArrayList<>();
             for (String other : List.of("TimersPanelElement", "CommunityPanelElement", "EventsPanelElement", "CrewPanelElement", "ContestPanelElement",
-                    "QuestPanelElement", "DailyQuestPanelElement", "StatsPanelElement", "SessionStatsPanelElement", "MiniEventPanelElement"))
+                    "QuestPanelElement", "DailyQuestPanelElement", "StatsPanelElement", "SessionStatsPanelElement", "MiniEventPanelElement",
+                    "FpsPanelElement", "InstancePanelElement", "LastCaughtPanelElement"))
                 if (dannypx.foe.screens.element.hud.HudCombine.canCombine(id, other)) can.add(other);
             int colW = (COL_W - 2) / 2, half = (can.size() + 1) / 2;
             for (int i = 0; i < can.size(); i++) {

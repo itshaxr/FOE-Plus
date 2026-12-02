@@ -75,6 +75,7 @@ public class ChatHandler extends Handler {
         dannypx.foe.handler.logic.AlertHandler.instance().onReceiveMessage(component);
         if (component.getString().startsWith("QUEST Complete")) {
             dannypx.foe.handler.store.StatsDataHandler.instance().addQuestCompleted();
+            dannypx.foe.handler.store.NotifySounds.play("quest_complete");
         }
         this.checkChatTrigger(component);
     }

@@ -80,7 +80,7 @@ public class StatsPanelElement extends PanelElement {
         String serverRate = dannypx.foe.handler.fetch.ScoreboardHandler.instance().getCatchRate().getString().trim();
         String rate = serverRate.matches("[0-9.]+%") ? serverRate : fishShare(fishTotal, stats.petTotal + capsules + bottles);
         lines.add(join(named("Caught", CAUGHT_COLOR, ROD), white(String.valueOf(fishTotal) + " "),
-                showPercent() ? Component.literal(rate).withStyle(ChatFormatting.GREEN) : Component.empty()));
+                Configs.hudConfig.statsPanelShowCatchRate.get() ? Component.literal(rate).withStyle(ChatFormatting.GREEN) : Component.empty()));
         lines.add(join(plain("Fish/Hour "), white(String.format("%.1f", session.getFishPerHour()))));
         lines.add(join(plain("Fish Time "), white(formatTime(session.getFishTimeMs()))));
         lines.add(join(plain("Quests "), white(String.valueOf(stats.questsCompleted))));

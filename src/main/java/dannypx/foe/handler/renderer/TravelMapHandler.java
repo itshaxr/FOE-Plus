@@ -570,10 +570,9 @@ public final class TravelMapHandler {
                 int c = colours.get(0);
                 int c2 = colours.size() > 1 ? colours.get(1) : c;
                 int glowA = glowAlpha(System.currentTimeMillis());
-                // gold is far brighter than the events' colours: a contest's glow is a third as strong, and its edge a
-                // calmer gold, so it sits beside them without shouting
-                int g1 = (c == CONTEST_GOLD ? glowA / 3 : glowA) << 24, g2 = (c2 == CONTEST_GOLD ? glowA / 3 : glowA) << 24;
-                int e1 = c == CONTEST_GOLD ? CONTEST_EDGE : c, e2 = c2 == CONTEST_GOLD ? CONTEST_EDGE : c2;
+                // a contest's gold glows and edges just as strongly as an event's colour (dimmer, it didn't show)
+                int g1 = glowA << 24, g2 = glowA << 24;
+                int e1 = c, e2 = c2;
                 g.fill(cx - BOX - 3, cy - BOX - 3, cx, cy + BOX + 3, g1 | c);
                 g.fill(cx, cy - BOX - 3, cx + BOX + 3, cy + BOX + 3, g2 | c2);
                 g.fill(cx - BOX - 2, cy - BOX - 2, cx, cy + BOX + 2, 0xFF000000 | (hot ? lighten(e1) : e1));
@@ -695,8 +694,6 @@ public final class TravelMapHandler {
     /// Package-private for tests: the glow's opacity, breathing between faint and half over 1.6 seconds.
     /// A contest's gold on the map (the trophy's colour).
     static final int CONTEST_GOLD = 0xE8A92A;
-    /// The contest square's edge: a deeper, quieter gold.
-    static final int CONTEST_EDGE = 0x9C7424;
 
     static int glowAlpha(long now) {
         double t = (Math.sin(now / 1600.0 * 2 * Math.PI) + 1) / 2;

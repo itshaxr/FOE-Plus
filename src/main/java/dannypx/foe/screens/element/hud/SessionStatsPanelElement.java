@@ -53,7 +53,7 @@ public class SessionStatsPanelElement extends PanelElement {
         int bottles = s.rare(RareCatchHandler.LIGHTNING_BOTTLE);
 
         lines.add(join(total("Caught", CAUGHT_COLOR, ROD), white(fish + " "),
-                showPercent() ? Component.literal(fishShare(fish, s.pets() + capsules + bottles)).withStyle(ChatFormatting.GREEN) : Component.empty()));
+                Configs.hudConfig.statsPanelShowCatchRate.get() ? Component.literal(fishShare(fish, s.pets() + capsules + bottles)).withStyle(ChatFormatting.GREEN) : Component.empty()));
         lines.add(join(plain("Fish/Hour "), white(String.format("%.1f", s.fishPerHour()))));
         lines.add(join(plain("Fish Time "), white(formatTime(s.fishTimeMs()))));
         lines.add(join(plain("Total Quests "), white(String.valueOf(s.quests()))));

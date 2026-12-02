@@ -293,7 +293,7 @@ public class CatchPopupElement extends Element {
         return out;
     }
 
-    private static Component measurement(float value, String unit, float metric, String metricUnit, dannypx.foe.type.PopupUnits units) {
+    static Component measurement(float value, String unit, float metric, String metricUnit, dannypx.foe.type.PopupUnits units) {
         if (units == dannypx.foe.type.PopupUnits.IMPERIAL) {
             return Component.literal(TextHelper.floatToString(value, 2)).withStyle(ChatFormatting.WHITE).append(Component.literal(unit).withColor(0xAAAAAA));
         }
