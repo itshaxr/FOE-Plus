@@ -132,7 +132,7 @@ public final class NameTagMarker {
     /// Puts a + right after the first FOE+ user's name in the name tag, keeping every other part
     /// (colours, fonts, the line below) exactly as the server sent it. 
     public static Component insertAfterName(Component original, Pattern names) {
-        java.util.regex.Matcher m = names.matcher(original.getString());
+        java.util.regex.Matcher m = names.matcher(DuoBadge.visible(original));
         if (!m.find()) return original;
         return insertAt(original, m.end(), FOE_PLUS_MARKER);
     }
@@ -195,7 +195,7 @@ public final class NameTagMarker {
     /// unchanged when the name isn't in it.
     public static Component insertAfter(Component original, String name, Component marker) {
         if (name == null || name.isEmpty()) return original;
-        java.util.regex.Matcher m = wordPattern(name).matcher(original.getString());
+        java.util.regex.Matcher m = wordPattern(name).matcher(DuoBadge.visible(original));
         if (!m.find()) return original;
         return insertAt(original, m.end(), marker);
     }
@@ -208,7 +208,7 @@ public final class NameTagMarker {
 
     /// The same with this space between the name and the marker.
     public static Component afterName(Component original, String name, Component marker, Component gap) {
-        java.util.regex.Matcher m = name == null || name.isEmpty() ? null : wordPattern(name).matcher(original.getString());
+        java.util.regex.Matcher m = name == null || name.isEmpty() ? null : wordPattern(name).matcher(DuoBadge.visible(original));
         if (m != null && m.find()) return insertAt(original, m.end(), marker, gap);
         return Component.empty().append(original).append(gap).append(marker);
     }

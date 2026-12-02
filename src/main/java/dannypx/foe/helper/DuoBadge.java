@@ -104,7 +104,7 @@ public final class DuoBadge {
         for (Moving m : MOVING) {
             String name = nameOf(m.who());
             if (name == null) continue;
-            java.util.Set<Integer> at = badgeBefore(out.getString(), m.badge(), name);
+            java.util.Set<Integer> at = badgeBefore(visible(out), m.badge(), name);
             if (!at.isEmpty()) out = swap(out, at, () -> movingBadge(clean, m.from(), m.to(), now));
         }
         return out;
@@ -119,7 +119,7 @@ public final class DuoBadge {
         for (Moving m : MOVING) {
             String name = nameOf(m.who());
             if (name == null) continue;
-            String all = out.getString();
+            String all = visible(out);
             if (all.indexOf(m.badge()) < 0 || !named(all, name).find()) continue;
             java.util.Set<Integer> at = new java.util.HashSet<>();
             for (int i = 0; i < all.length(); i++) if (all.charAt(i) == m.badge()) at.add(i);
@@ -128,7 +128,7 @@ public final class DuoBadge {
         for (Custom c : CUSTOM) {
             String name = nameOf(c.who());
             if (name == null) continue;
-            String all = out.getString();
+            String all = visible(out);
             if (all.indexOf(c.badge()) < 0 || !named(all, name).find()) continue;
             java.util.Set<Integer> at = new java.util.HashSet<>();
             for (int i = 0; i < all.length(); i++) if (all.charAt(i) == c.badge()) at.add(i);
@@ -143,7 +143,7 @@ public final class DuoBadge {
 
     /// Package-private for tests: the same, for one player with a known name.
     static Component apply(Component text, Custom c, String name, boolean clean) {
-        java.util.Set<Integer> at = badgeBefore(text.getString(), c.badge(), name);
+        java.util.Set<Integer> at = badgeBefore(visible(text), c.badge(), name);
         if (at.isEmpty()) return text;
         return swap(text, at, clean ? c.clean() : c.full());
     }
@@ -159,6 +159,18 @@ public final class DuoBadge {
             if (k >= 0 && all.charAt(k) == badge) at.add(k);
         }
         return at;
+    }
+
+    /// The text as {@link #swap} walks it, piece by piece. Places are counted in this, never in getString(): a
+    /// player head or other picture in the line counts in getString() but isn't a piece here, so places found in
+    /// getString() landed a few letters late, on the message ("good" became "g[S]od").
+    static String visible(Component text) {
+        StringBuilder all = new StringBuilder();
+        text.visit((style, content) -> {
+            all.append(content);
+            return Optional.empty();
+        }, Style.EMPTY);
+        return all.toString();
     }
 
     /// The text with the characters at these places made this badge.
