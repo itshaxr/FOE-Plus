@@ -82,7 +82,7 @@ public class InventoryScreenConfig extends Config {
 
     @ConfigGroup.Pop
     @Name("Right-click to start the same quest")
-    @Desc("§7Right-click an empty quest slot: FOE+ starts a quest of the same kind as your last one (\"Hard Epic\"), picking the difficulty and kind in the server's menus for you. Before you've started one, the kind most of your quests are")
+    @Desc("§7Right-click an empty quest slot: FOE+ starts a quest of the same kind as the last one you started in this location (\"Hard Epic\"), picking the difficulty and kind in the server's menus for you. Each location remembers its own, so Amazon can stay on Legendary while Cape Cod stays on Epic. Before you've started one there, the kind most of your quests there are")
     public ValidatedBoolean questRightClickStart = new ValidatedBoolean(true);
 
     @Name("Trades")

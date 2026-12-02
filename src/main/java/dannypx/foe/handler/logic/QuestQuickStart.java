@@ -24,8 +24,9 @@ import java.util.regex.Pattern;
 /**
  * Right-click an empty quest slot in the server's quest menu and FOE+ starts a quest of the same kind as your last one
  * ("Hard", "Epic"): it clicks the slot, then the difficulty, then the kind in the server's two menus that follow, so it
- * takes one click instead of three. The kind is the one you last started (by hand or this way); before you've started
- * one, the kind most of your current quests are.
+ * takes one click instead of three. The kind is the one you last started in this location (by hand or this way), kept
+ * on your computer, so Amazon can stay on Legendary while Cape Cod stays on Epic; with none started here yet, the kind
+ * most of your quests here are; failing that, the last one started anywhere.
  */
 public final class QuestQuickStart {
     private QuestQuickStart() {}
@@ -34,8 +35,15 @@ public final class QuestQuickStart {
     static final List<String> KINDS = List.of("Adult", "Large", "Rare", "Epic", "Legendary");
     private static final Pattern CATCH = Pattern.compile("Catch\\s+\\d+x\\s+(\\w+)");
 
-    /// The quest last started: {difficulty, kind}, or nulls.
+    /// The quest last started anywhere: {difficulty, kind}, or nulls.
     private static String lastDifficulty, lastKind;
+    /// The difficulty last clicked by hand (the kind click that follows completes the pair).
+    private static String clickedDifficulty;
+
+    /// The quest last started in each location ("AMAZON_RIVER" → "HARD|Legendary"), kept on your computer.
+    static java.util.function.Supplier<java.nio.file.Path> FILE = () -> net.fabricmc.loader.api.FabricLoader.getInstance()
+            .getConfigDir().resolve(dannypx.foe.FishOnMCExtras.MOD_ID).resolve("quest_starts.json");
+    private static Map<String, String> perPlace;
 
     /// Where a quick start is: picking the difficulty, then the kind; and what it's after.
     private enum Step { NONE, DIFFICULTY, KIND }
@@ -82,9 +90,61 @@ public final class QuestQuickStart {
         return null;
     }
 
-    /// The kind of quest to start: the last one started, else what most of the quests in this menu are.
+    //region Per location
+    /// The location the quest menu is for, as a key ("AMAZON_RIVER"), or null when unknown.
+    static String place() {
+        var l = PetLocationHandler.currentLocation();
+        return l == null ? null : l.name();
+    }
+
+    private static Map<String, String> places() {
+        if (perPlace == null) {
+            perPlace = new HashMap<>();
+            try {
+                java.nio.file.Path f = FILE.get();
+                if (java.nio.file.Files.exists(f)) {
+                    Map<String, String> read = new com.google.gson.Gson().fromJson(java.nio.file.Files.readString(f),
+                            new com.google.gson.reflect.TypeToken<Map<String, String>>() {}.getType());
+                    if (read != null) perPlace.putAll(read);
+                }
+            } catch (Exception e) {
+                LoggerHandler.error(e);
+            }
+        }
+        return perPlace;
+    }
+
+    /// Package-private for tests: the quest last started in this location, or null.
+    static String[] lastAt(String place) {
+        if (place == null) return null;
+        String v = places().get(place);
+        if (v == null) return null;
+        String[] dk = v.split("\\|");
+        return dk.length == 2 && DIFFICULTIES.contains(dk[0]) && KINDS.contains(dk[1]) ? dk : null;
+    }
+
+    /// Package-private for tests: remembers a quest started (in this location, and as the last one anywhere).
+    static void started(String place, String difficulty, String kind) {
+        if (difficulty == null || kind == null) return;
+        lastDifficulty = difficulty;
+        lastKind = kind;
+        if (place == null || (difficulty + "|" + kind).equals(places().get(place))) return;
+        places().put(place, difficulty + "|" + kind);
+        try {
+            java.nio.file.Path f = FILE.get();
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, new com.google.gson.Gson().toJson(places()));
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+    //endregion
+
+    /// The kind of quest to start: the last one started in this location, else what most of the quests in this menu
+    /// are, else the last one started anywhere.
     static String[] choice(ChestMenu menu) {
-        if (lastDifficulty != null && lastKind != null) return new String[]{lastDifficulty, lastKind};
+        String[] here = lastAt(place());
+        if (here != null) return here;
         Map<String, Integer> count = new HashMap<>();
         String best = null;
         int bestN = 0;
@@ -97,7 +157,8 @@ public final class QuestQuickStart {
             int n = count.merge(key, 1, Integer::sum);
             if (n > bestN) { bestN = n; best = key; }
         }
-        return best == null ? null : best.split("\\|");
+        if (best != null) return best.split("\\|");
+        return lastDifficulty != null && lastKind != null ? new String[]{lastDifficulty, lastKind} : null;
     }
 
     private static Slot slotAt(ContainerScreen s, double mx, double my) {
@@ -121,8 +182,9 @@ public final class QuestQuickStart {
         ItemStack st = slot.getItem();
         String name = st.getHoverName().getString().trim();
         if (event.button() == 0) {
-            if (DIFFICULTIES.contains(name)) lastDifficulty = name;
-            if (KINDS.contains(name)) lastKind = name;
+            if (step != Step.NONE) return true;
+            if (DIFFICULTIES.contains(name)) clickedDifficulty = name;
+            if (KINDS.contains(name) && clickedDifficulty != null) started(place(), clickedDifficulty, name);
             return true;
         }
         if (event.button() != 1 || !emptyQuest(name, lore(st))) return true;
@@ -163,8 +225,7 @@ public final class QuestQuickStart {
                 step = Step.KIND;
                 stepSince = now;
             } else {
-                lastDifficulty = wantDifficulty;
-                lastKind = wantKind;
+                started(place(), wantDifficulty, wantKind);
                 step = Step.NONE;
             }
             lastContent = 0;
