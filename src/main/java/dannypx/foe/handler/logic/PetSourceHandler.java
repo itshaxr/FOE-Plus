@@ -49,6 +49,14 @@ public final class PetSourceHandler {
     static final Pattern QUEST = Pattern.compile("\\b(missions?|quests?)\\b.*\\b(complete|completed|reward|rewards|claimed|finished)\\b"
             + "|\\b(complete|completed|reward|rewards|claimed|finished)\\b.*\\b(missions?|quests?)\\b", Pattern.CASE_INSENSITIVE);
 
+    /// "AUCTION HOUSE » Purchased 1x Shark Pet from Name for $4K": a pet you bought, never a reward or a catch.
+    static final Pattern PURCHASED = Pattern.compile("auction\\s*house\\b.*?\\bpurchased\\s+[\\d,]+\\s*x\\s+(.+?)\\s+from\\s",
+            Pattern.CASE_INSENSITIVE);
+    /// A bought pet turning up this long after its purchase line (or its line this long after it) is that purchase.
+    static final long BOUGHT_MS = 60_000L;
+    /// Pets bought lately: name (lower case) → when.
+    private final java.util.List<java.util.Map.Entry<String, Long>> bought = new java.util.ArrayList<>();
+
     /// A "PET DROP!" this close before a new pet: it was fished.
     static final long DROP_MS = 15_000L;
     /// A contest or event reward line this close before a new pet (with no "PET DROP!"): it was that reward.
@@ -79,6 +87,15 @@ public final class PetSourceHandler {
         if (text == null || text.isBlank()) return;
         text = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim();
         if (ownDrop(text, myName())) { dropAt = now; lookSoon(); return; }
+        java.util.regex.Matcher buy = PURCHASED.matcher(text);
+        if (buy.find()) {
+            String name = buy.group(1).trim().toLowerCase(Locale.ROOT);
+            if (name.endsWith(" pet")) {
+                bought.removeIf(e -> now - e.getValue() > BOUGHT_MS);
+                bought.add(java.util.Map.entry(name, now));
+            }
+            return;
+        }
         if (PET_DROP.matcher(text).find()) return;          // someone else's pet
         // a player's chat ("[Rank] Name: I won a contest...") never counts as the server's words; the server's own
         // contest and event lines have no "Name: " in them
@@ -124,6 +141,26 @@ public final class PetSourceHandler {
     public boolean rewardRecently() {
         Source s = sourceOfNewPet();
         return s != Source.FISHED && s != Source.UNKNOWN;
+    }
+
+    /// Whether a pet that just turned up is one you bought on the auction house (its purchase line came within a
+    /// minute); a match is used up, so a second pet of the same name needs its own purchase line.
+    public boolean wasBought(String petName) {
+        return boughtAt(petName, System.currentTimeMillis());
+    }
+
+    /// Package-private for tests.
+    boolean boughtAt(String petName, long now) {
+        String name = ChatFormatting.stripFormatting(petName == null ? "" : petName);
+        if (name == null) return false;
+        name = name.replaceAll("[\\uE000-\\uF8FF]", " ").trim().toLowerCase(Locale.ROOT);
+        if (name.isEmpty()) return false;
+        bought.removeIf(e -> Math.abs(now - e.getValue()) > BOUGHT_MS);
+        for (var it = bought.iterator(); it.hasNext(); ) {
+            String b = it.next().getKey();
+            if (name.contains(b) || b.contains(name)) { it.remove(); return true; }
+        }
+        return false;
     }
 
     /// The pet's been dealt with: the next one needs its own "PET DROP!" or reward line.

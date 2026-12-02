@@ -217,7 +217,8 @@ public class CatchingHandler extends Handler {
                     CodeExecuterHandler.runLater(40, () -> safely("new pet", () -> {
                         PetSourceHandler.Source later = PetSourceHandler.instance().sourceOfNewPet();
                         if (later == PetSourceHandler.Source.FISHED) fished(pet);
-                        else RewardPets.notify(copy, pet, later);
+                        // a pet bought on the auction house just as a reward line came is the purchase, not the reward
+                        else if (!PetSourceHandler.instance().wasBought(pet.getName().getString())) RewardPets.notify(copy, pet, later);
                     }));
                 }
             } else {

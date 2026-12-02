@@ -219,6 +219,22 @@ public final class BaitboxHandler {
         return got;
     }
 
+    /// Package-private for tests: a package item not revealed yet (the "?" one named "Unopened ...").
+    static boolean unopenedName(String name) {
+        String t = net.minecraft.ChatFormatting.stripFormatting(name == null ? "" : name);
+        return t != null && t.toLowerCase(Locale.ROOT).contains("unopened");
+    }
+
+    /// Whether any of a menu's own slots still holds an unopened item.
+    static boolean anyUnopened(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot.container instanceof net.minecraft.world.entity.player.Inventory) continue;
+            ItemStack st = slot.getItem();
+            if (!st.isEmpty() && unopenedName(st.getHoverName().getString())) return true;
+        }
+        return false;
+    }
+
     /// Package-private for tests: the menu is a baitbox's package: its title says so, or it opened just after a
     /// baitbox left your inventory.
     static boolean isPackage(String title, long msSinceBoxUsed) {
@@ -257,7 +273,8 @@ public final class BaitboxHandler {
     public void tick(Minecraft mc) {
         if (mc.player == null) { lastBait = null; lastBoxes = -1; baseline = null; return; }
         // A package open: say what's in it, once, when its contents have all arrived (the server fills the menu
-        // over a few ticks; telling at the first slot gave a fraction of the box).
+        // over a few ticks; telling at the first slot gave a fraction of the box) and every item in it has been
+        // opened (each starts as an "Unopened" ?, revealed one at a time; telling at the first reveal gave one stack).
         long now0 = System.currentTimeMillis();
         net.minecraft.client.gui.screens.Screen open = mc.screen;
         if (open instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs && cs != toldFor && packageOpen(cs)) {
@@ -267,7 +284,7 @@ public final class BaitboxHandler {
                 pendingGot = got;
                 pendingWorth = worthIn(cs.getMenu());
                 pendingSince = now0;
-            } else if (now0 - pendingSince >= SETTLE_MS) {
+            } else if (now0 - pendingSince >= SETTLE_MS && !anyUnopened(cs.getMenu())) {
                 tellPackage(cs, got, worthIn(cs.getMenu()));
             }
         } else if (pendingFor != null && pendingFor != toldFor && open != pendingFor) {
