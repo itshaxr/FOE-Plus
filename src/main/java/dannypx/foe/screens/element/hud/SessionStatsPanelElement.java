@@ -69,10 +69,17 @@ public class SessionStatsPanelElement extends PanelElement {
         }
         lines.add(Component.empty());
 
+        boolean rarityDry = Configs.hudConfig.statsPanelShowRarityDry.get();
         for (String rarity : RARITIES) {
             int amount = s.rarity(rarity);
+            if (!rarityDry) {
+                lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(rarity),
+                        white(" " + amount + " "), share(amount, fish, false)));
+                continue;
+            }
             lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(rarity),
-                    white(" " + amount + " "), share(amount, fish, false)));
+                    white(" " + amount + " "), share(amount, fish, true),
+                    Component.literal("(" + s.since("rarity:" + rarity) + ")").withStyle(ChatFormatting.GRAY)));
         }
         if (Configs.hudConfig.statsPanelShowGigantic.get()) {
             int amount = s.size("gigantic");

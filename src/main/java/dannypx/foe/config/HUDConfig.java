@@ -410,7 +410,7 @@ public class HUDConfig extends Config {
     public ValidatedInt contestPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> contestPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> contestPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt contestPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -450,7 +450,7 @@ public class HUDConfig extends Config {
     public ValidatedInt dailyQuestPanelYPosition = new ValidatedInt(18, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> dailyQuestPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> dailyQuestPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt dailyQuestPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -473,6 +473,10 @@ public class HUDConfig extends Config {
 
     @Name("Show gigantic fish")
     public ValidatedBoolean statsPanelShowGigantic = new ValidatedBoolean(true);
+
+    @Name("Show rarity dry streaks")
+    @Desc("§7Fish caught since your last of each rarity (\"Mythical 57547 (312)\"), in the All-Time Stats and Session Stats HUDs, like Gigantic and the variants")
+    public ValidatedBoolean statsPanelShowRarityDry = new ValidatedBoolean(true);
 
     @Name("Show percentages")
     @Desc("§7The % after each count, in the All-Time Stats and Session Stats HUDs. Off: only the counts and dry streaks (the catch rate after Caught has its own setting)")
@@ -497,7 +501,7 @@ public class HUDConfig extends Config {
     public ValidatedInt statsPanelYPosition = new ValidatedInt(18, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> statsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> statsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt statsPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -521,7 +525,7 @@ public class HUDConfig extends Config {
     public ValidatedInt sessionStatsPanelYPosition = new ValidatedInt(18, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> sessionStatsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> sessionStatsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt sessionStatsPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -552,7 +556,7 @@ public class HUDConfig extends Config {
     public ValidatedInt questPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> questPanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> questPanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt questPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -625,7 +629,7 @@ public class HUDConfig extends Config {
     public ValidatedInt petPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> petPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> petPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt petPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -648,7 +652,7 @@ public class HUDConfig extends Config {
     public ValidatedInt baitPanelYPosition = new ValidatedInt(2, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> baitPanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> baitPanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt baitPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -857,7 +861,7 @@ public class HUDConfig extends Config {
     public ValidatedInt timersPanelYPosition = new ValidatedInt(42, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> timersPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> timersPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt timersPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -884,7 +888,7 @@ public class HUDConfig extends Config {
     public ValidatedInt communityPanelYPosition = new ValidatedInt(62, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> communityPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> communityPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt communityPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -911,7 +915,7 @@ public class HUDConfig extends Config {
     public ValidatedInt fpsPanelYPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> fpsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> fpsPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt fpsPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -934,7 +938,7 @@ public class HUDConfig extends Config {
     public ValidatedInt instancePanelYPosition = new ValidatedInt(6, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> instancePanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> instancePanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt instancePanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -971,7 +975,7 @@ public class HUDConfig extends Config {
     public ValidatedInt lastCaughtPanelYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> lastCaughtPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> lastCaughtPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt lastCaughtPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -1006,7 +1010,7 @@ public class HUDConfig extends Config {
     public ValidatedInt crewPanelYPosition = new ValidatedInt(62, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> crewPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> crewPanelAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt crewPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -1046,7 +1050,7 @@ public class HUDConfig extends Config {
     public ValidatedInt luckScalePanelYPosition = new ValidatedInt(20, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Anchor point")
-    public ValidatedChoice<Alignment> luckScalePanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_LEFT, Alignment.getCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+    public ValidatedChoice<Alignment> luckScalePanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
     @Name("Background opacity in %")
     public ValidatedInt luckScalePanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);

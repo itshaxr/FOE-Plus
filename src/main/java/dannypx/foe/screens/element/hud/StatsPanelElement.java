@@ -99,11 +99,22 @@ public class StatsPanelElement extends PanelElement {
         lines.add(Component.empty());
 
         Map<String, StatsDataHandler.Stat<Integer, Integer>> rarities = stats.fishData.getOrDefault(TagObject.RARITY, Map.of());
+        boolean rarityDry = Configs.hudConfig.statsPanelShowRarityDry.get();
         for (String rarity : RARITIES) {
-            int amount = rarities.containsKey(rarity) ? rarities.get(rarity).amount() : 0;
+            StatsDataHandler.Stat<Integer, Integer> stat = rarities.get(rarity);
+            int amount = stat == null ? 0 : stat.amount();
+            if (!rarityDry) {
+                lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(rarity),
+                        white(" " + amount + " "),
+                        share(amount, fishTotal, false)));
+                continue;
+            }
+            // fish since your last of this rarity, as Gigantic and the variants show it
+            int dryStreak = stat == null ? fishTotal : Math.max(0, fishTotal - stat.caughtOn());
             lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(rarity),
                     white(" " + amount + " "),
-                    share(amount, fishTotal, false)));
+                    share(amount, fishTotal, true),
+                    Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY)));
         }
         // Gigantic size: count, share and dry streak, like the variants.
         if (Configs.hudConfig.statsPanelShowGigantic.get()) {

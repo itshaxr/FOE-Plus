@@ -357,33 +357,33 @@ public class MoveElementScreen extends DefaultModScreen {
         var hud = Configs.hudConfig;
 
         addPanel(new ContestPanelElement(true), hud.showContestPanel, hud.contestPanelXPosition, hud.contestPanelYPosition,
-                hud.contestPanelAlignment, hud.contestPanelScale, Alignment.getCorners());
+                hud.contestPanelAlignment, hud.contestPanelScale, Alignment.getCornersAndCenters());
         addPanel(new DailyQuestPanelElement(true), hud.showDailyQuestPanel, hud.dailyQuestPanelXPosition, hud.dailyQuestPanelYPosition,
-                hud.dailyQuestPanelAlignment, hud.dailyQuestPanelScale, Alignment.getCorners());
+                hud.dailyQuestPanelAlignment, hud.dailyQuestPanelScale, Alignment.getCornersAndCenters());
         addPanel(new StatsPanelElement(true), hud.showStatsPanel, hud.statsPanelXPosition, hud.statsPanelYPosition,
-                hud.statsPanelAlignment, hud.statsPanelScale, Alignment.getCorners());
+                hud.statsPanelAlignment, hud.statsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new QuestPanelElement(true), hud.showQuestPanel, hud.questPanelXPosition, hud.questPanelYPosition,
-                hud.questPanelAlignment, hud.questPanelScale, Alignment.getCorners());
+                hud.questPanelAlignment, hud.questPanelScale, Alignment.getCornersAndCenters());
         addPanel(new PetPanelElement(true), hud.showPetPanel, hud.petPanelXPosition, hud.petPanelYPosition,
-                hud.petPanelAlignment, hud.petPanelScale, Alignment.getCorners());
+                hud.petPanelAlignment, hud.petPanelScale, Alignment.getCornersAndCenters());
         addPanel(new BaitPanelElement(true), hud.showBaitPanel, hud.baitPanelXPosition, hud.baitPanelYPosition,
-                hud.baitPanelAlignment, hud.baitPanelScale, Alignment.getCorners());
+                hud.baitPanelAlignment, hud.baitPanelScale, Alignment.getCornersAndCenters());
         addPanel(new AlertPanelElement(true), hud.showAlertPanel, hud.alertPanelXPosition, hud.alertPanelYPosition,
                 hud.alertPanelAlignment, hud.alertPanelScale, Alignment.getCornersAndCenters());
         addPanel(new LuckScalePanelElement(true), hud.showLuckScalePanel, hud.luckScalePanelXPosition, hud.luckScalePanelYPosition,
-                hud.luckScalePanelAlignment, hud.luckScalePanelScale, Alignment.getCorners());
+                hud.luckScalePanelAlignment, hud.luckScalePanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.TimersPanelElement(true), hud.showTimersPanel, hud.timersPanelXPosition, hud.timersPanelYPosition,
-                hud.timersPanelAlignment, hud.timersPanelScale, Alignment.getCorners());
+                hud.timersPanelAlignment, hud.timersPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.CommunityPanelElement(true), hud.showCommunityPanel, hud.communityPanelXPosition, hud.communityPanelYPosition,
-                hud.communityPanelAlignment, hud.communityPanelScale, Alignment.getCorners());
+                hud.communityPanelAlignment, hud.communityPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.CrewPanelElement(true), hud.showCrewPanel, hud.crewPanelXPosition, hud.crewPanelYPosition,
-                hud.crewPanelAlignment, hud.crewPanelScale, Alignment.getCorners());
+                hud.crewPanelAlignment, hud.crewPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.EventsPanelElement(true), hud.showEventsPanel, hud.eventsPanelXPosition, hud.eventsPanelYPosition,
                 hud.eventsPanelAlignment, hud.eventsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.MiniEventPanelElement(true), hud.showMiniEventPanel, hud.miniEventPanelXPosition, hud.miniEventPanelYPosition,
                 hud.miniEventPanelAlignment, hud.miniEventPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.SessionStatsPanelElement(true), hud.showSessionStatsPanel, hud.sessionStatsPanelXPosition, hud.sessionStatsPanelYPosition,
-                hud.sessionStatsPanelAlignment, hud.sessionStatsPanelScale, Alignment.getCorners());
+                hud.sessionStatsPanelAlignment, hud.sessionStatsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new GearWarningPanelElement(true), hud.showGearWarning, hud.gearWarningXPosition, hud.gearWarningYPosition,
                 hud.gearWarningAlignment, hud.gearWarningScale, Alignment.getCornersAndCenters());
         if (hud.showInventoryWarningPanel.get())
@@ -393,11 +393,11 @@ public class MoveElementScreen extends DefaultModScreen {
         addPanel(new dannypx.foe.screens.element.hud.ChummerPanelElement(true), hud.showChummerPanel, hud.chummerPanelXPosition, hud.chummerPanelYPosition,
                 hud.chummerPanelAlignment, hud.chummerPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.FpsPanelElement(true), hud.showFpsPanel, hud.fpsPanelXPosition, hud.fpsPanelYPosition,
-                hud.fpsPanelAlignment, hud.fpsPanelScale, Alignment.getCorners());
+                hud.fpsPanelAlignment, hud.fpsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.InstancePanelElement(true), hud.showInstancePanel, hud.instancePanelXPosition, hud.instancePanelYPosition,
-                hud.instancePanelAlignment, hud.instancePanelScale, Alignment.getCorners());
+                hud.instancePanelAlignment, hud.instancePanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true), hud.showLastCaughtPanel, hud.lastCaughtPanelXPosition, hud.lastCaughtPanelYPosition,
-                hud.lastCaughtPanelAlignment, hud.lastCaughtPanelScale, Alignment.getCorners());
+                hud.lastCaughtPanelAlignment, hud.lastCaughtPanelScale, Alignment.getCornersAndCenters());
         // the FOE-R HUD Style's boxes: only there (and so only here) with that style
         if (dannypx.foe.screens.element.hud.FoeRBoxes.on()) {
             addPanel(new dannypx.foe.screens.element.hud.ProfileElement(true), hud.showProfileElement, hud.profileElementXPosition, hud.profileElementYPosition,

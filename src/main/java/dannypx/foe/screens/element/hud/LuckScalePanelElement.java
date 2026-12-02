@@ -61,21 +61,30 @@ public class LuckScalePanelElement extends PanelElement {
             return lines;
         }
         Component luck = withBooster(luckLine("ʟᴜᴄᴋ ", profile.getLuck()), true);
-        boolean shortAge = Configs.hudConfig.luckScalePanelBreakdown.get() && Configs.hudConfig.luckScaleUpdatedShort.get()
-                && !profile.isFromOtherLocation();
-        // short: "Updated 43m" on the right of the Luck line, at the box's top right
-        if (shortAge) luck = join(luck, TAB, label("ᴜᴘᴅᴀᴛᴇᴅ "),
-                Component.literal(age(System.currentTimeMillis() - profile.getReadAt())).withStyle(ChatFormatting.GREEN));
+        boolean breakdown = Configs.hudConfig.luckScalePanelBreakdown.get();
+        boolean shortAge = breakdown && Configs.hudConfig.luckScaleUpdatedShort.get();
+        boolean moved = profile.isFromOtherLocation();
+        Component age = Component.literal(age(System.currentTimeMillis() - profile.getReadAt())).withStyle(ChatFormatting.GREEN);
+        // short: "Updated 43m" on the right of the Luck line, at the box's top right; after you've moved to another
+        // area, "⚠ /menu" under it on the Scale line (the box keeps its size, so nothing moves)
+        if (shortAge) luck = join(luck, TAB, label("ᴜᴘᴅᴀᴛᴇᴅ "), age);
         lines.add(luck);
-        lines.add(withBooster(scaleLine("ѕᴄᴀʟᴇ ", profile.getScale()), false));
-        if (profile.isFromOtherLocation()) {
-            lines.add(join(Component.literal("⚠ ").withStyle(ChatFormatting.YELLOW), label("ᴀʀᴇᴀ ᴄʜᴀɴɢᴇᴅ, ᴏᴘᴇɴ "),
-                    Component.literal("/menu").withStyle(ChatFormatting.AQUA)));
-        } else if (Configs.hudConfig.luckScalePanelBreakdown.get() && !shortAge) {
-            lines.add(join(label("ᴜᴘᴅᴀᴛᴇᴅ "), Component.literal(age(System.currentTimeMillis() - profile.getReadAt())).withStyle(ChatFormatting.GREEN),
-                    label(" ᴀɢᴏ ᴠɪᴀ "), Component.literal("/menu").withStyle(ChatFormatting.AQUA)));
+        Component scale = withBooster(scaleLine("ѕᴄᴀʟᴇ ", profile.getScale()), false);
+        if (shortAge && moved) scale = join(scale, TAB, menuWarning());
+        lines.add(scale);
+        if (shortAge) return lines;
+        if (breakdown) {
+            lines.add(moved ? join(label("ᴜᴘᴅᴀᴛᴇᴅ "), age, label(" ᴀɢᴏ  "), menuWarning())
+                    : join(label("ᴜᴘᴅᴀᴛᴇᴅ "), age, label(" ᴀɢᴏ ᴠɪᴀ "), Component.literal("/menu").withStyle(ChatFormatting.AQUA)));
+        } else if (moved) {
+            lines.add(menuWarning());
         }
         return lines;
+    }
+
+    /// "⚠ /menu": you've moved to another area since the numbers were read (they depend on where you fish).
+    private static Component menuWarning() {
+        return join(Component.literal("⚠ ").withStyle(ChatFormatting.YELLOW), Component.literal("/menu").withStyle(ChatFormatting.AQUA));
     }
 
     /// "♣ Luck 1,245 ⚡ 23:10": time left on a global booster, counting down live.
