@@ -277,6 +277,15 @@ public final class CatchSound {
             }
         }
         if (!fishing(now)) return false;
+        // the server's faint achievement sound ("challenge complete") on some catches: always muted while you fish,
+        // whatever you've picked for catches (FOE+'s own sounds that use it are never stopped here)
+        if (id.equals(CHALLENGE)) {
+            if (now - loggedAt > 2000L) {
+                loggedAt = now;
+                LoggerHandler.info("Catch sound: the server's " + id + " muted");
+            }
+            return true;
+        }
         // the server's shard sound: muted when you've picked your own (it plays with the shard's chat line) or turned
         // it off; your sound is never played from here, only from the shard's line, so it can't go off with other fish
         if (SHARD.learned != null && SHARD.learned.equals(id) && !commonWithCatches().contains(id)) {
@@ -311,6 +320,8 @@ public final class CatchSound {
     /// The server's catch sound as heard on FishOnMC (a note block pling when the catch finishes): muted from the
     /// first catch, before FOE+ has heard enough catches to learn it.
     static final String PLING = "minecraft:block.note_block.pling";
+    /// The achievement sound the server plays faintly on some catches.
+    static final String CHALLENGE = "minecraft:ui.toast.challenge_complete";
 
     /// Every sound the server plays when a catch finishes, as heard round each catch on FishOnMC: the pop
     /// ("bubble pop"), the achievement sound ("challenge complete"), the pling, and the fish landing in your

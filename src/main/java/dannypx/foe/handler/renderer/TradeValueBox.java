@@ -43,17 +43,20 @@ public final class TradeValueBox {
         int petCount;
         long money;
         int other;
+        /// Shards, amulets, cryptid items and chummers you've priced (Bait & Item Prices).
+        long items;
+        int itemCount;
 
         long low() {
-            return Math.round(fish) + bait + petLow + money;
+            return Math.round(fish) + bait + petLow + money + items;
         }
 
         long high() {
-            return Math.round(fish) + bait + petHigh + money;
+            return Math.round(fish) + bait + petHigh + money + items;
         }
 
         boolean empty() {
-            return fishCount + baitCount + petCount + other == 0 && money == 0;
+            return fishCount + baitCount + petCount + other + itemCount == 0 && money == 0;
         }
     }
 
@@ -126,6 +129,13 @@ public final class TradeValueBox {
         if (bait >= 0) {
             side.bait += bait;
             side.baitCount += BaitboxHandler.countOf(st);
+            return;
+        }
+        // a shard, an amulet, a cryptid item or a chummer, at your price (one without a price is under Other)
+        long item = dannypx.foe.handler.store.ItemPrices.stackValue(st);
+        if (item >= 0) {
+            side.items += item;
+            side.itemCount += st.getCount();
             return;
         }
         var pet = ValidateItem.isPet(st);
@@ -270,6 +280,7 @@ public final class TradeValueBox {
         if (side.fishCount > 0) rows++;
         if (side.baitCount > 0) rows++;
         if (side.petCount > 0) rows++;
+        if (side.itemCount > 0) rows++;
         if (side.money > 0) rows++;
         if (side.other > 0) rows++;
         return 18 + Math.max(1, rows) * ROW + 6 + 13 + 3;
@@ -308,6 +319,7 @@ public final class TradeValueBox {
         if (side.fishCount > 0) rows.add(row("Fish", money(Math.round(side.fish)), "×" + side.fishCount));
         if (side.baitCount > 0) rows.add(row("Bait", money(side.bait), "×" + PetPrices.format(side.baitCount)));
         if (side.petCount > 0) rows.add(row("Pets", range(side.petLow, side.petHigh), "×" + side.petCount));
+        if (side.itemCount > 0) rows.add(row("Items", money(side.items), "×" + PetPrices.format(side.itemCount)));
         if (side.money > 0) rows.add(row("Money", money(side.money), ""));
         if (side.other > 0) rows.add(row("Other", "—", "×" + side.other));
         boolean compare = !wood && yours != null && !(side.empty() && yours.empty());

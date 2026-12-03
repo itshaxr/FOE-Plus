@@ -175,6 +175,27 @@ public class StatsDataHandler extends Handler {
         return dry;
     }
 
+    /// A quest, event or contest pet came (`kind`): the quests completed (quest and event pets) or contests entered
+    /// (contest pets) since the last one of its kind, this one's included (the first one FOE+ sees: all of them so
+    /// far); from now on its streak starts again.
+    public int rewardPetCount(String kind) {
+        if (statsData.rewardPetCountOn == null) statsData.rewardPetCountOn = new HashMap<>();
+        int now = kind.equals("contest") ? statsData.contestsEntered : statsData.questsCompleted;
+        Integer last = statsData.rewardPetCountOn.get(kind);
+        int dry = Math.max(0, now - (last == null ? 0 : last));
+        statsData.rewardPetCountOn.put(kind, now);
+        this.needsUpdate = true;
+        return dry;
+    }
+
+    /// You're on a contest's board (`contest`: the hour it started): counted once per contest.
+    public void addContestEntered(long contest) {
+        if (statsData.lastContestEntered == contest) return;
+        statsData.lastContestEntered = contest;
+        statsData.contestsEntered++;
+        this.needsUpdate = true;
+    }
+
     /// Fish count at your most recent pet catch (0 if you have never caught one).
     int lastPetCaughtOn() {
         if (statsData.petCaughtOn != null) return statsData.petCaughtOn;
@@ -746,6 +767,16 @@ public class StatsDataHandler extends Handler {
         /// Fish count at your last contest, event and quest pet ("contest", "event", "quest"), each its own dry
         /// streak (these pets are never counted with the pets you fish up). Missing: none seen yet.
         public Map<String, Integer> rewardPetCaughtOn = new HashMap<>();
+
+        /// At your last quest, event and contest pet ("quest", "event", "contest"): the quests completed (quest and
+        /// event pets come from quests) or the contests entered (contest pets). A pet's streak is how many since the
+        /// last one of its kind. Missing: none seen yet.
+        public Map<String, Integer> rewardPetCountOn = new HashMap<>();
+
+        /// Contests you've been on the board of (your first catch that counted in each), and the last one counted
+        /// (the hour it started, by the server's clock), so each is counted once.
+        public int contestsEntered = 0;
+        public long lastContestEntered = -1L;
 
         /// Fish count at your last pet (any rarity), or null to work it out from the pet rarities.
         /// Set on every pet catch, by an import and by hand.

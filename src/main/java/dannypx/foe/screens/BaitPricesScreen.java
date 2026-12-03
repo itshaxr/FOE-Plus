@@ -39,7 +39,7 @@ public class BaitPricesScreen extends Screen {
     /// The groups across the top of the list.
     enum Group {
         ALL("All"), COMMON("Common"), RARE("Rare"), EPIC("Epic"), LEGENDARY("Legendary"), MYTHICAL("Mythical"),
-        LURES("Lures"), PACKS("Bait Packs"), CHUMMERS("Chummers"), MINE("Yours");
+        LURES("Lures"), PACKS("Packs"), CHUMMERS("Chummers"), SHARDS("Shards"), VARIANT("Variant"), AMULETS("Amulets"), CRYPTID("Cryptid"), MINE("Yours");
         final String label;
         Group(String label) { this.label = label; }
     }
@@ -57,7 +57,7 @@ public class BaitPricesScreen extends Screen {
     private final List<EditBox> priceBoxes = new ArrayList<>();
 
     public BaitPricesScreen(Screen parent) {
-        super(Component.literal("Bait Prices"));
+        super(Component.literal("Bait & Item Prices"));
         this.parent = parent;
     }
 
@@ -101,6 +101,17 @@ public class BaitPricesScreen extends Screen {
         return s;
     }
 
+    /// A shard, an amulet or a cryptid item (no set price, like packs: yours to fill in).
+    static dannypx.foe.handler.store.ItemPrices.Item itemOf(WikiBaits.Bait b) {
+        return b.texture().equals("item") ? dannypx.foe.handler.store.ItemPrices.of(b.name()) : null;
+    }
+
+    private static List<WikiBaits.Bait> items(dannypx.foe.handler.store.ItemPrices.Kind kind) {
+        List<WikiBaits.Bait> out = new ArrayList<>();
+        for (var i : dannypx.foe.handler.store.ItemPrices.ALL) if (kind == null || i.kind() == kind) out.add(new WikiBaits.Bait(i.name(), "", "item"));
+        return out;
+    }
+
     static boolean isLure(WikiBaits.Bait b) {
         return b.texture().startsWith("lure_");
     }
@@ -115,10 +126,20 @@ public class BaitPricesScreen extends Screen {
         } else if (group == Group.CHUMMERS) {
             all = new ArrayList<>();
             for (String r : CHUMMER_RARITIES) all.add(new WikiBaits.Bait(r + " Chummer", r, "chummer"));
+        } else if (group == Group.SHARDS) all = items(dannypx.foe.handler.store.ItemPrices.Kind.SHARD);
+        else if (group == Group.VARIANT) all = items(dannypx.foe.handler.store.ItemPrices.Kind.VARIANT_SHARD);
+        else if (group == Group.AMULETS) all = items(dannypx.foe.handler.store.ItemPrices.Kind.AMULET);
+        else if (group == Group.CRYPTID) all = items(dannypx.foe.handler.store.ItemPrices.Kind.CRYPTID);
+        else if (group == Group.MINE) {
+            // yours: every bait, pack, chummer and item you've priced
+            all = new ArrayList<>(all);
+            for (Pack p : PACKS) all.add(new WikiBaits.Bait(p.name(), p.rarity(), "pack"));
+            for (String r : CHUMMER_RARITIES) all.add(new WikiBaits.Bait(r + " Chummer", r, "chummer"));
+            all.addAll(items(null));
         }
         for (WikiBaits.Bait b : all) {
             boolean in = switch (group) {
-                case ALL, PACKS, CHUMMERS -> true;
+                case ALL, PACKS, CHUMMERS, SHARDS, VARIANT, AMULETS, CRYPTID -> true;
                 case LURES -> isLure(b);
                 case MINE -> yours.test(b.name());
                 // lures too: a mythical lure is listed under Mythical (and under Lures)
@@ -191,7 +212,8 @@ public class BaitPricesScreen extends Screen {
 
         // search
         EditBox find = new EditBox(font, left + 12, top + 62, PANEL_W - 24, H, Component.literal("Search"));
-        find.setHint(Component.literal("Search " + everything().size() + " baits and lures...").withStyle(ChatFormatting.DARK_GRAY));
+        find.setHint(Component.literal(group == Group.SHARDS || group == Group.VARIANT || group == Group.AMULETS || group == Group.CRYPTID
+                ? "Search " + (group == Group.VARIANT ? "variant shards" : group == Group.CRYPTID ? "cryptid items" : group.label.toLowerCase(Locale.ROOT)) + "..." : "Search " + everything().size() + " baits and lures...").withStyle(ChatFormatting.DARK_GRAY));
         find.setValue(search);
         find.setResponder(t -> {
             if (t.equals(search)) return;
@@ -209,7 +231,7 @@ public class BaitPricesScreen extends Screen {
         // groups, in two rows: the rarities, then the rest (each row's buttons share its width, so every label has
         // room and sits in the middle of its button)
         Group[][] tabRows = {{Group.ALL, Group.COMMON, Group.RARE, Group.EPIC, Group.LEGENDARY, Group.MYTHICAL},
-                {Group.LURES, Group.PACKS, Group.CHUMMERS, Group.MINE}};
+                {Group.LURES, Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID, Group.MINE}};
         for (int row = 0; row < tabRows.length; row++) {
             Group[] gs = tabRows[row];
             int span = PANEL_W - 24, gap = 2;
@@ -238,7 +260,7 @@ public class BaitPricesScreen extends Screen {
                 .bounds(left + 12 + half + 4, by, half, H).build());
         by += H + 4;
         addRenderableWidget(Button.builder(Component.literal("Reset all prices"), b -> ConfirmReset.restore(this,
-                "every bait price (the rarities, each bait and the bait pack prices)", () -> {
+                "every price here (the rarities, each bait, and your bait pack, chummer, shard, amulet and cryptid item prices)", () -> {
             for (Rarity r : rarities()) r.price().accept(r.start());
             Configs.mainConfig.save();
             BaitPriceOverrides.clear();
@@ -267,9 +289,10 @@ public class BaitPricesScreen extends Screen {
             Long own = BaitPriceOverrides.get(bait.name());
             price.setValue(own == null ? "" : String.valueOf(own));
             Pack pack = packOf(bait);
-            boolean chummer = isChummer(bait);
+            boolean chummer = isChummer(bait) || itemOf(bait) != null;
             price.setHint(Component.literal(hintFor(bait, r)).withStyle(ChatFormatting.DARK_GRAY));
             price.setTooltip(Tooltip.create(pack != null ? packTooltip(pack)
+                    : itemOf(bait) != null ? Component.literal("Your price for one " + bait.name() + ". It has no set price: fill it in yourself. It shows when you hover one (the stack's worth, and each).")
                     : chummer ? Component.literal("Your price for one " + bait.name() + ". Chummers have no set price: fill it in yourself. It shows when you hover a chummer.")
                     : Component.literal("Your price for one " + bait.name() + ". Empty: its rarity's price.")));
             price.setResponder(t -> {
@@ -291,6 +314,10 @@ public class BaitPricesScreen extends Screen {
 
     /// The grey hint in an empty price box: a bait's rarity price, or "price?" for a pack (no price until you set one).
     private static String hintFor(WikiBaits.Bait bait, Rarity r) {
+        if (itemOf(bait) != null) {
+            Long start = dannypx.foe.handler.store.ItemPrices.startPrice(itemOf(bait));
+            return start == null ? "price?" : String.format(Locale.ROOT, "%,d", start);
+        }
         if (packOf(bait) != null || isChummer(bait)) return "price?";
         return r == null ? "by rarity" : String.format(Locale.ROOT, "%,d", r.price().get());
     }
@@ -335,8 +362,8 @@ public class BaitPricesScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, Component.literal("BAIT PRICES").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.literal("Rarity prices, and your own for any bait").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
+        g.drawCenteredString(font, Component.literal("BAIT & ITEM PRICES").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
+        g.drawCenteredString(font, Component.literal("Rarity prices, and your own for any bait, shard, amulet or cryptid item").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
 
         int x = left + 12, w = (PANEL_W - 24) / 5;
         for (Rarity r : rarities()) {
@@ -357,7 +384,15 @@ public class BaitPricesScreen extends Screen {
             Rarity r = rarityOf(bait);
             try {
                 Pack pack = packOf(bait);
-                if (isChummer(bait) && dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel()) {
+                var item = itemOf(bait);
+                if (item != null) {
+                    // the server's own picture, once you've had one
+                    ItemStack pic = dannypx.foe.handler.store.ItemPrices.picture(item);
+                    if (!pic.isEmpty()) g.renderItem(pic, left + 14, y + 2);
+                    else g.drawCenteredString(font, Component.literal("?").withStyle(ChatFormatting.DARK_GRAY), left + 22, y + 6, 0xFFFFFFFF);
+                } else if (isChummer(bait) && !dannypx.foe.handler.store.ItemPrices.chummerPicture().isEmpty()) {
+                    g.renderItem(dannypx.foe.handler.store.ItemPrices.chummerPicture(), left + 14, y + 2);
+                } else if (isChummer(bait) && dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel()) {
                     g.renderItem(dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon(), left + 14, y + 2);
                 } else if (isChummer(bait)) {
                     g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dannypx.foe.screens.element.hud.ChummerPanelElement.BUCKET,
@@ -368,10 +403,12 @@ public class BaitPricesScreen extends Screen {
                 }
             } catch (RuntimeException ignored) {}
             boolean own = BaitPriceOverrides.get(bait.name()) != null;
-            Component name = Component.literal(bait.name()).withColor(r == null ? 0xBBBBBB : r.color());
+            var it = itemOf(bait);
+            int nameColor = it != null ? it.color() : r == null ? 0xBBBBBB : r.color();
+            Component name = Component.literal(bait.name()).withColor(nameColor);
             int nameRoom = PANEL_W - 12 - 16 - 2 - PRICE_W - 10 - 34;
             String text = font.plainSubstrByWidth(bait.name(), nameRoom);
-            if (!text.equals(bait.name())) name = Component.literal(text + "…").withColor(r == null ? 0xBBBBBB : r.color());
+            if (!text.equals(bait.name())) name = Component.literal(text + "…").withColor(nameColor);
             g.drawString(font, name, left + 34, y + 6, 0xFFFFFFFF, true);
             if (own) g.drawString(font, Component.literal("●").withStyle(ChatFormatting.YELLOW), left + PANEL_W - 12 - 16 - 2 - PRICE_W - 9, y + 6, 0xFFFFFFFF, false);
             y += ROW;
@@ -384,7 +421,7 @@ public class BaitPricesScreen extends Screen {
             String hint = i < shown.size() ? hintFor(shown.get(i), r) : "by rarity";
             g.drawString(font, Component.literal(hint).withStyle(ChatFormatting.DARK_GRAY), box.getX() + 4 + font.width("_"), box.getY() + (box.getHeight() - 8) / 2, 0xFFFFFFFF, false);
         }
-        if (shown.isEmpty()) g.drawCenteredString(font, Component.literal("No bait matches").withStyle(ChatFormatting.DARK_GRAY), width / 2, listTop + 10, 0xFFFFFFFF);
+        if (shown.isEmpty()) g.drawCenteredString(font, Component.literal("Nothing matches").withStyle(ChatFormatting.DARK_GRAY), width / 2, listTop + 10, 0xFFFFFFFF);
         // scrollbar
         int fit = rowsFit();
         if (shown.size() > fit) {

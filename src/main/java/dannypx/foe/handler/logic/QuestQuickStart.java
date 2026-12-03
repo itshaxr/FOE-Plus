@@ -46,7 +46,9 @@ public final class QuestQuickStart {
     private static Map<String, String> perPlace;
 
     /// Where a quick start is: picking the difficulty, then the kind; and what it's after.
-    private enum Step { NONE, DIFFICULTY, KIND }
+    private enum Step { NONE, CLAIM, DIFFICULTY, KIND }
+    /// The quest slot a claim was clicked on: once it's an empty quest again, it's clicked to start the next one.
+    private static int claimSlot = -1;
     private static Step step = Step.NONE;
     private static String wantDifficulty, wantKind;
     private static long stepSince, contentSince;
@@ -72,6 +74,22 @@ public final class QuestQuickStart {
     /// Package-private for tests: an empty quest slot ("Click to start a quest").
     static boolean emptyQuest(String name, String lore) {
         return name.startsWith("Fishing Quest") && (lore.contains("ᴛᴏ sᴛᴀʀᴛ") || lore.contains("ᴛᴏ ꜱᴛᴀʀᴛ"));
+    }
+
+    private static final Pattern PROGRESS = Pattern.compile("\\((\\d+)/(\\d+)\\)");
+
+    /// Package-private for tests: a finished quest waiting to be claimed (its lore says to claim it, or its progress
+    /// is full: "(26/26)").
+    static boolean doneQuest(String name, String lore) {
+        if (!name.startsWith("Fishing Quest") || emptyQuest(name, lore)) return false;
+        String l = lore.toLowerCase(Locale.ROOT);
+        if (lore.contains("ᴄʟᴀɪᴍ") || l.contains("claim")) return true;
+        Matcher m = PROGRESS.matcher(lore);
+        while (m.find()) {
+            int have = Integer.parseInt(m.group(1)), need = Integer.parseInt(m.group(2));
+            if (need > 0 && have >= need) return true;
+        }
+        return false;
     }
 
     /// Package-private for tests: a quest's difficulty from its lore ("ʜᴀʀᴅ ꞯᴜᴇsᴛ" → HARD), or null.
@@ -331,7 +349,9 @@ public final class QuestQuickStart {
             if (KINDS.contains(name) && clickedDifficulty != null) started(place(), clickedDifficulty, name);
             return true;
         }
-        if (event.button() != 1 || !emptyQuest(name, lore(st))) return true;
+        String lr = lore(st);
+        boolean done = doneQuest(name, lr);
+        if (event.button() != 1 || !(done || emptyQuest(name, lr))) return true;
         String[] want = choice(c.getMenu());
         if (want == null) {
             message(Component.literal("Start one quest by hand first, or pick a difficulty and rarity in the Restart panel beside the menu.").withStyle(ChatFormatting.GRAY));
@@ -339,11 +359,14 @@ public final class QuestQuickStart {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode == null || mc.player == null) return true;
+        // a finished quest: claimed first (as a click on it does), then its empty slot starts the next one
         mc.gameMode.handleInventoryMouseClick(c.getMenu().containerId, slot.index, 0, ClickType.PICKUP, mc.player);
         wantDifficulty = want[0];
         wantKind = want[1];
-        step = Step.DIFFICULTY;
+        step = done ? Step.CLAIM : Step.DIFFICULTY;
+        claimSlot = done ? slot.index : -1;
         stepSince = System.currentTimeMillis();
+        lastContent = 0;
         return false;
     }
 
@@ -362,6 +385,17 @@ public final class QuestQuickStart {
         h = h * 31 + menu.containerId;
         if (h != lastContent) { lastContent = h; contentSince = now; return; }
         if (now - contentSince < 120L) return;
+        if (step == Step.CLAIM) {
+            // claimed: once its slot is an empty quest again, that's clicked as a right-click on it would be
+            if (claimSlot < 0 || claimSlot >= menu.getContainer().getContainerSize()) { step = Step.NONE; return; }
+            ItemStack st = menu.getSlot(claimSlot).getItem();
+            if (!emptyQuest(st.getHoverName().getString().trim(), lore(st))) return;
+            mc.gameMode.handleInventoryMouseClick(menu.containerId, claimSlot, 0, ClickType.PICKUP, mc.player);
+            step = Step.DIFFICULTY;
+            stepSince = now;
+            lastContent = 0;
+            return;
+        }
         String want = step == Step.DIFFICULTY ? wantDifficulty : wantKind;
         for (int i = 0; i < menu.getContainer().getContainerSize(); i++) {
             ItemStack st = menu.getSlot(i).getItem();
@@ -384,11 +418,13 @@ public final class QuestQuickStart {
     public static void tooltip(ItemStack stack, List<Component> lines) {
         if (!on()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (!questMenu(mc.screen) || !emptyQuest(stack.getHoverName().getString().trim(), lore(stack))) return;
+        String nm = stack.getHoverName().getString().trim(), lr = lore(stack);
+        boolean done = doneQuest(nm, lr);
+        if (!questMenu(mc.screen) || !(done || emptyQuest(nm, lr))) return;
         String[] want = choice(((ContainerScreen) mc.screen).getMenu());
         if (want == null) return;
         String what = want[0].charAt(0) + want[0].substring(1).toLowerCase(Locale.ROOT) + " " + want[1];
-        lines.add(Component.literal("Right-click: start a " + what + " quest").withStyle(ChatFormatting.AQUA));
+        lines.add(Component.literal(done ? "Right-click: claim it and start a " + what + " quest" : "Right-click: start a " + what + " quest").withStyle(ChatFormatting.AQUA));
     }
 
     private static void message(Component text) {

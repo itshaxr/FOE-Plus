@@ -73,6 +73,13 @@ public class ChummerHandler extends Handler {
             if (!info.icon.isEmpty()) lastIcon = info.icon;
         }
         if (!info.icon.isEmpty()) return info.icon;
+        return fallback();
+    }
+
+    /// The chummer item's own picture (built in), or a bucket of fish if it can't be drawn yet.
+    private static net.minecraft.world.item.ItemStack fallback() {
+        net.minecraft.world.item.ItemStack own = dannypx.foe.handler.store.ItemPrices.chummerPicture();
+        if (!own.isEmpty()) return own;
         if (fallbackIcon == null) fallbackIcon = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COD_BUCKET);
         return fallbackIcon;
     }
@@ -82,13 +89,12 @@ public class ChummerHandler extends Handler {
     private static net.minecraft.world.item.ItemStack lastIcon = net.minecraft.world.item.ItemStack.EMPTY;
 
     public boolean seenModel() {
-        return !lastIcon.isEmpty();
+        return !lastIcon.isEmpty() || !dannypx.foe.handler.store.ItemPrices.chummerPicture().isEmpty();
     }
 
     public net.minecraft.world.item.ItemStack lastIcon() {
         if (!lastIcon.isEmpty()) return lastIcon;
-        if (fallbackIcon == null) fallbackIcon = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COD_BUCKET);
-        return fallbackIcon;
+        return fallback();
     }
 
     /// The rarities' colours for a chummer's circle: Common white, Rare blue, Epic light green, Legendary gold,

@@ -29,6 +29,9 @@ public final class FoeLocations {
         private final int from;
         private final int to;
 
+        /// The climate's colour (the start of its name's gradient).
+        public int colour() { return from; }
+
         Climate(String id, String name, int from, int to) {
             this.id = id;
             this.name = name;

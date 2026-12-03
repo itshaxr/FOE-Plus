@@ -83,6 +83,12 @@ public final class NotifySounds {
             new Kind("gigantic", "Gigantic fish", Group.CATCHES, 0xFF5555, true),
             new Kind("albino", "Albino", Group.CATCHES, 0xF2F2F2, true),
             new Kind("melanistic", "Melanistic", Group.CATCHES, 0x8A8AA0, true),
+            // a variant on your line (its badge at your bobber, before you've caught it): its own sound, then the
+            // one above when you catch it
+            new Kind("fabled_line", "Fabled on your line", Group.CATCHES, 0xFC3E35, true),
+            new Kind("trophy_line", "Trophy on your line", Group.CATCHES, 0xFFC93C, true),
+            new Kind("albino_line", "Albino on your line", Group.CATCHES, 0xF2F2F2, true),
+            new Kind("melanistic_line", "Melanistic on your line", Group.CATCHES, 0x8A8AA0, true),
             new Kind("infusion_capsule", "Infusion Capsule", Group.CATCHES, 0xFF5555, false),
             new Kind("lightning_bottle", "Lightning Bottle", Group.CATCHES, 0xFFFF55, false),
             new Kind("prospecting_amulet", "Prospecting Amulet", Group.CATCHES, 0xB04CFF, false),
@@ -128,8 +134,10 @@ public final class NotifySounds {
         if (raw == null) return;
         String text = net.minecraft.ChatFormatting.stripFormatting(raw);
         if (text == null) return;
-        String lower = text.toLowerCase(java.util.Locale.ROOT);
-        if (!lower.contains("cryptid sighting")) return;
+        // the server's own line starts with it; a player's chat with it pasted in ("Name » CRYPTID SIGHTING ...")
+        // never plays a sound
+        String lower = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim().toLowerCase(java.util.Locale.ROOT);
+        if (!lower.startsWith("cryptid sighting")) return;
         for (String[] l : CRYPTID_LINES) if (lower.contains(l[0])) { play(l[1]); return; }
     }
 
@@ -237,6 +245,12 @@ public final class NotifySounds {
             saved.sounds.put(id, s);
             save();
         }
+        if (s == null && id.endsWith("_line") && saved.sounds.get(id.substring(0, id.length() - "_line".length())) != null) {
+            // a variant's sound used to play when it was on your line: that sound stays there, as you had it
+            s = saved.sounds.get(id.substring(0, id.length() - "_line".length())).copy();
+            saved.sounds.put(id, s);
+            save();
+        }
         if (s == null && id.startsWith("reward_pet_") && saved.sounds.get("reward_pet") != null) {
             // these were one sound ("Contest / event / quest pet") before: each starts as you had it
             s = saved.sounds.get("reward_pet").copy();
@@ -282,8 +296,6 @@ public final class NotifySounds {
                 default -> !v.isEmpty() && v.equals(id);
             };
             if (!is) continue;
-            // a variant's sound already played when it bit your line: not again
-            if (!id.equals("mythical") && !id.equals("gigantic") && dannypx.foe.handler.renderer.VariantPulse.soundedOnLine(id)) return;
             try {
                 if (!Configs.mainConfig.enableMod.get()) return;
                 Setting s = get(id);
@@ -303,8 +315,8 @@ public final class NotifySounds {
         if (variant == null || !List.of("albino", "melanistic", "trophy", "fabled").contains(variant)) return;
         try {
             if (!Configs.mainConfig.enableMod.get()) return;
-            Setting s = get(variant);
-            if (s.on && s.sound != null && !s.sound.isBlank()) play(s, false);
+            Setting s = get(variant + "_line");
+            if (s.on && !s.muted && s.sound != null && !s.sound.isBlank()) play(s, false);
         } catch (Throwable ignored) {
             // not now
         }
@@ -357,8 +369,8 @@ public final class NotifySounds {
                 default -> {
                     // a perfect pet: a fanfare from the start (pick another in Sounds)
                     if (id.equals("perfect_pet")) s.sound = "minecraft:ui.toast.challenge_complete";
-                    // the big catch sounds (tacklebox's)
-                    switch (id) {
+                    // the big catch sounds (tacklebox's); a variant on your line starts with its catch's sound
+                    switch (id.endsWith("_line") ? id.substring(0, id.length() - "_line".length()) : id) {
                         case "fabled" -> { s.sound = "minecraft:block.conduit.activate"; s.volume = 0.9f; s.pitch = 0.9f; }
                         case "trophy" -> { s.sound = "minecraft:block.note_block.bell"; s.volume = 0.7f; s.pitch = 1.0f;
                             s.echoPitch = 1.26f; s.echoVolume = 1f; s.echo2Pitch = 1.5f; }

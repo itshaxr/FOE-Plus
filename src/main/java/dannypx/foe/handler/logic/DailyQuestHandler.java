@@ -396,6 +396,19 @@ public class DailyQuestHandler {
                 Integer.parseInt(matcher.group("needed")), slot, ""));
     }
 
+    /// The places with a daily mission still to do there (its section or its goal names the place); missions you can
+    /// do anywhere aren't in it. For the travel map.
+    public java.util.Set<FoeLocations.Location> unfinishedPlaces() {
+        java.util.Set<FoeLocations.Location> out = java.util.EnumSet.noneOf(FoeLocations.Location.class);
+        for (Quest q : new ArrayList<>(quests)) {
+            if (q.isDone()) continue;
+            FoeLocations.Location at = q.section == null || q.section.isBlank() ? null : locationNamedIn(q.section.toLowerCase(Locale.ROOT));
+            if (at == null && q.goal != null) at = locationNamedIn(q.goal.toLowerCase(Locale.ROOT));
+            if (at != null) out.add(at);
+        }
+        return out;
+    }
+
     public static class Quest {
         public final String goal;
         public int progress;

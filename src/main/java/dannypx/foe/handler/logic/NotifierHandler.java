@@ -184,18 +184,26 @@ public class NotifierHandler extends Handler {
             default -> "reward_pet_quest";
         });
         // its own dry streak: contest, event and quest pets each counted apart (and never with pets you fish up)
-        int dry = dannypx.foe.handler.store.StatsDataHandler.instance().rewardPet(source.name().toLowerCase(java.util.Locale.ROOT));
+        // quest and event pets (both from quests): the quests done since the last one of that kind; contest pets: the
+        // contests entered since the last one
+        String kindName = source.name().toLowerCase(java.util.Locale.ROOT);
+        boolean counted = source == PetSourceHandler.Source.QUEST || source == PetSourceHandler.Source.EVENT || source == PetSourceHandler.Source.CONTEST;
+        // (a daily missions pet has none: they come as fast or as slow as you do your missions)
+        int dry = counted ? dannypx.foe.handler.store.StatsDataHandler.instance().rewardPetCount(kindName)
+                : source == PetSourceHandler.Source.DAILY ? -1
+                : dannypx.foe.handler.store.StatsDataHandler.instance().rewardPet(kindName);
         // and the pet popup, as for a pet you fish up
         if (Configs.hudConfig.showPetPopup.get()) dannypx.foe.screens.element.hud.CatchPopupElement.showPet(pet);
         if (Configs.hudConfig.showPetCatchChat.get() && minecraft.player != null) {
             String badge = switch (source) {
                 case CONTEST -> "CONTEST PET!";
                 case QUEST -> "QUEST PET!";
+                case DAILY -> "DAILY PET!";
                 default -> "EVENT PET!";
             };
             int badgeColor = switch (source) {
                 case CONTEST -> 0xFFAA00;
-                case QUEST -> 0x55FF55;
+                case QUEST, DAILY -> 0x55FF55;
                 default -> 0xFF55FF;
             };
             MutableComponent line = dannypx.foe.helper.FoeChat.badgeLine(badge, badgeColor)
@@ -208,7 +216,9 @@ public class NotifierHandler extends Handler {
             if (!rating.getString().isBlank()) line.append(Component.literal(" ")).append(dannypx.foe.helper.FoeChat.ratingLetter(rating));
             line.append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
             appendMax(line, pet);
-            if (dry >= 0) line.append(dannypx.foe.helper.FoeChat.dryStreak(dry));
+            if (dry >= 0) line.append(!counted ? dannypx.foe.helper.FoeChat.dryStreak(dry)
+                    : source == PetSourceHandler.Source.CONTEST ? dannypx.foe.helper.FoeChat.countStreak(dry, "contest", "contests")
+                    : dannypx.foe.helper.FoeChat.countStreak(dry, "quest", "quests"));
             dannypx.foe.helper.FoeChat.send(line);
         }
     }

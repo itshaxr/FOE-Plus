@@ -56,6 +56,7 @@ public class TooltipHandler extends Handler {
 
             if (Configs.mainConfig.baitTooltipValue.get()) addBaitValue(itemStack, components);
             if (Configs.mainConfig.baitTooltipValue.get()) addChummerValue(itemStack, components);
+            if (Configs.mainConfig.baitTooltipValue.get()) addItemValue(itemStack, components);
 
             if(SearchHandler.instance().isOnScreen()
                     && !SearchHandler.instance().getQuery().isEmpty()
@@ -82,8 +83,11 @@ public class TooltipHandler extends Handler {
     static void addChummerValue(ItemStack itemStack, List<Component> components) {
         if (components.isEmpty()) return;
         String name = itemStack.getHoverName().getString();
+        // the name as the server's tooltip shows it: its first lore line (the item's own name line above it is
+        // hidden by the server's tooltip frame), else the item's name
         int at = -1;
-        for (int i = 0; i < components.size(); i++) if (isChummerText(components.get(i).getString())) { at = i; break; }
+        for (int i = 1; i < components.size(); i++) if (isChummerText(components.get(i).getString())) { at = i; break; }
+        if (at < 0 && !components.isEmpty() && isChummerText(components.get(0).getString())) at = 0;
         if (at < 0 && !isChummerText(name)) return;
         if (at < 0) at = 0;
         // its rarity: the server's badge or word, on its name or anywhere in its tooltip
@@ -93,10 +97,50 @@ public class TooltipHandler extends Handler {
         if (rarity.isEmpty() || rarity.equals("special")) return;
         Long each = dannypx.foe.handler.store.BaitPriceOverrides.get(Character.toUpperCase(rarity.charAt(0)) + rarity.substring(1) + " Chummer");
         if (each == null) return;
-        long value = each * Math.max(1, itemStack.getCount());
-        components.set(at, components.get(at).copy()
-                .append(Component.literal("  ·  ").withStyle(net.minecraft.ChatFormatting.DARK_GRAY))
-                .append(Component.literal(dannypx.foe.handler.logic.BaitboxHandler.money(value)).withStyle(net.minecraft.ChatFormatting.GOLD)));
+        onNameLine(components, at, each, itemStack.getCount());
+    }
+
+    /// A shard's, an amulet's or a cryptid item's tooltip: what it's worth at your price (Bait & Item Prices), on
+    /// its name as the tooltip shows it: the stack's worth, and for more than one what each is worth
+    /// ("Subtropical Shard  ·  $64,000  ($1,000 each)"). Nothing when you have no price for it.
+    static void addItemValue(ItemStack itemStack, List<Component> components) {
+        if (components.isEmpty()) return;
+        var item = dannypx.foe.handler.store.ItemPrices.of(itemStack.getHoverName().getString());
+        Long each = dannypx.foe.handler.store.ItemPrices.price(item);
+        if (each == null) return;           // no price yet: nothing shown
+        // its name as the server's tooltip shows it: the first lore line with it (the item's own name line is
+        // hidden by the server's tooltip frame), else the item's name
+        int at = -1;
+        for (int i = 1; i < components.size(); i++)
+            if (dannypx.foe.handler.store.ItemPrices.of(components.get(i).getString()) == item) { at = i; break; }
+        if (at < 0) at = 0;
+        onNameLine(components, at, each, itemStack.getCount());
+    }
+
+    /// "  ·  $20,000" after the name on line `at`, and for more than one "$10,000 each" on the line under it, lined
+    /// up under the stack's price (inside the server's tooltip frame: never wider than the name's line).
+    static void onNameLine(List<Component> components, int at, long each, int count) {
+        int n = Math.max(1, count);
+        net.minecraft.network.chat.MutableComponent before = components.get(at).copy()
+                .append(Component.literal("  ·  ").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        components.set(at, before.copy()
+                .append(Component.literal(dannypx.foe.handler.logic.BaitboxHandler.money(each * n)).withStyle(net.minecraft.ChatFormatting.GOLD)));
+        if (n <= 1) return;
+        Component each_ = Component.literal(dannypx.foe.handler.logic.BaitboxHandler.money(each)).withStyle(net.minecraft.ChatFormatting.GOLD)
+                .append(Component.literal(" each").withStyle(net.minecraft.ChatFormatting.GRAY));
+        int next = at + 1;
+        // the row under it, if it holds no words (the frame's edge, or just the rarity's box)
+        if (next < components.size() && components.get(next).getString().codePoints().noneMatch(cp -> cp < 0x3000 && Character.isLetterOrDigit(cp))) {
+            net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
+            int want = font.width(before), have = font.width(components.get(next));
+            int space = Math.max(1, font.width(" "));
+            int pad = Math.max(1, Math.round((want - have) / (float) space));
+            components.set(next, components.get(next).copy().append(Component.literal(" ".repeat(pad))).append(each_));
+            return;
+        }
+        // no free row under it (a line of its own would break the server's frame): after the price
+        components.set(at, components.get(at).copy().append(Component.literal("  (").withStyle(net.minecraft.ChatFormatting.DARK_GRAY))
+                .append(each_).append(Component.literal(")").withStyle(net.minecraft.ChatFormatting.DARK_GRAY)));
     }
 
     /// Package-private for tests: whether a line names a chummer (in plain or small letters).

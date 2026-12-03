@@ -335,19 +335,74 @@ public final class TravelMapHandler {
     /// What the star on a spot shown this way goes for: the spot whose name holds this key word.
     static final String POI = "\u0001poi:";
     /// A spot shown on the whole map at full zoom: its place's item in the menu, its key word, name and picture.
-    record PoiView(Entry entry, String key, String name, ItemStack stack, boolean known, int x, int y) {}
+    record PoiView(Entry entry, String key, String name, ItemStack stack, boolean known, boolean ownStack, int x, int y) {}
     /// The spots' names as their places' menus last showed them, by place then key word (kept in
     /// config/fishonmcextras/travel_spots.json), and their pictures (this session).
     private final Map<String, Map<String, String>> spotNames = new java.util.HashMap<>();
     private final Map<String, Map<String, ItemStack>> spotStacks = new java.util.HashMap<>();
+    /// The spots' items as saved (the server's own item for each, picture, name and tooltip), by place then key word:
+    /// FOE+'s built-in ones first, then any your game has seen since.
+    private final Map<String, Map<String, com.google.gson.JsonElement>> spotIcons = new java.util.HashMap<>();
+
+    private static net.minecraft.core.HolderLookup.Provider registries() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) return mc.level.registryAccess();
+        return mc.getConnection() != null ? mc.getConnection().registryAccess() : null;
+    }
+
+    private static com.google.gson.JsonElement encode(ItemStack stack) {
+        var regs = registries();
+        if (regs == null || stack.isEmpty()) return null;
+        try {
+            return ItemStack.CODEC.encodeStart(net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, regs), stack).result().orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static ItemStack decode(com.google.gson.JsonElement json) {
+        var regs = registries();
+        if (regs == null || json == null) return null;
+        try {
+            ItemStack s = ItemStack.CODEC.parse(net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, regs), json).result().orElse(null);
+            return s == null || s.isEmpty() ? null : s;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
     private boolean namesLoaded;
-    /// Names known before a place's menu has been seen (the rest are their key words, capitalised).
-    static final Map<String, String> KNOWN_NAMES = Map.ofEntries(
-            Map.entry("heron harbor", "Heron Harbor"), Map.entry("superior lighthouse", "Superior Lighthouse"),
-            Map.entry("copperpoint dock", "Copperpoint Dock"), Map.entry("big bear dock", "Big Bear Dock"),
-            Map.entry("thunderwood marina", "Thunderwood Marina"), Map.entry("coastguard station", "Coastguard Station"),
-            Map.entry("skrei inlet", "Skrei Inlet"), Map.entry("hot rod key", "Hot Rod Key"),
-            Map.entry("305 marina", "305 Marina"), Map.entry("key west pier", "Key West Pier"));
+    /// Every spot's real name, by place then key word, as the places' menus show them: known from the start, so
+    /// the full zoom never needs a place opened first. (A spot the server renames is learned when its place is
+    /// opened, and that name is used instead.)
+    static final Map<String, Map<String, String>> SPOT_NAMES = Map.ofEntries(
+            Map.entry("everglades", Map.of("redfish", "Camp Redfish", "lodge", "Medford's Lodge", "visitor", "Old Visitor Center")),
+            Map.entry("oil rig", Map.of("upper deck", "Rig Upper Deck", "vessel", "Fishing Vessel", "platform", "Rig Platform")),
+            Map.entry("toledo bend", Map.of("spillway", "Toledo Bend Spillway", "marina", "Buffalo Bay Marina", "lodge", "Bullfrog Lodge")),
+            Map.entry("amazon river", Map.of("porto", "Porto de Paima", "camp", "Camp Baleine", "vila", "Vila de Paima")),
+            Map.entry("hawaii", Map.of("lava", "Hanauma Lava Rock Formation", "tiki", "Floating Tiki Bar", "beach", "Hanauma Beach")),
+            Map.entry("great lakes", Map.of("copperpoint dock", "Copperpoint Dock", "superior lighthouse", "Superior Lighthouse", "heron harbor", "Heron Harbor")),
+            Map.entry("danube river", Map.of("main dock", "Main Dock", "northside dock", "Northside Dock", "bridge", "M\u00E1ria Val\u00E9ria Bridge")),
+            Map.entry("cypress lake", Map.of("spawn", "Town Square (Spawn)", "thunderwood marina", "Thunderwood Marina", "big bear dock", "Big Bear Dock")),
+            Map.entry("murray river", Map.of("riverwalk", "Echuca Riverwalk", "red gum", "Red Gum Forest", "winery", "Overland's Winery")),
+            Map.entry("lofoten islands", Map.of("harbor", "Svolv\u00E6r Harbor", "coastguard station", "Coastguard Station", "skrei inlet", "Skrei Inlet")),
+            Map.entry("kenai river", Map.of("port", "Port Moosehorn", "landing", "Four Hoof Landing", "bluffs", "Kenai River Bluffs")),
+            Map.entry("cape cod", Map.of("beach", "Provincetown Beach", "island", "Bournefield Island", "boardwalk", "Cape Cod Boardwalk")),
+            Map.entry("nile river", Map.of("aswan dock", "Aswan Dock", "archaeologist", "Archaeologist's Camp", "egyptian ruins", "Egyptian Ruins")),
+            Map.entry("lake biwa", Map.of("beach", "Biwa Beach", "temple", "Biwa Temple", "wharf", "Biwa Wharf")),
+            Map.entry("key west", Map.of("hot rod key", "Hot Rod Key", "305 marina", "305 Marina", "key west pier", "Key West Pier")),
+            Map.entry("cairns", Map.of("beach", "Cairns Beach", "vessel", "Offshore Vessel", "tip", "Tip of Cairns")));
+
+    /// A spot's name before its place has been opened: the one known for it, else its key word capitalised
+    /// ("winery" → "Winery").
+    static String knownName(String place, String key) {
+        String known = SPOT_NAMES.getOrDefault(place, Map.of()).get(key);
+        return known != null ? known : fallbackName(key);
+    }
+
+    /// Whether a spot's real name is known (built in, or learned from its place's menu).
+    static boolean nameKnown(String place, String key) {
+        return SPOT_NAMES.getOrDefault(place, Map.of()).containsKey(key);
+    }
 
     /// Package-private for tests: whether the whole map is in as far as it goes (and this map knows its spots).
     static boolean fullZoom() {
@@ -361,8 +416,6 @@ public final class TravelMapHandler {
 
     /// Package-private for tests: a key word's name when its place's menu hasn't been seen: "red gum" → "Red Gum".
     static String fallbackName(String key) {
-        String known = KNOWN_NAMES.get(key);
-        if (known != null) return known;
         StringBuilder b = new StringBuilder();
         for (String w : key.split(" ")) {
             if (w.isEmpty()) continue;
@@ -393,9 +446,15 @@ public final class TravelMapHandler {
             if (k == null || name == null) continue;
             name = name.replaceAll("[\\uE000-\\uF8FF]", "").trim();
             if (name.isEmpty()) continue;
-            spotStacks.computeIfAbsent(place.key(), x -> new java.util.HashMap<>()).put(k, v.stack().copy());
+            ItemStack look = v.stack().copyWithCount(1);
+            spotStacks.computeIfAbsent(place.key(), x -> new java.util.HashMap<>()).put(k, look);
             String was = spotNames.computeIfAbsent(place.key(), x -> new java.util.HashMap<>()).put(k, name);
             if (!name.equals(was)) changed = true;
+            com.google.gson.JsonElement icon = encode(look);
+            if (icon != null && !icon.equals(spotIcons.computeIfAbsent(place.key(), x -> new java.util.HashMap<>()).get(k))) {
+                spotIcons.get(place.key()).put(k, icon);
+                changed = true;
+            }
         }
         if (changed) saveNames();
     }
@@ -420,14 +479,19 @@ public final class TravelMapHandler {
             }
             separate(ats, SPOT_GAP, -100000, 100000, -100000, 100000);
             Map<String, String> names = spotNames.getOrDefault(place.key(), Map.of());
-            Map<String, ItemStack> stacks = spotStacks.getOrDefault(place.key(), Map.of());
+            Map<String, ItemStack> stacks = spotStacks.computeIfAbsent(place.key(), x -> new java.util.HashMap<>());
+            for (String k : keys) if (!stacks.containsKey(k)) {
+                ItemStack st = decode(spotIcons.getOrDefault(place.key(), Map.of()).get(k));
+                if (st != null) stacks.put(k, st);
+            }
             for (int i = 0; i < keys.size(); i++) {
                 int x = ats.get(i)[0], y = ats.get(i)[1];
                 if (!poiOnMap(x, y)) continue;
                 String k = keys.get(i);
                 String name = names.get(k);
                 ItemStack stack = stacks.get(k);
-                out.add(new PoiView(e, k, name != null ? name : fallbackName(k), stack != null ? stack : e.stack(), name != null, x, y));
+                out.add(new PoiView(e, k, name != null ? name : knownName(place.key(), k), stack != null ? stack : e.stack(),
+                        name != null || nameKnown(place.key(), k), stack != null, x, y));
             }
         }
         return out;
@@ -461,7 +525,7 @@ public final class TravelMapHandler {
         List<int[]> plates = new ArrayList<>(), blocked = new ArrayList<>();
         for (PoiView p : pois) blocked.add(new int[]{(p.x() - SPOT_BOX - 1) * pixels, (p.y() - SPOT_BOX - 1) * pixels, (SPOT_BOX * 2 + 6) * pixels, (SPOT_BOX * 2 + 6) * pixels});
         for (PoiView p : pois) {
-            int w = (font.width(p.name()) - 1) * k + PLATE_PAD_X * 2, h = 7 * k + PLATE_PAD_Y * 2;
+            int w = (font.width(poiLabel(p)) - 1) * k + PLATE_PAD_X * 2, h = 7 * k + PLATE_PAD_Y * 2;
             List<int[]> avoid = new ArrayList<>(plates); avoid.addAll(blocked);
             plates.add(labelSpot(avoid, p.x() * pixels, p.y() * pixels, w, h, (SPOT_BOX + 1) * pixels + 3,
                     (PAD + 1) * pixels, (PAD + MAP_W - 1) * pixels, (TITLE_H + 1) * pixels, (TITLE_H + MAP_H - 1) * pixels));
@@ -490,10 +554,16 @@ public final class TravelMapHandler {
             g.fill(x, y, x + w, y + h, 0xF01A120C);
             g.pose().translate(x + PLATE_PAD_X, y + PLATE_PAD_Y);
             g.pose().scale(k, k);
-            g.drawString(font, p.known() ? p.stack().getHoverName() : Component.literal(p.name()), 0, 0, 0xFFFFFFFF, false);
+            g.drawString(font, poiLabel(p), 0, 0, 0xFFFFFFFF, false);
             g.pose().popMatrix();
         }
         return hot;
+    }
+
+    /// A spot's name on its plate: as its own item shows it (in the server's colours) once FOE+ has seen it this
+    /// session, else its name in white. (Never the place's item: that would say the place's name.)
+    private static Component poiLabel(PoiView p) {
+        return p.ownStack() ? p.stack().getHoverName() : Component.literal(p.name()).withStyle(ChatFormatting.WHITE);
     }
 
     /// The spot's star under the mouse at full zoom, for its hint.
@@ -540,17 +610,32 @@ public final class TravelMapHandler {
     private void loadNames() {
         if (namesLoaded) return;
         namesLoaded = true;
+        // FOE+'s own (every spot's item, as the travel menu shows it), then what your game has seen since
+        try (var in = TravelMapHandler.class.getResourceAsStream("/assets/" + FishOnMCExtras.MOD_ID + "/travel_spots.json")) {
+            if (in != null) readSpots(com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());
+        } catch (Exception e) {
+            dannypx.foe.handler.logic.LoggerHandler.error(e);
+        }
         try {
             java.nio.file.Path f = namesFile();
             if (!java.nio.file.Files.exists(f)) return;
-            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
-            for (var place : root.entrySet()) {
-                Map<String, String> m = new java.util.HashMap<>();
-                for (var spot : place.getValue().getAsJsonObject().entrySet()) m.put(spot.getKey(), spot.getValue().getAsString());
-                spotNames.put(place.getKey(), m);
-            }
+            readSpots(com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject());
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
+        }
+    }
+
+    /// Names (place → key word → name) and, under "_icons", items (place → key word → the item).
+    private void readSpots(com.google.gson.JsonObject root) {
+        for (var place : root.entrySet()) {
+            if (place.getKey().equals("_icons")) {
+                for (var p : place.getValue().getAsJsonObject().entrySet())
+                    for (var spot : p.getValue().getAsJsonObject().entrySet())
+                        spotIcons.computeIfAbsent(p.getKey(), x -> new java.util.HashMap<>()).put(spot.getKey(), spot.getValue());
+                continue;
+            }
+            for (var spot : place.getValue().getAsJsonObject().entrySet())
+                spotNames.computeIfAbsent(place.getKey(), x -> new java.util.HashMap<>()).put(spot.getKey(), spot.getValue().getAsString());
         }
     }
 
@@ -562,6 +647,13 @@ public final class TravelMapHandler {
                 m.forEach(o::addProperty);
                 root.add(place, o);
             });
+            com.google.gson.JsonObject icons = new com.google.gson.JsonObject();
+            spotIcons.forEach((place, m) -> {
+                com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                m.forEach(o::add);
+                icons.add(place, o);
+            });
+            root.add("_icons", icons);
             java.nio.file.Path f = namesFile();
             java.nio.file.Files.createDirectories(f.getParent());
             java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
@@ -852,6 +944,7 @@ public final class TravelMapHandler {
         float labelScale = Math.max(2, Math.round(pixels * 0.45f)) / (float) pixels;
 
         int other = 0;
+        dailiesNow = dannypx.foe.handler.logic.DailyQuestHandler.instance().unfinishedPlaces();
         for (Entry e : entries) {
             boolean hot = e == hovered;
             boolean current = !here.isBlank() && e.spot() != null && here.contains(e.spot().key());
@@ -910,6 +1003,7 @@ public final class TravelMapHandler {
             if (PlaceEvents.contest(dannypx.foe.helper.FoeLocations.fromName(e.spot().label())) != null) {
                 trophies.add(new int[]{cx, cy});
             }
+
         }
         // all the way in: each place's own spots, where they really are
         List<PoiView> pois = poiViews(entries);
@@ -969,7 +1063,7 @@ public final class TravelMapHandler {
             boolean fav = dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(poiStar.entry().spot().key(), poiStar.name());
             g.setTooltipForNextFrame(font, Component.literal(fav ? "\u2605 Your favourite here: click to remove" : "\u2606 Make this your favourite spot here").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
         } else if (poiHot != null && !viewMenuOpen) {
-            if (poiHot.known()) ItemTooltip.draw(g, font, poiHot.stack(), mouseX, mouseY, placeEventsAndContest(poiHot.entry()));
+            if (poiHot.ownStack()) ItemTooltip.draw(g, font, poiHot.stack(), mouseX, mouseY, placeEventsAndContest(poiHot.entry()));
             else g.setTooltipForNextFrame(font, List.of(Component.literal(poiHot.name()).withStyle(ChatFormatting.WHITE).getVisualOrderText(),
                     Component.literal(poiHot.entry().spot().label()).withStyle(ChatFormatting.GRAY).getVisualOrderText(),
                     Component.literal("Click: teleport here").withStyle(ChatFormatting.YELLOW).getVisualOrderText()), mouseX, mouseY);
@@ -1000,6 +1094,20 @@ public final class TravelMapHandler {
             g.drawString(font, k.label(), 0, 0, 0xFFAAAAAA, false);
             g.pose().popMatrix();
             x += sw + 2 + textW + 6;
+        }
+        // the daily mission mark, as on the map
+        int textW = Math.round(font.width("Daily") * labelScale);
+        if (x + 5 + 2 + textW <= right) {
+            g.pose().pushMatrix();
+            g.pose().scale(1f / pixels, 1f / pixels);
+            int kk = Math.max(1, Math.round(5f * pixels / 7f));
+            drawDailyBadge(g, x * pixels, y * pixels, kk);
+            g.pose().popMatrix();
+            g.pose().pushMatrix();
+            g.pose().translate(x + 5 + 2, y + (5 - 7 * labelScale) / 2f);
+            g.pose().scale(labelScale, labelScale);
+            g.drawString(font, "Daily", 0, 0, 0xFFAAAAAA, false);
+            g.pose().popMatrix();
         }
     }
 
@@ -1046,11 +1154,12 @@ public final class TravelMapHandler {
         g.pose().pushMatrix();
         g.pose().scale(1f / pixels, 1f / pixels);
         for (int y = -edge; y < w + edge; y++) {
-            int run = -1;
+            // (the edge starts left of the shape, at a negative x: "none yet" can't be -1)
+            int run = Integer.MIN_VALUE;
             for (int x = -edge; x <= w + edge; x++) {
                 boolean o = x < w + edge && near(m, x, y, edge);
-                if (o && run < 0) run = x;
-                if (!o && run >= 0) { g.fill(x0 + run, y0 + y, x0 + x, y0 + y + 1, 0xFF22160A); run = -1; }
+                if (o && run == Integer.MIN_VALUE) run = x;
+                if (!o && run != Integer.MIN_VALUE) { g.fill(x0 + run, y0 + y, x0 + x, y0 + y + 1, 0xFF22160A); run = Integer.MIN_VALUE; }
             }
         }
         for (int y = 0; y < w; y++) {
@@ -1064,6 +1173,8 @@ public final class TravelMapHandler {
         }
         g.pose().popMatrix();
     }
+
+    static final int DAILY_GREEN = 0x55FF55;
 
     /// Package-private for tests: the glow's opacity, breathing between faint and half over 1.6 seconds.
     /// A contest's gold on the map (the trophy's colour).
@@ -1406,7 +1517,10 @@ public final class TravelMapHandler {
         String pet = petOf(e.spot());
         int pet_ = pet == null ? 0 : petSize(plateRect(0, k, pixels, cx, cy, false)[3]);
         int gap = pet == null ? 0 : petGap(k);
-        int[] r = plateRect(font.width(label), k, pixels, cx, cy, false, gap + pet_);
+        // a daily mission still to do there: a round green "!" after the name
+        boolean daily = dailiesNow.contains(dannypx.foe.helper.FoeLocations.fromName(label));
+        int dailyW = daily ? DAILY_GAP * k + 7 * k : 0;
+        int[] r = plateRect(font.width(label), k, pixels, cx, cy, false, dailyW + gap + pet_);
         g.pose().pushMatrix();
         g.pose().scale(1f / pixels, 1f / pixels);
         int edge = 1;
@@ -1422,11 +1536,41 @@ public final class TravelMapHandler {
                     net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/pets/" + pet + "_" + pet_ + ".png"),
                     px, py, 0, 0, pet_, pet_, pet_, pet_, pet_, pet_);
         }
+        if (daily) drawDailyBadge(g, r[0] + PLATE_PAD_X + (font.width(label) - 1) * k + DAILY_GAP * k, r[1] + PLATE_PAD_Y, k);
         g.pose().translate(r[0] + PLATE_PAD_X, r[1] + PLATE_PAD_Y);
         g.pose().scale(k, k);
         g.drawString(font, colouredLabel(e.stack().getHoverName(), label), 0, 0, 0xFFFFFFFF, false);
         g.pose().popMatrix();
     }
+
+    /// The room between a name and its daily mission badge, in letter pixels.
+    static final int DAILY_GAP = 3;
+    /// The daily mission badge: a round green "!", as tall as the letters (7 letter pixels).
+    private static final String[] DAILY_BADGE = {
+            ".#####.",
+            "###.###",
+            "###.###",
+            "###.###",
+            "#######",
+            "###.###",
+            ".#####.",
+    };
+
+    /// The badge at (x, y) in screen pixels, `k` screen pixels to a letter pixel.
+    private static void drawDailyBadge(GuiGraphics g, int x, int y, int k) {
+        for (int row = 0; row < 7; row++) {
+            String line = DAILY_BADGE[row];
+            int run = -1;
+            for (int col = 0; col <= 7; col++) {
+                boolean in = col < 7 && line.charAt(col) == '#';
+                if (in && run < 0) run = col;
+                if (!in && run >= 0) { g.fill(x + run * k, y + row * k, x + col * k, y + (row + 1) * k, 0xFF000000 | DAILY_GREEN); run = -1; }
+            }
+        }
+    }
+
+    /// The places with a daily mission still to do, read once a frame.
+    private java.util.Set<dannypx.foe.helper.FoeLocations.Location> dailiesNow = java.util.Set.of();
 
     /// The pet pictures' sizes (each a square this many pixels, the pet filling it), drawn pixel for pixel so
     /// they're sharp at every map size.
@@ -1521,11 +1665,12 @@ public final class TravelMapHandler {
         g.pose().scale(1f / pixels, 1f / pixels);
         // the outline: the star grown by `edge` all round, dark so it reads on any ground
         for (int y = -edge; y < n + edge; y++) {
-            int run = -1;
+            // (the edge starts left of the shape, at a negative x: "none yet" can't be -1)
+            int run = Integer.MIN_VALUE;
             for (int x = -edge; x <= n + edge; x++) {
                 boolean o = x < n + edge && near(m, x, y, edge);
-                if (o && run < 0) run = x;
-                if (!o && run >= 0) { g.fill(x0 + run, y0 + y, x0 + x, y0 + y + 1, 0xFF22160A); run = -1; }
+                if (o && run == Integer.MIN_VALUE) run = x;
+                if (!o && run != Integer.MIN_VALUE) { g.fill(x0 + run, y0 + y, x0 + x, y0 + y + 1, 0xFF22160A); run = Integer.MIN_VALUE; }
             }
         }
         // the face: light on the upper left, a shade deeper on the lower right

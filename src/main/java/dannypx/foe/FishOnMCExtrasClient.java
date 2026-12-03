@@ -293,6 +293,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
                 dannypx.foe.helper.Safe.run("tick ContestTrackerHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); ContestTrackerHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick ContestTrackerHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick ContestBaitSheetHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); ContestBaitSheetHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick ContestBaitSheetHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick AmuletStars", () -> dannypx.foe.handler.store.AmuletStars.tick(minecraft));
+                dannypx.foe.helper.Safe.run("tick ItemPrices", () -> dannypx.foe.handler.store.ItemPrices.tick(minecraft));
                 dannypx.foe.helper.Safe.run("tick BaitPictures", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.store.BaitPictures.tick(minecraft); dannypx.foe.handler.logic.FoeProfiler.end("tick BaitPictures", _p); });
                 dannypx.foe.helper.Safe.run("tick CatchSound", dannypx.foe.handler.logic.CatchSound::tick);
                 dannypx.foe.helper.Safe.run("tick AutotipHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); AutotipHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick AutotipHandler", _p); });

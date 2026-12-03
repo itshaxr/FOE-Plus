@@ -302,7 +302,7 @@ public class FoeMainScreen extends Screen {
                 out.add(new TileSpec("Pet Prices", null, Items.EMERALD,
                         PetPriceScreen.ENABLED ? "What pets sell for, and yours to edit (U)" : "Being reworked: back in a later update", PetPriceScreen.ENABLED,
                         b -> { if (PetPriceScreen.ENABLED) mc.setScreen(new PetPriceScreen(this)); }));
-                out.add(tile("Bait Prices", Items.WHEAT_SEEDS, "What your baitboxes are worth, in chat", b -> mc.setScreen(new BaitPricesScreen(this))));
+                out.add(tile("Bait & Item Prices", Items.WHEAT_SEEDS, "What your baits, shards, amulets and cryptid items are worth", b -> mc.setScreen(new BaitPricesScreen(this))));
                 out.add(tile("Bait Abuse", Items.COD, "The best baits at each place, best first: yours to edit", b -> mc.setScreen(new BaitAbuseScreen(this))));
                 out.add(tile("Wiki", Items.BOOK, "The FishOnMC wiki, right here in game", b -> mc.setScreen(new WikiScreen(this))));
                 out.add(tile("Sounds", Items.NOTE_BLOCK, "Every FOE+ sound, and your own", b -> mc.setScreen(new SoundsScreen(this))));

@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "versionNumber": "1.1.10+1.21.11",
+      "name": "FOE+ 1.1.10+1.21.11",
+      "datePublished": "2026-12-03",
+      "changelog": "## What's Changed\n- New: Bait Prices is now Bait & Item Prices: price shards, variant shards (separate tab), amulets and cryptid items. Subtropical Shards start at $5,000 each, the rest have no price until you put one in by @phckd\n- New: priced shards, amulets, cryptid items and chummers show the stack's worth on their tooltip with the price each under it, and count in the trade menu's value boxes (a new Items row) by @phckd\n- New: every shard, amulet, cryptid item and the chummer show their real picture, built in by @phckd\n- New: right-click a finished quest to claim it and start the next one straight away by @phckd\n- New: places with a daily mission left get a green ! after their name on the travel map (gone once they're done) by @phckd\n- New: zoomed all the way in on the travel map, every spot shows its real name and picture from the start by @phckd\n- New: Albino, Melanistic, Trophy and Fabled each have an \"on your line\" sound and a caught sound by @phckd\n- New: daily missions pets get their own DAILY PET! line by @phckd\n- New: quest and event pet lines count the quests since your last one, contest pet lines the contests you entered by @phckd\n- New: Events option to put the moon and its cryptids on one line (off by default) by @phckd\n- Changed: the contest timer follows the server's own clock, so it's right even when your computer's clock is off by @phckd\n- Fixed: cryptid sounds no longer play when someone pastes a cryptid line in chat by @phckd\n- Fixed: the server's faint achievement sound on some catches is muted by @phckd\n- Fixed: the chummer price shows on its tooltip again by @phckd\n- Fixed: spot names on the zoomed travel map no longer show the place's name, and the trophy and star outlines are no longer cut off by @phckd\n- Fixed: a level range that doesn't make sense (like 29/28) is no longer shown on the top bar by @phckd"
+    },
+    {
       "versionNumber": "1.1.9+1.21.11",
       "name": "FOE+ 1.1.9+1.21.11",
       "datePublished": "2026-12-02",

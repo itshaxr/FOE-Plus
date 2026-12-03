@@ -96,6 +96,12 @@ public final class FoeChat {
     }
 
     /// " · Dry streak 1,234"
+    /// " | 5 quests" / " | 3 contests": how many since the last pet of its kind.
+    public static Component countStreak(long value, String one, String many) {
+        long n = Math.max(0, value);
+        return Component.empty().append(sep()).append(number(n)).append(text(" " + (n == 1 ? one : many)));
+    }
+
     public static Component dryStreak(long value) {
         return Component.empty().append(sep()).append(text("Dry streak ")).append(number(Math.max(0, value)));
     }

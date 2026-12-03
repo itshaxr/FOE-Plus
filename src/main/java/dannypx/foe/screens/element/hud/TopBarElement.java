@@ -281,6 +281,16 @@ public class TopBarElement extends Element {
                 .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
     }
 
+    /// Package-private for tests: whether "(min/max)" reads as a level range: both numbers, the first no higher
+    /// (the scoreboard's line can hold something else, like "29/28").
+    static boolean rangeMakesSense(String min, String max) {
+        try {
+            return Integer.parseInt(min.replaceAll("[^0-9]", "")) <= Integer.parseInt(max.replaceAll("[^0-9]", ""));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
     /// The middle, from everything (`drop` 0) to the least (`drop` 3): 1 drops the catch range and
     /// climate, 2 also the weather and time, 3 also the spot. Each piece can be turned off too.
     private static Component middleText(int drop) {
@@ -310,7 +320,7 @@ public class TopBarElement extends Element {
 
         String min = ScoreboardHandler.instance().getLocationMin().getString().trim();
         String max = ScoreboardHandler.instance().getLocationMax().getString().trim();
-        if (drop < 1 && cfg.topBarShowRange.get() && !min.isEmpty() && !max.isEmpty() && !Objects.equals(min, max)) {
+        if (drop < 1 && cfg.topBarShowRange.get() && !min.isEmpty() && !max.isEmpty() && !Objects.equals(min, max) && rangeMakesSense(min, max)) {
             if (!text.getSiblings().isEmpty()) text.append(Component.literal(" "));
             text.append(Component.literal("(").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.literal(min).withStyle(ChatFormatting.GOLD))

@@ -195,14 +195,36 @@ public class EventsPanelElement extends PanelElement {
                         : Component.empty());
     }
 
+    /// "○ Full Moon 🌊 🌙 · 1:04": the moon with the icons of the cryptids out with it, on one line.
+    static Component moonWith(Component moonName, List<AlertHandler.Alert> cryptids, long msLeft) {
+        net.minecraft.network.chat.MutableComponent icons = Component.empty();
+        if (!cryptids.isEmpty()) icons.append(Component.literal(" "));
+        for (AlertHandler.Alert a : cryptids) icons.append(a.iconText());     // each icon has its space after it
+        return join(moonName, icons,
+                msLeft >= 0 ? Component.literal((cryptids.isEmpty() ? " · " : "· ") + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
+    }
+
     /// "○ Blood Moon · 5:10" (or just the name while how long moons last isn't known).
     static Component moon(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon, long msLeft) {
         return join(Component.literal("○ " + moon.displayName).withColor(moon.color),
                 msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
     }
 
+    /// The cryptids out with the moon (Bessie and the Rougarou come with it), as the Events panel would show them.
+    private static List<AlertHandler.Alert> moonCryptids(dannypx.foe.config.HUDConfig c) {
+        List<AlertHandler.Alert> out = new ArrayList<>();
+        if (!c.eventsShowCryptids.get()) return out;
+        for (AlertHandler.Active a : AlertHandler.instance().active())
+            if (a.alert().kind == AlertHandler.Kind.MOON && AlertHandler.enabled(a.alert())) out.add(a.alert());
+        return out;
+    }
+
+    /// This frame's moon line has its cryptids on it.
+    private boolean combinedMoon = false;
+
     @Override
     protected List<Component> lines() {
+        combinedMoon = false;
         List<Component> lines = new ArrayList<>();
         EventTimesHandler events = EventTimesHandler.instance();
         var c = Configs.hudConfig;
@@ -226,6 +248,11 @@ public class EventsPanelElement extends PanelElement {
                 lines.add(rainbow(AlertHandler.instance().rainbowMsLeft(), AlertHandler.instance().rainbowSinceMs()));
             var moon = dannypx.foe.handler.logic.MoonTimerHandler.instance().getCurrentMoon();
             if (!c.eventsShowMoon.get()) { /* moons off */ }
+            else if (moon != null && c.eventsCombineMoon.get()) {
+                // the moon's cryptids (Bessie, Rougarou) on its line, as icons; they're left out below
+                lines.add(moonWith(Component.literal("○ " + moon.displayName).withColor(moon.color), moonCryptids(c), AlertHandler.instance().moonMsLeft()));
+                combinedMoon = true;
+            }
             else if (moon != null) lines.add(moon(moon, AlertHandler.instance().moonMsLeft()));
             // up by the schedule, chat not in yet (which moon it is comes with that line)
             else if (dannypx.foe.handler.logic.MoonTimerHandler.instance().scheduledUp())
@@ -244,6 +271,7 @@ public class EventsPanelElement extends PanelElement {
         // cryptids that are out (the Alerts panel counts down to them)
         for (AlertHandler.Active a : alerts.active()) {
             if (a.alert() == AlertHandler.Alert.FABLED || !AlertHandler.enabled(a.alert()) || !c.eventsShowCryptids.get()) continue;
+            if (combinedMoon && a.alert().kind == AlertHandler.Kind.MOON) continue;      // on the moon's line
             lines.add(cryptid(a.alert(), alerts.locationLabel(a.alert()), a.msLeft()));
         }
         if (c.eventsShowFabled.get() && alerts.isFabledActive()) {

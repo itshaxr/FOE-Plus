@@ -834,6 +834,10 @@ public class HUDConfig extends Config {
     @Desc("§7Each cryptid has its own switch with the alerts (Witching Hour, Titanoboa, Bessie, Rougarou, Garaboncias)")
     public ValidatedBoolean eventsShowCryptids = new ValidatedBoolean(true);
 
+    @Name("Events: Moon and its cryptids on one line")
+    @Desc("§7The moon and the cryptids that come with it (Bessie, Rougarou) as one line: \"○ Full Moon 🌊 🌙 · 1:04\"")
+    public ValidatedBoolean eventsCombineMoon = new ValidatedBoolean(false);
+
     @Name("Events: Fabled Fish")
     public ValidatedBoolean eventsShowFabled = new ValidatedBoolean(true);
 

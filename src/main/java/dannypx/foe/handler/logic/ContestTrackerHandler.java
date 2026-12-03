@@ -9,6 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Keeps track of the current fishing contest, read from the server's /contest chat output.
@@ -87,7 +89,7 @@ public class ContestTrackerHandler {
         }
         this.refreshOnAreaChange();
         this.autoRefresh();
-        long hourMs = System.currentTimeMillis() % (2 * HALF_HOUR);
+        long hourMs = Math.floorMod(serverNow(), 2 * HALF_HOUR);
         this.timeLeft = HALF_HOUR - (hourMs % HALF_HOUR);
 
         if (hourMs < HALF_HOUR) {
@@ -106,7 +108,7 @@ public class ContestTrackerHandler {
     /// Every minute during a contest, quietly run /contest so the panel stays current.
     private void autoRefresh() {
         if (!isContest || !Configs.hudConfig.contestAutoRefresh.get()) return;
-        long sinceStart = System.currentTimeMillis() % (2 * HALF_HOUR);
+        long sinceStart = Math.floorMod(serverNow(), 2 * HALF_HOUR);
         if (sinceStart < START_GRACE_MS) return;
         if (System.currentTimeMillis() - lastRefresh >= AUTO_REFRESH_MS) refresh(false);
     }
@@ -119,7 +121,7 @@ public class ContestTrackerHandler {
         boolean firstReading = lastArea.isEmpty();
         lastArea = area;
         if (firstReading || area.isEmpty() || !isContest || !Configs.hudConfig.contestAutoRefresh.get()) return;
-        if (System.currentTimeMillis() % (2 * HALF_HOUR) < START_GRACE_MS) return;
+        if (Math.floorMod(serverNow(), 2 * HALF_HOUR) < START_GRACE_MS) return;
         refresh(false);
     }
 
@@ -201,6 +203,7 @@ public class ContestTrackerHandler {
     public boolean filterGameMessage(Component message) {
         String text = message.getString();
         long now = clock.getAsLong();
+        noteServerTime(text, now);
 
         if (this.hideAutoRefreshMessage(message, text, now)) return false;
 
@@ -217,6 +220,148 @@ public class ContestTrackerHandler {
         lastShownWasSeparator = separator;
         return true;
     }
+
+    //region The server's own clock for contests
+    /// How far the server's contest clock is from this computer's (ms; positive: the server is behind). Contests run
+    /// on the hour and half hour by the server's clock; a computer clock that's off puts the timer off by as much, so
+    /// FOE+ goes by what the server says, best first:
+    /// 1. the server's countdown lines, sent on the second: "FISHING CONTEST RANKINGS (1m)", "(30s)", "(15s)",
+    ///    "(ENDED)";
+    /// 2. the time left in /contest ("RANKINGS (28m24s)", FOE+'s quiet check every minute), to the second: each
+    ///    one narrows the window the end can be in, so a few of them pin it to a fraction of a second;
+    /// 3. "FISHING CONTEST START", which the server can send a second or two late.
+    /// Each is corrected for the trip from the server (half your ping). With nothing heard yet (or after a restart,
+    /// what was learned last time, for a day), the computer's own clock.
+    private long serverOffset = 0L;
+    /// How good the offset is: 0 nothing (the computer's clock), 1 START, 2 /contest's time left, 3 a countdown line.
+    private int offsetQuality = 0;
+    private long offsetAt = 0L;
+    /// The window the offset is in, from /contest's times left (each to the second).
+    private long windowLo = Long.MIN_VALUE, windowHi = Long.MAX_VALUE;
+    /// The most a computer clock is taken to be off; anything more is a misread.
+    static final long MAX_OFFSET_MS = 5L * 60L * 1000L;
+    /// A countdown line's offset is trusted this long before a lesser one may replace it.
+    static final long TRUST_MS = 2L * 60L * 60L * 1000L;
+    static final Pattern RANKINGS_LEFT = Pattern.compile("FISHING CONTEST RANKINGS \\((?:(\\d+)m)?\\s*(?:(\\d+)s)?\\)");
+    private boolean offsetLoaded = false;
+
+    /// Now by the server's contest clock (the computer's own when nothing better is known).
+    long serverNow() {
+        loadOffset();
+        return System.currentTimeMillis() - serverOffset;
+    }
+
+    /// Package-private for tests: the offset (ms) given that the contest ends `left` ms after `now`, or started at
+    /// `now` (`start`); null when it doesn't line up with a half hour within {@link #MAX_OFFSET_MS}.
+    static Long offsetFor(long now, long left, boolean start) {
+        long at = start ? now : now + left;                          // the moment the server starts or ends a contest
+        long mark = Math.round(at / (double) HALF_HOUR) * HALF_HOUR;  // the half hour it belongs to
+        long off = at - mark;
+        return Math.abs(off) <= MAX_OFFSET_MS ? off : null;
+    }
+
+    /// Half the round trip to the server: how long its line took to get here.
+    private static long oneWayMs() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.getConnection() == null) return 0L;
+            var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            int ping = info == null ? 0 : info.getLatency();
+            return ping > 0 && ping < 2000 ? ping / 2 : 0L;
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    /// A chat line: when it says how long the contest has left (or that it started or ended), the server's clock is
+    /// noted from it.
+    void noteServerTime(String raw, long received) {
+        String text = ChatFormatting.stripFormatting(raw == null ? "" : raw);
+        if (text == null) return;
+        text = text.replaceAll("[\\uE000-\\uF8FF]", " ").replaceAll("\\s+", " ").trim();
+        if (!text.startsWith("FISHING CONTEST")) return;                 // never a player's chat
+        loadOffset();
+        long now = received - oneWayMs();                                // when the server sent it
+        if (text.startsWith("FISHING CONTEST START")) {
+            if (offsetQuality <= 1 || now - offsetAt > TRUST_MS) use(offsetFor(now, 0L, true), 1, now);
+            return;
+        }
+        if (text.startsWith("FISHING CONTEST RANKINGS (ENDED)")) { use(offsetFor(now, 0L, false), 3, now); return; }
+        Matcher m = RANKINGS_LEFT.matcher(text);
+        if (!m.find() || m.group(1) == null && m.group(2) == null) return;
+        long left = (m.group(1) == null ? 0L : Long.parseLong(m.group(1)) * 60_000L)
+                + (m.group(2) == null ? 0L : Long.parseLong(m.group(2)) * 1000L);
+        // the countdown lines come on the second
+        if (left == 60_000L || left == 30_000L || left == 15_000L) { use(offsetFor(now, left, false), 3, now); return; }
+        // /contest's time left: to the second (a bare "28m" could be anywhere in its minute: not used)
+        if (m.group(2) == null) return;
+        if (offsetQuality == 3 && now - offsetAt < TRUST_MS) return;   // a countdown line is better
+        Long lo = offsetFor(now, left - 1000L, false), hi = offsetFor(now, left + 1000L, false);
+        if (lo == null || hi == null) return;
+        // the end is within a second either side of what it says: narrow the window with each one
+        if (offsetQuality != 2 || now - offsetAt > TRUST_MS || lo > windowHi || hi < windowLo) {
+            windowLo = lo;
+            windowHi = hi;
+        } else {
+            windowLo = Math.max(windowLo, lo);
+            windowHi = Math.min(windowHi, hi);
+        }
+        use((windowLo + windowHi) / 2, 2, now);
+    }
+
+    private void use(Long off, int quality, long now) {
+        if (off == null) return;
+        if (quality == 3) { windowLo = Long.MIN_VALUE; windowHi = Long.MAX_VALUE; }
+        if (Math.abs(off - serverOffset) > 500L || quality != offsetQuality)
+            LoggerHandler.info("Contest timer: the server's clock is " + Math.abs(off) / 1000.0 + "s "
+                    + (off >= 0 ? "behind" : "ahead of") + " this computer's ("
+                    + (quality == 3 ? "countdown line" : quality == 2 ? "/contest" : "contest start") + ")");
+        serverOffset = off;
+        offsetQuality = quality;
+        offsetAt = now;
+        saveOffset();
+    }
+
+    private static java.nio.file.Path offsetFile() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(dannypx.foe.FishOnMCExtras.MOD_ID).resolve("contest_clock.json");
+    }
+
+    /// What was learned last time, if it's from the last day (a computer clock drifts slowly).
+    private void loadOffset() {
+        if (offsetLoaded) return;
+        offsetLoaded = true;
+        try {
+            var f = offsetFile();
+            if (!java.nio.file.Files.exists(f)) return;
+            var o = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
+            long at = o.get("at").getAsLong(), off = o.get("offset").getAsLong();
+            if (System.currentTimeMillis() - at > 24L * 60L * 60L * 1000L || Math.abs(off) > MAX_OFFSET_MS) return;
+            serverOffset = off;
+            offsetQuality = 0;              // anything heard this session is better
+            offsetAt = at;
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+
+    private long savedAt = 0L;
+
+    private void saveOffset() {
+        long now = System.currentTimeMillis();
+        if (now - savedAt < 60_000L) return;
+        savedAt = now;
+        try {
+            var o = new com.google.gson.JsonObject();
+            o.addProperty("offset", serverOffset);
+            o.addProperty("at", now);
+            var f = offsetFile();
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, o.toString());
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+    //endregion
 
     /// A block's lines arrive together (same tick); anything later is a new message.
     private static final long BLOCK_GAP_MS = 150L;
@@ -361,8 +506,10 @@ public class ContestTrackerHandler {
             this.rankStat = value;
             this.personalBest = Math.max(this.personalBest, parseNumber(value));
             if (this.isContest) {
-                // you're on the board: the participation mission counts now
+                // you're on the board: the participation mission counts now, and so does this contest (for contest
+                // pets' streak)
                 DailyQuestHandler.instance().onContestEntry();
+                dannypx.foe.handler.store.StatsDataHandler.instance().addContestEntered(Math.floorDiv(serverNow(), 2 * HALF_HOUR));
                 // re-read the rankings as soon as the server allows (with the new-best line once it's in)
                 this.pendingPersonalBest = true;
                 long now = System.currentTimeMillis();

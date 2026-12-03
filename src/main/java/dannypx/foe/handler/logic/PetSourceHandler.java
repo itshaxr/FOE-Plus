@@ -15,7 +15,7 @@ public final class PetSourceHandler {
     private static final PetSourceHandler INSTANCE = new PetSourceHandler();
     public static PetSourceHandler instance() { return INSTANCE; }
 
-    public enum Source { FISHED, CONTEST, EVENT, QUEST, UNKNOWN }
+    public enum Source { FISHED, CONTEST, EVENT, QUEST, DAILY, UNKNOWN }
 
     /// "PET DROP! You pulled a ...": a pet fished up. Only yours counts: the server also tells everyone when someone
     /// else pulls a big one ("PET DROP! Name caught a MYTHICAL ..."), and that line is never hidden or counted.
@@ -62,7 +62,7 @@ public final class PetSourceHandler {
     /// A contest or event reward line this close before a new pet (with no "PET DROP!"): it was that reward.
     static final long REWARD_MS = 60_000L;
 
-    private long dropAt = -1, contestAt = -1, eventAt = -1, questAt = -1;
+    private long dropAt = -1, contestAt = -1, eventAt = -1, questAt = -1, dailyAt = -1;
 
     /// The server's "PET DROP!" line can be hidden: FOE+ shows its own PET PULLED! line for the pet.
     public static boolean hideDropLine(String raw) {
@@ -103,7 +103,11 @@ public final class PetSourceHandler {
         String lower = text.toLowerCase(Locale.ROOT);
         if (CONTEST.matcher(lower).find()) { contestAt = now; lookSoon(); }
         else if (EVENT.matcher(lower).find()) { eventAt = now; lookSoon(); }
-        else if (QUEST.matcher(lower).find()) { questAt = now; lookSoon(); }
+        else if (QUEST.matcher(lower).find()) {
+            // "DAILY MISSIONS » You have completed all base daily missions!": a daily missions pet, not a quest's
+            if (lower.contains("daily")) dailyAt = now; else questAt = now;
+            lookSoon();
+        }
     }
 
     /// After a line saying you got a pet: look for it in your inventory a second and three seconds on (once the
@@ -129,8 +133,8 @@ public final class PetSourceHandler {
         // the most recent reward line wins
         Source best = Source.UNKNOWN;
         long bestAt = -1;
-        long[] at = {contestAt, eventAt, questAt};
-        Source[] kind = {Source.CONTEST, Source.EVENT, Source.QUEST};
+        long[] at = {contestAt, eventAt, questAt, dailyAt};
+        Source[] kind = {Source.CONTEST, Source.EVENT, Source.QUEST, Source.DAILY};
         for (int i = 0; i < at.length; i++) {
             if (at[i] >= 0 && now - at[i] <= REWARD_MS && at[i] >= bestAt) { best = kind[i]; bestAt = at[i]; }
         }
