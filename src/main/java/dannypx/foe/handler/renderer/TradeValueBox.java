@@ -163,7 +163,7 @@ public final class TradeValueBox {
             int rarity = PetPrices.rarityIndex(PetPanelElement.rarityOf(pet));
             if (row < 0 || rarity < 0) return null;
             boolean[] max = PetPanelElement.maxedLuckScale(pet);
-            return PetPrices.price(row, rarity, max[0], max[1], pet.getLevel() >= 100);
+            return PetPrices.price(row, rarity, max[0], max[1]);
         } catch (RuntimeException e) {
             return null;
         }

@@ -214,10 +214,19 @@ public final class TradeScreen {
     }
 
     /// The Look button and its menu, over either look.
+    /// The button is drawn under tooltips (in the wood look just before its tooltip, in the server's look just before
+    /// the menu's: {@link #drawLookUnderTooltip}); here, over everything, only while its menu is open.
     public void renderLook(Screen screen, GuiGraphics g, int mouseX, int mouseY, float delta) {
-        if (!trade(screen)) return;
+        if (!trade(screen) || !styleMenuOpen) return;
         Font font = Minecraft.getInstance().font;
         g.nextStratum();
+        drawLook(g, font, lookAt(screen, font), mouseX, mouseY);
+    }
+
+    /// In the server's look: the Look button, drawn just before the menu's tooltip so the tooltip goes over it.
+    public void drawLookUnderTooltip(Screen screen, GuiGraphics g, int mouseX, int mouseY) {
+        if (!trade(screen) || active(screen)) return;
+        Font font = Minecraft.getInstance().font;
         drawLook(g, font, lookAt(screen, font), mouseX, mouseY);
     }
 
@@ -357,8 +366,13 @@ public final class TradeScreen {
             g.drawString(font, none, x + (w - font.width(none)) / 2, y + h - PAD - VERDICT + 4, 0xFFA8957A, false);
         }
 
+        // the Look button, before the tooltip so the tooltip goes over it
+        drawLook(g, font, lookAt(screen, font), mouseX, mouseY);
+
         // the item on your mouse goes over the screen; else the hovered slot's own tooltip
-        if (carrying) {
+        if (carrying && System.currentTimeMillis() - buttonClickAt < BUTTON_PICKUP_MS) {
+            // a button's own item, for a moment on the mouse after clicking it: not shown
+        } else if (carrying) {
             g.nextStratum();
             ItemStack c = menu.getCarried();
             g.renderItem(c, mouseX - 8, mouseY - 8);
@@ -389,6 +403,17 @@ public final class TradeScreen {
         int edge = yours ? YOU : THEM;
         if (slot == YOUR_MONEY || slot == THEIR_MONEY) {
             int body = over ? 0xFF6A5420 : 0xFF4A3A16;
+            // money in: a soft green glow pulsing round the box, so it's easy to see at a glance
+            boolean in = dannypx.foe.config.Configs.inventoryScreenConfig.tradeMoneyGlow.get()
+                    && TradeValueBox.moneyOf(st.getHoverName().getString()) > 0;
+            if (in) {
+                double pulse = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 300.0);
+                for (int i = 3; i >= 1; i--) {
+                    int a = (int) ((40 + 70 * pulse) / i);
+                    ring(g, x - i, y - i, w + 2 * i, h + 2 * i, a << 24 | 0x7CE85A);
+                }
+                edge = 0xFF000000 | 0x7CE85A;
+            }
             g.fill(x, y, x + w, y + h, edge);
             g.fill(x + 1, y + 1, x + w - 1, y + h - 1, body);
             Component d = Component.literal("$").withStyle(st2 -> st2.withColor(0x7CE85A).withBold(true));
@@ -409,6 +434,14 @@ public final class TradeScreen {
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, body);
         // not ready yet: the tick is there greyed out, so it's clear where to click (brighter under the mouse)
         tick(g, x + 4, y + 5, ready ? 0xFFFFFFFF : over && yours ? 0xFFB8B8B8 : 0xFF6A6460);
+    }
+
+    /// A one-pixel outline.
+    private static void ring(GuiGraphics g, int x, int y, int w, int h, int c) {
+        g.fill(x, y, x + w, y + 1, c);
+        g.fill(x, y + h - 1, x + w, y + h, c);
+        g.fill(x, y + 1, x + 1, y + h - 1, c);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, c);
     }
 
     /// A 10x8 pixel tick.
@@ -450,9 +483,15 @@ public final class TradeScreen {
             ChestMenu menu = ((ContainerScreen) screen).getMenu();
             boolean shift = event.hasShiftDown();
             mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP, mc.player);
+            for (int b2 : BUTTON_SLOTS) if (b2 == slot) buttonClickAt = System.currentTimeMillis();
         }
         return false;
     }
+
+    /// When one of the buttons (ready, money, cancel) was last clicked. The click picks the button's item up on this
+    /// side for a moment until the server puts it back: it isn't drawn on the mouse then (the red block that flashed).
+    private long buttonClickAt = 0L;
+    static final long BUTTON_PICKUP_MS = 800L;
 
     public boolean allowOther(Screen screen, double mx, double my) {
         return !covers(screen, mx, my);

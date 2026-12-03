@@ -242,9 +242,28 @@ public class MoveElementScreen extends DefaultModScreen {
                 }
             }
         }
+        // on HUD boxes (and nothing else): the one drawn on top takes the click, and a left click raises it
+        MovableBoxWidget top = null;
+        boolean otherUnder = false;
+        for (var c : children()) {
+            if (c instanceof MovableBoxWidget w) { if (w.visible && w.isMouseOver(event.x(), event.y())) top = w; }
+            else if (c.isMouseOver(event.x(), event.y())) otherUnder = true;
+        }
+        if (top != null && !otherUnder) {
+            List<MovableBoxWidget> order = boxesBottomToTop();
+            for (MovableBoxWidget w : order) if (w.visible && w.isMouseOver(event.x(), event.y())) top = w;
+            if (event.button() == 0) top.raise();
+            if (top.mouseClicked(event, doubled)) {
+                setFocused(top);
+                if (event.button() == 0) setDragging(true);
+                dragging = event.button() == 0 ? top : null;
+                return true;
+            }
+        }
         boolean r = super.mouseClicked(event, doubled);
         // the box that took the click (the one on top where they overlap)
         dragging = r && event.button() == 0 && getFocused() instanceof MovableBoxWidget w ? w : null;
+        if (dragging != null) dragging.raise();
         return r;
     }
 
@@ -253,6 +272,15 @@ public class MoveElementScreen extends DefaultModScreen {
         boolean r = super.mouseReleased(event);
         dragging = null;
         return r;
+    }
+
+    /// The HUD boxes in the order they're drawn: the ones never clicked as added, then the rest by when they were
+    /// last clicked (the latest on top).
+    private List<MovableBoxWidget> boxesBottomToTop() {
+        List<MovableBoxWidget> out = new ArrayList<>();
+        for (var c : children()) if (c instanceof MovableBoxWidget w) out.add(w);
+        out.sort(java.util.Comparator.comparingLong(MovableBoxWidget::raised));   // stable: ties keep their order
+        return out;
     }
 
     /// A message shown for a moment after a Shift-drop.
@@ -398,6 +426,8 @@ public class MoveElementScreen extends DefaultModScreen {
                 hud.instancePanelAlignment, hud.instancePanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true), hud.showLastCaughtPanel, hud.lastCaughtPanelXPosition, hud.lastCaughtPanelYPosition,
                 hud.lastCaughtPanelAlignment, hud.lastCaughtPanelScale, Alignment.getCornersAndCenters());
+        // the FOE+ style's equipment bar (the FOE-R style's bottom bar shows these itself)
+        if (hud.showEquipmentBar.get() && !(dannypx.foe.screens.element.hud.FoeRBoxes.on() && hud.showFoeRHotbar.get())) addEquipmentBar();
         // the FOE-R HUD Style's boxes: only there (and so only here) with that style
         if (dannypx.foe.screens.element.hud.FoeRBoxes.on()) {
             addPanel(new dannypx.foe.screens.element.hud.ProfileElement(true), hud.showProfileElement, hud.profileElementXPosition, hud.profileElementYPosition,
@@ -408,6 +438,7 @@ public class MoveElementScreen extends DefaultModScreen {
                     hud.locationElementAlignment, hud.locationElementScale, Alignment.getTopCorners());
             // the bottom bar's rod parts and armour bars: anywhere, any size
             if (hud.showFoeRHotbar.get()) {
+                addBar();
                 if (hud.foeRHotbarParts.get()) addGroup(false, hud.foeRHotbarPartsScale);
                 if (hud.foeRHotbarArmor.get()) addGroup(true, hud.foeRHotbarArmorScale);
             }
@@ -494,7 +525,15 @@ public class MoveElementScreen extends DefaultModScreen {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+        // the HUD boxes are drawn after the rest, each on its own layer, the last one clicked on top
+        MovableBoxWidget.deferred = true;
+        try {
+            super.render(guiGraphics, mouseX, mouseY, delta);
+        } finally {
+            MovableBoxWidget.deferred = false;
+        }
+        for (MovableBoxWidget w : boxesBottomToTop()) if (w.visible) w.drawNow(guiGraphics, mouseX, mouseY, delta);
+        guiGraphics.nextStratum();
 
         // The top bar isn't movable; show its strip so you know the space is taken.
         int strip = barStripHeight();
@@ -553,6 +592,42 @@ public class MoveElementScreen extends DefaultModScreen {
         g.fill(x, ty, x + w, ty + 12, 0xDD000000);
         g.renderOutline(x, ty, w, 12, 0xFF555555);
         g.drawString(this.font, text, x + 4, ty + 2, 0xFFFFFFFF, true);
+    }
+
+    /// The equipment bar (FOE+ style), to drag and size.
+    private void addEquipmentBar() {
+        var el = new dannypx.foe.screens.element.hud.EquipmentBarMoveElement();
+        MovableBoxWidget w = new MovableBoxWidget(this.minecraft, el, List.of(Alignment.TOP_LEFT), new MovableBoxWidget.Callback() {
+            @Override
+            public void onRelease(int xPercent, int yPercent, Alignment newAlignment) {
+                el.save();
+            }
+
+            @Override
+            public void onConfig() {
+                FoeSettingsScreen.open(Configs.hudConfig.equipmentBarScale);
+            }
+        });
+        scales.put(w, Configs.hudConfig.equipmentBarScale);
+        this.addRenderableWidget(w);
+    }
+
+    /// The FOE-R bottom bar itself, to drag and size.
+    private void addBar() {
+        var el = new dannypx.foe.screens.element.hud.FoeRBarElement();
+        MovableBoxWidget w = new MovableBoxWidget(this.minecraft, el, List.of(Alignment.TOP_LEFT), new MovableBoxWidget.Callback() {
+            @Override
+            public void onRelease(int xPercent, int yPercent, Alignment newAlignment) {
+                el.save();
+            }
+
+            @Override
+            public void onConfig() {
+                FoeSettingsScreen.open(Configs.hudConfig.foeRHotbarScale);
+            }
+        });
+        scales.put(w, Configs.hudConfig.foeRHotbarScale);
+        this.addRenderableWidget(w);
     }
 
     /// The FOE-R bottom bar's rod parts (or armour) bar, to drag and size.

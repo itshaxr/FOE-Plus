@@ -69,6 +69,53 @@ public class FriendsHandler {
         }
     }
 
+    /// Friends whose coming online and going offline you don't want told (the bell on their card in the Friends
+    /// menu), kept in config/fishonmcextras/friends_muted.json.
+    private Set<UUID> muted;
+    java.util.function.Supplier<Path> mutedLocation =
+            () -> FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("friends_muted.json");
+
+    private Set<UUID> muted() {
+        if (muted == null) {
+            muted = new LinkedHashSet<>();
+            try {
+                Path file = mutedLocation.get();
+                if (Files.exists(file)) {
+                    List<String> read = new Gson().fromJson(Files.readString(file), new TypeToken<List<String>>() {}.getType());
+                    if (read != null) for (String s : read) {
+                        try {
+                            muted.add(UUID.fromString(s));
+                        } catch (IllegalArgumentException ignored) {
+                        }
+                    }
+                }
+            } catch (Exception | LinkageError e) {
+                LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
+            }
+        }
+        return muted;
+    }
+
+    /// Whether this friend's online and offline lines (and sounds) are muted.
+    public boolean isMuted(UUID uuid) {
+        return uuid != null && muted().contains(uuid);
+    }
+
+    /// Mutes or unmutes a friend's online and offline lines.
+    public void setMuted(UUID uuid, boolean mute) {
+        if (uuid == null || mute && dannypx.foe.helper.StaffBadge.isStaff(uuid)) return;
+        if (mute ? !muted().add(uuid) : !muted().remove(uuid)) return;
+        try {
+            Path file = mutedLocation.get();
+            Files.createDirectories(file.getParent());
+            List<String> out = new ArrayList<>();
+            for (UUID id : muted()) out.add(id.toString());
+            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(out));
+        } catch (Exception | LinkageError e) {
+            LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
+        }
+    }
+
     public boolean isFriend(UUID uuid) {
         return uuid != null && friends().containsKey(uuid);
     }
@@ -94,6 +141,7 @@ public class FriendsHandler {
             if (e.getValue().equalsIgnoreCase(name)) {
                 it.remove();
                 save();
+                setMuted(e.getKey(), false);
                 return e.getValue();
             }
         }
@@ -138,10 +186,32 @@ public class FriendsHandler {
             friends().put(uuid, info.getProfile().name());
             save();
         }
-        if (!announcedAsCrew(uuid, friends().get(uuid))) dannypx.foe.handler.store.NotifySounds.play("friend_online");
-        if (Configs.hudConfig.friendStatusChat.get() && !announcedAsCrew(uuid, friends().get(uuid))) {
+        // told a moment later, once their name on the list (with any staff badge) has come in
+        pendingJoins.put(uuid, System.currentTimeMillis());
+    }
+
+    /// Friends who just came online, to be told about once their badge is known.
+    private final Map<UUID, Long> pendingJoins = new HashMap<>();
+    /// When each friend's coming and going was last told: once a minute at most, so someone popping in and out
+    /// (switching servers, testing) can't flood your chat.
+    private final Map<UUID, Long> lastTold = new HashMap<>();
+    static final long JOIN_DELAY_MS = 1_500L, TELL_EVERY_MS = 60_000L;
+
+    /// Whether this friend's online or offline line can be told now: never for staff (their joins and leaves come
+    /// again and again while they vanish or test), and once a minute at most for anyone.
+    private boolean mayTell(UUID uuid, long now) {
+        if (dannypx.foe.helper.StaffBadge.isStaff(uuid) || isMuted(uuid)) return false;
+        Long last = lastTold.get(uuid);
+        if (last != null && now - last < TELL_EVERY_MS) return false;
+        lastTold.put(uuid, now);
+        return true;
+    }
+
+    private void tellOnline(UUID uuid) {
+        if (announcedAsCrew(uuid, friends().get(uuid))) return;
+        dannypx.foe.handler.store.NotifySounds.play("friend_online");
+        if (Configs.hudConfig.friendStatusChat.get())
             FoeChat.send(FoeChat.line("FRIEND", FoeChat.AQUA).append(FoeChat.white(friends().get(uuid))).append(FoeChat.text(" is online")));
-        }
     }
 
     public void onPlayerLeave(UUID uuid) {
@@ -150,13 +220,22 @@ public class FriendsHandler {
     }
 
     public void tick() {
-        if (pendingLeaves.isEmpty()) return;
+        dannypx.foe.helper.StaffBadge.tick();
         long now = System.currentTimeMillis();
+        for (Iterator<Map.Entry<UUID, Long>> it = pendingJoins.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Long> e = it.next();
+            if (now - e.getValue() < JOIN_DELAY_MS) continue;
+            it.remove();
+            if (isOnline(e.getKey()) && mayTell(e.getKey(), now)) tellOnline(e.getKey());
+        }
+        if (pendingLeaves.isEmpty()) return;
         for (Iterator<Map.Entry<UUID, Long>> it = pendingLeaves.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Long> e = it.next();
             if (now - e.getValue() < LEAVE_DELAY_MS) continue;
             it.remove();
             if (isOnline(e.getKey())) continue;
+            if (pendingJoins.remove(e.getKey()) != null) continue;     // in and out before it was told: neither
+            if (!mayTell(e.getKey(), now)) continue;
             if (!announcedAsCrew(e.getKey(), friends().get(e.getKey()))) dannypx.foe.handler.store.NotifySounds.play("friend_offline");
             if (Configs.hudConfig.friendStatusChat.get() && !announcedAsCrew(e.getKey(), friends().get(e.getKey()))) {
                 FoeChat.send(FoeChat.line("FRIEND", FoeChat.AQUA).append(FoeChat.white(friends().get(e.getKey()))).append(FoeChat.text(" went offline")));

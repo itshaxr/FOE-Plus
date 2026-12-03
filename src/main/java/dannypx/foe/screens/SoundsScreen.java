@@ -101,18 +101,27 @@ public class SoundsScreen extends Screen {
                     "ui.button.click", "Click"}};
 
     /// The quick picks with your own sound files (config/fishonmcextras/sounds) as a group of their own, first.
+    /// "None" at the top of the quick picks: no sound at all.
+    static final String[] MUTE = {"No sound", "", "None (muted)"};
+
     static String[][] quick() {
         List<dannypx.foe.handler.store.FileSounds.Entry> files = dannypx.foe.handler.store.FileSounds.all();
-        if (files.isEmpty()) return QUICK;
+        if (files.isEmpty()) {
+            String[][] out = new String[QUICK.length + 1][];
+            out[0] = MUTE;
+            System.arraycopy(QUICK, 0, out, 1, QUICK.length);
+            return out;
+        }
         String[] mine = new String[1 + files.size() * 2];
         mine[0] = "Your sound files";
         for (int i = 0; i < files.size(); i++) {
             mine[1 + i * 2] = files.get(i).id();
             mine[2 + i * 2] = files.get(i).name();
         }
-        String[][] out = new String[QUICK.length + 1][];
-        out[0] = mine;
-        System.arraycopy(QUICK, 0, out, 1, QUICK.length);
+        String[][] out = new String[QUICK.length + 2][];
+        out[0] = MUTE;
+        out[1] = mine;
+        System.arraycopy(QUICK, 0, out, 2, QUICK.length);
         return out;
     }
 
@@ -212,7 +221,9 @@ public class SoundsScreen extends Screen {
     private void pick(String id) {
         change(s -> {
             s.sound = id;
-            s.on = !id.isEmpty();
+            // None: no sound at all (the server's own for it silenced too); any sound: on, and heard
+            s.muted = id.isEmpty();
+            s.on = true;
             s.echoPitch = 0f;
             s.echoVolume = 0f;
         });
@@ -297,7 +308,8 @@ public class SoundsScreen extends Screen {
             rightScroll = 0;
         });
         addRenderableWidget(soundBox);
-        addRenderableWidget(Button.builder(Component.literal("None"), b -> pick("")).bounds(rx + rw - 8 - 40, y, 40, 16).build());
+        addRenderableWidget(Button.builder(Component.literal("None"), b -> pick("")).bounds(rx + rw - 8 - 40, y, 40, 16)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("No sound at all (for Bite and Shard caught, the server's own sound is silenced too)"))).build());
         y += 22;
 
         int bottom = listBottom - 2;
@@ -346,6 +358,21 @@ public class SoundsScreen extends Screen {
                 .bounds(sx + sw / 2 + 2, slidersY + 38, sw - sw / 2 - 2, 15).build());
 
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(px + pw - 60, py + 8, 50, 16).build());
+        // put the open sound (or, on Every notifier, all of FOE+'s) back as it starts: asked first
+        boolean all = selected.equals(ALL);
+        addRenderableWidget(Button.builder(Component.literal(all ? "Restore all sounds" : "Restore default"), b -> {
+                    String what = all ? "every one of FOE+'s sounds (your own sound triggers stay)" : "this sound's settings";
+                    minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+                        if (yes) {
+                            if (all) NotifySounds.restoreAll();
+                            else NotifySounds.restore(selected);
+                            typed = null;
+                        }
+                        minecraft.setScreen(this);
+                    }, Component.literal("Restore defaults?"),
+                            Component.literal("This puts " + what + " back to how FOE+ starts. It can't be undone."),
+                            Component.literal("Restore").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
+                }).bounds(px + pw - 60 - 4 - 104 - 4 - 104, py + 8, 104, 16).build());
         // your own .ogg files: put them in this folder and they're listed under "Your sound files"
         addRenderableWidget(Button.builder(Component.literal("Your sound files…"), b -> {
                     try {
@@ -554,6 +581,7 @@ public class SoundsScreen extends Screen {
         if (!r.all() && r.custom() == null && r.kind() != null && (r.kind().id().equals(dannypx.foe.handler.logic.CatchSound.ID)
                 || r.kind().id().equals(dannypx.foe.handler.logic.CatchSound.SHARD_ID))
                 && (s.sound == null || s.sound.isBlank())) label = s.on ? "Server's own" : "Muted";
+        if (s.muted) label = "None (muted)";
         // the volume only when it isn't full
         String tail = s.sound == null || s.sound.isBlank() || s.volume >= 0.995f ? "" : " " + Math.round(s.volume * 100) + "%";
         g.drawString(font, Component.literal("♪ ").withColor(FoeMainScreen.ACCENT & 0xFFFFFF)
@@ -685,7 +713,9 @@ public class SoundsScreen extends Screen {
         protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             SoundsScreen s = Minecraft.getInstance().screen instanceof SoundsScreen ss ? ss : null;
             String cur = s == null ? "" : s.current().sound;
-            boolean sel = cur != null && (cur.equals(id) || ("minecraft:" + cur).equals(id) || cur.equals("minecraft:" + id));
+            // "None" is lit only when the sound is muted (not for a sound that's simply left as the server's own)
+            boolean sel = id.isEmpty() ? s != null && s.current().muted
+                    : cur != null && (cur.equals(id) || ("minecraft:" + cur).equals(id) || cur.equals("minecraft:" + id));
             boolean hot = isHovered();
             FoeMainScreen.box(g, getX(), getY(), width, height, sel || hot ? FoeMainScreen.ACCENT : FoeMainScreen.TILE_EDGE, sel ? FoeMainScreen.TILE_HOT : FoeMainScreen.TILE);
             var font = Minecraft.getInstance().font;

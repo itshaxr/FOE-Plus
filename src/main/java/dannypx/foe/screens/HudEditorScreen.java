@@ -554,7 +554,10 @@ public class HudEditorScreen extends Screen {
     }
 
     private void done(int y) {
-        this.addRenderableWidget(Button.builder(Component.literal("Reset this HUD"), b -> { HudLooks.reset(panel().lookId()); rebuildWidgets(); })
+        this.addRenderableWidget(Button.builder(Component.literal("Reset this HUD"), b -> {
+                    String id = panel().lookId();
+                    ConfirmReset.restore(this, "this HUD's look (everything you set for it here)", () -> HudLooks.reset(id));
+                })
                 .bounds(left, y, COL_W / 2 - 1, H).tooltip(Tooltip.create(Component.literal("Back to how it looked before you edited it"))).build());
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(left + COL_W / 2 + 1, y, COL_W / 2 - 1, H).build());
     }

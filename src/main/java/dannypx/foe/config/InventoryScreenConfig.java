@@ -48,6 +48,14 @@ public class InventoryScreenConfig extends Config {
     @Desc("§7Restocks every 4 hours; re-synced whenever the restock message shows in chat. ✔ once you've opened it since")
     public ValidatedBoolean timersTackleShop = new ValidatedBoolean(true);
 
+    @Name("Tackle Shop: not visited warning")
+    @Desc("§7In chat 5 minutes before the Tackle Shop restocks, if you haven't opened it since it last restocked")
+    public ValidatedBoolean tackleShopUnvisitedWarning = new ValidatedBoolean(true);
+
+    @Name("Tackle Shop: resets in 5m")
+    @Desc("§7In chat 5 minutes before the Tackle Shop restocks")
+    public ValidatedBoolean tackleShopResetWarning = new ValidatedBoolean(true);
+
     @Name("Show the Cosmetic Store timer")
     @Desc("§7Resets every day at midnight UTC (7pm EST); re-synced from /events")
     public ValidatedBoolean timersCosmeticStore = new ValidatedBoolean(true);
@@ -80,10 +88,14 @@ public class InventoryScreenConfig extends Config {
     @Desc("§7The server's quest menu (/quests)")
     public ConfigGroup questsGroup = new ConfigGroup("quests_menu_group");
 
-    @ConfigGroup.Pop
     @Name("Right-click to start the same quest")
     @Desc("§7Right-click an empty quest slot: FOE+ starts a quest of the same kind as the last one you started in this location (\"Hard Epic\"), picking the difficulty and kind in the server's menus for you. Each location remembers its own, so Amazon can stay on Legendary while Cape Cod stays on Epic. Before you've started one there, the kind most of your quests there are")
     public ValidatedBoolean questRightClickStart = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Restart panel beside the quest menu")
+    @Desc("§7A panel beside the quest menu to pick the difficulty and rarity a right-click starts in this location. Default on both: the last quest you started there, as without the panel")
+    public ValidatedBoolean questRestartPanel = new ValidatedBoolean(true);
 
     @Name("Trades")
     @Desc("§7The trade menu (/trade)")
@@ -92,6 +104,10 @@ public class InventoryScreenConfig extends Config {
     @Name("FOE+ trade screen")
     @Desc("§7FOE+'s trade screen: your box on the left and theirs on the right with each name over it, each side's own $ and ready buttons beside its box, and Cancel in the middle. Off: the server's own menu. Also switched with the Wood / Classic button in the trade's corner")
     public ValidatedBoolean woodTradeScreen = new ValidatedBoolean(true);
+
+    @Name("Glow on $ when money is in")
+    @Desc("§7A side's $ button glows green while money is in it, so it's easy to see at a glance")
+    public ValidatedBoolean tradeMoneyGlow = new ValidatedBoolean(true);
 
     @ConfigGroup.Pop
     @Name("Trade value")

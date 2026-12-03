@@ -26,7 +26,9 @@ import java.util.Set;
 public final class CatchSound {
     private CatchSound() {}
 
-    public static final String ID = "server_catch";
+    /// "Fish caught": the server's catch sound for Common to Legendary fish, or yours in its place (Mythical and the
+    /// rest have their own).
+    public static final String ID = "catch_common_rare_epic";
     public static final String BITE_ID = "fish_bite";
 
     /// Sounds that play anyway, or all around you: never taken for the catch or bite sound.
@@ -87,6 +89,7 @@ public final class CatchSound {
                 // in the log, so a bite sound FOE+ doesn't catch can be seen
                 if (!catchSound) LoggerHandler.info("Bite sound: heard around this bite: " + new java.util.TreeSet<>(round)
                         + " (taken for the server's: " + new java.util.TreeSet<>(all) + ")");
+                else if (this == CATCH) LoggerHandler.info("Catch sound: heard around this catch: " + new java.util.TreeSet<>(times.keySet()));
                 while (rounds.size() > KEEP) rounds.pollFirst();
                 String found = pick(rounds, catchSound, need);
                 // the server pack's own catch sound, while it's still heard with the catches, stays the one
@@ -245,10 +248,11 @@ public final class CatchSound {
         return false;
     }
 
-    /// The bite sound is replaced while "Fish bite (BITE!)" is on (with your sound, or none).
+    /// The bite sound is replaced while "Fish bite (BITE!)" is on (with your sound, or none), or muted with None.
     private static boolean replacingBite() {
         try {
-            return NotifySounds.get(BITE_ID).on;
+            NotifySounds.Setting s = NotifySounds.get(BITE_ID);
+            return s.on || s.muted;
         } catch (Throwable t) {
             return false;
         }
@@ -277,12 +281,91 @@ public final class CatchSound {
         // it off; your sound is never played from here, only from the shard's line, so it can't go off with other fish
         if (SHARD.learned != null && SHARD.learned.equals(id) && !commonWithCatches().contains(id)) {
             NotifySounds.Setting s = NotifySounds.get(SHARD_ID);
-            return !s.on || (s.sound != null && !s.sound.isBlank());
+            return !s.on || s.muted || (s.sound != null && !s.sound.isBlank());
         }
-        // the server's catch sound is left alone for now ("Fish caught" is out of the Sounds menu, to come back later);
-        // it's still listened for, so a shard's own sound can be told from it
+        // the server's catch sound (its note block "pling", learned from your catches) and the little pop of the
+        // fish landing in your inventory: while you've picked your own sound (or None) for Common, Rare and Epic fish,
+        // both are muted for every catch, never held back or played again. Yours plays for Common, Rare and Epic
+        // fish; other fish have their own sounds (Mythical, Gigantic...). The bite's pling is left to the bite.
+        // (only the pling is the bite's too, so only it waits until the bite is past: a quick catch, or a recast
+        // straight after one, let the achievement sound through)
+        boolean biteToo = id.equals(PLING) || id.equals(CATCH.learned);
+        if (replacingCatch() && isCatchSound(id) && (!biteToo || !waitingForBite() && now - biteAt > 1500L)) {
+            if (now - loggedAt > 2000L) {
+                loggedAt = now;
+                LoggerHandler.info("Catch sound: the server's " + id + " muted (Fish caught: yours)");
+            }
+            return true;
+        }
         return false;
     }
+
+    //region Fish caught (Common, Rare, Epic)
+    private static final List<String> held = new ArrayList<>();
+
+    /// The catch's own sound: the little pop of the fish landing in your inventory (the game's item pickup sound).
+    /// Only that one: the other sounds round a catch (the server pack's, the XP's) play as they always have, never
+    /// held back or played again.
+    static final String PICKUP = "minecraft:entity.item.pickup";
+
+    /// The server's catch sound as heard on FishOnMC (a note block pling when the catch finishes): muted from the
+    /// first catch, before FOE+ has heard enough catches to learn it.
+    static final String PLING = "minecraft:block.note_block.pling";
+
+    /// Every sound the server plays when a catch finishes, as heard round each catch on FishOnMC: the pop
+    /// ("bubble pop"), the achievement sound ("challenge complete"), the pling, and the fish landing in your
+    /// inventory. All of them go while you've picked your own catch sound.
+    static final java.util.Set<String> CATCH_SOUNDS = java.util.Set.of(PICKUP, PLING,
+            "minecraft:block.bubble_column.bubble_pop", "minecraft:ui.toast.challenge_complete");
+
+    static boolean isCatchSound(String id) {
+        return CATCH_SOUNDS.contains(id) || id.equals(CATCH.learned);
+    }
+    private static long heldAt = 0L, caughtAt = 0L;
+    private static boolean caughtCre = false;
+
+    /// The server's catch sound is replaced: you picked a sound for it, or None, or turned it off.
+    static boolean replacingCatch() {
+        try {
+            NotifySounds.Setting s = NotifySounds.get(ID);
+            return !s.on || s.muted || (s.sound != null && !s.sound.isBlank());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static boolean commonRareEpic(String rarity) {
+        String r = rarity == null ? "" : rarity.toLowerCase(java.util.Locale.ROOT).trim();
+        return r.equals("common") || r.equals("rare") || r.equals("epic") || r.equals("legendary");
+    }
+
+    /// A fish is in your inventory: for a Common, Rare or Epic one your sound (if you picked one); for any other the
+    /// server's own catch sound, played as it was held back.
+    public static void onCaughtFish(String rarity) {
+        long now = System.currentTimeMillis();
+        caughtAt = now;
+        caughtCre = commonRareEpic(rarity);
+        held.clear();
+        if (!replacingCatch() || !caughtCre) return;
+        NotifySounds.Setting s = NotifySounds.get(ID);
+        if (s.on && !s.muted && s.sound != null && !s.sound.isBlank()) NotifySounds.play(s, false);
+    }
+
+    /// The server's catch sound that was held back, played now.
+    private static void releaseHeld() {
+        List<String> ids = new ArrayList<>(held);
+        held.clear();
+        for (String id : ids) {
+            NotifySounds.Setting server = new NotifySounds.Setting();
+            server.sound = id;
+            server.on = true;
+            // the pickup pop as the game plays it (quiet, high)
+            server.volume = 0.2f;
+            server.pitch = 1.6f;
+            NotifySounds.play(server, false);
+        }
+    }
+    //endregion
 
     private static long shardPlayedAt = 0L;
 
@@ -330,6 +413,8 @@ public final class CatchSound {
 
     public static void tick() {
         long now = System.currentTimeMillis();
+        // held back and no fish came (a shard, a junk item...): the server's sound plays after all
+        if (!held.isEmpty() && now - heldAt > 2000L) releaseHeld();
         fishing(now);
         CATCH.tick(now);
         BITE.tick(now);

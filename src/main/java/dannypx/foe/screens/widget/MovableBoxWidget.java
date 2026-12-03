@@ -86,8 +86,44 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
         return element;
     }
 
+    //region Which HUD is on top: the last one clicked goes over the others (in the mover and on screen)
+    private static final java.util.Map<String, Long> RAISED = new java.util.HashMap<>();
+    private static long raiseCount = 0;
+    /// While set, the screen draws the boxes itself, in order ({@link #drawNow}); their usual drawing is skipped.
+    public static boolean deferred = false;
+
+    static String keyOf(Element e) {
+        return e.getClass().getName() + "|" + (e.message == null ? "" : e.message.getString());
+    }
+
+    /// When this HUD was last clicked in the mover (0: never): later ones are drawn over earlier ones.
+    public static long raisedOf(Element e) {
+        return RAISED.getOrDefault(keyOf(e), 0L);
+    }
+
+    public long raised() {
+        return raisedOf(element);
+    }
+
+    public void raise() {
+        RAISED.put(keyOf(element), ++raiseCount);
+    }
+
+    /// The box and its HUD, on a layer of their own over everything drawn before (so no part of one goes under another
+    /// and part over).
+    public void drawNow(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        guiGraphics.nextStratum();
+        draw(guiGraphics, mouseX, mouseY);
+    }
+    //endregion
+
     @Override
     protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        if (deferred) return;
+        draw(guiGraphics, mouseX, mouseY);
+    }
+
+    private void draw(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         // the middle line it snapped to
         if (snappedX) {
             int mx = minecraft.getWindow().getGuiScaledWidth() / 2;

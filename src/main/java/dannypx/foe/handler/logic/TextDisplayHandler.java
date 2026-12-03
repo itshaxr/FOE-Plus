@@ -58,7 +58,17 @@ public class TextDisplayHandler extends Handler {
     /// {from, to}.
     public static final java.util.Map<UUID, int[]> GRADIENT = java.util.Map.of(
             // Manager red to Admiral purple (the colours of the server's own Manager and Admiral badges)
-            UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), new int[]{0xE54B5D, 0xAD3BE2});
+            UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), new int[]{0xE54B5D, 0xAD3BE2},
+            // Staff blue to Designer pink, as their STAFF badge
+            UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"), new int[]{0x3D7CE0, 0xF15BB5},
+            // Admin red, Lead Designer magenta, Designer pink, as their ADMIN badge
+            UUID.fromString("f0ad633e-c54c-4af6-8ade-bd49286116b1"), new int[]{0xD04D44, 0xBB3999, 0xFF5BE9});
+
+    /// The name of each one's moving +.
+    static final java.util.Map<UUID, String> GRADIENT_NAMES = java.util.Map.of(
+            UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), "Manager → Admiral",
+            UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"), "Staff → Designer",
+            UUID.fromString("f0ad633e-c54c-4af6-8ade-bd49286116b1"), "Admin → Lead Designer → Designer");
 
     /// The developer, or a player given the rainbow + (or a moving + of their own).
     public static boolean rainbow(UUID uuid) {
@@ -68,12 +78,12 @@ public class TextDisplayHandler extends Handler {
     /// This player's moving +: their own two colours, or the rainbow.
     public static Component specialMarker(UUID uuid, long nowMs) {
         int[] g = uuid == null ? null : GRADIENT.get(uuid);
-        return g == null ? dannypx.foe.helper.NameTagMarker.devMarker(nowMs) : dannypx.foe.helper.NameTagMarker.gradientMarker(g[0], g[1], nowMs);
+        return g == null ? dannypx.foe.helper.NameTagMarker.devMarker(nowMs) : dannypx.foe.helper.NameTagMarker.gradientMarker(g, nowMs);
     }
 
     /// The name of this special +: Rainbow, or the player's own.
     public static String specialName(UUID uuid) {
-        return uuid != null && GRADIENT.containsKey(uuid) ? "Manager → Admiral" : "Rainbow";
+        return uuid != null && GRADIENT_NAMES.containsKey(uuid) ? GRADIENT_NAMES.get(uuid) : "Rainbow";
     }
 
     /// How often the developer's rainbow + changes colour.

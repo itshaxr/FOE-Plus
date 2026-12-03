@@ -137,7 +137,8 @@ In game, the rarity, variant and Gigantic badges appear in place of the words.
 ## Pets
 
 - **Max Luck / Max Scale on pets:** a small green clover (Max Luck) or blue anchor (Max Scale) in a pet's bottom left corner; a perfect pet (both) gets both in the max purple, the clover over the anchor, or a small 💯 with **100 on perfect pets** (Visuals → Item Markers).
-- **Rarity circles behind items** (Visuals → Item Markers, from tacklebox): a see-through circle (or square) in each item's rarity colour behind it in slots and the hotbar, in place of the rarity dot or corner.
+- **Rarity circles and squares behind items** (Visuals → Item Markers, from tacklebox): a see-through circle, or a square border that fades towards the middle, in each item's rarity colour behind it in slots and the hotbar (FOE-R style's bars too), in place of the rarity dot or corner. The equipped pet's ring can be any colour, and is left out with circles or squares.
+- **Amulet icon colours** (Experimental): pick the colour of each amulet's icon.
 
 - **Exact pet per location:** FOE+ knows the one pet each location needs.
 
@@ -166,7 +167,7 @@ In game, the rarity, variant and Gigantic badges appear in place of the words.
 <p align="center"><img src="docs/images/foe-plus-pet-prices.png" alt="FOE+ Pet Prices screen" width="640"></p>
 
 Press **`U`** (or **O → Tools → Pet Prices**) for a price sheet of what a pet sells for, by its rating and rarity.
-- **The sheet:** two bands below 60%, then every percent from 60% to 100%, each with a Common price (a single price or a low–high range) and the price for every rarity beside it.
+- **The sheet:** every percent from 21% to 100% (20% and below as one band), each with a Common price (a single price or a low–high range) and the price for every rarity beside it.
 - **Rarities:** ×2 Rare, ×4 Epic, ×8 Legendary and ×16 Mythical by default; change any multiplier.
 - **Max Luck / Max Scale:** each adds 50K to a Common by default, when the pet's rolls are at their best, times the rarity like the price (a Rare Max Luck adds 100K).
 - **Edit anything:** click any number to change it. It's saved for you, and **Reset to defaults** puts the starting prices back.
@@ -225,6 +226,9 @@ The server's Locations menu (`/tt`, or the travel NPC) opens as a detailed world
 - **Two maps:** **Realistic** (built from the places themselves, shown above) or **Fantasy** (the painted map). **Change view** switches between them and the server's plain menu any time; "Back to travel map" above that menu returns. Turn the map off altogether with **O → Travel map**.
 - **Favourites:** star one teleport spot in each place.
 - **What's on:** a Fabled fish waiting to be caught, a Fish Frenzy and its time left, the place's own event, or the mini event (in pink), right on its place. Two at once split the square's border half and half (a Fabled or a frenzy comes first).
+- **Zoom and move:** scroll to zoom in round the mouse, and drag to move the map. Zoom all the way in and each place opens up into its own spots (Heron Harbor, Superior Lighthouse, Copperpoint Dock...), where they really are: click one to go straight there, star it as your favourite, or right-click for the place's species. Scroll back out and the place comes back.
+- **You're here:** the place you're at has a thin turquoise border (unless an event or contest colours it), and a guide under the map says what each border means: You're here, Contest, Fabled, Frenzy, Mini event.
+- **Crew Island:** a marker at the top right: click it for `/crew home`, or its star to go straight on to your personal home (`/crew phome`). FOE+ knows when you're on a crew island.
 - **Contests:** the place a contest is at gets a gold edge and soft glow like an event's (half and half with an event there), and a small gold trophy at the end of its name, with the contest's type and time left in the tooltip.
 
 ## Fishing presets
@@ -253,7 +257,8 @@ The server's Presets menu on one screen, without paging.
 
 ## Tools
 
-- **Quests:** right-click an empty quest slot to start a quest of the same kind as your last one ("Hard Epic"): FOE+ picks the difficulty and kind in the server's menus for you. Its tooltip says what it starts.
+- **Quests:** right-click an empty quest slot to start a quest of the same kind as the last one you started there ("Hard Epic"): FOE+ picks the difficulty and kind in the server's menus for you. Its tooltip says what it starts.
+- **Quest Restart panel:** beside the Quests menu, pick the difficulty and rarity a right-click starts at each location (Default keeps your last quest there), with a tab to show or hide it.
 
 <p align="center"><img src="docs/images/foe-plus-bobbers.png" alt="FOE+ bobber styles" width="640"></p>
 
@@ -266,12 +271,15 @@ The server's Presets menu on one screen, without paging.
 - **Inventory search:** the Personal Vault's search bar above your inventory and in chests too; matching items get a red outline (the search help shows only on the vault's bar), and while you type, keys like Q and 1–9 don't drop or swap items.
 - **Inspect:** hold Shift to see fish details, pet % and armor rolls, or set Inspect to **Always On**, **Pets Only** or **Armor Only** in the O menu.
 - **Friends:** `/foe friend` (or **O → Social → Friends**) opens your friends in one window: add someone by name (online players come up as you type), see each friend's balance and crew on their card, and **Join instance** takes you to theirs. `/foe friend add <name>`, `remove` and `list` work too. Friends show on the Social panel in blue; a friend who is also in your crew is light blue with an orange ★ (the crew colour).
-- **Chat tags:** Tab completes the server's chat tags ("[it" → "[item]").
-- **Crew and friend alerts:** a chat line when a crew member or friend comes online or goes offline.
+- **Chat tags:** Tab completes the server's chat tags ("[it" → "[item]"); type `[` and `[item]` shows ready for Tab.
+- **Crew and friend alerts:** a chat line when a crew member or friend comes online or goes offline. Mute any friend's with the bell on their card in the Friends menu. `/friends` and `/socials` open the Friends menu too.
+- **Tackle Shop warnings:** a chat line 5 minutes before the Tackle Shop resets, and a reminder when you haven't visited it yet, each with its own sound.
+- **Trade money glow:** the trade menu's $ button glows while there's money in the trade.
+- **Force own resource packs (Settings, off to start):** your own resource packs go above the server's, so they win.
 - **Inventory warning:** all its settings are together in **HUD settings → Inventory Warning**: on or off, how many free slots it warns at, big red text at the top, its sound and whether it repeats, and **Show it in its own box** to move it anywhere, away from the wrong gear warnings (then it's never in the Wrong Gear box). Off to start: it's a line in the Wrong Gear box.
 - **Dismiss warnings (`-`):** hides the warning box everywhere until you press it again (or turn "Warning box hidden" off); the box's last line says which key does it. The place in its lines shows in its own colour.
 - **Bobber timer:** how long your bobber has been out ("12.4s") floating over your own bobber; it hides once a fish is on. On by default (from FOE's bobber tracker).
-- **Bobber presets:** 36 colour sets for the 3D bobber (Classic, Cherry, Ocean, Ice, Lime, Emerald, Mint, Gold, Bee, Pumpkin, Lava, Candy, Royal, Galaxy, Midnight, Snow, Diamond, Ruby, stripes, polka dots, Galaxy Swirl, Gradient, Sunset, Toxic, Checkered, Pixel, Wave, Forest and Snowflake), with sharp textures and a real preview, picked in **O → Bobber**. Other FOE+ users near you see your preset, and you see theirs. Players without FOE+ stay Classic.
+- **Bobber presets:** 88 looks for the 3D bobber: colour sets (Classic, Cherry, Ocean, Ice, Lime, Emerald, Mint, Gold, Bee, Pumpkin, Lava, Candy, Royal, Galaxy, Midnight, Snow, Diamond, Ruby, stripes, polka dots, Galaxy Swirl, Gradient, Sunset, Toxic, Checkered, Pixel, Wave, Forest and Snowflake) and pictures on every side (animals like the Panda, Fox, Frog and Hippo, fruit, the seasons, sky and weather, blocks and ores), on pages, with sharp textures and a real preview, picked in **O → Bobber**. Other FOE+ users near you see your preset, and you see theirs. Players without FOE+ stay Classic.
 - **Short rarity badges (O → HUD → HUD Settings):** the rarity badges in the HUDs (Quests, All-Time Stats, Session Stats and the rest) as short ones, the first letter on the badge's colour: C, R, E, L, M, G for gigantic, and A, M, T, F for Albino, Melanistic, Trophy and Fabled. Each HUD with badges can choose its own in the **HUD Editor → Badges** (Short, Full, or Default to follow this setting), so you can have them short on Daily Quests and full on All-Time Stats. **Short badges in chat** does the same for every line in chat, players' rank badges (ANGLER, STAFF...) included.
 
 <p align="center"><img src="docs/images/foe-plus-short-badges.png" alt="FOE+ short rarity badges" width="520"></p>
@@ -320,6 +328,9 @@ The server's Presets menu on one screen, without paging.
 - **Fish bite** replaces the server's own bite sound while it's on: the server's never plays, even though it comes before the BITE! title, and yours plays the moment it would have (FOE+ learns which one it is over your first few bites and remembers it).
 - **Shard caught:** your sound plays the moment a shard's chat line comes (only for a shard), and the server's own shard sound is muted while yours is on (FOE+ picks it out from your shards, never taking a sound that plays with ordinary fish).
 - **Infusion Capsule, Lightning Bottle and Prospecting Amulet** each have their own sound.
+- **Fish caught:** your sound for common, rare, epic and legendary catches, with the server's pop and achievement sounds muted while it's on.
+- **Cryptid sightings** (dragged, snatched, swallowed, conjured, disappeared), **Contest, Event and Quest pets**, **Tackle Shop** warnings, **quest complete**, **pet level 100**, and **rain, thunderstorm and supercell** starting each have their own sound.
+- **Once per event:** a sound never plays twice for the same thing, and any sound can be muted.
 - **Event endings:** a sound when each event ends (Witching Hour, the cryptids, the Fabled event, the moon, Blooming Oasis, Gold Rush, Fish Frenzy, thunderstorms, global boosters), all off to start.
 
 **Your own triggers** (like ChatNotify):

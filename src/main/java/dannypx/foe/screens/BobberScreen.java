@@ -39,22 +39,28 @@ public class BobberScreen extends Screen {
     protected void init() {
         options.clear();
         BobberStyle[] all = BobberStyle.values();
-        // as many columns as fit (up to six), so all of them show without scrolling
+        // as many columns as fit (up to six), and as many rows as fit: the rest on further pages
         int COLUMNS = Math.max(2, Math.min(MAX_COLUMNS, (width - 20 + GAP) / (BUTTON_W + GAP)));
-        int rows = (all.length + COLUMNS - 1) / COLUMNS;
-        int gridW = COLUMNS * BUTTON_W + (COLUMNS - 1) * GAP;
-        int gridH = rows * BUTTON_H + (rows - 1) * GAP;
         int previewH = PREVIEW_PX * 6 + 18;
-        int gap = Math.max(1, Math.min(GAP, (height - 60 - previewH - 36 - rows * BUTTON_H) / Math.max(1, rows - 1)));
-        gridH = rows * BUTTON_H + (rows - 1) * gap;
+        int rowsFit = Math.max(2, (height - 60 - previewH - 36 + GAP) / (BUTTON_H + GAP));
+        int perPage = COLUMNS * rowsFit;
+        int pages = (all.length + perPage - 1) / perPage;
+        if (page < 0) page = Math.max(0, java.util.Arrays.asList(all).indexOf(Configs.rendererConfig.bobberStyle.get())) / perPage;
+        page = Math.max(0, Math.min(pages - 1, page));
+        int from = page * perPage, to = Math.min(all.length, from + perPage);
+        int rows = (to - from + COLUMNS - 1) / COLUMNS;
+        int gridW = COLUMNS * BUTTON_W + (COLUMNS - 1) * GAP;
+        int gap = GAP;
+        int gridH = rows * BUTTON_H + (rows - 1) * gap;
         int left = (width - gridW) / 2;
         gridTop = Math.max(40, (height - gridH - previewH - 36) / 2 + 20);
         gridBottom = gridTop + gridH;
+        pageLabel = pages > 1 ? "Page " + (page + 1) + " of " + pages : "";
 
-        for (int i = 0; i < all.length; i++) {
+        for (int i = from; i < to; i++) {
             BobberStyle style = all[i];
-            int x = left + (i % COLUMNS) * (BUTTON_W + GAP);
-            int y = gridTop + (i / COLUMNS) * (BUTTON_H + gap);
+            int x = left + ((i - from) % COLUMNS) * (BUTTON_W + GAP);
+            int y = gridTop + ((i - from) / COLUMNS) * (BUTTON_H + gap);
             Button button = Button.builder(Component.literal(style.displayName()), b -> pick(style))
                     .bounds(x, y, BUTTON_W, BUTTON_H).build();
             this.addRenderableWidget(button);
@@ -72,7 +78,19 @@ public class BobberScreen extends Screen {
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Classic: the block bobber. Round: a round float, like a real one. Your colours work on both"))).build());
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose())
                 .bounds(width / 2 + 4, gridBottom + previewH + 8, 100, BUTTON_H).build());
+        // the pages, either side of those two
+        if (pages > 1) {
+            int last = pages - 1;
+            this.addRenderableWidget(Button.builder(Component.literal("◀"), b -> { page = page == 0 ? last : page - 1; rebuildWidgets(); })
+                    .bounds(width / 2 - 104 - 4 - 24, gridBottom + previewH + 8, 24, BUTTON_H).build());
+            this.addRenderableWidget(Button.builder(Component.literal("▶"), b -> { page = page == last ? 0 : page + 1; rebuildWidgets(); })
+                    .bounds(width / 2 + 104 + 4, gridBottom + previewH + 8, 24, BUTTON_H).build());
+        }
     }
+
+    /// The page of designs shown (-1: the one with yours, worked out when the screen opens).
+    private int page = -1;
+    private String pageLabel = "";
 
     private void pick(BobberStyle style) {
         var cfg = Configs.rendererConfig;
@@ -90,6 +108,8 @@ public class BobberScreen extends Screen {
                 width / 2, gridTop - 30, 0xFFFFFFFF);
         guiGraphics.drawCenteredString(font, Component.literal("Your 3D bobber's colours, for everyone with FOE+").withStyle(ChatFormatting.GRAY),
                 width / 2, gridTop - 18, 0xFFFFFFFF);
+        if (!pageLabel.isEmpty())
+            guiGraphics.drawString(font, Component.literal(pageLabel).withStyle(ChatFormatting.DARK_GRAY), width / 2 + 104 + 4 + 28, gridBottom + 10 + PREVIEW_PX * 6 + 18 + 8 + 6, 0xFFFFFFFF, false);
 
         BobberStyle current = Configs.rendererConfig.bobberStyle.get();
         boolean round = Configs.rendererConfig.bobberShape.get() == dannypx.foe.type.BobberShape.ROUND;
@@ -135,12 +155,11 @@ public class BobberScreen extends Screen {
         guiGraphics.fill(bx - p, hy + p, bx, hy + 2 * p, hookColor);              // point
     }
 
-    /// The side of the bobber as it really looks: its texture's front face (stored upside down, so turned back over).
+    /// The side of the bobber as it really looks in the water: its texture's front face, top row at the top.
     private static void drawBody(GuiGraphics g, BobberStyle style, int x, int y, int w, int h) {
         net.minecraft.resources.Identifier texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(
                 dannypx.foe.FishOnMCExtras.MOD_ID, style.texturePath());
-        // read from the face's bottom row up (a negative height), so it shows the right way up
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 12, 24, w, h, 12, -12, 64, 36);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 12, 12, w, h, 12, 12, 64, 36);
     }
 
     /// The round bobber: the same face, row by row, as wide as a ball is at that height, with a dark rim.
@@ -158,8 +177,8 @@ public class BobberScreen extends Screen {
             float dy = (j + 0.5f - r) / r;
             int half = Math.round((float) Math.sqrt(Math.max(0f, 1f - dy * dy)) * r);
             if (half <= 0) continue;
-            // the face's row for this height (stored upside down: its bottom row is the top)
-            int row = 23 - Math.min(11, j * 12 / size);
+            // the face's row for this height (its top row at the top, as in the water)
+            int row = 12 + Math.min(11, j * 12 / size);
             g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, Math.round(cx) - half, y + j, 12, row,
                     half * 2, 1, 12, 1, 64, 36);
         }

@@ -17,6 +17,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class ChatComponentMixin {
     @org.spongepowered.asm.mixin.Unique
     private static final java.util.regex.Pattern REWARD = java.util.regex.Pattern.compile("^\\s*\\+\\s*[┗└]");
+    @org.spongepowered.asm.mixin.Unique
+    private static final java.util.regex.Pattern KEEP = java.util.regex.Pattern.compile(
+            "chum|bait\\s*box|\\bpets?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
 
     @ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
             at = @At("HEAD"), argsOnly = true)
@@ -26,8 +29,9 @@ public abstract class ChatComponentMixin {
         // a staff member who's a designer too: their STAFF badge half pink, half blue
         Component duo = dannypx.foe.helper.Safe.get("chat duo badge", () -> dannypx.foe.helper.DuoBadge.apply(message, shortBadges), message);
         if (!shortBadges) return duo;
-        // a mini event's reward line ("+ ┗ COMMON Cape Cod"): its badge stays full, only ranks go short
-        if (REWARD.matcher(duo.getString()).find())
+        // a mini event's reward line ("+ ┗ COMMON Cape Cod"), and any line about a chummer, a bait box or a pet:
+        // their rarity badges stay full, only players' ranks go short
+        if (REWARD.matcher(duo.getString()).find() || KEEP.matcher(duo.getString()).find())
             return dannypx.foe.helper.Safe.get("chat short badges", () -> dannypx.foe.helper.SimpleTagFont.apply(duo, true, false), duo);
         return dannypx.foe.helper.Safe.get("chat short badges", () -> dannypx.foe.screens.element.hud.PanelElement.shortBadges(
                 dannypx.foe.helper.SimpleTagFont.apply(duo, true, true)), duo);

@@ -123,7 +123,9 @@ public class FoeSettingsScreen extends Screen {
     }
 
     /// Options no longer used (kept in the file so old settings load).
-    static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub");
+    static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub",
+            // circles or squares: picked with the rarity mark itself (one option, "Rarity marks behind items")
+            "rarityCircleShape", "rarityCircleGradient");
     /// The developer options from the general page.
     static final List<Node> DEV_MAIN = new ArrayList<>();
 
@@ -292,10 +294,17 @@ public class FoeSettingsScreen extends Screen {
         if (entry == c.catchPopupBorderColor) return 0xFFD866;
         if (entry == c.petPopupBorderColor) return 0xFFD866;
         if (entry == dannypx.foe.config.Configs.rendererConfig.petEquippedMarkerColor) return 0xF2B33D;
+        if (entry == dannypx.foe.config.Configs.rendererConfig.equippedPetRingColor) return 0xFFAA00;
         if (entry == dannypx.foe.config.Configs.rendererConfig.fishingLineColor) return 0x000000;
         if (entry == c.catchRingComingColor) return 0x7CD8FF;
         if (entry == c.catchRingReelColor) return 0x7CF07C;
         if (entry == c.profileElementBorderColor) return 0xE8B54A;
+        var rc = dannypx.foe.config.Configs.rendererConfig;
+        if (entry == rc.amuletMoonColor) return 0xB0F9D5;
+        if (entry == rc.amuletFlaskColor) return 0x00A8A8;
+        if (entry == rc.amuletPetLuckColor) return 0xFA93F3;
+        if (entry == rc.amuletProspectColor) return 0xF3B64A;
+        if (entry == rc.amuletWaitColor) return 0xFCFC54;
         if (entry == c.petElementBorderColor) return 0x55FFFF;
         if (entry == c.locationElementBorderColor) return 0x55AAFF;
         if (entry == c.foeRHotbarBorderColor) return 0x6B4A2B;
@@ -768,7 +777,7 @@ public class FoeSettingsScreen extends Screen {
         // footer
         g.fill(cx, bottom + 2, cr, bottom + 3, RULE);
         int fx = cx;
-        fx = footerButton(g, fx, resetArmed ? "Click again to reset" : (listPage() ? "Reset " + hudName(hud) : "Reset page"), mouseX, mouseY, false) + 6;
+        fx = footerButton(g, fx, resetLabel(), mouseX, mouseY, false) + 6;
         if (category().list() || searching()) fx = footerButton(g, fx, "HUD Editor", mouseX, mouseY, false) + 6;
         footerButton(g, fx, "Classic view", mouseX, mouseY, false);
         drawDone(g, mouseX, mouseY);
@@ -971,9 +980,9 @@ public class FoeSettingsScreen extends Screen {
         if (my >= fy && my < fy + 16) {
             if (mx >= cr - 70 && mx < cr) { onClose(); return true; }
             int fx = cx;
-            String reset = resetArmed ? "Click again to reset" : (listPage() ? "Reset " + hudName(hud) : "Reset page");
+            String reset = resetLabel();
             if (mx >= fx && mx < fx + footerW(reset)) {
-                if (resetArmed) { resetShown(); resetArmed = false; } else resetArmed = true;
+                confirmReset();
                 return true;
             }
             fx += footerW(reset) + 6;
@@ -1126,6 +1135,22 @@ public class FoeSettingsScreen extends Screen {
         }
         if (category().list() && hud == null) hud = hudList().getFirst();
         layout();
+    }
+
+    /// The footer's restore button: for the HUD picked on a HUD page, else the whole page.
+    private String resetLabel() {
+        return listPage() ? "Restore " + hudName(hud) : "Restore defaults";
+    }
+
+    /// Asks first (a window of its own, so it can't be clicked by mistake), then puts this page's settings back.
+    private void confirmReset() {
+        String what = listPage() ? "every " + hudName(hud) + " setting" : "every setting on this page";
+        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+            if (yes) resetShown();
+            minecraft.setScreen(this);
+        }, Component.literal("Restore defaults?"),
+                Component.literal("This puts " + what + " back to how FOE+ starts. It can't be undone."),
+                Component.literal("Restore").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
     }
 
     /// Every option shown puts back its starting value.

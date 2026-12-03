@@ -68,8 +68,9 @@ public class FishingHookEntityModel<T extends FishingHookRenderState> extends En
     private static void roundVertex(com.mojang.blaze3d.vertex.VertexConsumer vc, com.mojang.blaze3d.vertex.PoseStack.Pose pose,
                                     double theta, double phi, float r, float cy, int light, float fu, float fv) {
         float nx = (float) (Math.sin(theta) * Math.cos(phi)), ny = (float) Math.cos(theta), nz = (float) (Math.sin(theta) * Math.sin(phi));
-        // the side faces' strip: 12 wide (the four faces), 3 tall, stored upside down (its top row is the bottom)
-        float u = 12f * fu / 16f, v = (6f - 3f * fv) / 9f;
+        // the side faces' strip: 12 wide (the four faces), 3 tall, its top row at the top of the ball (as the block
+        // bobber shows it)
+        float u = 12f * fu / 16f, v = (3f + 3f * fv) / 9f;
         vc.addVertex(pose, nx * r, cy + ny * r, nz * r).setColor(-1).setUv(u, v)
                 .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
     }

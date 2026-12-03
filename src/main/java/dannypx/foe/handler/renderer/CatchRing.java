@@ -189,11 +189,28 @@ public final class CatchRing {
 
     /// How far the fish has come by now: its last place on the trail, and on from there at its own speed (a tenth of
     /// a block a tick) since; full when it gets to the bobber.
-    private static float swum(long now) {
-        if (comingLeftMs <= 0) return comingValue;
-        float t = Math.min(1f, (now - comingChangedAt) / (float) comingLeftMs);
-        return comingValue + (1f - comingValue) * t;
+    /// The moment BITE! came up (the fish has really bitten): the blue part fills the rest of the way.
+    private static long bitAt = 0L;
+
+    public static void onBite() {
+        bitAt = System.currentTimeMillis();
     }
+
+    /// Whether the fish has bitten (within the last few seconds, as the reel bar is still to come).
+    private static boolean bitten(long now) {
+        return bitAt != 0L && now - bitAt < HOLD_BITE_MS;
+    }
+
+    private static float swum(long now) {
+        if (bitten(now)) return 1f;
+        if (comingLeftMs <= 0) return Math.min(comingValue, BEFORE_BITE);
+        float t = Math.min(1f, (now - comingChangedAt) / (float) comingLeftMs);
+        // never quite full before the bite: the fish's speed can change on the way (the game's wait skips ticks under
+        // a roof), so a guess must not finish the ring early; the reel ring takes over when it really bites
+        return Math.min(BEFORE_BITE, comingValue + (1f - comingValue) * t);
+    }
+    /// The most the blue part fills before the fish has really bitten.
+    static final float BEFORE_BITE = 0.96f;
     /// When the reel bar was last up, and how long after it no fish counts as coming (the catch's own splashes).
     private static long reelEndedAt = 0;
     private static int reelHook = Integer.MIN_VALUE;

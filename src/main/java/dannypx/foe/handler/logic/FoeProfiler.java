@@ -29,6 +29,8 @@ public final class FoeProfiler {
     private static int frames = 0;
     private static Thread thread = null;
     private static String reason = "";
+    /// A measurement FOE+ started by itself (high memory): its report is saved without a line in chat.
+    private static boolean quiet = false;
     private static final Map<String, long[]> parts = new HashMap<>();   // {calls, bytes, nanos}
     private static com.sun.management.ThreadMXBean beans = null;
 
@@ -45,9 +47,16 @@ public final class FoeProfiler {
         }
     }
 
-    /// Starts measuring for `seconds` (nothing when it already is).
+    /// Starts measuring for `seconds` (nothing when it already is); its report is told in chat.
     public static synchronized void begin(int seconds, String why) {
+        begin(seconds, why, false);
+    }
+
+    /// The same; `silent`: the report is only saved (FOE+'s own measurement when memory runs high, which used to
+    /// put a PROFILE line in chat every 10 minutes).
+    public static synchronized void begin(int seconds, String why, boolean silent) {
         if (on) return;
+        quiet = silent;
         parts.clear();
         frames = 0;
         reason = why;
@@ -95,7 +104,7 @@ public final class FoeProfiler {
         if (!on || System.currentTimeMillis() < until) return;
         on = false;
         Path report = write();
-        if (report != null && net.minecraft.client.Minecraft.getInstance().player != null) {
+        if (report != null && !quiet && net.minecraft.client.Minecraft.getInstance().player != null) {
             dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("PROFILE", dannypx.foe.helper.FoeChat.GOLD)
                     .append(dannypx.foe.helper.FoeChat.text("Saved config/fishonmcextras/memory/" + report.getFileName()
                             + ". Please send it to the FOE+ team.")));

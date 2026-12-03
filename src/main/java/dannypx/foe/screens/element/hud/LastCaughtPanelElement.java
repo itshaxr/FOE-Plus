@@ -16,9 +16,9 @@ import java.util.Locale;
  * The last fish you caught, each part only when it's switched on:
  * <pre>
  * [LEGENDARY] [ALBINO] Blue Marlin
- * ꜱɪᴢᴇ Gigantic · 512.4lb · 140.2in
- * ɢʀᴏᴜᴘ Billfishes
- * ɴᴀᴛᴜʀᴇ Hardy
+ * Size Gigantic · 512.4lb · 140.2in
+ * Group Billfishes
+ * Nature Hardy
  * </pre>
  * Hidden until you've caught one this session.
  */
@@ -66,7 +66,11 @@ public class LastCaughtPanelElement extends PanelElement {
             rarity = r.isEmpty() ? Component.empty() : dannypx.foe.handler.store.ConstantDataHandler.instance().getConstantFishComponent(r);
         }
         Component variant = fish.getVariant().isBlank() ? Component.empty() : fish.getVariantComponent();
-        Component size = fish.getFishSizeComponent();
+        // the size in normal letters (the server's are small capitals), in the server's colour for it
+        Component sizeLore = fish.getFishSizeComponent();
+        String sizeWord = fish.getFishSize();
+        Component size = sizeWord == null || sizeWord.isBlank() ? sizeLore
+                : Component.literal(words(sizeWord)).withStyle(st -> st.withColor(colourOf(sizeLore)));
         String group = fish.getString("group");
         if (group == null || group.isBlank()) group = LoreReader.valueAfter(LoreReader.findLine(lore, "group:"), "group:").getString();
         String nature = fish.getString("nature");
@@ -83,7 +87,7 @@ public class LastCaughtPanelElement extends PanelElement {
             rarity = Component.literal("LEGENDARY").withColor(0xFFAA00);
         }
         return build(rarity, Component.empty(), Component.literal("Blue Marlin").withColor(0xFFAA00),
-                Component.literal("ɢɪɢᴀɴᴛɪᴄ").withColor(0xFF5555), 512.4f, 140.2f, "billfishes", "hardy");
+                Component.literal("Gigantic").withColor(0xFF5555), 512.4f, 140.2f, "billfishes", "sassy");
     }
 
     private static List<Component> build(Component rarity, Component variant, Component name, Component size,
@@ -98,33 +102,79 @@ public class LastCaughtPanelElement extends PanelElement {
         first.append(name);
         out.add(first);
         if (cfg.lastCaughtPanelShowSize.get()) {
-            MutableComponent s = Component.empty().append(label("ѕɪᴢᴇ "));
+            MutableComponent s = Component.empty().append(name("Size "));
             boolean any = false;
             if (size != null && !size.getString().isBlank()) { s.append(size); any = true; }
             var units = cfg.catchPopupUnits.get();
             if (weight > 0) {
                 if (any) s.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-                s.append(CatchPopupElement.measurement(weight, "ʟʙ", weight * 0.453592f, "ᴋɢ", units));
+                s.append(measure(weight, "lb", weight * 0.453592f, "kg", units));
                 any = true;
             }
             if (length > 0) {
                 if (any) s.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-                s.append(CatchPopupElement.measurement(length, "ɪɴ", length * 2.54f, "ᴄᴍ", units));
+                s.append(measure(length, "in", length * 2.54f, "cm", units));
                 any = true;
             }
             if (any) out.add(s);
         }
         if (cfg.lastCaughtPanelShowGroup.get() && group != null && !group.isBlank())
-            out.add(Component.empty().append(label("ɢʀᴏᴜᴘ ")).append(Component.literal(words(group)).withStyle(ChatFormatting.WHITE)));
+            out.add(Component.empty().append(name("Group ")).append(Component.literal(words(group)).withColor(GROUP_COLOUR)));
         if (cfg.lastCaughtPanelShowNature.get() && nature != null && !nature.isBlank())
-            out.add(Component.empty().append(label("ɴᴀᴛᴜʀᴇ ")).append(Component.literal(words(nature)).withStyle(ChatFormatting.WHITE)));
+            out.add(Component.empty().append(name("Nature ")).append(Component.literal(words(nature)).withColor(natureColour(nature))));
         return out;
+    }
+
+    /// A line's label in normal letters (small capitals sat smaller than the text beside them).
+    private static Component name(String text) {
+        return Component.literal(text).withStyle(ChatFormatting.GRAY);
+    }
+
+    /// "5.04lb (2.29kg)" in normal letters, by the catch popup's units setting.
+    private static Component measure(float value, String unit, float metric, String metricUnit, dannypx.foe.type.PopupUnits units) {
+        String a = dannypx.foe.helper.TextHelper.floatToString(value, 2), b = dannypx.foe.helper.TextHelper.floatToString(metric, 2);
+        if (units == dannypx.foe.type.PopupUnits.IMPERIAL)
+            return Component.literal(a).withStyle(ChatFormatting.WHITE).append(Component.literal(unit).withColor(0xAAAAAA));
+        if (units == dannypx.foe.type.PopupUnits.METRIC)
+            return Component.literal(b).withStyle(ChatFormatting.WHITE).append(Component.literal(metricUnit).withColor(0xAAAAAA));
+        return Component.literal(a).withStyle(ChatFormatting.WHITE).append(Component.literal(unit).withColor(0xAAAAAA))
+                .append(Component.literal(" (" + b + metricUnit + ")").withColor(0x888888));
+    }
+
+    /// The colour of a piece of text (its first coloured part), or white.
+    private static int colourOf(Component c) {
+        if (c == null) return 0xFFFFFF;
+        return c.visit((style, text) -> text.isBlank() || style.getColor() == null ? java.util.Optional.<Integer>empty()
+                : java.util.Optional.of(style.getColor().getValue() & 0xFFFFFF), net.minecraft.network.chat.Style.EMPTY).orElse(0xFFFFFF);
+    }
+
+    /// The fish group's colour (as the server shows groups: "CATFISHES").
+    static final int GROUP_COLOUR = 0xC4F4A8;
+
+    /// Package-private for tests: each nature's colour, as the server's table of natures shows them.
+    static int natureColour(String nature) {
+        return switch (words(nature).toLowerCase(Locale.ROOT)) {
+            case "calm" -> 0x92C0D0;
+            case "docile" -> 0x4086FC;
+            case "relaxed" -> 0x7A8CFD;
+            case "sassy" -> 0xFC5CFB;
+            case "brave" -> 0xFC9A4D;
+            case "hardy" -> 0x7B6766;
+            case "hasty" -> 0xFCED33;
+            case "impish" -> 0xFC5E5E;
+            case "jolly" -> 0xFCF800;
+            case "lonely" -> 0x787878;
+            case "quirky" -> 0xFCA738;
+            case "timid" -> 0x77C0C1;
+            default -> 0xFFFFFF;
+        };
     }
 
     /// Package-private for tests: "blue_marlin" / "BILLFISHES" → "Blue Marlin" / "Billfishes"; small capitals and
     /// mixed case ("Billfishes") as they are.
     static String words(String raw) {
-        String t = raw == null ? "" : raw.replace('_', ' ').trim();
+        // small capitals (as lore has them) as normal letters first
+        String t = raw == null ? "" : dannypx.foe.helper.TextHelper.normalLetter(raw).replace('ꞯ', 'q').replace('_', ' ').trim();
         if (t.isEmpty() || !(t.equals(t.toLowerCase(Locale.ROOT)) || t.equals(t.toUpperCase(Locale.ROOT)))) return t;
         StringBuilder b = new StringBuilder();
         for (String w : t.toLowerCase(Locale.ROOT).split("\\s+")) {

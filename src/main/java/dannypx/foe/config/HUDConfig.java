@@ -379,6 +379,10 @@ public class HUDConfig extends Config {
     @Name("Show Contest Panel")
     public ValidatedBoolean showContestPanel = new ValidatedBoolean(true);
 
+    @Name("Experimental: player heads in the Contest HUD")
+    @Desc("§7The top three in the Contest HUD with each player's head in place of the medal (from their skin, when they're on your server's player list; else the medal). Also in O → Experimental")
+    public ValidatedBoolean experimentalContestHeads = new ValidatedBoolean(false);
+
     @Name("Refresh every minute")
     @Desc("§7Quietly run /contest once a minute during a contest (the chat output is hidden)")
     public ValidatedBoolean contestAutoRefresh = new ValidatedBoolean(true);
@@ -474,9 +478,13 @@ public class HUDConfig extends Config {
     @Name("Show gigantic fish")
     public ValidatedBoolean statsPanelShowGigantic = new ValidatedBoolean(true);
 
-    @Name("Show rarity dry streaks")
-    @Desc("§7Fish caught since your last of each rarity (\"Mythical 57547 (312)\"), in the All-Time Stats and Session Stats HUDs, like Gigantic and the variants")
+    @Name("Dry streaks: regular fish")
+    @Desc("§7Fish caught since your last of each rarity (\"Mythical 57547 (312)\"), in the All-Time Stats and Session Stats HUDs")
     public ValidatedBoolean statsPanelShowRarityDry = new ValidatedBoolean(true);
+
+    @Name("Dry streaks: variants")
+    @Desc("§7Fish caught since your last Albino, Melanistic, Trophy, Fabled and Gigantic (\"Albino 21 (5185)\"), in the All-Time Stats and Session Stats HUDs")
+    public ValidatedBoolean statsPanelShowVariantDry = new ValidatedBoolean(true);
 
     @Name("Show percentages")
     @Desc("§7The % after each count, in the All-Time Stats and Session Stats HUDs. Off: only the counts and dry streaks (the catch rate after Caught has its own setting)")
@@ -710,6 +718,34 @@ public class HUDConfig extends Config {
     @Name("Chat message when an alert starts")
     public ValidatedBoolean alertChat = new ValidatedBoolean(true);
 
+    @Name("Chat message: Witching Hour")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when Witching Hour starts. Off: no line for it")
+    public ValidatedBoolean alertChatWitchingHour = new ValidatedBoolean(true);
+
+    @Name("Chat message: Titanoboa")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when Titanoboa starts. Off: no line for it")
+    public ValidatedBoolean alertChatTitanoboa = new ValidatedBoolean(true);
+
+    @Name("Chat message: Bessie")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when Bessie comes out (night or moon). Off: no line for it")
+    public ValidatedBoolean alertChatBessie = new ValidatedBoolean(true);
+
+    @Name("Chat message: Rougarou")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when the Rougarou comes out. Off: no line for it")
+    public ValidatedBoolean alertChatRougarou = new ValidatedBoolean(true);
+
+    @Name("Chat message: Garaboncias")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when Garaboncias comes out. Off: no line for it")
+    public ValidatedBoolean alertChatGaraboncias = new ValidatedBoolean(true);
+
+    @Name("Chat message: Fabled Fish")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when a Fabled fish event starts. Off: no line for it")
+    public ValidatedBoolean alertChatFabled = new ValidatedBoolean(true);
+
+    @Name("Teleport button in these lines")
+    @Desc("§7The [Teleport] button at the end of FOE+'s cryptid and Fabled lines. Off: the lines stay, without the button")
+    public ValidatedBoolean alertChatTeleport = new ValidatedBoolean(true);
+
     @Desc("§7Moved to O → Customize → Sounds, where each alert has its own sound (this only set what they started as)")
     @Name("Sound when an alert starts")
     public ValidatedBoolean alertSound = new ValidatedBoolean(true);
@@ -782,6 +818,10 @@ public class HUDConfig extends Config {
 
     @Name("Events: Supercell")
     public ValidatedBoolean eventsShowSupercell = new ValidatedBoolean(true);
+
+    @Name("Events: Rainbow")
+    @Desc("§7A rainbow (after a storm, +500 Luck): in place of the storm it follows")
+    public ValidatedBoolean eventsShowRainbow = new ValidatedBoolean(true);
 
     @Name("Events: Moons")
     public ValidatedBoolean eventsShowMoon = new ValidatedBoolean(true);
@@ -1074,7 +1114,13 @@ public class HUDConfig extends Config {
 
     @ConfigGroup.Pop
     @Name("Scale")
+    @Desc("§7How big it is (also in Move HUD Elements: drag it anywhere, scroll over it to size it)")
     public ValidatedFloat equipmentBarScale = ValidatedNumber.withIncrement(new ValidatedFloat(0.8f, 2.0f, 0.1f), 0.05f);
+
+    /// Where the equipment bar is (its top-left, % of the screen); -1: in the middle above the bottom, as it starts.
+    /// Moved in Move HUD Elements.
+    public ValidatedFloat equipmentBarX = new ValidatedFloat(-1f, 100f, -1f);
+    public ValidatedFloat equipmentBarY = new ValidatedFloat(-1f, 100f, -1f);
 
     @Name("Wrong Gear Warning")
     @Desc("§7Warns while your pet or armor doesn't fit the location you're fishing in")
@@ -1171,8 +1217,13 @@ public class HUDConfig extends Config {
     public ValidatedBoolean foeRHotbarArmor = new ValidatedBoolean(true);
 
     @Name("Size")
-    @Desc("§7How big the bottom bar is (the rod parts and armour bars are sized in Move HUD Elements)")
-    public ValidatedFloat foeRHotbarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 1.5f, 0.5f), 0.05f);
+    @Desc("§7How big the bottom bar is (also in Move HUD Elements: drag it anywhere, scroll over it to size it)")
+    public ValidatedFloat foeRHotbarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
+
+    /// Where the bottom bar is (its top-left, % of the screen); -1: the middle of the bottom, as it starts. Moved in
+    /// Move HUD Elements.
+    public ValidatedFloat foeRHotbarX = new ValidatedFloat(-1f, 100f, -1f);
+    public ValidatedFloat foeRHotbarY = new ValidatedFloat(-1f, 100f, -1f);
 
     /// Where the rod parts' and armour's bars are (their top-left, % of the screen) and how big; -1: above the bar's
     /// ends, as they start. Moved and sized in Move HUD Elements.

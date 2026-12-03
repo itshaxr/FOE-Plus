@@ -81,6 +81,11 @@ public final class EventTeleport {
         return Component.literal(" ").append(button(place, "[Teleport]"));
     }
 
+    /// Counts this place's event as offered without a button (its line was sent with the button turned off).
+    public static void offered(FoeLocations.Location place) {
+        if (place != null) offered.put(place, System.currentTimeMillis());
+    }
+
     private static Component button(FoeLocations.Location place, String label) {
         String fav = null;
         try {

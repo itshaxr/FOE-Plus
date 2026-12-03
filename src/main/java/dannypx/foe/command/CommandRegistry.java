@@ -40,6 +40,9 @@ public class CommandRegistry {
     }
 
     public static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        // /friends and /socials: the Friends menu, as /foe friend opens it
+        dispatcher.register(command("friends").executes(Command.Friend::open));
+        dispatcher.register(command("socials").executes(Command.Friend::open));
         dispatcher.register(
                 command("foe")
                         .then(command("config").executes(Command.Foe::openConfig))

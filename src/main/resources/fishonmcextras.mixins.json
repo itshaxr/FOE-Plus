@@ -15,6 +15,7 @@
     "requireAnnotations": true
   },
   "client": [
+    "inject.PackRepositoryMixin",
     "accessor.AbstractSelectionListAccessor",
     "accessor.AnvilScreenAccessor",
     "accessor.SingleQuadParticleAccessor",

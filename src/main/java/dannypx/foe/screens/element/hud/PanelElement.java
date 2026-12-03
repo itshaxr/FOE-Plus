@@ -172,6 +172,18 @@ public abstract class PanelElement extends Element {
     /// A picture of FOE+'s own (a texture) in a line, in place of an item: "foe:item:tex:<namespace:path>".
     private static final String INLINE_TEX = INLINE_KEY + "tex:";
 
+    /// A player's face (from their skin) in a line: "foe:item:head:<name>".
+    private static final String INLINE_HEAD = INLINE_KEY + "head:";
+
+    /// A player's face, the size of the letters, put into a line; null when their skin isn't known here (they aren't on
+    /// the server's player list).
+    public static Component inlineHead(String name) {
+        if (name == null || name.isBlank()) return null;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.getConnection() == null || mc.getConnection().getPlayerInfo(name) == null) return null;
+        return Component.literal("  ").withStyle(s -> s.withInsertion(INLINE_HEAD + name));
+    }
+
     /// FOE+'s own picture (16 × 16 room, any square texture, drawn sharp) put into a line, like {@link #inlineItem}.
     public static Component inlinePicture(net.minecraft.resources.Identifier texture) {
         return Component.literal(INLINE_ROOM).withStyle(s -> s.withInsertion(INLINE_TEX + texture));
@@ -205,7 +217,14 @@ public abstract class PanelElement extends Element {
         part.visit((style, str) -> {
             int w = font.width(Component.literal(str).withStyle(style));
             String ins = style.getInsertion();
-            if (ins != null && ins.startsWith(INLINE_TEX)) {
+            if (ins != null && ins.startsWith(INLINE_HEAD)) {
+                var conn = net.minecraft.client.Minecraft.getInstance().getConnection();
+                var info = conn == null ? null : conn.getPlayerInfo(ins.substring(INLINE_HEAD.length()));
+                if (info != null) {
+                    int size = Math.min(w, letterH);
+                    net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), at[0] + (w - size) / 2, y + (letterH - size) / 2, size);
+                }
+            } else if (ins != null && ins.startsWith(INLINE_TEX)) {
                 net.minecraft.resources.Identifier tex = net.minecraft.resources.Identifier.tryParse(ins.substring(INLINE_TEX.length()));
                 if (tex != null) {
                     int[] p = inlinePlace(w, letterH);

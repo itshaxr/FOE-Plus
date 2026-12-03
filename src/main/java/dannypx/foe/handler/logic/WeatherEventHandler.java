@@ -130,13 +130,18 @@ public final class WeatherEventHandler {
             boolean ongoing = lower.contains("ongoing") || lower.contains("is active");
             if (ongoing || STARTED.matcher(lower).find()) {
                 Kind kind = named != null ? named : storm ? Kind.THUNDERSTORM : Kind.RAIN;
-                start(kind, now, !ongoing);
+                // a new rain shower or storm starting (not one you joined in the middle of): its sound, if picked
+                if (start(kind, now, !ongoing) && !ongoing)
+                    dannypx.foe.handler.store.NotifySounds.play("weather_" + kind.name().toLowerCase(java.util.Locale.ROOT));
             }
             return;
         }
         // over: the kind it names, or (a line naming none) every one from that source
         for (Active a : new ArrayList<>(active)) {
             boolean match = named != null ? a.kind == named : rain ? a.kind == Kind.RAIN : a.kind != Kind.RAIN;
+            // a storm that was only guessed from the bar's icon (it can't tell a thunderstorm from a supercell) ends
+            // with any storm's end line: "The Supercell has dissipated!" left a guessed Thunderstorm up
+            if (!match && storm && !a.fromChat && a.kind != Kind.RAIN) match = true;
             if (match) end(a, now, true);
         }
     }
@@ -145,13 +150,14 @@ public final class WeatherEventHandler {
     static final java.util.regex.Pattern ENDED = java.util.regex.Pattern.compile("\\b(dissipated|passed|ended|faded|stopped|cleared|over|died down)\\b");
 
     /// One of each kind at a time; an "is ongoing" line (you joined in the middle) never moves a start already seen.
-    private void start(Kind kind, long now, boolean exact) {
+    /// Returns whether it's a new one (not one already seen).
+    private boolean start(Kind kind, long now, boolean exact) {
         load();
         Active same = null;
         for (Active a : active) if (a.kind == kind) same = a;
         if (same != null && (!exact || same.exactStart && now - same.startedAt < 5_000L)) {
             same.goneAt = 0L;
-            return;
+            return false;
         }
         active.removeIf(a -> a.kind == kind);
         // the bar's guess (it can't tell a thunderstorm from a supercell) gives way to what chat names
@@ -159,8 +165,15 @@ public final class WeatherEventHandler {
         Active a = new Active(kind, now, exact);
         a.fromChat = true;
         active.add(a);
+        return true;
     }
     //endregion
+
+    /// A rainbow came: it only comes after a thunderstorm or supercell, so that's over now.
+    public synchronized void rainbowCame(long now) {
+        load();
+        for (Active a : new ArrayList<>(active)) if (a.kind != Kind.RAIN) end(a, now, true);
+    }
 
     //region Every tick
     /// `icons`: the weather icons on the location bar; `place`: where you are ("" while it's not
@@ -175,7 +188,10 @@ public final class WeatherEventHandler {
         // names the kind; the bar's icon is only a guess (a storm can show the rain's icon too), so it never adds
         // rain next to a storm chat told us about.
         boolean stormKnown = active.stream().anyMatch(a -> a.kind != Kind.RAIN);
-        if (stormIcon && !stormKnown) active.add(new Active(Kind.THUNDERSTORM, now, false));
+        // under a rainbow the storm is over, whatever the bar still shows
+        boolean rainbow = AlertHandler.instance().isRainbowUp();
+        if (rainbow) for (Active a : new ArrayList<>(active)) if (a.kind != Kind.RAIN) end(a, now, false);
+        if (stormIcon && !stormKnown && !rainbow) active.add(new Active(Kind.THUNDERSTORM, now, false));
         if (rainIcon && !stormIcon && !stormKnown && active.stream().noneMatch(a -> a.kind == Kind.RAIN))
             active.add(new Active(Kind.RAIN, now, false));
         for (Active a : new ArrayList<>(active)) {

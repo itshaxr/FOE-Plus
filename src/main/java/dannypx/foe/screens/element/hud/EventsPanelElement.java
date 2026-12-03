@@ -183,6 +183,18 @@ public class EventsPanelElement extends PanelElement {
                         : Component.literal(" · up " + StoreTimerHandler.clock(Math.max(0L, msSince))).withStyle(ChatFormatting.GOLD));
     }
 
+    /// "⌒ Rainbow · +500 Luck · 4:12" in the rainbow's colours (or "· up 3:12", or nothing, while its time isn't known).
+    static Component rainbow(long msLeft, long msSince) {
+        int[] colours = {0xFF5555, 0xFFAA00, 0xFFFF55, 0x55FF55, 0x55FFFF, 0x5599FF, 0xD27BFF};
+        String word = "⌒ Rainbow";
+        net.minecraft.network.chat.MutableComponent name = Component.empty();
+        for (int i = 0; i < word.length(); i++) name.append(Component.literal(String.valueOf(word.charAt(i))).withColor(colours[i % colours.length]));
+        return join(name, description("+500 Luck"),
+                msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD)
+                        : msSince >= 0 ? Component.literal(" · up " + StoreTimerHandler.clock(msSince)).withStyle(ChatFormatting.GOLD)
+                        : Component.empty());
+    }
+
     /// "○ Blood Moon · 5:10" (or just the name while how long moons last isn't known).
     static Component moon(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon, long msLeft) {
         return join(Component.literal("○ " + moon.displayName).withColor(moon.color),
@@ -209,6 +221,9 @@ public class EventsPanelElement extends PanelElement {
                 };
                 if (on) lines.add(weather(w.kind, weather.msLeft(w, now), now - w.startedAt));
             }
+            // a rainbow (it follows a storm, which is then over)
+            if (c.eventsShowRainbow.get() && AlertHandler.instance().isRainbowUp())
+                lines.add(rainbow(AlertHandler.instance().rainbowMsLeft(), AlertHandler.instance().rainbowSinceMs()));
             var moon = dannypx.foe.handler.logic.MoonTimerHandler.instance().getCurrentMoon();
             if (!c.eventsShowMoon.get()) { /* moons off */ }
             else if (moon != null) lines.add(moon(moon, AlertHandler.instance().moonMsLeft()));

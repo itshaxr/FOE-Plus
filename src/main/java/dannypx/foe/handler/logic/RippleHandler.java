@@ -53,6 +53,8 @@ public class RippleHandler extends Handler {
     public void checkIfBite(Component title) {
         if(title.getString().equals("BITE!")) {
             dannypx.foe.helper.Safe.run("bite sound", CatchSound::onBite);
+            // the catch ring's blue part fills the rest of the way now
+            dannypx.foe.handler.renderer.CatchRing.onBite();
             dannypx.foe.handler.store.NotifySounds.play("fish_bite");
             this.spawnAtBobber();
             dannypx.foe.helper.Safe.run("water rings bite", dannypx.foe.handler.renderer.WaterRings::onBite);

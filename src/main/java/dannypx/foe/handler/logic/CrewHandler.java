@@ -145,8 +145,11 @@ public class CrewHandler extends Handler {
             LoggerHandler._debug("player " + crewMember.value1() + " left");
 
             offlineMembers.add(updatedMember.get());
-            NotifierHandler.instance().notifyPlayerStatus(false, crewMember);
-            crewChat(crewMember.value1(), false);
+            // never for staff (their joins and leaves come again and again while they vanish or test)
+            if (!dannypx.foe.helper.StaffBadge.isStaff(uuid) && !FriendsHandler.instance().isMuted(uuid)) {
+                NotifierHandler.instance().notifyPlayerStatus(false, crewMember);
+                crewChat(crewMember.value1(), false);
+            }
             EventHandler.instance().onCrewLeave();
         }
     }
@@ -168,8 +171,10 @@ public class CrewHandler extends Handler {
             LoggerHandler._debug("player " + crewMember.value1() + " joined");
 
             onlineMembers.add(updatedMember.get());
-            NotifierHandler.instance().notifyPlayerStatus(true, crewMember);
-            crewChat(crewMember.value1(), true);
+            if (!dannypx.foe.helper.StaffBadge.isStaff(uuid) && !FriendsHandler.instance().isMuted(uuid)) {
+                NotifierHandler.instance().notifyPlayerStatus(true, crewMember);
+                crewChat(crewMember.value1(), true);
+            }
             EventHandler.instance().onCrewJoin();
         }
     }

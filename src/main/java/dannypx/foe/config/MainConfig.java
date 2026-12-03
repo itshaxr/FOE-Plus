@@ -29,6 +29,10 @@ public class MainConfig extends Config {
     @Desc("§7The URL used for the wiki button")
     public ValidatedString wikiUrl = new ValidatedString.Builder("https://fishonextras.github.io/FishonMC-Extras-R-Wiki/").withCorrector().build();
 
+    @Name("Force my resource packs")
+    @Desc("§7Your own resource packs go over the server's (a font, say, stays yours). Takes effect the next time packs load: rejoin or press F3+T. A pack that changes the font can hide the server's icons and badges")
+    public ValidatedBoolean forceOwnResourcePacks = new ValidatedBoolean(false);
+
     @Name("Pet price sheet link")
     @Desc("§7Google Sheets link (shared 'anyone with the link') for the pet price menu (U). Rating bands down column A, rarities across the top")
     public ValidatedString petPriceSheetUrl = new ValidatedString.Builder("https://docs.google.com/spreadsheets/d/1mmOt9-hvCfT3flCekELM7F3FcOrbygwKGOrNyLwA2dk/edit?gid=0#gid=0").withCorrector().build();
@@ -41,6 +45,14 @@ public class MainConfig extends Config {
     @Desc("§7Realistic: the map built from the places themselves. Fantasy: the first painted map. Classic: the server's own menu. Also \"Change view\" on the map")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.MapView> travelMapView =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.MapView.REALISTIC, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("Crew island on the travel map")
+    @Desc("§7A marker for your crew island in the sea at the top right of the travel map: click it for /crew home")
+    public ValidatedBoolean travelMapCrew = new ValidatedBoolean(true);
+
+    @Name("Crew island ★: your personal home")
+    @Desc("§7The star on the crew island marker: takes you to your crew island, then on to your personal home (/crew phome) once you've landed")
+    public ValidatedBoolean travelMapCrewStar = new ValidatedBoolean(true);
 
     @Name("Bait price: Common")
     @Desc("§7What one Common bait is worth to you, for the baitbox total in chat")

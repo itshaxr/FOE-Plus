@@ -177,7 +177,16 @@ public class NotifierHandler extends Handler {
     /// A pet from a contest, an event or your daily missions: its own chat line ("CONTEST PET!" / "EVENT PET!" / "QUEST PET!"), no dry streak, as it
     /// isn't counted in your stats (only pets you fish up are).
     public void notifyRewardPet(PetTagObject pet, PetSourceHandler.Source source) {
-        dannypx.foe.handler.store.NotifySounds.play("reward_pet");
+        // each kind its own sound (O → Customize → Sounds)
+        dannypx.foe.handler.store.NotifySounds.play(switch (source) {
+            case CONTEST -> "reward_pet_contest";
+            case EVENT -> "reward_pet_event";
+            default -> "reward_pet_quest";
+        });
+        // its own dry streak: contest, event and quest pets each counted apart (and never with pets you fish up)
+        int dry = dannypx.foe.handler.store.StatsDataHandler.instance().rewardPet(source.name().toLowerCase(java.util.Locale.ROOT));
+        // and the pet popup, as for a pet you fish up
+        if (Configs.hudConfig.showPetPopup.get()) dannypx.foe.screens.element.hud.CatchPopupElement.showPet(pet);
         if (Configs.hudConfig.showPetCatchChat.get() && minecraft.player != null) {
             String badge = switch (source) {
                 case CONTEST -> "CONTEST PET!";
@@ -199,6 +208,7 @@ public class NotifierHandler extends Handler {
             if (!rating.getString().isBlank()) line.append(Component.literal(" ")).append(dannypx.foe.helper.FoeChat.ratingLetter(rating));
             line.append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
             appendMax(line, pet);
+            if (dry >= 0) line.append(dannypx.foe.helper.FoeChat.dryStreak(dry));
             dannypx.foe.helper.FoeChat.send(line);
         }
     }

@@ -13,7 +13,7 @@ import java.util.List;
 public final class ChatCompletionsHandler {
     private ChatCompletionsHandler() {}
 
-    static final List<String> TAGS = List.of("[item]");
+    public static final List<String> TAGS = List.of("[item]");
     private static int ticks = 0;
 
     public static void tick(Minecraft mc) {

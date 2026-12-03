@@ -164,6 +164,17 @@ public class StatsDataHandler extends Handler {
         return Pair.of(rarityDrystreak, ratingDrystreak);
     }
 
+    /// A contest, event or quest pet came (`kind`: "contest", "event", "quest"): the fish caught since the last one
+    /// of that kind (the first one FOE+ sees: every fish caught so far); from now on its streak starts again.
+    public int rewardPet(String kind) {
+        if (statsData.rewardPetCaughtOn == null) statsData.rewardPetCaughtOn = new HashMap<>();
+        Integer last = statsData.rewardPetCaughtOn.get(kind);
+        int dry = Math.max(0, statsData.fishTotal - (last == null ? 0 : last));
+        statsData.rewardPetCaughtOn.put(kind, statsData.fishTotal);
+        this.needsUpdate = true;
+        return dry;
+    }
+
     /// Fish count at your most recent pet catch (0 if you have never caught one).
     int lastPetCaughtOn() {
         if (statsData.petCaughtOn != null) return statsData.petCaughtOn;
@@ -483,6 +494,7 @@ public class StatsDataHandler extends Handler {
         shift(data.itemData, delta);
         shift(data.rareCatchData, delta);
         if (data.petCaughtOn != null) data.petCaughtOn += delta;
+        if (data.rewardPetCaughtOn != null) data.rewardPetCaughtOn.replaceAll((k, v) -> v == null ? null : v + delta);
     }
 
     private static void shift(Map<String, Stat<Integer, Integer>> map, int delta) {
@@ -730,6 +742,10 @@ public class StatsDataHandler extends Handler {
         /// that event since the last one ("infusion_capsule": Blood Moon catches,
         /// "lightning_bottle": thunderstorm / supercell catches). Missing = not known yet.
         public Map<String, Integer> rareEventStreak = new HashMap<>();
+
+        /// Fish count at your last contest, event and quest pet ("contest", "event", "quest"), each its own dry
+        /// streak (these pets are never counted with the pets you fish up). Missing: none seen yet.
+        public Map<String, Integer> rewardPetCaughtOn = new HashMap<>();
 
         /// Fish count at your last pet (any rarity), or null to work it out from the pet rarities.
         /// Set on every pet catch, by an import and by hand.

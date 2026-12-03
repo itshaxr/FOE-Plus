@@ -193,11 +193,12 @@ public class ColorPickerScreen extends Screen {
         int by = py + PANEL_H - 22;
         if (my >= by && my < by + 16) {
             if (mx >= px + 10 && mx < px + 80) {
-                isDefault = true;
-                set.accept("");
-                fromRgb(own);
-                hex.setValue(hexOf(own));
-                isDefault = true;
+                ConfirmReset.restore(this, "this colour", () -> {
+                    isDefault = true;
+                    set.accept("");
+                    fromRgb(own);
+                    isDefault = true;
+                });
                 return true;
             }
             if (mx >= px + PANEL_W - 80 && mx < px + PANEL_W - 10) { onClose(); return true; }

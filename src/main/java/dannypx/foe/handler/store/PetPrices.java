@@ -44,8 +44,6 @@ public final class PetPrices {
         List<Row> rows = new ArrayList<>();
         long[] multipliers = {1, 2, 4, 8, 16};
         long maxLuckBonus = 50_000, maxScaleBonus = 50_000;
-        /// What a level 100 pet adds (a Common's, like the other two); nothing until you set it.
-        long maxLevelBonus = 0;
     }
 
     static Supplier<Path> FILE = () -> net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
@@ -58,7 +56,8 @@ public final class PetPrices {
     static Saved defaults() {
         Saved s = new Saved();
         s.rows.add(new Row(0, 20, 100_000, 150_000));
-        s.rows.add(new Row(21, 59, 100, 3_000));
+        s.version = 2;
+        addLow(s.rows);
         long[] climb = {5_000, 6_000, 7_000, 8_000, 9_500, 11_000, 13_000, 15_000, 18_000, 21_000,
                 25_000, 30_000, 35_000, 40_000, 47_500, 55_000, 65_000, 75_000, 87_500, 100_000};
         for (int p = 60; p <= 79; p++) s.rows.add(new Row(p, p, climb[p - 60], 0));
@@ -66,6 +65,32 @@ public final class PetPrices {
                 500_000, 550_000, 600_000, 650_000, 700_000, 750_000, 800_000, 850_000, 950_000, 1_200_000, 5_000_000};
         for (int p = 80; p <= 100; p++) s.rows.add(new Row(p, p, top[p - 80], p == 97 ? 900_000 : p == 100 ? 6_000_000 : 0));
         return s;
+    }
+
+    /// 21% to 59%, a price for each: doubling every 10% (30% $313, 40% $625, 50% $1,250), the community sheet's.
+    static long lowPrice(int p) {
+        return Math.round(312.5 * Math.pow(2, (p - 30) / 10.0));
+    }
+
+    private static void addLow(List<Row> rows) {
+        for (int p = 21; p <= 59; p++) rows.add(new Row(p, p, lowPrice(p), 0));
+    }
+
+    /// Package-private for tests: a table saved before 21-59% had a price each: its one 21-59% band, if still
+    /// the old default ($100 - $3K), becomes the new prices; one you changed is kept.
+    static void upgrade(Saved s) {
+        if (s.version >= 2) return;
+        for (int i = 0; i < s.rows.size(); i++) {
+            Row r = s.rows.get(i);
+            if (r.from == 21 && r.to == 59 && r.low == 100 && r.high == 3_000) {
+                s.rows.remove(i);
+                List<Row> low = new ArrayList<>();
+                addLow(low);
+                s.rows.addAll(i, low);
+                break;
+            }
+        }
+        s.version = 2;
     }
 
     private static Saved saved() {
@@ -77,7 +102,10 @@ public final class PetPrices {
                 Saved s = GSON.fromJson(Files.readString(f), Saved.class);
                 if (s != null && s.rows != null && !s.rows.isEmpty()) {
                     if (s.multipliers == null || s.multipliers.length != RARITIES.length) s.multipliers = defaults().multipliers;
+                    int was = s.version;
+                    upgrade(s);
                     saved = s;
+                    if (was != s.version) save();
                 }
             }
         } catch (Throwable ignored) {
@@ -112,8 +140,6 @@ public final class PetPrices {
     public static long maxScaleBonus() { return saved().maxScaleBonus; }
     public static void setMaxLuckBonus(long v) { saved().maxLuckBonus = v; }
     public static void setMaxScaleBonus(long v) { saved().maxScaleBonus = v; }
-    public static long maxLevelBonus() { return saved().maxLevelBonus; }
-    public static void setMaxLevelBonus(long v) { saved().maxLevelBonus = v; }
 
     public static void reset() {
         saved = defaults();
@@ -141,14 +167,9 @@ public final class PetPrices {
     /// {low, high} for a band and rarity, with the Max Luck / Max Scale bonuses (high equals low when it's no range).
     /// The bonuses are a Common's, so they go up with the rarity like the price does (a Rare Max Luck: +100K).
     public static long[] price(int row, int rarity, boolean maxLuck, boolean maxScale) {
-        return price(row, rarity, maxLuck, maxScale, false);
-    }
-
-    /// The same, with the level 100 bonus when the pet is level 100.
-    public static long[] price(int row, int rarity, boolean maxLuck, boolean maxScale, boolean maxLevel) {
         Row r = rows().get(row);
         long m = multiplier(rarity);
-        long bonus = ((maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0) + (maxLevel ? maxLevelBonus() : 0)) * m;
+        long bonus = ((maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0)) * m;
         long low = r.low * m + bonus;
         long high = (r.high > 0 ? r.high : r.low) * m + bonus;
         return new long[]{low, high};

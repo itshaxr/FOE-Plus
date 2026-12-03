@@ -83,16 +83,16 @@ public class SessionStatsPanelElement extends PanelElement {
         }
         if (Configs.hudConfig.statsPanelShowGigantic.get()) {
             int amount = s.size("gigantic");
-            lines.add(join(GIGANTIC_BADGE, white(" " + amount + " "), share(amount, fish, true),
-                    Component.literal("(" + s.since("size:gigantic") + ")").withStyle(ChatFormatting.GRAY)));
+            lines.add(join(GIGANTIC_BADGE, white(" " + amount + " "), share(amount, fish, Configs.hudConfig.statsPanelShowVariantDry.get()),
+                    Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + s.since("size:gigantic") + ")").withStyle(ChatFormatting.GRAY) : Component.empty()));
         }
         lines.add(Component.empty());
 
         for (String variant : VARIANTS) {
             int amount = s.variant(variant);
             lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(variant),
-                    white(" " + amount + " "), share(amount, fish, true),
-                    Component.literal("(" + s.since("variant:" + variant) + ")").withStyle(ChatFormatting.GRAY)));
+                    white(" " + amount + " "), share(amount, fish, Configs.hudConfig.statsPanelShowVariantDry.get()),
+                    Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + s.since("variant:" + variant) + ")").withStyle(ChatFormatting.GRAY) : Component.empty()));
         }
         return lines;
     }

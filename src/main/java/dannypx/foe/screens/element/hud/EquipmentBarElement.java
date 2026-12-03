@@ -39,13 +39,31 @@ public class EquipmentBarElement extends Element {
         Minecraft mc = Minecraft.getInstance();
         if (!Configs.hudConfig.showEquipmentBar.get() || mc.player == null || !LoadingHandler.instance().isLoadingDone() || mc.options.hideGui) return null;
         if (FoeRHotbar.active()) return null;
-        float scale = dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.equipmentBarScale.get());
-        int centerX = Math.round(mc.getWindow().getGuiScaledWidth() / 2f / scale);
-        int top = Math.round(mc.getWindow().getGuiScaledHeight() / scale) - Configs.hudConfig.equipmentBarOffsetFromBottom.get() - BOX;
-        int left = centerX - 64 - 1;
-        int right = centerX + 1 + STEP * 2 + BOX;
-        return new dannypx.foe.helper.HudLayout.Rect(Math.round(left * scale), Math.round(top * scale),
-                Math.round((right - left) * scale), Math.round(BOX * scale));
+        float scale = scale();
+        int[] at = place(scale);
+        return new dannypx.foe.helper.HudLayout.Rect(Math.round(at[0] * scale), Math.round(at[1] * scale),
+                Math.round(WIDTH * scale), Math.round(BOX * scale));
+    }
+
+    /// Its whole width, at its own size: three armour boxes, a gap, three rod part boxes.
+    public static final int WIDTH = 66 + STEP * 2 + BOX, HEIGHT = BOX + 1;
+
+    public static float scale() {
+        return dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.equipmentBarScale.get());
+    }
+
+    /// Its top-left at its own size (GUI pixels divided by its scale): where it was moved in Move HUD Elements, or
+    /// in the middle above the bottom as it starts.
+    static int[] place(float scale) {
+        Minecraft mc = Minecraft.getInstance();
+        float guiW = mc.getWindow().getGuiScaledWidth(), guiH = mc.getWindow().getGuiScaledHeight();
+        float px = Configs.hudConfig.equipmentBarX.get(), py = Configs.hudConfig.equipmentBarY.get();
+        if (px < 0 || py < 0) {
+            int centerX = Math.round(guiW / 2f / scale);
+            int top = Math.round(guiH / scale) - Configs.hudConfig.equipmentBarOffsetFromBottom.get() - BOX;
+            return new int[]{centerX - 64 - 1, top};
+        }
+        return new int[]{Math.round(px / 100f * guiW / scale), Math.round(py / 100f * guiH / scale)};
     }
 
     @Override
@@ -55,32 +73,35 @@ public class EquipmentBarElement extends Element {
         if (mc.options.hideGui) return;
         // the FOE-R style's bottom bar shows the rod parts and armour itself
         if (FoeRHotbar.active()) return;
+        float scale = scale();
+        int[] at = place(scale);
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().scale(scale, scale);
+        drawAt(guiGraphics, at[0], at[1]);
+        guiGraphics.pose().popMatrix();
+    }
 
+    /// The bar with its top-left at x, y (at its own size; for the HUD mover too).
+    public static void drawAt(GuiGraphics guiGraphics, int left, int top) {
+        Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        float scale = dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.equipmentBarScale.get());
-        int centerX = Math.round(mc.getWindow().getGuiScaledWidth() / 2f / scale);
-        int top = Math.round(mc.getWindow().getGuiScaledHeight() / scale) - Configs.hudConfig.equipmentBarOffsetFromBottom.get() - BOX;
         int alpha = Math.round(Configs.hudConfig.equipmentBarOpacity.get() / 100f * 255f) << 24;
+        if (mc.player == null) return;
 
         FishingRodTagObject rod = InventoryHandler.instance().getCurrentFishingRod();
         List<TagObject> reel = rod.getReelItem();
         List<TagObject> pole = rod.getPoleItem();
         List<TagObject> line = rod.getLineItem();
 
-        guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().scale(scale, scale);
-
-        int armorLeft = centerX - 64 - 1;
+        int armorLeft = left;
         drawArmor(guiGraphics, font, armorLeft, top, alpha, mc.player.getItemBySlot(EquipmentSlot.CHEST), "ᴄ");
         drawArmor(guiGraphics, font, armorLeft + STEP, top, alpha, mc.player.getItemBySlot(EquipmentSlot.LEGS), "ʟ");
         drawArmor(guiGraphics, font, armorLeft + STEP * 2, top, alpha, mc.player.getItemBySlot(EquipmentSlot.FEET), "ʙ");
 
-        int partsLeft = centerX + 1;
+        int partsLeft = left + 66;
         drawPart(guiGraphics, font, partsLeft, top, alpha, reel, "ʀ");
         drawPart(guiGraphics, font, partsLeft + STEP, top, alpha, pole, "ᴘ");
         drawPart(guiGraphics, font, partsLeft + STEP * 2, top, alpha, line, "ʟ");
-
-        guiGraphics.pose().popMatrix();
     }
 
     private static void drawArmor(GuiGraphics guiGraphics, Font font, int x, int y, int alpha, ItemStack stack, String placeholder) {
@@ -109,6 +130,8 @@ public class EquipmentBarElement extends Element {
         guiGraphics.fill(x, y + BOX, x + BOX, y + BOX + 1, underline);
 
         if (!stack.isEmpty()) {
+            // rarity circles or squares, as on the hotbar
+            dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawRarityCircle(guiGraphics, stack, x + 2, y + 2);
             guiGraphics.renderItem(stack, x + 2, y + 2);
             dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawMaxRodPart(guiGraphics, stack, x + 2, y + 2);
         } else {

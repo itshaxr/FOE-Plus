@@ -219,13 +219,8 @@ public class TooltipHandler extends Handler {
             for (int k = 0; k < middles.length; k++) if (l.indexOf(middles[k]) >= 0) { rarity = k; break outer; }
         }
         double rating = -1;
-        boolean luckSeen = false, scaleSeen = false, maxLuck = true, maxScale = true, maxLevel = false;
+        boolean luckSeen = false, scaleSeen = false, maxLuck = true, maxScale = true;
         for (String l : plain) {
-            int at = l.indexOf("ᴘᴇᴛ ʟᴇᴠᴇʟ:");
-            if (at >= 0) {
-                java.util.regex.Matcher lm = java.util.regex.Pattern.compile("(\\d+)").matcher(l.substring(at));
-                if (lm.find()) maxLevel = lm.group(1).length() > 3 || Integer.parseInt(lm.group(1)) >= 100;
-            }
             if (l.contains("ʀᴀᴛɪɴɢ")) {
                 java.util.regex.Matcher m = PET_RATING.matcher(l);
                 if (m.find()) rating = Double.parseDouble(m.group(1));
@@ -237,7 +232,7 @@ public class TooltipHandler extends Handler {
         if (rarity < 0 || rating < 0) return null;
         int row = dannypx.foe.handler.store.PetPrices.rowFor(rating);
         if (row < 0) return null;
-        return dannypx.foe.handler.store.PetPrices.price(row, rarity, luckSeen && maxLuck, scaleSeen && maxScale, maxLevel);
+        return dannypx.foe.handler.store.PetPrices.price(row, rarity, luckSeen && maxLuck, scaleSeen && maxScale);
     }
 
     /// A text's lines, each with its own colours.

@@ -49,7 +49,8 @@ public class FoeMainScreen extends Screen {
         CUSTOMIZE("Customize", Items.MAGENTA_DYE, "How you and your items look"),
         STATS("Stats", Items.CLOCK, "Dry streaks, all-time stats and imports"),
         SOCIAL("Social", Items.PLAYER_HEAD, "Your crew and friends: who's on and where"),
-        TOOLS("Tools", Items.CHEST, "Auto tip, prices and the full tools menu");
+        TOOLS("Tools", Items.CHEST, "Auto tip, prices and the full tools menu"),
+        EXPERIMENTAL("Experimental", Items.BREWING_STAND, "New ideas being tried out: they may change or go");
 
         final String name; final Item icon; final String blurb;
         Section(String name, Item icon, String blurb) { this.name = name; this.icon = icon; this.blurb = blurb; }
@@ -178,15 +179,20 @@ public class FoeMainScreen extends Screen {
                 out.add(new TileSpec("Amulet Stars", null, Items.NETHER_STAR, "The star on a pet holding an amulet: a colour for each amulet", true,
                         b -> mc.setScreen(new AmuletStarsScreen(this))));
                 out.add(new TileSpec("Item Icons", FoeMainScreen::iconStyleLabel, Items.AMETHYST_SHARD,
-                        "FOE+'s markers on items, FOE's, or rarity circles behind them", true,
+                        "FOE+'s markers on items, FOE's, or rarity circles or squares behind them", true,
                         b -> {
-                            // FOE+ → FOE → Circles (behind items, in place of either's rarity mark) → FOE+
+                            // FOE+ → FOE → Circles → Squares (behind items, in place of either's rarity mark) → FOE+
                             var r = Configs.rendererConfig;
-                            if (r.rarityCircles.get()) {
+                            boolean square = r.rarityCircleShape.get() == dannypx.foe.type.RarityLook.SQUARE;
+                            if (r.rarityCircles.get() && square) {
                                 r.rarityCircles.accept(false);
+                                r.rarityCircleShape.accept(dannypx.foe.type.RarityLook.CIRCLE);
                                 r.iconStyle.accept(dannypx.foe.type.IconStyle.FOE_PLUS);
-                            } else if (r.iconStyle.get() == dannypx.foe.type.IconStyle.FOE) r.rarityCircles.accept(true);
-                            else r.iconStyle.accept(dannypx.foe.type.IconStyle.FOE);
+                            } else if (r.rarityCircles.get()) r.rarityCircleShape.accept(dannypx.foe.type.RarityLook.SQUARE);
+                            else if (r.iconStyle.get() == dannypx.foe.type.IconStyle.FOE) {
+                                r.rarityCircleShape.accept(dannypx.foe.type.RarityLook.CIRCLE);
+                                r.rarityCircles.accept(true);
+                            } else r.iconStyle.accept(dannypx.foe.type.IconStyle.FOE);
                             r.save();
                         }));
                 out.add(new TileSpec("HUD Style", FoeMainScreen::hudStyleLabel, Items.PAINTING,
@@ -251,7 +257,9 @@ public class FoeMainScreen extends Screen {
                 out.add(tile("Restore FOE+ Stats", Items.CHEST, "From a copy saved as you play", b -> mc.setScreen(new StatsRestoreScreen(this))));
                 out.add(tile("Edit Dry Streaks", Items.NAME_TAG, "Set your dry streaks by hand", b -> mc.setScreen(new DryStreakEditScreen(this))));
                 out.add(tile("Edit All-Time Stats", Items.KNOWLEDGE_BOOK, "Fix any total that counted wrong", b -> mc.setScreen(new StatsEditScreen(this))));
-                out.add(tile("Reset Fish Timer", Items.COMPASS, "Start fish/hour from zero", b -> dannypx.foe.handler.logic.FishSessionHandler.instance().reset()));
+                out.add(tile("Reset Fish Timer", Items.COMPASS, "Start fish/hour from zero", b -> ConfirmReset.ask(this, "Reset the fish timer?",
+                        "Fish/hour and fish time start again from zero. It can't be undone.", "Reset",
+                        () -> dannypx.foe.handler.logic.FishSessionHandler.instance().reset())));
             }
             case SOCIAL -> {
                 out.add(new TileSpec("Friends", () -> {
@@ -271,6 +279,22 @@ public class FoeMainScreen extends Screen {
                         b -> {
                             Configs.inventoryScreenConfig.timersOffline.accept(!Configs.inventoryScreenConfig.timersOffline.get());
                             Configs.inventoryScreenConfig.save();
+                        }));
+            }
+            case EXPERIMENTAL -> {
+                out.add(new TileSpec("Amulet icons", () -> onOff("Amulet icons", Configs.rendererConfig.experimentalAmuletIcons.get()), Items.AMETHYST_SHARD,
+                        "Each amulet's own icon on a pet holding it, in place of the star (Moon, Bigfoot's, Prospecting, Wade's and Titan's)", true,
+                        b -> {
+                            Configs.rendererConfig.experimentalAmuletIcons.accept(!Configs.rendererConfig.experimentalAmuletIcons.get());
+                            Configs.rendererConfig.save();
+                        }));
+                out.add(tile("Amulet icon colours", Items.AMETHYST_CLUSTER, "Pick each amulet icon's colour (Moon, Bigfoot's, Prospecting, Wade's and Titan's)",
+                        b -> FoeSettingsScreen.open(Configs.rendererConfig.amuletMoonColor)));
+                out.add(new TileSpec("Contest heads", () -> onOff("Contest heads", Configs.hudConfig.experimentalContestHeads.get()), Items.PLAYER_HEAD,
+                        "Each player's head in place of the medal in the Contest HUD's top three (when they're on your server's player list)", true,
+                        b -> {
+                            Configs.hudConfig.experimentalContestHeads.accept(!Configs.hudConfig.experimentalContestHeads.get());
+                            Configs.hudConfig.save();
                         }));
             }
             case TOOLS -> {
@@ -306,8 +330,14 @@ public class FoeMainScreen extends Screen {
     }
 
     //region Labels that show a setting's value
+    private static Component onOff(String what, boolean on) {
+        return Component.literal(what + ": ").append(Component.literal(on ? "On" : "Off").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED));
+    }
+
     private static Component iconStyleLabel() {
-        String style = Configs.rendererConfig.rarityCircles.get() ? "Circles" : Configs.rendererConfig.iconStyle.get().displayName();
+        var r = Configs.rendererConfig;
+        String style = r.rarityCircles.get() ? (r.rarityCircleShape.get() == dannypx.foe.type.RarityLook.SQUARE ? "Squares" : "Circles")
+                : r.iconStyle.get().displayName();
         return Component.literal("Icons: ").append(Component.literal(style).withStyle(ChatFormatting.AQUA));
     }
 
@@ -494,9 +524,17 @@ public class FoeMainScreen extends Screen {
             Font font = Minecraft.getInstance().font;
             int tx = x + 38, tw = w - 38 - 14;
             Component title = spec.label != null ? spec.label.get() : Component.literal(spec.title);
-            List<FormattedCharSequence> lines = font.split(Component.literal(spec.desc), tw);
+            List<FormattedCharSequence> lines = font.split(describe(spec.desc), tw);
             // as many lines of what it does as the tile has room for
             int room = h >= 44 ? 2 : h >= 32 ? 1 : 0;
+            // cut short (the description, or the title): the whole of it in a tooltip under the mouse
+            boolean cutShort = lines.size() > room || font.width(title) > tw;
+            if (cutShort && isHovered() && spec.desc != null && !spec.desc.isBlank()) {
+                List<FormattedCharSequence> tip = new java.util.ArrayList<>();
+                tip.add(title.copy().withStyle(st -> st.withColor(TITLE & 0xFFFFFF)).getVisualOrderText());
+                tip.addAll(font.split(describe(spec.desc), 220));
+                g.setTooltipForNextFrame(font, tip, mouseX, mouseY);
+            }
             if (lines.size() > room) {
                 if (room == 0) lines = List.of();
                 else {
@@ -518,6 +556,15 @@ public class FoeMainScreen extends Screen {
                 for (int i = 0; i < 4; i++) { g.fill(ax + i, ay + i, ax + i + 1, ay + i + 1, c); g.fill(ax + i, ay + 6 - i, ax + i + 1, ay + 7 - i, c); }
             }
         }
+    }
+
+    /// A tile's description: a first line starting with ⚠ is a warning, in yellow; the rest as it is.
+    static Component describe(String desc) {
+        if (desc == null) return Component.empty();
+        int nl = desc.indexOf('\n');
+        if (!desc.startsWith("⚠") || nl < 0) return Component.literal(desc);
+        return Component.empty().append(Component.literal(desc.substring(0, nl)).withColor(0xFFD84A))
+                .append(Component.literal(desc.substring(nl)).withColor(TEXT & 0xFFFFFF));
     }
 
     /// A plain flat button in the window's colours.

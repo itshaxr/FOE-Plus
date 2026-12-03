@@ -28,41 +28,54 @@ public final class DuoBadge {
     record Custom(UUID who, char badge, char clean, char full) {}
 
     static final List<Custom> CUSTOM = List.of(
-            // Staff and Designer: STAFF half pink, half blue
-            new Custom(UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"), '', '', ''),
             // Builder: BUILDER in yellow
             new Custom(UUID.fromString("352c2cb9-4644-4d31-b548-a1c59922cb68"), '', '', ''));
 
     private static final FontDescription FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "tags"));
 
-    /// A player whose badge moves between two colours: the server's badge it takes the place of, and {from, to}.
-    record Moving(UUID who, char badge, int from, int to) {}
+    /// A badge drawn column by column (FOE+'s tags font): each column of its background in its own colour, then the
+    /// white letters over them. Full is the server's wide badge, clean the 9-pixel lettered square; `fullBack` steps
+    /// back over the full badge's columns to draw its letters.
+    record Pieces(int fullCols, char fullCol, char fullLetters, char fullBack, int cleanCols, char cleanCol, char cleanLetters) {}
+
+    /// The Manager badge (44 pixels) and the STAFF badge (32 pixels).
+    static final Pieces MANAGER = new Pieces(44, '\uE940', '\uE980', '\uE991', 9, '\uE970', '\uE981');
+    static final Pieces STAFF = new Pieces(32, '\uEA00', '\uEA40', '\uEA50', 9, '\uEA30', '\uEA41');
+    static final Pieces ADMIN = new Pieces(33, '\uEA60', '\uEAA0', '\uEAB0', 9, '\uEA90', '\uEAA1');
+
+    /// A player whose badge moves between two colours: the server's badge it takes the place of, {from, to}, and the
+    /// badge's pieces.
+    record Moving(UUID who, char badge, int[] colours, Pieces pieces) {}
 
     static final List<Moving> MOVING = List.of(
             // Manager: Manager red to Admiral purple and back (the server's own badge colours), sliding across it
-            new Moving(UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), '\uF023', 0xE54B5D, 0xAD3BE2));
+            new Moving(UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), '\uF023', new int[]{0xE54B5D, 0xAD3BE2}, MANAGER),
+            // Staff and Designer: STAFF in Staff blue with Designer pink sliding across it, the same way
+            new Moving(UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"), '\uF024', new int[]{0x3D7CE0, 0xF15BB5}, STAFF),
+            // Admin, Lead Designer and Designer: ADMIN through Admin red, Lead Designer magenta and Designer pink
+            new Moving(UUID.fromString("f0ad633e-c54c-4af6-8ade-bd49286116b1"), '\uF022', new int[]{0xD04D44, 0xBB3999, 0xFF5BE9}, ADMIN));
 
-    /// The Manager badge drawn column by column (FOE+'s tags font): each column of its background in its own colour,
-    /// then the white letters over them. Full is the server's 44-pixel badge, clean the 9-pixel lettered square.
-    private static final int FULL_COLS = 44, CLEAN_COLS = 9;
-    private static final char FULL_COL = '\uE940', CLEAN_COL = '\uE970', FULL_LETTERS = '\uE980', CLEAN_LETTERS = '\uE981',
-            STEP_BACK = '\uE990', FULL_BACK = '\uE991', FULL_PAD = '\uE992', CLEAN_BACK = '\uE993', CLEAN_PAD = '\uE994';
+    private static final char STEP_BACK = '\uE990', FULL_PAD = '\uE992', CLEAN_BACK = '\uE993', CLEAN_PAD = '\uE994';
 
     /// The moving badge as it is now: a gradient from one colour to the other across it, sliding along (a full turn
     /// every 3 seconds). Takes as much room as the server's badge.
     public static Component movingBadge(boolean clean, int from, int to, long nowMs) {
-        int n = clean ? CLEAN_COLS : FULL_COLS;
-        char col = clean ? CLEAN_COL : FULL_COL;
+        return movingBadge(MANAGER, clean, new int[]{from, to}, nowMs);
+    }
+
+    public static Component movingBadge(Pieces p, boolean clean, int[] colours, long nowMs) {
+        int n = clean ? p.cleanCols() : p.fullCols();
+        char col = clean ? p.cleanCol() : p.fullCol();
         MutableComponent out = Component.empty();
         Style base = Style.EMPTY.withFont(FONT).withShadowColor(0).withBold(false).withItalic(false);
         for (int i = 0; i < n; i++) {
             double t = 0.5 - 0.5 * Math.cos(2 * Math.PI * ((nowMs % 3000L) / 3000.0 - i / (2.0 * n)));
-            out.append(Component.literal(String.valueOf((char) (col + i))).setStyle(base.withColor(mix(from, to, t))));
+            out.append(Component.literal(String.valueOf((char) (col + i))).setStyle(base.withColor(NameTagMarker.colourAt(colours, t))));
             out.append(Component.literal(String.valueOf(STEP_BACK)).setStyle(base));
         }
-        out.append(Component.literal(String.valueOf(clean ? CLEAN_BACK : FULL_BACK)).setStyle(base));
-        out.append(Component.literal(String.valueOf(clean ? CLEAN_LETTERS : FULL_LETTERS)).setStyle(base.withColor(0xFFFFFF)));
+        out.append(Component.literal(String.valueOf(clean ? CLEAN_BACK : p.fullBack())).setStyle(base));
+        out.append(Component.literal(String.valueOf(clean ? p.cleanLetters() : p.fullLetters())).setStyle(base.withColor(0xFFFFFF)));
         out.append(Component.literal(String.valueOf(clean ? CLEAN_PAD : FULL_PAD)).setStyle(base));
         return out;
     }
@@ -105,7 +118,7 @@ public final class DuoBadge {
             String name = nameOf(m.who());
             if (name == null) continue;
             java.util.Set<Integer> at = badgeBefore(visible(out), m.badge(), name);
-            if (!at.isEmpty()) out = swap(out, at, () -> movingBadge(clean, m.from(), m.to(), now));
+            if (!at.isEmpty()) out = swap(out, at, () -> movingBadge(m.pieces(), clean, m.colours(), now));
         }
         return out;
     }
@@ -123,7 +136,7 @@ public final class DuoBadge {
             if (all.indexOf(m.badge()) < 0 || !named(all, name).find()) continue;
             java.util.Set<Integer> at = new java.util.HashSet<>();
             for (int i = 0; i < all.length(); i++) if (all.charAt(i) == m.badge()) at.add(i);
-            out = swap(out, at, () -> movingBadge(false, m.from(), m.to(), now));
+            out = swap(out, at, () -> movingBadge(m.pieces(), false, m.colours(), now));
         }
         for (Custom c : CUSTOM) {
             String name = nameOf(c.who());

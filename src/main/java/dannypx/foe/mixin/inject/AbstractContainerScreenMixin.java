@@ -45,6 +45,14 @@ public abstract class AbstractContainerScreenMixin {
             // FOE+'s value boxes beside the menu, drawn here (just before the tooltip) so a tooltip goes over them.
             if (ConnectionHandler.instance().isOnServer())
                 dannypx.foe.handler.renderer.ContainerBoxes.draw((AbstractContainerScreen<?>) (Object) this, guiGraphics);
+            // the trade's Look button (the server's look), here so a tooltip goes over it
+            if (ConnectionHandler.instance().isOnServer())
+                dannypx.foe.handler.renderer.TradeScreen.instance().drawLookUnderTooltip((net.minecraft.client.gui.screens.Screen) (Object) this, guiGraphics, mouseX, mouseY);
+            // the Restart panel beside the quest menu, here too so a tooltip goes over it; none from under it
+            if (ConnectionHandler.instance().isOnServer()) {
+                dannypx.foe.handler.renderer.QuestRestartPanel.draw((net.minecraft.client.gui.screens.Screen) (Object) this, guiGraphics, mouseX, mouseY);
+                if (dannypx.foe.handler.renderer.QuestRestartPanel.covers((net.minecraft.client.gui.screens.Screen) (Object) this, mouseX, mouseY)) ci.cancel();
+            }
             // The presets panel hides the tooltips under it too, where the mouse is on it.
             if (dannypx.foe.handler.renderer.PresetsPanelHandler.instance().covers((net.minecraft.client.gui.screens.Screen) (Object) this, mouseX, mouseY)) ci.cancel();
             // FOE+'s trade screen and money box show their own tooltips; nothing under them shows one.

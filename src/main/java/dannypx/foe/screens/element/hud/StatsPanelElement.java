@@ -124,8 +124,8 @@ public class StatsPanelElement extends PanelElement {
             int dryStreak = gigantic == null ? fishTotal : fishTotal - gigantic.caughtOn();
             giganticLine = join(GIGANTIC_BADGE,
                     white(" " + amount + " "),
-                    share(amount, fishTotal, true),
-                    Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY));
+                    share(amount, fishTotal, Configs.hudConfig.statsPanelShowVariantDry.get()),
+                    Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY) : Component.empty());
             lines.add(giganticLine);
         }
         lines.add(Component.empty());
@@ -137,8 +137,8 @@ public class StatsPanelElement extends PanelElement {
             int dryStreak = stat == null ? fishTotal : fishTotal - stat.caughtOn();
             lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(variant),
                     white(" " + amount + " "),
-                    share(amount, fishTotal, true),
-                    Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY)));
+                    share(amount, fishTotal, Configs.hudConfig.statsPanelShowVariantDry.get()),
+                    Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY) : Component.empty()));
         }
 
         return lines;

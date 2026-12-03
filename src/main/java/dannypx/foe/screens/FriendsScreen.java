@@ -66,7 +66,7 @@ public class FriendsScreen extends Screen {
 
     static final int ROW = 26, HEAD = 38, FOOT = 28, P = 12;
 
-    private enum Hit { ROW, SUGGEST, FILTER_ALL, FILTER_ON, MSG, JOIN, REMOVE }
+    private enum Hit { ROW, SUGGEST, FILTER_ALL, FILTER_ON, MSG, JOIN, REMOVE, MUTE }
     private record Spot(int x, int y, int w, int h, Hit what, int index) {
         boolean has(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
@@ -312,6 +312,8 @@ public class FriendsScreen extends Screen {
             line = Component.literal(where == null ? "Online" : where).withColor(0xFF6BE37A);
         } else line = Component.literal("Offline").withColor(OFF);
         g.drawString(font, line, x + 29, y + 13, TEXT, false);
+        // muted: a small crossed-out bell on the right
+        if (FriendsHandler.instance().isMuted(f.id()) && !dannypx.foe.helper.StaffBadge.isStaff(f.id())) bell(g, x + w - 13, y + (h - 7) / 2, false, OFF);
         if (y + h <= bottom) spots.add(new Spot(x, y, w, Math.min(h, bottom - y), Hit.ROW, index));
     }
 
@@ -344,7 +346,21 @@ public class FriendsScreen extends Screen {
 
         // what we know of them
         int tx = dx + dw + 12, tw = x + w - 8 - tx, ty = y + 10;
-        g.drawString(font, Component.literal(font.plainSubstrByWidth(f.name(), tw)).withStyle(ChatFormatting.BOLD), tx, ty, TITLE, true);
+        // the bell in the card's top right: their online and offline lines told, or muted
+        // (none for staff: their joins and leaves are never told anyway)
+        boolean staff = dannypx.foe.helper.StaffBadge.isStaff(f.id());
+        boolean muted = FriendsHandler.instance().isMuted(f.id());
+        int bx0 = staff ? x + w - 4 : x + w - 17, by0 = y + 4;
+        boolean bellHot = !staff && mx >= bx0 && mx < bx0 + 13 && my >= by0 && my < by0 + 13;
+        if (!staff) {
+            box(g, bx0, by0, 13, 13, bellHot ? 0xFF7CC8FF : muted ? 0xFF7A3A3A : TILE_EDGE, bellHot ? TILE_HOT : muted ? 0xFF2A1416 : TILE);
+            bell(g, bx0 + 3, by0 + 3, !muted, muted ? 0xFFB06060 : 0xFFE0C060);
+            spots.add(new Spot(bx0, by0, 13, 13, Hit.MUTE, 0));
+        }
+        if (bellHot) g.setTooltipForNextFrame(font, Component.literal(muted
+                ? "Join/leave alerts muted for " + f.name() + ": click to turn them back on"
+                : "Join/leave alerts on for " + f.name() + ": click to mute them").withColor(muted ? 0xFFFF9B9B : 0xFFE0C060), mx, my);
+        g.drawString(font, Component.literal(font.plainSubstrByWidth(f.name(), Math.min(tw, bx0 - 3 - tx))).withStyle(ChatFormatting.BOLD), tx, ty, TITLE, true);
         ty += 13;
         String state = f.online() ? "Online" : "Offline";
         int pw = font.width(state) + 15;
@@ -380,6 +396,16 @@ public class FriendsScreen extends Screen {
         } else {
             button(g, bx, by, bw, confirming ? "Click again to remove" : "Remove", 0xFF9E2A2A, mx, my, Hit.REMOVE);
         }
+    }
+
+    /// A little bell, 7 x 7, at (x, y): crossed out when its alerts are off.
+    private static void bell(GuiGraphics g, int x, int y, boolean on, int colour) {
+        g.fill(x + 3, y, x + 4, y + 1, colour);
+        g.fill(x + 2, y + 1, x + 5, y + 2, colour);
+        g.fill(x + 1, y + 2, x + 6, y + 5, colour);
+        g.fill(x, y + 5, x + 7, y + 6, colour);
+        g.fill(x + 3, y + 6, x + 4, y + 7, colour);
+        if (!on) for (int i = 0; i < 7; i++) g.fill(x + i, y + i, x + i + 1, y + i + 1, 0xFFFF5555);
     }
 
     private int stat(GuiGraphics g, int x, int y, int w, String label, String value, int color) {
@@ -463,6 +489,13 @@ public class FriendsScreen extends Screen {
                     if (n < 0) say(Component.literal("Still finding " + name + "'s instance, try again in a moment").withColor(0xFFE0C060));
                     else if (where.equalsIgnoreCase(myInstance())) say(Component.literal("You're on " + where + " already").withColor(DIM));
                     else dannypx.foe.handler.logic.InstanceJoinHandler.instance().join(n);
+                }
+                case MUTE -> {
+                    if (selected != null && !dannypx.foe.helper.StaffBadge.isStaff(selected)) {
+                        boolean mute = !FriendsHandler.instance().isMuted(selected);
+                        FriendsHandler.instance().setMuted(selected, mute);
+                        say(Component.literal(mute ? "Muted " + name + "'s join/leave alerts" : name + "'s join/leave alerts are back on").withColor(mute ? DIM : 0xFF6BE37A));
+                    }
                 }
                 case REMOVE -> {
                     if (selected != null) {

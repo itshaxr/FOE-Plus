@@ -72,9 +72,17 @@ public class ItemRendererHandler extends Handler {
         rgb &= 0xFFFFFF;
         int alpha = Math.max(0, Math.min(255, Configs.rendererConfig.rarityCircleOpacity.get() * 255 / 100));
         if (Configs.rendererConfig.rarityCircleShape.get() == dannypx.foe.type.RarityLook.SQUARE) {
-            // 14x14 and centred, so squares in neighbouring slots keep a gap
-            if (Configs.rendererConfig.rarityCircleGradient.get()) g.fillGradient(x + 1, y + 1, x + 15, y + 15, rgb, alpha << 24 | rgb);
-            else g.fill(x + 1, y + 1, x + 15, y + 15, alpha << 24 | rgb);
+            // the whole slot box (16x16, so neighbouring slots keep their gap): a border in the colour that fades
+            // ring by ring towards the middle
+            int edge = Math.min(255, alpha * 2 + 40);
+            for (int ring = 0; ring < 6; ring++) {
+                int a = edge * (6 - ring) / 6;
+                int c = a << 24 | rgb, x0 = x + ring, y0 = y + ring, x1 = x + 16 - ring, y1 = y + 16 - ring;
+                g.fill(x0, y0, x1, y0 + 1, c);
+                g.fill(x0, y1 - 1, x1, y1, c);
+                g.fill(x0, y0 + 1, x0 + 1, y1 - 1, c);
+                g.fill(x1 - 1, y0 + 1, x1, y1 - 1, c);
+            }
             return;
         }
         for (int row = 0; row < 16; row++) {
@@ -190,6 +198,45 @@ public class ItemRendererHandler extends Handler {
         }
     }
 
+    /// Each pet's amulet icon (null: none, the star), cached per pet stack like its colour.
+    private final java.util.Map<ItemStack, java.util.Optional<Identifier>> amuletIcons = new java.util.IdentityHashMap<>();
+    { dannypx.foe.handler.logic.MemoryGuard.register("amuletIcons", amuletIcons::size, amuletIcons::clear); }
+
+    private Identifier amuletIcon(ItemStack petStack, PetTagObject pet) {
+        var cached = amuletIcons.get(petStack);
+        if (cached != null) return cached.orElse(null);
+        if (amuletIcons.size() >= 512) amuletIcons.clear();
+        ItemStack held = dannypx.foe.item.PetHeldItem.decodeUncached(pet);
+        Identifier icon = amuletIconFor(held.getHoverName().getString().replaceAll("[\\uE000-\\uF8FF]", ""));
+        amuletIcons.put(petStack, java.util.Optional.ofNullable(icon));
+        return icon;
+    }
+
+    /// Package-private for tests: the icon for an amulet by its name, or null for one that keeps the star.
+    static Identifier amuletIconFor(String name) {
+        String k = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT).replaceAll("['’]s\\b", "").replaceAll("[^a-z]+", " ").trim();
+        String icon = k.contains("moon") ? "amulet_moon"
+                : k.contains("bigfoot") && k.contains("necklace") ? "amulet_flask"
+                : k.contains("bigfoot") ? "amulet_petluck"
+                : k.contains("prospect") ? "amulet_prospect"
+                : k.contains("wade") || k.contains("titan") ? "amulet_wait"
+                : null;
+        return icon == null ? null : Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/" + icon);
+    }
+
+    /// The colour picked for an amulet icon ("icons/amulet_moon"), or "" for its own.
+    static String amuletIconColour(String path) {
+        var r = Configs.rendererConfig;
+        return switch (path) {
+            case "icons/amulet_moon" -> r.amuletMoonColor.get();
+            case "icons/amulet_flask" -> r.amuletFlaskColor.get();
+            case "icons/amulet_petluck" -> r.amuletPetLuckColor.get();
+            case "icons/amulet_prospect" -> r.amuletProspectColor.get();
+            case "icons/amulet_wait" -> r.amuletWaitColor.get();
+            default -> "";
+        };
+    }
+
     private int amuletVersion = -1;
     /// The pets whose amulet has a star colour you picked (Amulet Stars).
     private final java.util.Set<ItemStack> amuletPicked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -230,7 +277,16 @@ public class ItemRendererHandler extends Handler {
             int amulet = amuletColor(stack, validatedPet.value2());
             int custom = dannypx.foe.screens.element.hud.GameXpBar.parse(Configs.rendererConfig.petEquippedMarkerColor.get());
             int rgb = amuletPicked.contains(stack) ? amulet : custom >= 0 ? custom : amulet;
-            if (rgb < 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarker, x, y, 16, 16, CommonColors.WHITE);
+            // Experimental: the amulet's own icon in place of the star, for the ones that have one
+            Identifier own = Configs.rendererConfig.experimentalAmuletIcons.get() ? amuletIcon(stack, validatedPet.value2()) : null;
+            if (own != null) {
+                // in the colour picked for it (its white copy, tinted), else its own
+                int pick = dannypx.foe.screens.element.hud.GameXpBar.parse(amuletIconColour(own.getPath()));
+                if (pick >= 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+                        Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, own.getPath() + "_white"), x, y, 16, 16, 0xFF000000 | pick);
+                else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, own, x, y, 16, 16, CommonColors.WHITE);
+            }
+            else if (rgb < 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarker, x, y, 16, 16, CommonColors.WHITE);
             else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarkerTint, x, y, 16, 16, 0xFF000000 | rgb);
         }
     }
@@ -313,13 +369,16 @@ public class ItemRendererHandler extends Handler {
     /// Gold ring behind the pet you have equipped, like FOE. Drawn before the item so it sits behind it.
     public void drawEquippedPetHighlight(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showEquippedPetHighlight.get() || stack.isEmpty()) return;
+        // rarity circles or squares on: they mark every item, so the equipped pet's ring is left off
+        if (circlesOn()) return;
         if(!dannypx.foe.handler.logic.InventoryHandler.instance().hasPet()) return;
 
         Pair<Boolean, PetTagObject> validatedPet = ValidateItem.isPet(stack);
         if(!validatedPet.value1()) return;
         java.util.UUID equipped = dannypx.foe.handler.logic.InventoryHandler.instance().getCurrentPet().getID();
         if(equipped != null && equipped.equals(validatedPet.value2().getID())) {
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, selectedSlotMarker, x, y, 16, 16, 0x99FFAA00);
+            int rgb = dannypx.foe.screens.element.hud.GameXpBar.parse(Configs.rendererConfig.equippedPetRingColor.get());
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, selectedSlotMarker, x, y, 16, 16, 0x99000000 | (rgb >= 0 ? rgb : 0xFFAA00));
         }
     }
 

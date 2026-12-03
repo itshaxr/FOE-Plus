@@ -140,9 +140,153 @@ public final class QuestQuickStart {
     }
     //endregion
 
+    //region Picked in the Restart panel
+    public static final String DEFAULT = "DEFAULT";
+    /// The panel's picks for each location (as {@link #place()}; "ANYWHERE" when it isn't known): "HARD|DEFAULT".
+    static java.util.function.Supplier<java.nio.file.Path> PICKS_FILE = () -> net.fabricmc.loader.api.FabricLoader.getInstance()
+            .getConfigDir().resolve(dannypx.foe.FishOnMCExtras.MOD_ID).resolve("quest_picks.json");
+    private static Map<String, String> picks;
+
+    static String pickKey() {
+        String p = place();
+        return p == null ? "ANYWHERE" : p;
+    }
+
+    private static Map<String, String> picks() {
+        if (picks == null) {
+            picks = new HashMap<>();
+            try {
+                java.nio.file.Path f = PICKS_FILE.get();
+                if (java.nio.file.Files.exists(f)) {
+                    Map<String, String> read = new com.google.gson.Gson().fromJson(java.nio.file.Files.readString(f),
+                            new com.google.gson.reflect.TypeToken<Map<String, String>>() {}.getType());
+                    if (read != null) picks.putAll(read);
+                }
+            } catch (Exception e) {
+                LoggerHandler.error(e);
+            }
+        }
+        return picks;
+    }
+
+    /// What the panel has picked here: {difficulty or DEFAULT, kind or DEFAULT}.
+    public static String[] picked() {
+        String v = picks().get(pickKey());
+        String[] dk = v == null ? null : v.split("\\|");
+        String d = dk != null && dk.length == 2 && DIFFICULTIES.contains(dk[0]) ? dk[0] : DEFAULT;
+        String k = dk != null && dk.length == 2 && KINDS.contains(dk[1]) ? dk[1] : DEFAULT;
+        return new String[]{d, k};
+    }
+
+    /// Picks a difficulty (`kind` false) or a kind here; DEFAULT goes back to the last one started.
+    public static void pick(boolean kind, String value) {
+        String[] now = picked();
+        if (kind) now[1] = value; else now[0] = value;
+        if (DEFAULT.equals(now[0]) && DEFAULT.equals(now[1])) picks().remove(pickKey());
+        else picks().put(pickKey(), now[0] + "|" + now[1]);
+        savePicks();
+    }
+
+    /// Whether the Restart panel is open (its box on the menu's edge opens and closes it; open to start with).
+    public static boolean panelOpen() {
+        return !"0".equals(picks().get("_open"));
+    }
+
+    public static void setPanelOpen(boolean open) {
+        picks().put("_open", open ? "1" : "0");
+        savePicks();
+    }
+
+    private static void savePicks() {
+        try {
+            java.nio.file.Path f = PICKS_FILE.get();
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, new com.google.gson.Gson().toJson(picks()));
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+
+    //region The menus' own look for each difficulty and kind
+    /// The colour and font the server gives each difficulty ("EASY", from its menu) and kind ("Epic", from its menu or
+    /// a quest's "Catch 32x Epic fish"), learnt as the menus are seen and kept with the picks.
+    public static net.minecraft.network.chat.Style styleOf(String name) {
+        String v = picks().get("_style:" + name);
+        if (v == null) return null;
+        String[] p = v.split("\\|", -1);
+        try {
+            net.minecraft.network.chat.Style st = net.minecraft.network.chat.Style.EMPTY.withColor(Integer.parseInt(p[0], 16));
+            if (p.length > 1 && !p[1].isEmpty()) {
+                net.minecraft.resources.Identifier font = net.minecraft.resources.Identifier.tryParse(p[1]);
+                if (font != null) st = st.withFont(new net.minecraft.network.chat.FontDescription.Resource(font));
+            }
+            return st;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static int learnTick;
+
+    /// Every so often while a quest menu is up: the look of each difficulty and kind in it.
+    static void learnStyles(ChestMenu menu) {
+        if (++learnTick % 10 != 0) return;
+        boolean changed = false;
+        for (int i = 0; i < menu.getContainer().getContainerSize(); i++) {
+            ItemStack st = menu.getSlot(i).getItem();
+            if (st.isEmpty()) continue;
+            String name = st.getHoverName().getString().trim();
+            if (DIFFICULTIES.contains(name) || KINDS.contains(name)) changed |= learn(name, st.getHoverName());
+            var lore = st.get(DataComponents.LORE);
+            if (lore == null) continue;
+            for (Component line : lore.lines()) {
+                java.util.List<Object[]> parts = new java.util.ArrayList<>();
+                line.visit((style, text) -> { parts.add(new Object[]{style, text}); return java.util.Optional.empty(); }, net.minecraft.network.chat.Style.EMPTY);
+                for (Object[] part : parts) {
+                    String t = ((String) part[1]).trim();
+                    for (String k : KINDS) if (k.equalsIgnoreCase(t)) changed |= learn(k, (net.minecraft.network.chat.Style) part[0]);
+                }
+            }
+        }
+        if (changed) savePicks();
+    }
+
+    private static boolean learn(String name, Component c) {
+        net.minecraft.network.chat.Style[] found = {null};
+        c.visit((style, text) -> {
+            if (!text.isBlank()) { found[0] = style; return java.util.Optional.of(Boolean.TRUE); }
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return found[0] != null && learn(name, found[0]);
+    }
+
+    private static boolean learn(String name, net.minecraft.network.chat.Style style) {
+        if (style.getColor() == null) return false;
+        String font = style.getFont() instanceof net.minecraft.network.chat.FontDescription.Resource r ? r.id().toString() : "";
+        String v = String.format(Locale.ROOT, "%06X|%s", style.getColor().getValue() & 0xFFFFFF, font);
+        return !v.equals(picks().put("_style:" + name, v));
+    }
+    //endregion
+
+    public static List<String> difficulties() { return DIFFICULTIES; }
+    public static List<String> kinds() { return KINDS; }
+    public static boolean panelOn() { return on() && Configs.inventoryScreenConfig.questRestartPanel.get(); }
+    public static boolean isQuestMenu(Screen s) { return questMenu(s); }
+    //endregion
+
+    /// What a right-click starts: the panel's picks, and for whatever is left on Default, the last quest started here
+    /// ({@link #lastChoice}). Null when there's nothing to go on.
+    static String[] choice(ChestMenu menu) {
+        String[] base = lastChoice(menu);
+        String[] p = picked();
+        String d = !DEFAULT.equals(p[0]) ? p[0] : base == null ? null : base[0];
+        String k = !DEFAULT.equals(p[1]) ? p[1] : base == null ? null : base[1];
+        return d == null || k == null ? null : new String[]{d, k};
+    }
+
     /// The kind of quest to start: the last one started in this location, else what most of the quests in this menu
     /// are, else the last one started anywhere.
-    static String[] choice(ChestMenu menu) {
+    public static String[] lastChoice(ChestMenu menu) {
         String[] here = lastAt(place());
         if (here != null) return here;
         Map<String, Integer> count = new HashMap<>();
@@ -190,7 +334,7 @@ public final class QuestQuickStart {
         if (event.button() != 1 || !emptyQuest(name, lore(st))) return true;
         String[] want = choice(c.getMenu());
         if (want == null) {
-            message(Component.literal("Start one quest by hand first: then right-click starts another of the same kind.").withStyle(ChatFormatting.GRAY));
+            message(Component.literal("Start one quest by hand first, or pick a difficulty and rarity in the Restart panel beside the menu.").withStyle(ChatFormatting.GRAY));
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -205,6 +349,8 @@ public final class QuestQuickStart {
 
     /// Every tick: the next click of a quick start, once the server's next menu is up and has stopped changing.
     public static void tick() {
+        Minecraft mc0 = Minecraft.getInstance();
+        if (mc0.screen instanceof ContainerScreen c0 && questMenu(c0)) learnStyles(c0.getMenu());
         if (step == Step.NONE) return;
         long now = System.currentTimeMillis();
         if (now - stepSince > 5000L) { step = Step.NONE; return; }      // the server never showed it: give up

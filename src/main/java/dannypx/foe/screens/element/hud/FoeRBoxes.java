@@ -129,7 +129,8 @@ public final class FoeRBoxes {
     static void rail(GuiGraphics g, int x, int y, int len, int h, boolean right, int ring) {
         for (int i = 0; i < len; i++) {
             float k = 1f - (float) i / len;
-            int a = Math.round(0xB0 * k * k);
+            // as see-through as the box's glass (its opacity setting), with or without a colour picked
+            int a = Math.round(0xB0 * k * k * Math.min(1f, (glass >>> 24) / (float) GLASS_ALPHA));
             int px = right ? x - 1 - i : x + i;
             g.fill(px, y, px + 1, y + h, a << 24 | railRgb);
         }

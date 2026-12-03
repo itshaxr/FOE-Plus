@@ -74,13 +74,13 @@ public final class NotifySounds {
             new Kind("booster_end", "Global booster ends", Group.ENDS, 0x55FF55, false),
 
             new Kind("fish_bite", "Fish bite (BITE!)", Group.CATCHES, 0x55FFFF, false),
-            // ("Fish caught (server's sound)" is out for now, to be looked at again later)
+            new Kind(dannypx.foe.handler.logic.CatchSound.ID, "Fish caught", Group.CATCHES, 0x7CF07C, true),
             new Kind(dannypx.foe.handler.logic.CatchSound.SHARD_ID, "Shard caught", Group.CATCHES, 0x55FF55, true),
             // the big catch sounds, from tacklebox by landofif (MIT, used with permission)
             new Kind("fabled", "Fabled catch", Group.CATCHES, 0xFC3E35, true),
             new Kind("trophy", "Trophy", Group.CATCHES, 0xFFC93C, true),
-            new Kind("mythical", "Mythical", Group.CATCHES, 0xC93832, true),
-            new Kind("gigantic", "Gigantic", Group.CATCHES, 0xFF5555, true),
+            new Kind("mythical", "Mythical fish", Group.CATCHES, 0xC93832, true),
+            new Kind("gigantic", "Gigantic fish", Group.CATCHES, 0xFF5555, true),
             new Kind("albino", "Albino", Group.CATCHES, 0xF2F2F2, true),
             new Kind("melanistic", "Melanistic", Group.CATCHES, 0x8A8AA0, true),
             new Kind("infusion_capsule", "Infusion Capsule", Group.CATCHES, 0xFF5555, false),
@@ -88,9 +88,16 @@ public final class NotifySounds {
             new Kind("prospecting_amulet", "Prospecting Amulet", Group.CATCHES, 0xB04CFF, false),
             new Kind("pet_pulled", "Pet pulled", Group.CATCHES, 0xB04CFF, false),
             new Kind("perfect_pet", "Perfect pet pulled", Group.CATCHES, 0xFF55FF, true),
-            new Kind("reward_pet", "Contest / event / quest pet", Group.CATCHES, 0xFFAA00, false),
+            new Kind("reward_pet_contest", "Contest pet", Group.CATCHES, 0xFFAA00, false),
+            new Kind("reward_pet_event", "Event pet", Group.CATCHES, 0xFFAA00, false),
+            new Kind("reward_pet_quest", "Quest pet", Group.CATCHES, 0xFFAA00, false),
             new Kind("quest_complete", "Quest completed", Group.CATCHES, 0x55FF55, true),
             new Kind("pet_level_100", "Pet reaches level 100", Group.CATCHES, 0xB04CFF, true),
+            new Kind("cryptid_dragged", "Cryptid: dragged back under", Group.CATCHES, 0xB7A2EC, false),
+            new Kind("cryptid_snatched", "Cryptid: fish snatched", Group.CATCHES, 0xB7A2EC, false),
+            new Kind("cryptid_swallowed", "Cryptid: swallowed whole", Group.CATCHES, 0xB7A2EC, false),
+            new Kind("cryptid_conjured", "Cryptid: conjured away", Group.CATCHES, 0xB7A2EC, false),
+            new Kind("cryptid_disappeared", "Cryptid: mysteriously disappeared", Group.CATCHES, 0xB7A2EC, false),
 
             new Kind("friend_online", "Friend online", Group.SOCIAL, 0x55FFFF, false),
             new Kind("friend_offline", "Friend offline", Group.SOCIAL, 0x55FFFF, false),
@@ -101,7 +108,30 @@ public final class NotifySounds {
 
             new Kind("inventory_full", "Inventory full", Group.WARNINGS, 0xFF5555, true),
             new Kind("daily_quest", "About to complete daily quest", Group.WARNINGS, 0xFF5555, false),
-            new Kind("wrong_pet", "Wrong pet", Group.WARNINGS, 0xFF5555, false));
+            new Kind("wrong_pet", "Wrong pet", Group.WARNINGS, 0xFF5555, false),
+            new Kind("weather_rain", "Rain shower starts", Group.EVENTS, 0x63B6EC, false),
+            new Kind("weather_thunderstorm", "Thunderstorm starts", Group.EVENTS, 0xFFFF55, false),
+            new Kind("weather_supercell", "Supercell starts", Group.EVENTS, 0xFCE211, false),
+            new Kind("tackle_reset", "Tackle Shop resets in 5m", Group.WARNINGS, 0xFFAA00, false),
+            new Kind("tackle_unvisited", "Tackle Shop expiring, not visited", Group.WARNINGS, 0xFFAA00, false));
+
+    /// "CRYPTID SIGHTING » Your fish was swallowed whole.": each of the server's five lines has its own sound.
+    private static final String[][] CRYPTID_LINES = {
+            {"dragged your fish back under", "cryptid_dragged"},
+            {"your fish has been snatched", "cryptid_snatched"},
+            {"your fish was swallowed whole", "cryptid_swallowed"},
+            {"your fish was conjured away", "cryptid_conjured"},
+            {"your fish has mysteriously disappeared", "cryptid_disappeared"}};
+
+    /// Every chat line: a cryptid taking your fish plays that line's sound.
+    public static void onChatLine(String raw) {
+        if (raw == null) return;
+        String text = net.minecraft.ChatFormatting.stripFormatting(raw);
+        if (text == null) return;
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        if (!lower.contains("cryptid sighting")) return;
+        for (String[] l : CRYPTID_LINES) if (lower.contains(l[0])) { play(l[1]); return; }
+    }
 
     /// What's saved for each sound.
     public static class Setting {
@@ -116,11 +146,13 @@ public final class NotifySounds {
         public float echoPitch = 0f, echoVolume = 0f;
         /// A third note with the other two (pitch × echo2Pitch, volume × echoVolume; 0: none): the trophy's chord.
         public float echo2Pitch = 0f;
+        /// "None" picked: no sound at all, the server's own sound for it (the bite's, a shard's) silenced too.
+        public boolean muted = false;
 
         Setting copy() {
             Setting s = new Setting();
             s.on = on; s.sound = sound; s.volume = volume; s.pitch = pitch; s.source = source; s.echoPitch = echoPitch; s.echoVolume = echoVolume;
-            s.echo2Pitch = echo2Pitch;
+            s.echo2Pitch = echo2Pitch; s.muted = muted;
             return s;
         }
     }
@@ -205,11 +237,31 @@ public final class NotifySounds {
             saved.sounds.put(id, s);
             save();
         }
+        if (s == null && id.startsWith("reward_pet_") && saved.sounds.get("reward_pet") != null) {
+            // these were one sound ("Contest / event / quest pet") before: each starts as you had it
+            s = saved.sounds.get("reward_pet").copy();
+            saved.sounds.put(id, s);
+            save();
+        }
         if (s == null) {
             s = defaults(id);
             saved.sounds.put(id, s);
         }
         return s;
+    }
+
+    /// Puts one of FOE+'s sounds back to how it starts (Restore default in Sounds).
+    public static void restore(String id) {
+        load();
+        saved.sounds.put(id, defaults(id));
+        save();
+    }
+
+    /// Puts every one of FOE+'s own sounds back to how they start (your own sound triggers are left as they are).
+    public static void restoreAll() {
+        load();
+        for (Kind k : KINDS) saved.sounds.put(k.id(), defaults(k.id()));
+        save();
     }
 
     /// What "Capsule / Lightning Bottle" (rare_catch) became: a sound each.
@@ -433,11 +485,21 @@ public final class NotifySounds {
     private static SoundInstance last;
 
     /// Plays one of FOE+'s sounds, if it's on.
+    /// When each sound last played: one event plays its sound once, however many times it's told (a line sent again,
+    /// two handlers seeing the same thing).
+    private static final java.util.Map<String, Long> lastPlayed = new java.util.HashMap<>();
+    static final long ONCE_MS = 3_000L;
+
     public static void play(String id) {
         try {
             if (!Configs.mainConfig.enableMod.get()) return;
             Setting s = get(id);
-            if (s.on) play(s, false);
+            if (!s.on) return;
+            long now = System.currentTimeMillis();
+            Long last = lastPlayed.get(id);
+            if (last != null && now - last < ONCE_MS) return;
+            lastPlayed.put(id, now);
+            play(s, false);
         } catch (Throwable ignored) {
             // never let a sound break what called it
         }
@@ -446,7 +508,7 @@ public final class NotifySounds {
     /// Plays a sound's settings (on or not: the ▶ buttons). {@code test}: stops the last test first.
     public static void play(Setting s, boolean test) {
         Minecraft mc = Minecraft.getInstance();
-        if (s.sound == null || s.sound.isBlank()) return;
+        if (s.muted || s.sound == null || s.sound.isBlank()) return;
         Identifier id = Identifier.tryParse(s.sound.trim());
         if (id == null || s.volume <= 0f) return;
         SoundSource source = sourceOf(s.source);

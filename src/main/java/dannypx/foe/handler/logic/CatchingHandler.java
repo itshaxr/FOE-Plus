@@ -146,6 +146,7 @@ public class CatchingHandler extends Handler {
                 // failure here used to leave the daily quests waiting for /menu).
                 FishTagObject caught = foundFish.value2();
                 safely("catch sound", CatchSound::onCatch);
+                safely("catch sound (Common, Rare, Epic)", () -> CatchSound.onCaughtFish(caught.getRarity()));
                 safely("water rings", () -> dannypx.foe.handler.renderer.WaterRings.onCatch(caught.getRarity()));
                 safely("big catch sound", () -> dannypx.foe.handler.store.NotifySounds.playCatch(caught.getRarity(), caught.getVariant(), caught.getFishSize()));
                 safely("inventory full sound", () -> FullInventoryHandler.instance().onCatch());

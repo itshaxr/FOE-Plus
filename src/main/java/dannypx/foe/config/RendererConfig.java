@@ -73,16 +73,16 @@ public class RendererConfig extends Config {
     public ValidatedBoolean showRarityMarker = new ValidatedBoolean(true);
 
     // From tacklebox by landofif (MIT), with its permission.
-    @Name("Rarity circles behind items")
-    @Desc("§7A see-through circle in the item's rarity colour behind it, in place of the rarity dot or corner (FOE+ and FOE look alike) while it's on")
+    @Name("Rarity marks behind items")
+    @Desc("§7A see-through circle or square in the item's rarity colour behind it, in place of the rarity dot or corner. Circles or squares: Customize → Item Icons")
     public ValidatedBoolean rarityCircles = new ValidatedBoolean(false);
 
     @Name("Rarity circles: shape")
-    @Desc("§7A round circle, or a square around the item")
+    @Desc("§7A round circle, or a square filling the item's whole slot box with a stronger edge. Either way the equipped pet's gold ring is left off")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.RarityLook> rarityCircleShape =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.RarityLook.CIRCLE, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("Rarity circles: strength in %")
+    @Name("Rarity marks: strength in %")
     public ValidatedInt rarityCircleOpacity = new ValidatedInt(40, 100, 5, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Rarity circles: fade (square)")
@@ -93,12 +93,40 @@ public class RendererConfig extends Config {
     @Desc("§7A star on a pet that's holding an item (an amulet)")
     public ValidatedBoolean showPetEquippedMarker = new ValidatedBoolean(true);
 
+    @Name("Experimental: alternate amulet icons")
+    @Desc("§7In place of the star, each amulet's own icon on a pet holding it: a ring for the Moon Amulet, a flask for Bigfoot's Necklace, + for the Prospecting Amulet, an hourglass for Wade's Amulet and Titan's Graceful Necklace, Pet Luck for Bigfoot's Amulet (the rest keep the star). Also in O → Experimental")
+    public ValidatedBoolean experimentalAmuletIcons = new ValidatedBoolean(false);
+
+    @Name("Amulet icon colour: Moon Amulet")
+    @Desc("§7The Moon Amulet's ring (Experimental: alternate amulet icons). Default is its own green")
+    public ValidatedString amuletMoonColor = new ValidatedString("");
+
+    @Name("Amulet icon colour: Bigfoot's Necklace")
+    @Desc("§7Bigfoot's Necklace's flask (Experimental: alternate amulet icons). Default is its own teal")
+    public ValidatedString amuletFlaskColor = new ValidatedString("");
+
+    @Name("Amulet icon colour: Bigfoot's Amulet")
+    @Desc("§7Bigfoot's Amulet's Pet Luck icon (Experimental: alternate amulet icons). Default is its own pink")
+    public ValidatedString amuletPetLuckColor = new ValidatedString("");
+
+    @Name("Amulet icon colour: Prospecting Amulet")
+    @Desc("§7The Prospecting Amulet's + (Experimental: alternate amulet icons). Default is its own gold")
+    public ValidatedString amuletProspectColor = new ValidatedString("");
+
+    @Name("Amulet icon colour: Wade's / Titan's")
+    @Desc("§7The hourglass for Wade's Amulet and Titan's Graceful Necklace (Experimental: alternate amulet icons). Default is its own yellow")
+    public ValidatedString amuletWaitColor = new ValidatedString("");
+
     @Name("Equipped pet item star colour")
     @Desc("§7The star on a pet holding an item: Default is the held item's own colour (pink for a Bigfoot Amulet); pick one to use it for every pet")
     public ValidatedString petEquippedMarkerColor = new ValidatedString("");
 
     @Name("Gold ring on equipped pet")
     public ValidatedBoolean showEquippedPetHighlight = new ValidatedBoolean(true);
+
+    @Name("Equipped pet ring colour")
+    @Desc("§7The ring around your equipped pet in menus: Default is gold")
+    public ValidatedString equippedPetRingColor = new ValidatedString("");
 
     @Name("Always show pet rating letter")
     public ValidatedBoolean showPetRatingLetter = new ValidatedBoolean(true);

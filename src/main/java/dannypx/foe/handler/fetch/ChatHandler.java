@@ -75,9 +75,43 @@ public class ChatHandler extends Handler {
         dannypx.foe.handler.logic.AlertHandler.instance().onReceiveMessage(component);
         if (component.getString().startsWith("QUEST Complete")) {
             dannypx.foe.handler.store.StatsDataHandler.instance().addQuestCompleted();
-            dannypx.foe.handler.store.NotifySounds.play("quest_complete");
+            // claimed: that quest number can sound again when it's done next time
+            int claimed = questNumber(component.getString(), CLAIMED);
+            if (claimed >= 0) soundedQuests.remove(questKey(claimed));
+        }
+        // the moment a quest is done ("QUESTS » Quest #4 has been completed! Type /quests to claim it."), not when
+        // it's claimed later; once a quest, however often the server says it again before you claim it
+        if (questDone(component.getString())) {
+            int n = questNumber(component.getString(), DONE);
+            if (n < 0 || soundedQuests.add(questKey(n))) dannypx.foe.handler.store.NotifySounds.play("quest_complete");
         }
         this.checkChatTrigger(component);
+    }
+
+    /// The quests whose "has been completed" sound has played and that aren't claimed yet ("CAPE_COD#4").
+    private static final java.util.Set<String> soundedQuests = new java.util.HashSet<>();
+    static final java.util.regex.Pattern DONE = java.util.regex.Pattern.compile("(?i)\\bQuest #(\\d+) has been completed");
+    static final java.util.regex.Pattern CLAIMED = java.util.regex.Pattern.compile("\\[#(\\d+)\\]");
+
+    /// Package-private for tests: the quest's number in a line, or -1.
+    static int questNumber(String text, java.util.regex.Pattern p) {
+        java.util.regex.Matcher m = p.matcher(text == null ? "" : text);
+        if (!m.find()) return -1;
+        try { return Integer.parseInt(m.group(1)); } catch (NumberFormatException e) { return -1; }
+    }
+
+    /// A quest by its place and number: each place has its own quests #1, #2...
+    private static String questKey(int n) {
+        var place = dannypx.foe.handler.logic.PetLocationHandler.currentLocation();
+        return (place == null ? "?" : place.name()) + "#" + n;
+    }
+
+    /// Package-private for tests: the server's line for a quest just finished (before it's claimed).
+    static boolean questDone(String text) {
+        String t = net.minecraft.ChatFormatting.stripFormatting(text == null ? "" : text);
+        // a player's chat ("Name: ...") never counts; the tag before it may be the server's own picture, so it isn't needed
+        return t != null && !t.contains(": ")
+                && java.util.regex.Pattern.compile("\\bQuest #\\d+ has been completed\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t).find();
     }
 
     private boolean inBlackList(Component component) {

@@ -267,8 +267,309 @@ public final class TravelMapHandler {
     private double px(double mouseX) { return (mouseX - left) / scale; }
     private double py(double mouseY) { return (mouseY - top) / scale; }
 
-    static int spotX(Spot s) { return PAD + Math.round(placed(s).x() * MAP_W); }
-    static int spotY(Spot s) { return TITLE_H + Math.round(placed(s).y() * MAP_H); }
+    static int spotX(Spot s) { return PAD + Math.round((placed(s).x() - freeCorner[0]) * freeZ * MAP_W); }
+    static int spotY(Spot s) { return TITLE_H + Math.round((placed(s).y() - freeCorner[1]) * freeZ * MAP_H); }
+
+    /// The help line under the map, longest first: the first that fits before the Change view button is shown.
+    static final String[] HINTS = {
+            "Left-click: travel   Right-click: species   ★: your favourite spot   Scroll: zoom   Drag: move",
+            "Left-click: travel   Right-click: species   ★: favourite   Scroll: zoom   Drag: move",
+            "Click: travel   Right-click: species   ★: favourite   Scroll: zoom   Drag: move",
+            "Click: travel  Right: species  ★: favourite  Scroll: zoom  Drag: move",
+            "Click: travel  ★: favourite  Scroll: zoom"};
+
+    //region Scroll zoom on the whole map: the picture zooms round the mouse, the places keep their size
+    /// How far in the whole map is scrolled (1: all of it), and the top-left corner (0-1) of the part shown.
+    static float freeZ = 1f;
+    static float[] freeCorner = {0f, 0f};
+    /// The menu screen the scroll zoom belongs to: a new map (each time it opens) starts at the whole map.
+    private Screen freeScreen;
+
+    /// Whether a place's marker (its box) is inside the map's frame at the scroll zoom (off it, it isn't drawn).
+    static boolean onMap(int cx, int cy) {
+        return cx - BOX - 2 >= PAD && cx + BOX + 2 <= PAD + MAP_W && cy - BOX - 2 >= TITLE_H && cy + BOX + 2 <= TITLE_H + MAP_H;
+    }
+
+    /// Package-private for tests: the new corner (0-1) after zooming from `z` to `nz` with the point at `at` (0-1 of
+    /// the frame, from its left or top) staying under the mouse, kept inside the map.
+    static float zoomedCorner(float corner, float z, float nz, float at) {
+        float under = corner + at / z;
+        return Math.max(0f, Math.min(1f - 1f / nz, under - at / nz));
+    }
+
+    /// The mouse wheel over the map. Scrolling in over a place opens it as a click does (the map zooms in on it and its
+    /// spots come up); anywhere else it zooms the whole map in or out round the mouse. On a place's spots, scrolling
+    /// out goes back to the whole map. False: the scroll was the map's.
+    public boolean allowScroll(Screen screen, double mouseX, double mouseY, double amount) {
+        if (amount == 0 || classic()) return true;
+        if (zoomingOut(screen)) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (isSpotsMenu(screen)) {
+            if (amount < 0 && zoomProgress(System.currentTimeMillis() - zoomStartAt) > 0.85f) goBack((ContainerScreen) screen, mc);
+            return false;
+        }
+        if (!isLocationsMenu(screen)) return true;
+        layout(screen);
+        double mx = px(mouseX), my = py(mouseY);
+        if (mx < PAD || mx > PAD + MAP_W || my < TITLE_H || my > TITLE_H + MAP_H) return false;
+        ContainerScreen chest = (ContainerScreen) screen;
+        Entry hit = entryAt(entries(chest), mx, my);
+        if (amount > 0 && hit != null && hit.spot() != null && mc.gameMode != null && mc.player != null) {
+            // as a left click on it: into the place, its spots shown
+            mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, hit.slot(), 0, ClickType.PICKUP, mc.player);
+            zoomSpot = hit.spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1; autoSpot = null; autoClicked = false;
+            noteTrip(hit.spot(), null);
+            click(mc);
+            return false;
+        }
+        float nz = Math.max(1f, Math.min(style.maxZoom(), freeZ * (amount > 0 ? 1.25f : 0.8f)));
+        if (nz < 1.02f) nz = 1f;
+        float ax = (float) ((mx - PAD) / MAP_W), ay = (float) ((my - TITLE_H) / MAP_H);
+        freeCorner = new float[]{zoomedCorner(freeCorner[0], freeZ, nz, ax), zoomedCorner(freeCorner[1], freeZ, nz, ay)};
+        freeZ = nz;
+        return false;
+    }
+    //endregion
+
+    //region All the way in, the places open up: each place's own spots show where they really are, in its place
+    /// What the star on a spot shown this way goes for: the spot whose name holds this key word.
+    static final String POI = "\u0001poi:";
+    /// A spot shown on the whole map at full zoom: its place's item in the menu, its key word, name and picture.
+    record PoiView(Entry entry, String key, String name, ItemStack stack, boolean known, int x, int y) {}
+    /// The spots' names as their places' menus last showed them, by place then key word (kept in
+    /// config/fishonmcextras/travel_spots.json), and their pictures (this session).
+    private final Map<String, Map<String, String>> spotNames = new java.util.HashMap<>();
+    private final Map<String, Map<String, ItemStack>> spotStacks = new java.util.HashMap<>();
+    private boolean namesLoaded;
+    /// Names known before a place's menu has been seen (the rest are their key words, capitalised).
+    static final Map<String, String> KNOWN_NAMES = Map.ofEntries(
+            Map.entry("heron harbor", "Heron Harbor"), Map.entry("superior lighthouse", "Superior Lighthouse"),
+            Map.entry("copperpoint dock", "Copperpoint Dock"), Map.entry("big bear dock", "Big Bear Dock"),
+            Map.entry("thunderwood marina", "Thunderwood Marina"), Map.entry("coastguard station", "Coastguard Station"),
+            Map.entry("skrei inlet", "Skrei Inlet"), Map.entry("hot rod key", "Hot Rod Key"),
+            Map.entry("305 marina", "305 Marina"), Map.entry("key west pier", "Key West Pier"));
+
+    /// Package-private for tests: whether the whole map is in as far as it goes (and this map knows its spots).
+    static boolean fullZoom() {
+        return !style.pois().isEmpty() && freeZ >= style.maxZoom() - 0.001f;
+    }
+
+    /// Whether a place shows its spots instead of itself right now.
+    static boolean opened(Entry e) {
+        return e.spot() != null && fullZoom() && style.pois().containsKey(e.spot().key()) && style.insets().containsKey(e.spot().key());
+    }
+
+    /// Package-private for tests: a key word's name when its place's menu hasn't been seen: "red gum" → "Red Gum".
+    static String fallbackName(String key) {
+        String known = KNOWN_NAMES.get(key);
+        if (known != null) return known;
+        StringBuilder b = new StringBuilder();
+        for (String w : key.split(" ")) {
+            if (w.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return b.toString();
+    }
+
+    /// Package-private for tests: the key word of `place`'s spots a spot's name holds (the longest), or null.
+    static String poiKey(Spot place, String name) {
+        Map<String, float[]> pois = style.pois().get(place.key());
+        if (pois == null || name == null) return null;
+        String n = name.toLowerCase(Locale.ROOT);
+        String best = null;
+        for (String k : pois.keySet()) if (n.contains(k) && (best == null || k.length() > best.length())) best = k;
+        return best;
+    }
+
+    /// A place's spots as its menu shows them: their names and pictures, for the whole map's full zoom.
+    private void learnSpots(Spot place, List<SpotView> views) {
+        if (place == null || views.isEmpty()) return;
+        loadNames();
+        boolean changed = false;
+        for (SpotView v : views) {
+            String name = spotName(v.stack());
+            String k = poiKey(place, name);
+            if (k == null || name == null) continue;
+            name = name.replaceAll("[\\uE000-\\uF8FF]", "").trim();
+            if (name.isEmpty()) continue;
+            spotStacks.computeIfAbsent(place.key(), x -> new java.util.HashMap<>()).put(k, v.stack().copy());
+            String was = spotNames.computeIfAbsent(place.key(), x -> new java.util.HashMap<>()).put(k, name);
+            if (!name.equals(was)) changed = true;
+        }
+        if (changed) saveNames();
+    }
+
+    /// The spots shown on the whole map at full zoom, moved apart a little where they'd overlap.
+    List<PoiView> poiViews(List<Entry> entries) {
+        if (!fullZoom()) return List.of();
+        loadNames();
+        List<PoiView> out = new ArrayList<>();
+        for (Entry e : entries) {
+            if (!opened(e)) continue;
+            Spot place = e.spot();
+            Inset in = style.insets().get(place.key());
+            Map<String, float[]> pois = style.pois().get(place.key());
+            List<String> keys = new ArrayList<>(pois.keySet());
+            java.util.Collections.sort(keys);
+            List<int[]> ats = new ArrayList<>();
+            for (String k : keys) {
+                float[] f = pois.get(k);
+                float mx = in.x() + f[0] * in.w(), my = in.y() + f[1] * in.h() - f[2];
+                ats.add(new int[]{PAD + Math.round((mx - freeCorner[0]) * freeZ * MAP_W), TITLE_H + Math.round((my - freeCorner[1]) * freeZ * MAP_H)});
+            }
+            separate(ats, SPOT_GAP, -100000, 100000, -100000, 100000);
+            Map<String, String> names = spotNames.getOrDefault(place.key(), Map.of());
+            Map<String, ItemStack> stacks = spotStacks.getOrDefault(place.key(), Map.of());
+            for (int i = 0; i < keys.size(); i++) {
+                int x = ats.get(i)[0], y = ats.get(i)[1];
+                if (!poiOnMap(x, y)) continue;
+                String k = keys.get(i);
+                String name = names.get(k);
+                ItemStack stack = stacks.get(k);
+                out.add(new PoiView(e, k, name != null ? name : fallbackName(k), stack != null ? stack : e.stack(), name != null, x, y));
+            }
+        }
+        return out;
+    }
+
+    /// Package-private for tests: whether a spot's box (shown at full zoom) is inside the map's frame.
+    static boolean poiOnMap(int x, int y) {
+        return x - SPOT_BOX - 1 >= PAD && x + SPOT_BOX + 1 <= PAD + MAP_W && y - SPOT_BOX - 1 >= TITLE_H && y + SPOT_BOX + 1 <= TITLE_H + MAP_H;
+    }
+
+    /// The spot (shown at full zoom) whose box is under the mouse, if any.
+    private static PoiView poiUnder(List<PoiView> pois, double mx, double my) {
+        PoiView hit = null;
+        for (PoiView p : pois) if (Math.abs(mx - p.x()) <= SPOT_BOX + 1 && Math.abs(my - p.y()) <= SPOT_BOX + 1) hit = p;
+        return hit;
+    }
+
+    /// The spot (shown at full zoom) whose star is under the mouse: only a spot whose real name is known has one.
+    private static PoiView poiStarUnder(List<PoiView> pois, double mx, double my) {
+        for (PoiView p : pois) if (p.known() && onStar(p.x(), p.y(), SPOT_BOX, SPOT_STAR, mx, my)) return p;
+        return null;
+    }
+
+    /// The spots at full zoom, drawn as the place's own menu draws them. Returns the one under the mouse.
+    private PoiView drawPois(GuiGraphics g, Font font, List<PoiView> pois, double mx, double my, String here) {
+        if (pois.isEmpty()) return null;
+        PoiView starHot = viewMenuOpen ? null : poiStarUnder(pois, mx, my);
+        PoiView hot = viewMenuOpen || starHot != null ? null : poiUnder(pois, mx, my);
+        String spotHere = dannypx.foe.handler.logic.SpotHandler.instance().current();
+        int k = Math.max(2, Math.round(pixels * 0.45f));
+        List<int[]> plates = new ArrayList<>(), blocked = new ArrayList<>();
+        for (PoiView p : pois) blocked.add(new int[]{(p.x() - SPOT_BOX - 1) * pixels, (p.y() - SPOT_BOX - 1) * pixels, (SPOT_BOX * 2 + 6) * pixels, (SPOT_BOX * 2 + 6) * pixels});
+        for (PoiView p : pois) {
+            int w = (font.width(p.name()) - 1) * k + PLATE_PAD_X * 2, h = 7 * k + PLATE_PAD_Y * 2;
+            List<int[]> avoid = new ArrayList<>(plates); avoid.addAll(blocked);
+            plates.add(labelSpot(avoid, p.x() * pixels, p.y() * pixels, w, h, (SPOT_BOX + 1) * pixels + 3,
+                    (PAD + 1) * pixels, (PAD + MAP_W - 1) * pixels, (TITLE_H + 1) * pixels, (TITLE_H + MAP_H - 1) * pixels));
+        }
+        int i = 0;
+        for (PoiView p : pois) {
+            int[] plate = plates.get(i++);
+            boolean isHot = p == hot;
+            // an event or contest at the place: its colour; where you are: turquoise; otherwise the spots' gold
+            List<Integer> colours = new ArrayList<>();
+            for (PlaceEvents.Banner b : placeEvents(p.entry())) colours.add(b.color() & 0xFFFFFF);
+            if (PlaceEvents.contest(dannypx.foe.helper.FoeLocations.fromName(p.entry().spot().label())) != null) colours.add(CONTEST_GOLD);
+            boolean current = !here.isBlank() && here.contains(p.entry().spot().key()) && spotHere != null
+                    && poiKey(p.entry().spot(), spotHere) != null && poiKey(p.entry().spot(), spotHere).equals(p.key());
+            int frame = isHot ? HOVER : !colours.isEmpty() ? 0xFF000000 | colours.get(0) : current ? HERE : 0xFFF2B33D;
+            g.fill(p.x() - SPOT_BOX - 1, p.y() - SPOT_BOX - 1, p.x() + SPOT_BOX + 1, p.y() + SPOT_BOX + 1, frame);
+            g.fill(p.x() - SPOT_BOX, p.y() - SPOT_BOX, p.x() + SPOT_BOX, p.y() + SPOT_BOX, isHot ? 0xFF4A3524 : 0xFF2B1D12);
+            g.renderItem(p.stack(), p.x() - 8, p.y() - 8);
+            g.nextStratum();
+            if (p.known()) drawStar(g, p.x(), p.y(), SPOT_BOX, SPOT_STAR,
+                    dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(p.entry().spot().key(), p.name()), p == starHot);
+            int x = plate[0], y = plate[1], w = plate[2], h = plate[3];
+            g.pose().pushMatrix();
+            g.pose().scale(1f / pixels, 1f / pixels);
+            g.fill(x - 1, y - 1, x + w + 1, y + h + 1, frame);
+            g.fill(x, y, x + w, y + h, 0xF01A120C);
+            g.pose().translate(x + PLATE_PAD_X, y + PLATE_PAD_Y);
+            g.pose().scale(k, k);
+            g.drawString(font, p.known() ? p.stack().getHoverName() : Component.literal(p.name()), 0, 0, 0xFFFFFFFF, false);
+            g.pose().popMatrix();
+        }
+        return hot;
+    }
+
+    /// The spot's star under the mouse at full zoom, for its hint.
+    private PoiView poiStarHint(List<PoiView> pois, double mx, double my) {
+        return viewMenuOpen ? null : poiStarUnder(pois, mx, my);
+    }
+
+    /// A click on a spot shown at full zoom: its star makes it the favourite; the spot itself goes straight there
+    /// (into its place, and that spot picked as soon as the place's spots are up), and right-click shows the
+    /// place's species. False: the click was a spot's.
+    private boolean poiClick(ContainerScreen chest, List<PoiView> pois, double mx, double my, int button, Minecraft mc) {
+        if (pois.isEmpty() || mc.gameMode == null || mc.player == null) return true;
+        PoiView star = button == 0 ? poiStarUnder(pois, mx, my) : null;
+        if (star != null) {
+            dannypx.foe.handler.logic.TravelFavouritesHandler.instance().toggle(star.entry().spot().key(), star.name());
+            click(mc);
+            return false;
+        }
+        PoiView p = poiUnder(pois, mx, my);
+        if (p == null || (button != 0 && button != 1)) return true;
+        mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, p.entry().slot(), button, ClickType.PICKUP, mc.player);
+        if (button == 0) {
+            zoomSpot = p.entry().spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1;
+            autoSpot = POI + p.key();
+            autoLabel = p.name();
+            autoZ = freeZ;
+            autoCorner = freeCorner.clone();
+            noteTrip(p.entry().spot(), p.name());
+            autoSince = System.currentTimeMillis(); autoClicked = false;
+        }
+        click(mc);
+        return false;
+    }
+
+    /// Going to a spot picked at full zoom: its name, and the view to keep showing until the teleport.
+    private String autoLabel;
+    private float autoZ = 1f;
+    private float[] autoCorner = {0f, 0f};
+
+    private static java.nio.file.Path namesFile() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("travel_spots.json");
+    }
+
+    private void loadNames() {
+        if (namesLoaded) return;
+        namesLoaded = true;
+        try {
+            java.nio.file.Path f = namesFile();
+            if (!java.nio.file.Files.exists(f)) return;
+            com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
+            for (var place : root.entrySet()) {
+                Map<String, String> m = new java.util.HashMap<>();
+                for (var spot : place.getValue().getAsJsonObject().entrySet()) m.put(spot.getKey(), spot.getValue().getAsString());
+                spotNames.put(place.getKey(), m);
+            }
+        } catch (Exception e) {
+            dannypx.foe.handler.logic.LoggerHandler.error(e);
+        }
+    }
+
+    private void saveNames() {
+        try {
+            com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+            spotNames.forEach((place, m) -> {
+                com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+                m.forEach(o::addProperty);
+                root.add(place, o);
+            });
+            java.nio.file.Path f = namesFile();
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
+        } catch (Exception e) {
+            dannypx.foe.handler.logic.LoggerHandler.error(e);
+        }
+    }
+    //endregion
 
     private static final int CLASSIC_W = 62, CLASSIC_H = 13;
     private static int classicX() { return PANEL_W - PAD - CLASSIC_W; }
@@ -283,9 +584,11 @@ public final class TravelMapHandler {
         Entry hit = null;
         for (Entry e : entries) {
             int cx, cy;
+            if (opened(e)) continue;                    // its spots show instead (full zoom)
             if (e.spot() != null) {
                 cx = spotX(e.spot());
                 cy = spotY(e.spot());
+                if (!onMap(cx, cy)) continue;
             } else {
                 cx = otherX(other++) + 8;
                 cy = otherY() + 8;
@@ -330,6 +633,8 @@ public final class TravelMapHandler {
     }
     /// Half the size of a place's picture box; the picture is drawn at 9 of its 16 pixels.
     static final int BOX = 4;
+    /// Where you are (turquoise: no event or contest has it) and a hovered place (light, as before).
+    static final int HERE = 0xFF2EE6D6, HOVER = 0xFFFFF4D6;
     private static final float ICON = 0.4375f;
     //endregion
 
@@ -366,6 +671,8 @@ public final class TravelMapHandler {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
         checkGoingOn(mc, now);
+        crewTick(mc, now);
+        islandTick(mc, now);
         if (tripPlace == null) return;
         if (now - tripAt > 60_000L) { tripPlace = null; return; }
         // between worlds (the "Reconfiguring" screen: no player, no world for a moment): still on the way
@@ -517,6 +824,7 @@ public final class TravelMapHandler {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         layout(screen);
+        if (screen != freeScreen) { freeScreen = screen; freeZ = 1f; freeCorner = new float[]{0f, 0f}; dragging = false; }
         g.nextStratum();
         g.fill(0, 0, screen.width, screen.height, 0xC0000000);
         g.pose().pushMatrix();
@@ -531,12 +839,15 @@ public final class TravelMapHandler {
         g.fill(0, TITLE_H - 2, PANEL_W, TITLE_H - 1, 0xFF1A110A);
         g.drawCenteredString(font, Component.literal("TRAVEL MAP").withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
         g.fill(PAD - 1, TITLE_H - 1, PAD + MAP_W + 1, TITLE_H + MAP_H + 1, 0xFF120C08);
-        g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, 0f, 0f, MAP_W, MAP_H, style.texW(), style.texH(), style.texW(), style.texH());
+        g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, freeCorner[0] * style.texW(), freeCorner[1] * style.texH(), MAP_W, MAP_H,
+                Math.round(style.texW() / freeZ), Math.round(style.texH() / freeZ), style.texW(), style.texH());
 
         double mx = px(mouseX), my = py(mouseY);
         Entry hovered = entryAt(entries, mx, my);
         if (!viewMenuOpen && favouriteStarAt(entries, mx, my) != null) hovered = null;   // the star's own hint instead
-        String here = BossEventHandler.instance().getLocation().getString().toLowerCase(Locale.ROOT);
+        // on your crew island the server's location bar can still name the place you came from: none of them is
+        // where you are then, the crew island is
+        String here = onCrewIsland ? "" : BossEventHandler.instance().getLocation().getString().toLowerCase(Locale.ROOT);
         // Labels at a size that lands on whole screen pixels at every GUI scale.
         float labelScale = Math.max(2, Math.round(pixels * 0.45f)) / (float) pixels;
 
@@ -545,15 +856,17 @@ public final class TravelMapHandler {
             boolean hot = e == hovered;
             boolean current = !here.isBlank() && e.spot() != null && here.contains(e.spot().key());
             int cx, cy;
+            if (opened(e)) continue;                    // all the way in: its spots show instead
             if (e.spot() != null) {
                 cx = spotX(e.spot());
                 cy = spotY(e.spot());
+                if (!onMap(cx, cy)) continue;            // scrolled off the part of the map shown
             } else {
                 cx = otherX(other++) + 8;
                 cy = otherY() + 8;
             }
-            // Hovered: a light frame. Where you are: a warm gold one, a little thicker.
-            int frame = hot ? 0xFFFFF4D6 : current ? 0xFFF2B33D : 0xFF120C08;
+            // Hovered: a light frame. Where you are: a thin turquoise one, as thin as any place's.
+            int frame = hot ? HOVER : current ? HERE : 0xFF120C08;
             // Something on there (a Fabled fish, a frenzy, the place's own event): the square in its colour,
             // with a soft glow round it that breathes.
             // In order (a Fabled fish, a frenzy, the place's event, the mini event): two on at once share the
@@ -577,9 +890,11 @@ public final class TravelMapHandler {
                 g.fill(cx, cy - BOX - 3, cx + BOX + 3, cy + BOX + 3, g2 | c2);
                 g.fill(cx - BOX - 2, cy - BOX - 2, cx, cy + BOX + 2, 0xFF000000 | (hot ? lighten(e1) : e1));
                 g.fill(cx, cy - BOX - 2, cx + BOX + 2, cy + BOX + 2, 0xFF000000 | (hot ? lighten(e2) : e2));
-            } else if (current && !hot) g.fill(cx - BOX - 2, cy - BOX - 2, cx + BOX + 2, cy + BOX + 2, 0xFF7A4A12);
+            }
+            // where you are shows only on a place with nothing on: an event's or contest's colour stays its own
+            if (current && !hot && !colours.isEmpty()) frame = 0xFF120C08;
             g.fill(cx - BOX - 1, cy - BOX - 1, cx + BOX + 1, cy + BOX + 1, frame);
-            g.fill(cx - BOX, cy - BOX, cx + BOX, cy + BOX, hot ? 0xFF4A3524 : current ? 0xFF3A2812 : 0xFF2B1D12);
+            g.fill(cx - BOX, cy - BOX, cx + BOX, cy + BOX, hot ? 0xFF4A3524 : 0xFF2B1D12);
             g.pose().pushMatrix();
             g.pose().translate(cx - 8 * ICON, cy - 8 * ICON);
             g.pose().scale(ICON, ICON);
@@ -596,6 +911,20 @@ public final class TravelMapHandler {
                 trophies.add(new int[]{cx, cy});
             }
         }
+        // all the way in: each place's own spots, where they really are
+        List<PoiView> pois = poiViews(entries);
+        PoiView poiHot = drawPois(g, font, pois, mx, my, here);
+        PoiView poiStar = poiStarHint(pois, mx, my);
+        if (poiHot != null || poiStar != null) hovered = null;
+        boolean crewHot = false, crewStarHot = false;
+        if (crewShown()) {
+            int cx = spotX(CREW), cy = spotY(CREW);
+            if (onMap(cx, cy)) {
+                crewStarHot = !viewMenuOpen && crewStar() && onStar(cx, cy, BOX + 1, PLACE_STAR, mx, my);
+                crewHot = !viewMenuOpen && !crewStarHot && Math.abs(mx - cx) <= BOX + 1 && Math.abs(my - cy) <= BOX + 1;
+                drawCrew(g, font, cx, cy, crewHot, crewStarHot);
+            }
+        }
         // the trophies on a layer of their own over everything else on the map (the places drawn after one, and
         // their pictures, were covering its left side)
         if (!trophies.isEmpty()) {
@@ -609,7 +938,8 @@ public final class TravelMapHandler {
         if (fade < 1f) {
             g.nextStratum();
             int a = Math.round((1f - fade) * 255f);
-            g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, 0f, 0f, MAP_W, MAP_H, style.texW(), style.texH(), style.texW(), style.texH(), (a << 24) | 0xFFFFFF);
+            g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, freeCorner[0] * style.texW(), freeCorner[1] * style.texH(), MAP_W, MAP_H,
+                    Math.round(style.texW() / freeZ), Math.round(style.texH() / freeZ), style.texW(), style.texH(), (a << 24) | 0xFFFFFF);
         }
 
         // Under the map: what the clicks do, and the way back to the plain menu.
@@ -617,16 +947,60 @@ public final class TravelMapHandler {
             g.pose().pushMatrix();
             g.pose().translate(PAD + 2, TITLE_H + MAP_H + 6);
             g.pose().scale(labelScale, labelScale);
-            g.drawString(font, Component.literal("Left-click: travel   Right-click: species   ★: your favourite spot").withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
+            // the longest that fits before the Change view button
+            float room = (classicX() - 4 - (PAD + 2)) / labelScale;
+            String hint = HINTS[HINTS.length - 1];
+            for (String h : HINTS) if (font.width(h) <= room) { hint = h; break; }
+            g.drawString(font, Component.literal(hint).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
             g.pose().popMatrix();
+            drawLegend(g, font, labelScale, TITLE_H + MAP_H + 6 + Math.round(9 * labelScale) + 2, classicX() - 4);
         }
         drawViewButton(g, font, mx, my);
         g.pose().popMatrix();
 
         Entry starOver = viewMenuOpen ? null : favouriteStarAt(entries, mx, my);
-        if (starOver != null) {
+        if (crewStarHot) {
+            g.setTooltipForNextFrame(font, Component.literal("\u2605 Go straight to your personal home").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
+        } else if (crewHot) {
+            g.setTooltipForNextFrame(font, Component.literal("Your crew island").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
+        } else if (starOver != null) {
             g.setTooltipForNextFrame(font, Component.literal("\u2605 Go straight to " + dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(starOver.spot().key())).withStyle(ChatFormatting.GOLD), mouseX, mouseY);
+        } else if (poiStar != null) {
+            boolean fav = dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(poiStar.entry().spot().key(), poiStar.name());
+            g.setTooltipForNextFrame(font, Component.literal(fav ? "\u2605 Your favourite here: click to remove" : "\u2606 Make this your favourite spot here").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
+        } else if (poiHot != null && !viewMenuOpen) {
+            if (poiHot.known()) ItemTooltip.draw(g, font, poiHot.stack(), mouseX, mouseY, placeEventsAndContest(poiHot.entry()));
+            else g.setTooltipForNextFrame(font, List.of(Component.literal(poiHot.name()).withStyle(ChatFormatting.WHITE).getVisualOrderText(),
+                    Component.literal(poiHot.entry().spot().label()).withStyle(ChatFormatting.GRAY).getVisualOrderText(),
+                    Component.literal("Click: teleport here").withStyle(ChatFormatting.YELLOW).getVisualOrderText()), mouseX, mouseY);
         } else if (hovered != null && !viewMenuOpen) ItemTooltip.draw(g, font, hovered.stack(), mouseX, mouseY, placeEventsAndContest(hovered));
+    }
+
+    /// The guide under the map: what each edge colour on a place means.
+    record Key(String label, int[] colours) {}
+    static final List<Key> LEGEND = List.of(
+            new Key("You're here", new int[]{HERE & 0xFFFFFF}),
+            new Key("Contest", new int[]{TravelMapHandler.CONTEST_GOLD}),
+            new Key("Fabled", new int[]{PlaceEvents.FABLED_COLOR}),
+            new Key("Frenzy", new int[]{PlaceEvents.FRENZY_COLOR}),
+            new Key("Mini event", new int[]{PlaceEvents.MINI_EVENT_COLOR}));
+
+    /// The guide in a row from the map's left edge, as many as fit before `right` (panel units).
+    private void drawLegend(GuiGraphics g, Font font, float labelScale, int y, int right) {
+        int x = PAD + 2, sw = 5;
+        for (Key k : LEGEND) {
+            int textW = Math.round(font.width(k.label()) * labelScale);
+            if (x + sw + 2 + textW > right) break;
+            // a little square edged in that colour, as a place's is
+            g.fill(x, y, x + sw, y + sw, 0xFF000000 | k.colours()[0]);
+            g.fill(x + 1, y + 1, x + sw - 1, y + sw - 1, 0xFF2B1D12);
+            g.pose().pushMatrix();
+            g.pose().translate(x + sw + 2, y + (sw - 7 * labelScale) / 2f);
+            g.pose().scale(labelScale, labelScale);
+            g.drawString(font, k.label(), 0, 0, 0xFFAAAAAA, false);
+            g.pose().popMatrix();
+            x += sw + 2 + textW + 6;
+        }
     }
 
     /// What's on at a map item's place right now (nothing for the items that aren't places).
@@ -709,8 +1083,8 @@ public final class TravelMapHandler {
     /// The place whose favourite star is under the mouse (map units), if any.
     private Entry favouriteStarAt(List<Entry> entries, double mx, double my) {
         for (Entry e : entries) {
-            if (e.spot() == null || dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(e.spot().key()) == null) continue;
-            if (onStar(spotX(e.spot()), spotY(e.spot()), BOX + 1, PLACE_STAR, mx, my)) return e;
+            if (e.spot() == null || opened(e) || dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(e.spot().key()) == null) continue;
+            if (onMap(spotX(e.spot()), spotY(e.spot())) && onStar(spotX(e.spot()), spotY(e.spot()), BOX + 1, PLACE_STAR, mx, my)) return e;
         }
         return null;
     }
@@ -1027,15 +1401,15 @@ public final class TravelMapHandler {
     /// so the plate hugs the letters the same way at every size.
     private void drawPlate(GuiGraphics g, Font font, Entry e, int cx, int cy, boolean hot, boolean current) {
         String label = e.spot().label();
-        int frame = hot ? 0xFFFFF4D6 : current ? 0xFFF2B33D : 0xFF120C08;
+        int frame = hot ? HOVER : current ? HERE : 0xFF120C08;
         int k = Math.max(2, Math.round(pixels * 0.45f));          // screen pixels per font pixel
         String pet = petOf(e.spot());
         int pet_ = pet == null ? 0 : petSize(plateRect(0, k, pixels, cx, cy, false)[3]);
         int gap = pet == null ? 0 : petGap(k);
-        int[] r = plateRect(font.width(label), k, pixels, cx, cy, current && !hot, gap + pet_);
+        int[] r = plateRect(font.width(label), k, pixels, cx, cy, false, gap + pet_);
         g.pose().pushMatrix();
         g.pose().scale(1f / pixels, 1f / pixels);
-        int edge = current && !hot ? 2 : 1;
+        int edge = 1;
         g.fill(r[0] - edge, r[1] - edge, r[0] + r[2] + edge, r[1] + r[3] + edge, frame);
         g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xF01A120C);
         if (pet != null) {
@@ -1260,6 +1634,7 @@ public final class TravelMapHandler {
         separate(ats, SPOT_GAP, PAD + SPOT_BOX + 2, PAD + MAP_W - SPOT_BOX - 6, TITLE_H + SPOT_BOX + 14, TITLE_H + MAP_H - SPOT_BOX - 6);
         for (int i = 0; i < slots.size(); i++)
             out.add(new SpotView(slots.get(i), menu.getSlot(slots.get(i)).getItem(), ats.get(i)[0], ats.get(i)[1]));
+        learnSpots(zoomSpot, out);
         return out;
     }
 
@@ -1278,6 +1653,11 @@ public final class TravelMapHandler {
             if (autoClicked && System.currentTimeMillis() - autoSince > 6000L) { autoSpot = null; autoClicked = false; }
             if (autoSpot != null) {
                 zoomStartAt = System.currentTimeMillis();           // if it falls through, the zoom starts from the top
+                if (autoSpot.startsWith(POI)) {
+                    // a spot picked all the way in: the map stays just as it was
+                    drawZoom(g, screen.width, screen.height, zoomSpot, autoZ, autoCorner, List.of(), mouseX, mouseY, false);
+                    return;
+                }
                 float z0 = zoomAt(zoomSpot, 0f);
                 drawZoom(g, screen.width, screen.height, zoomSpot, z0, cornerAt(zoomSpot, z0), List.of(), mouseX, mouseY, false);
                 return;
@@ -1298,7 +1678,8 @@ public final class TravelMapHandler {
         if (System.currentTimeMillis() - autoSince > 6000L) { autoSpot = null; return; }
         if (views.isEmpty() || mc.gameMode == null || mc.player == null) return;
         for (SpotView v : views) {
-            if (FIRST_SPOT.equals(autoSpot) || dannypx.foe.handler.logic.TravelFavouritesHandler.clean(spotName(v.stack())).equals(dannypx.foe.handler.logic.TravelFavouritesHandler.clean(autoSpot))) {
+            boolean poi = autoSpot != null && autoSpot.startsWith(POI) && autoSpot.substring(POI.length()).equals(poiKey(zoomSpot, spotName(v.stack())));
+            if (poi || FIRST_SPOT.equals(autoSpot) || dannypx.foe.handler.logic.TravelFavouritesHandler.clean(spotName(v.stack())).equals(dannypx.foe.handler.logic.TravelFavouritesHandler.clean(autoSpot))) {
                 String name = spotName(v.stack());
                 mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, v.slot(), 0, ClickType.PICKUP, mc.player);
                 dannypx.foe.handler.logic.MapScanHandler.instance().noteSpot(name);
@@ -1385,7 +1766,7 @@ public final class TravelMapHandler {
         g.pose().translate(PAD + 2, TITLE_H + MAP_H + 6);
         g.pose().scale(labelScale, labelScale);
         String foot = out ? "Left-click: teleport   Right-click: view species"
-                : autoSpot != null ? (FIRST_SPOT.equals(autoSpot) ? "Going to its first spot" : "Going to your favourite: " + autoSpot)
+                : autoSpot != null ? (FIRST_SPOT.equals(autoSpot) ? "Going to its first spot" : autoSpot.startsWith(POI) ? "Going to " + autoLabel : "Going to your favourite: " + autoSpot)
                 : "Pick a spot to teleport to   ★ on a spot: make it your favourite";
         g.drawString(font, Component.literal(foot).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
         g.pose().popMatrix();
@@ -1404,6 +1785,23 @@ public final class TravelMapHandler {
     }
 
     /// False when the click was the zoomed map's.
+    /// The spots' "Return": back to the whole map (it zooms back out at once, over this menu and the one the server
+    /// opens next).
+    private void goBack(ContainerScreen screen, Minecraft mc) {
+        if (mc.gameMode == null || mc.player == null) return;
+        ChestMenu menu = screen.getMenu();
+        int slot = returnSlot(items(menu));
+        if (slot >= 0) {
+            mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, ClickType.PICKUP, mc.player);
+            outSpot = zoomSpot;
+            outAt = System.currentTimeMillis();
+            outMenu = menu.containerId;
+            zoomSpot = null;
+            zoomMenu = -1;
+        }
+        click(mc);
+    }
+
     private boolean clickSpots(ContainerScreen screen, MouseButtonEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (classic()) return classicClick(screen, event, mc);
@@ -1413,17 +1811,7 @@ public final class TravelMapHandler {
         if (mc.gameMode == null || mc.player == null) return false;
         ChestMenu menu = screen.getMenu();
         if (mx >= back2X() && mx < back2X() + BACK2_W && my >= classicY() && my < classicY() + CLASSIC_H) {
-            int slot = returnSlot(items(menu));
-            if (slot >= 0) {
-                mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, ClickType.PICKUP, mc.player);
-                // The map zooms back out to the whole map at once, over this menu and the one the server opens next.
-                outSpot = zoomSpot;
-                outAt = System.currentTimeMillis();
-                outMenu = menu.containerId;
-                zoomSpot = null;
-                zoomMenu = -1;
-            }
-            click(mc);
+            goBack(screen, mc);
             return false;
         }
         float progress = zoomProgress(System.currentTimeMillis() - zoomStartAt);
@@ -1627,6 +2015,18 @@ public final class TravelMapHandler {
         if (viewClick(mx, my, mc)) return false;
         ContainerScreen chest = (ContainerScreen) screen;
         int button = event.button();
+        if (button == 0 && mc.player != null && crewShown()) {
+            int cx = spotX(CREW), cy = spotY(CREW);
+            if (onMap(cx, cy)) {
+                boolean star = crewStar() && onStar(cx, cy, BOX + 1, PLACE_STAR, mx, my);
+                if (star || Math.abs(mx - cx) <= BOX + 1 && Math.abs(my - cy) <= BOX + 1) {
+                    click(mc);
+                    goToCrew(mc, star);
+                    return false;
+                }
+            }
+        }
+        if (!poiClick(chest, poiViews(entries(chest)), mx, my, button, mc)) return false;
         if (button == 0 && mc.gameMode != null && mc.player != null) {
             Entry e = favouriteStarAt(entries(chest), mx, my);
             if (e != null) {
@@ -1641,6 +2041,11 @@ public final class TravelMapHandler {
             }
         }
         Entry hit = entryAt(entries(chest), mx, my);
+        // zoomed in: a press on the map away from the places starts moving it (drag)
+        if (hit == null && button == 0 && freeZ > 1f && mx >= PAD && mx <= PAD + MAP_W && my >= TITLE_H && my <= TITLE_H + MAP_H) {
+            dragging = true;
+            return false;
+        }
         if (hit != null && (button == 0 || button == 1) && mc.gameMode != null && mc.player != null) {
             // The very click the menu would make on that item.
             mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, hit.slot(), button, ClickType.PICKUP, mc.player);
@@ -1659,6 +2064,174 @@ public final class TravelMapHandler {
     public boolean allowOther(Screen screen) {
         return !covers(screen);
     }
+
+    /// Moving the zoomed-in map: held down on it, away from the places.
+    private boolean dragging = false;
+
+    /// A drag: while moving the map, it follows the mouse (dx, dy in screen units), kept inside the map's edges.
+    public boolean allowDrag(Screen screen, double dx, double dy) {
+        if (dragging && isLocationsMenu(screen) && !classic() && freeZ > 1f) {
+            layout(screen);
+            float w = 1f / freeZ;
+            freeCorner = new float[]{
+                    Math.max(0f, Math.min(1f - w, freeCorner[0] - (float) (dx / scale / MAP_W / freeZ))),
+                    Math.max(0f, Math.min(1f - w, freeCorner[1] - (float) (dy / scale / MAP_H / freeZ)))};
+            return false;
+        }
+        return allowOther(screen);
+    }
+
+    /// Letting go: the map stops moving.
+    public boolean allowRelease(Screen screen) {
+        dragging = false;
+        return allowOther(screen);
+    }
+
+    //region Your crew island: a marker in the sea at the top right; its star goes on to your personal home
+    static final Spot CREW = new Spot("crew island", "Crew Island", 0.915f, 0.10f);
+    private static final Identifier CREW_ICON = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/crew_island.png");
+    static final int CREW_COLOUR = 0xFFE8B54A;
+
+    private static boolean crewShown() { return Configs.mainConfig.travelMapCrew.get(); }
+    private static boolean crewStar() { return Configs.mainConfig.travelMapCrewStar.get(); }
+
+    private void drawCrew(GuiGraphics g, Font font, int cx, int cy, boolean hot, boolean starHot) {
+        int frame = hot ? HOVER : onCrewIsland ? HERE : 0xFF120C08;
+        g.fill(cx - BOX - 1, cy - BOX - 1, cx + BOX + 1, cy + BOX + 1, frame);
+        g.fill(cx - BOX, cy - BOX, cx + BOX, cy + BOX, hot ? 0xFF4A3524 : 0xFF2B1D12);
+        g.pose().pushMatrix();
+        g.pose().translate(cx - 8 * ICON, cy - 8 * ICON);
+        g.pose().scale(ICON, ICON);
+        g.blit(RenderPipelines.GUI_TEXTURED, CREW_ICON, 0, 0, 0, 0, 16, 16, 16, 16);
+        g.pose().popMatrix();
+        if (crewStar()) drawStar(g, cx, cy, BOX + 1, PLACE_STAR, true, starHot);
+        // its name plate, as a place's
+        String label = CREW.label();
+        int k = Math.max(2, Math.round(pixels * 0.45f));
+        int[] r = plateRect(font.width(label), k, pixels, cx, cy, false);
+        g.pose().pushMatrix();
+        g.pose().scale(1f / pixels, 1f / pixels);
+        g.fill(r[0] - 1, r[1] - 1, r[0] + r[2] + 1, r[1] + r[3] + 1, frame);
+        g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xF01A120C);
+        g.pose().translate(r[0] + PLATE_PAD_X, r[1] + PLATE_PAD_Y);
+        g.pose().scale(k, k);
+        g.drawString(font, Component.literal(label), 0, 0, CREW_COLOUR, false);
+        g.pose().popMatrix();
+    }
+
+    /// Going on to your personal home: since when, and the world and place you were in when /crew home was sent.
+    private long crewSentAt = 0L, crewLandedAt = 0L;
+    private Object crewLevel;
+    private net.minecraft.world.phys.Vec3 crewFrom;
+
+    /// The marker: /crew home (to your crew island). Its star: the same, then /crew phome once you've landed on
+    /// the island, just as you'd do it yourself.
+    private void goToCrew(Minecraft mc, boolean personal) {
+        if (mc.player == null || mc.getConnection() == null) return;
+        mc.player.closeContainer();
+        mc.getConnection().sendCommand("crew home");
+        crewSentAt = personal ? System.currentTimeMillis() : 0L;
+        crewLandedAt = 0L;
+        crewLevel = mc.level;
+        crewFrom = mc.player.position();
+    }
+
+    /// Package-private for tests: how long after landing on the island /crew phome is sent (the island's crew data
+    /// loaded first: too soon and the server says "You are not in a crew.").
+    static final long CREW_PHOME_AFTER_MS = 4_000L;
+    /// Sent too soon all the same ("You are not in a crew." just after it): tried again this long after, up to
+    /// this many times in all.
+    static final long CREW_RETRY_MS = 3_000L;
+    static final int CREW_TRIES = 4;
+    private long crewPhomeAt = 0L;
+    private int crewTries = 0;
+
+    private void crewTick(Minecraft mc, long now) {
+        if (crewSentAt == 0L) return;
+        if (now - crewSentAt > 45_000L) { crewSentAt = 0L; return; }   // never got there (no crew?): left at that
+        if (mc.player == null || mc.level == null || mc.getConnection() == null) return;   // between worlds
+        if (mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) return;
+        if (crewLandedAt == 0L) {
+            boolean moved = mc.level != crewLevel || crewFrom == null || mc.player.position().distanceToSqr(crewFrom) > 16 * 16;
+            if (moved) { crewLandedAt = now; crewTries = 0; crewPhomeAt = 0L; }
+            return;
+        }
+        if (crewPhomeAt != 0L) {
+            // sent: waiting a moment for the server's "not in a crew" before calling it done
+            if (now - crewPhomeAt > CREW_RETRY_MS + 1_000L) crewSentAt = 0L;
+            return;
+        }
+        if (now - crewLandedAt < CREW_PHOME_AFTER_MS) return;
+        crewPhomeAt = now;
+        crewTries++;
+        mc.getConnection().sendCommand("crew phome");
+    }
+
+    /// Every chat line: "You are not in a crew." just after FOE+'s /crew phome means the island hadn't loaded your
+    /// crew yet: it's sent again a little later.
+    public void onChat(String raw) {
+        if (raw == null) return;
+        String plain = net.minecraft.ChatFormatting.stripFormatting(raw);
+        // "CREWS » Teleported to your personal home!" (or the crew's): you're on your crew island now
+        if (plain != null) {
+            String lower = plain.toLowerCase(Locale.ROOT);
+            // the server's own line only (no player's chat: "Name: ...")
+            if (lower.startsWith("crews") && lower.contains("teleported to") && !plain.contains(": "))
+                noteIsland(Minecraft.getInstance(), System.currentTimeMillis());
+        }
+        if (crewSentAt == 0L || crewPhomeAt == 0L) return;
+        String text = plain;
+        if (text == null || !text.toLowerCase(Locale.ROOT).contains("you are not in a crew")) return;
+        long now = System.currentTimeMillis();
+        if (now - crewPhomeAt > CREW_RETRY_MS + 1_000L) return;
+        if (crewTries >= CREW_TRIES) { crewSentAt = 0L; return; }
+        // tried again once this long has passed since landing
+        crewPhomeAt = 0L;
+        crewLandedAt = now - CREW_PHOME_AFTER_MS + CREW_RETRY_MS;
+    }
+
+    /// Whether you're on your crew island: told by the server ("Teleported to your personal home!") or its location
+    /// bar ("Unincorporated Land"); over once you're moved to another world.
+    private boolean onCrewIsland = false;
+    private Object islandLevel;
+    private long islandSince;
+
+    public boolean onCrewIsland() { return onCrewIsland; }
+
+    /// The location bar as it was when you got to the island (it can still name where you came from).
+    private String islandBar = "";
+
+    /// The map's place the location bar names (by its label, lower case), or null.
+    static String placeIn(String bar) {
+        if (bar == null) return null;
+        for (Spot sp : SPOTS) {
+            String l = sp.label().toLowerCase(Locale.ROOT);
+            if (!l.isEmpty() && bar.contains(l)) return l;
+        }
+        return null;
+    }
+
+    private void noteIsland(Minecraft mc, long now) {
+        onCrewIsland = true;
+        islandLevel = mc == null ? null : mc.level;
+        islandSince = now;
+        islandBar = BossEventHandler.instance().getLocation().getString().toLowerCase(Locale.ROOT);
+    }
+
+    private void islandTick(Minecraft mc, long now) {
+        if (mc.player == null || mc.level == null) return;              // between worlds
+        String bar = BossEventHandler.instance().getLocation().getString().toLowerCase(Locale.ROOT);
+        if (bar.contains("unincorporated")) { if (!onCrewIsland || islandLevel != mc.level) noteIsland(mc, now); return; }
+        if (!onCrewIsland) return;
+        // the bar names a place again, other than the one it showed on arrival: you've gone there
+        String nowAt = placeIn(bar);
+        if (now - islandSince > 5_000L && nowAt != null && !nowAt.equals(placeIn(islandBar))) { onCrewIsland = false; return; }
+        if (mc.level == islandLevel) return;
+        // another world: still the trip there (the server's line can come just before it moves you), or you've left
+        if (now - islandSince < 15_000L) islandLevel = mc.level;
+        else onCrewIsland = false;
+    }
+    //endregion
 
     private static void click(Minecraft mc) {
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));

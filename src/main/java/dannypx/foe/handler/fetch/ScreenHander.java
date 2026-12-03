@@ -67,12 +67,17 @@ public class ScreenHander extends Handler {
             // FOE+'s travel map over the Locations menu (/tt)
             var travelMap = dannypx.foe.handler.renderer.TravelMapHandler.instance();
             ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:56", travelMap::render));
+            // the mouse wheel zooms the travel map
+            ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h, v) ->
+                    dannypx.foe.helper.Safe.get("travel map scroll", () -> travelMap.allowScroll(s, mx, my, v), true));
             ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:57", (s, g, mx, my, d) -> {
                 long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
                 MenuDumpHandler.instance().look(s);
                 dannypx.foe.handler.logic.FoeProfiler.end("screen menu dump", _p);
             }));
             // right-click an empty quest slot: start the same kind of quest
+            // the Restart panel beside the quest menu (drawn before the tooltip; its click before the quest click)
+            ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:quest panel click", dannypx.foe.handler.renderer.QuestRestartPanel::allowClick));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:quest start", dannypx.foe.handler.logic.QuestQuickStart::allowClick));
             // FOE+'s presets panel over the Fishing Presets menu
             var presetsPanel = dannypx.foe.handler.renderer.PresetsPanelHandler.instance();
@@ -88,8 +93,8 @@ public class ScreenHander extends Handler {
             ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:trade release", (s, event) -> trade.allowOther(s, event.x(), event.y())));
             ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:trade drag", (s, event, dx, dy) -> trade.allowOther(s, event.x(), event.y())));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:68", travelMap::allowClick));
-            ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:69", (s, event) -> travelMap.allowOther(s)));
-            ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:70", (s, event, dx, dy) -> travelMap.allowOther(s)));
+            ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:69", (s, event) -> travelMap.allowRelease(s)));
+            ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:70", (s, event, dx, dy) -> travelMap.allowDrag(s, dx, dy)));
         } else if (screen instanceof net.minecraft.client.gui.screens.inventory.AnvilScreen) {
             // FOE+'s money box over the trade's "Your offer:" anvil
             var offer = dannypx.foe.handler.renderer.MoneyOfferScreen.instance();

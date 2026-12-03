@@ -27,7 +27,8 @@ public class StoreTimerHandler {
 
     static final long TACKLE_PERIOD_MS = 4L * 60 * 60 * 1000;
     /// A known restock: 5 Nov 2026, 6pm EST (23:00 UTC). Every 4 hours from there.
-    static final long DEFAULT_TACKLE_ANCHOR = Instant.parse("2026-11-05T23:00:00Z").toEpochMilli();
+    /// (8 seconds past the hour: the server's "Tackle items restocked!" line comes then, at 18:00:08 and 22:00:08.)
+    static final long DEFAULT_TACKLE_ANCHOR = Instant.parse("2026-11-05T23:00:08Z").toEpochMilli();
     static final long DAY_MS = 24L * 60 * 60 * 1000;
     /// A known Cosmetic Store reset: midnight UTC (7pm EST), every 24 hours from there.
     static final long DEFAULT_COSMETIC_ANCHOR = Instant.parse("2026-11-06T00:00:00Z").toEpochMilli();
@@ -282,9 +283,18 @@ public class StoreTimerHandler {
     public void syncTackleShop(long remainingMs) {
         long now = System.currentTimeMillis();
         long next = now + Math.max(0L, remainingMs);
+        // /events counts to the hour, but the shop restocks (its chat line comes) about 8 seconds after: a timer
+        // already within a minute of it keeps its own time (set by the restock line), else /events plus those seconds
+        long have = now + tackleRemaining(now, saved().tackleAnchor);
+        long diff = Math.abs(Math.floorMod(have - next + TACKLE_PERIOD_MS / 2, TACKLE_PERIOD_MS) - TACKLE_PERIOD_MS / 2);
+        if (diff <= 60_000L) return;
+        next += RESTOCK_LAG_MS;
         saved().tackleAnchor = next - next % 1000L;
         save();
     }
+
+    /// How long after /events' restock time the shop actually restocks (its chat line), as seen in game.
+    static final long RESTOCK_LAG_MS = 8_000L;
 
     /// From /events: the Cosmetic Store resets in {@code remainingMs}.
     public void syncCosmeticStore(long remainingMs) {
@@ -302,6 +312,45 @@ public class StoreTimerHandler {
     /// Until the next daily reset after {@code anchor} (a known reset). Package-private for tests.
     static long cosmeticRemaining(long now, long anchor) {
         return DAY_MS - Math.floorMod(now - anchor, DAY_MS);
+    }
+
+    static final long WARN_MS = 5L * 60 * 1000;
+    /// The restock (its time, to the second) each warning was last sent for, so each comes once per restock.
+    private long unvisitedWarnedFor = -1, resetWarnedFor = -1;
+
+    /// Every tick: 5 minutes before the Tackle Shop restocks, "Tackle Shop resets in 5m" and, if you haven't opened
+    /// it since it last restocked, that it's expiring (each once per restock; the "not visited" one also when you
+    /// join with less than 5 minutes left).
+    public void tick(net.minecraft.client.Minecraft mc) {
+        if (mc == null || mc.player == null || !ConnectionHandler.instance().isOnServer()) return;
+        var c = dannypx.foe.config.Configs.inventoryScreenConfig;
+        long left = tackleShopRemainingMs();
+        if (left > WARN_MS || left <= 0) return;
+        // the restock, to the minute: worked out each tick, its time to the second can shift by one, which used to
+        // count as a new restock and send the line and its sound again
+        long restock = Math.round((System.currentTimeMillis() + left) / 60_000.0);
+        if (c.tackleShopResetWarning.get() && resetWarnedFor != restock && left > WARN_MS - 15_000L) {
+            resetWarnedFor = restock;
+            dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.prefix()
+                    .append(dannypx.foe.helper.FoeChat.text("Tackle Shop resets in "))
+                    .append(dannypx.foe.helper.FoeChat.highlight("5m")));
+            dannypx.foe.handler.store.NotifySounds.play("tackle_reset");
+        }
+        if (c.tackleShopUnvisitedWarning.get() && unvisitedWarnedFor != restock && !tackleShopChecked()) {
+            unvisitedWarnedFor = restock;
+            dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.prefix()
+                    .append(dannypx.foe.helper.FoeChat.text("Tackle Shop is expiring in "))
+                    .append(dannypx.foe.helper.FoeChat.highlight(minSec(left)))
+                    .append(dannypx.foe.helper.FoeChat.text(" and you have not visited it")));
+            dannypx.foe.handler.store.NotifySounds.play("tackle_unvisited");
+        }
+    }
+
+    /// 299000 → "4m 59s", 300000 → "5m".
+    static String minSec(long ms) {
+        long s = (Math.max(0L, ms) + 999L) / 1000L;
+        long m = s / 60, sec = s % 60;
+        return m == 0 ? sec + "s" : sec == 0 ? m + "m" : m + "m " + sec + "s";
     }
 
     /// 3725000 → "1:02:05", 59000 → "0:59".

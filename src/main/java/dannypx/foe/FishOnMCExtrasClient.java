@@ -69,6 +69,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dannypx.foe.helper.Safe.run("tick MapScan", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.MapScanHandler.instance().tick(mc); dannypx.foe.handler.logic.FoeProfiler.end("tick MapScan", _p); }));
         // "[item]" in chat: Tab completes it.
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.ChatCompletionsHandler::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.StoreTimerHandler.instance().tick(mc)));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.MinigameDumpHandler.instance().tick(mc)));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> { if (mc.player != null) dannypx.foe.handler.logic.CommunityRateHandler.instance().tick(); }));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dannypx.foe.helper.Safe.run("tick QuestQuickStart", dannypx.foe.handler.logic.QuestQuickStart::tick));
@@ -86,6 +87,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
             if (overlay) return true;
             dannypx.foe.helper.Safe.run("chat moon", () -> dannypx.foe.handler.logic.MoonTimerHandler.instance().onReceiveMessage(message));
             dannypx.foe.helper.Safe.run("chat weather", () -> dannypx.foe.handler.logic.WeatherEventHandler.instance().onChat(message.getString(), System.currentTimeMillis()));
+            dannypx.foe.helper.Safe.run("chat rainbow", () -> dannypx.foe.handler.logic.AlertHandler.instance().onRainbowLine(message));
             dannypx.foe.helper.Safe.run("chat event teleport", () -> dannypx.foe.handler.logic.EventTeleport.onGameMessage(message));
             return true;
         });
@@ -178,6 +180,8 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
         ChatHandler.instance().onReceiveMessage(message);
         if (!overlay) dannypx.foe.handler.logic.StoreTimerHandler.instance().onGameMessage(message.getString());
+        if (!overlay) dannypx.foe.handler.store.NotifySounds.onChatLine(message.getString());
+        if (!overlay) dannypx.foe.handler.renderer.TravelMapHandler.instance().onChat(message.getString());
         dannypx.foe.handler.logic.FoeProfiler.end("chat triggers", _p);
     }
 

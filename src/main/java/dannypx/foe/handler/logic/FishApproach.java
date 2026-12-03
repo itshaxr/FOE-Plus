@@ -107,9 +107,17 @@ public final class FishApproach {
         return (float) Math.max(0, Math.min(1, 1 - now / start));
     }
 
-    /// Seconds until the bite (the trail's distance at a tenth of a block a tick), or -1.
+    /// Seconds until the bite, or -1: the trail's distance at the speed this fish has really been coming (a tenth of
+    /// a block a tick under open sky; slower under a roof or trees, faster in rain). It used to assume a tenth always,
+    /// so under cover the ring was full a second or two before the bite.
     public static float secondsLeft() {
         TrailTracker.Trail t = current();
-        return t == null ? -1f : (float) (t.last / 0.1 / 20.0);
+        return t == null ? -1f : (float) secondsLeft(t.last, t.speed());
+    }
+
+    /// Package-private for tests: seconds to swim `distance` blocks at `speed` blocks a tick (a tenth when unknown).
+    static double secondsLeft(double distance, double speed) {
+        double v = speed > 0 ? Math.max(0.02, Math.min(0.4, speed)) : 0.1;
+        return distance / v / 20.0;
     }
 }

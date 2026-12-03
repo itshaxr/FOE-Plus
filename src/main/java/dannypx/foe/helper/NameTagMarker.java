@@ -145,6 +145,25 @@ public final class NameTagMarker {
     }
 
     /// A + that moves between two colours and back (one full sweep every 3 seconds, easing at each end).
+    /// The same through any number of colours (there and back, a full turn every 3 seconds).
+    public static Component gradientMarker(int[] stops, long nowMs) {
+        float t = (float) (0.5 - 0.5 * Math.cos((nowMs % 3000L) / 3000.0 * 2 * Math.PI));
+        return plus(colourAt(stops, t));
+    }
+
+    /// The colour a fraction `t` (0 to 1) along these colours, evenly spaced.
+    public static int colourAt(int[] stops, double t) {
+        if (stops.length == 1) return stops[0];
+        double pos = Math.max(0, Math.min(1, t)) * (stops.length - 1);
+        int i = Math.min(stops.length - 2, (int) Math.floor(pos));
+        double f = pos - i;
+        int a = stops[i], b = stops[i + 1];
+        int r = (int) Math.round((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * f);
+        int g = (int) Math.round((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * f);
+        int bl = (int) Math.round((a & 255) + ((b & 255) - (a & 255)) * f);
+        return r << 16 | g << 8 | bl;
+    }
+
     public static Component gradientMarker(int from, int to, long nowMs) {
         float t = (float) (0.5 - 0.5 * Math.cos((nowMs % 3000L) / 3000.0 * 2 * Math.PI));
         int r = Math.round((from >> 16 & 255) + ((to >> 16 & 255) - (from >> 16 & 255)) * t);

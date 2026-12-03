@@ -192,6 +192,9 @@ public class AlertHandler {
     private long lastClockSaveAt = 0L;
 
     private long rainbowStartedAt = 0L;
+    /// Whether the rainbow's start was seen ("has appeared"), not just that it's on ("is active", when you arrive in the
+    /// middle of one): only then does its length count, and its time left show.
+    private boolean rainbowExact = false;
     private FoeLocations.Location rainbowLocation = null;
     private String rainbowWeather = null;
 
@@ -376,6 +379,9 @@ public class AlertHandler {
     //endregion
 
     //region Moons and rainbows
+    /// How long after the scheduled moonrise the alert waits for the server's line before going by the schedule.
+    static final long MOON_LINE_WAIT_MS = 30_000L;
+
     public boolean isMoonUp() {
         return MoonTimerHandler.instance().getCurrentMoon() != null || MoonTimerHandler.instance().scheduledUp();
     }
@@ -507,7 +513,16 @@ public class AlertHandler {
     public void onReceiveMessage(Component message) {
         String text = message.getString();
         onFabledMessage(text.strip(), now());
-        onRainbowMessage(text.strip(), now());
+        // (rainbows are read earlier, from every line: see onRainbowLine)
+    }
+
+    /// Every game line, before anything hides one (FOE+'s quiet /events check hides its answer, and a rainbow that's
+    /// on shows up there as "RAINBOW » A Rainbow is active"): a rainbow appearing, on, or over.
+    public void onRainbowLine(Component message) {
+        if (message == null) return;
+        String text = ChatFormatting.stripFormatting(message.getString());
+        if (text == null) return;
+        onRainbowMessage(text.replaceAll("^[^A-Za-z0-9]+", "").strip(), now());
     }
 
     /// "RAINBOW » A Rainbow has appeared…" starts one; "RAINBOW » The Rainbow has faded into the
@@ -517,11 +532,31 @@ public class AlertHandler {
         String lower = text.toLowerCase(Locale.ROOT);
         if (lower.contains("faded") || lower.contains("disappeared") || lower.contains("ended") || lower.contains("gone")) {
             if (rainbowStartedAt != 0L) endRainbow(true, now - rainbowStartedAt);
-        } else if (lower.contains("appeared")) {
+        } else if (lower.contains("appeared") || lower.contains("formed") || lower.contains("has begun") || lower.contains("began")) {
             rainbowStartedAt = now;
+            rainbowExact = true;
             rainbowLocation = PetLocationHandler.currentLocation();
             rainbowWeather = null;
+            WeatherEventHandler.instance().rainbowCame(now);
+        } else if ((lower.contains("is active") || lower.contains("ongoing")) && rainbowStartedAt == 0L) {
+            // "A Rainbow is active (+500 Luck)": arrived in the middle of one; up from now, its start unknown
+            rainbowStartedAt = now;
+            rainbowExact = false;
+            rainbowLocation = PetLocationHandler.currentLocation();
+            rainbowWeather = null;
+            WeatherEventHandler.instance().rainbowCame(now);
         }
+    }
+
+    /// How long the rainbow has been up, its start seen; -1 when it isn't up or arrived in the middle.
+    public long rainbowSinceMs() {
+        return rainbowStartedAt != 0L && rainbowExact ? now() - rainbowStartedAt : -1L;
+    }
+
+    /// Its time left, when its start was seen and how long rainbows last is known; else -1.
+    public long rainbowMsLeft() {
+        long since = rainbowSinceMs(), known = learned().rainbowLastedMs;
+        return since < 0 || known <= 0 ? -1L : Math.max(0L, known - since);
     }
 
     private static final java.util.regex.Pattern RAINBOW_LINE = java.util.regex.Pattern.compile("^RAINBOW\\s*[»>]", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -548,7 +583,7 @@ public class AlertHandler {
     }
 
     private void endRainbow(boolean sawItEnd, long elapsed) {
-        if (sawItEnd && elapsed > 30_000L) {
+        if (sawItEnd && rainbowExact && elapsed > 30_000L) {
             learned().rainbowLastedMs = Math.max(learned().rainbowLastedMs, elapsed);
             saveLearned();
         }
@@ -579,8 +614,8 @@ public class AlertHandler {
                 }
                 case RAINBOW -> {
                     if (!isRainbowUp()) continue;
-                    long known = learned().rainbowLastedMs;
-                    out.add(new Active(alert, known > 0 ? smooth("end:" + alert.name(), Math.max(0L, known - (now() - rainbowStartedAt))) : -1L));
+                    long left = rainbowMsLeft();
+                    out.add(new Active(alert, left >= 0 ? smooth("end:" + alert.name(), left) : -1L));
                 }
                 case FABLED -> {
                     if (!fabledActive) continue;
@@ -652,8 +687,26 @@ public class AlertHandler {
     /// line carries the [Teleport] button, so the server's line about it needs no second one.
     public boolean announcingSoon(FoeLocations.Location place) {
         if (place == null || !Configs.hudConfig.alertChat.get()) return false;
-        for (Active a : active()) if (!announced.contains(a.alert()) && locationOf(a.alert()) == place) return true;
+        for (Active a : active()) {
+            if (locationOf(a.alert()) != place) continue;
+            // its line is coming (with its button, or without it by choice); or you've turned that line off: either
+            // way no separate [Teleport] line for it
+            if (!announced.contains(a.alert()) || !chatOn(a.alert())) return true;
+        }
         return false;
+    }
+
+    /// Whether FOE+'s chat line for this alert is on (each cryptid and the Fabled fish can be turned off on its own).
+    static boolean chatOn(Alert alert) {
+        var hud = Configs.hudConfig;
+        return switch (alert) {
+            case WITCHING_HOUR -> hud.alertChatWitchingHour.get();
+            case TITANOBOA -> hud.alertChatTitanoboa.get();
+            case BESSIE_NIGHT, BESSIE_MOON -> hud.alertChatBessie.get();
+            case ROUGAROU -> hud.alertChatRougarou.get();
+            case GARABONCIAS -> hud.alertChatGaraboncias.get();
+            case FABLED -> hud.alertChatFabled.get();
+        };
     }
 
     public FoeLocations.Location locationOf(Alert alert) {
@@ -692,14 +745,20 @@ public class AlertHandler {
             long since = activeSince.computeIfAbsent(active.alert(), a -> now);
             boolean predicted = predictedAt.containsKey(active.alert());
             if (active.alert().kind == Kind.CLOCK && !predicted && now - since < ANNOUNCE_AFTER_MS) continue;
+            // a moon: announced with the server's own "has risen" line, not a few seconds early off the schedule
+            // (only if that line never comes, as when you join in the middle of a moon, the schedule is enough)
+            if (active.alert().kind == Kind.MOON && MoonTimerHandler.instance().getCurrentMoon() == null
+                    && MoonTimerHandler.instance().getTimeSinceMoonrise() < MOON_LINE_WAIT_MS) continue;
             announced.add(active.alert());
-            if (Configs.hudConfig.alertChat.get()) {
+            if (Configs.hudConfig.alertChat.get() && chatOn(active.alert())) {
                 // [FOE+] WITCHING HOUR Cypress Lake · 2:10 left [Teleport]
-                dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line(active.alert().displayName.toUpperCase(Locale.ROOT), active.alert().color)
+                var line = dannypx.foe.helper.FoeChat.line(active.alert().displayName.toUpperCase(Locale.ROOT), active.alert().color)
                         .append(dannypx.foe.helper.FoeChat.place(locationLabel(active.alert())))
                         .append(dannypx.foe.helper.FoeChat.sep())
-                        .append(dannypx.foe.helper.FoeChat.highlight(active.alert() == Alert.FABLED ? "until caught" : timeLeft(active.msLeft())))
-                        .append(EventTeleport.inline(locationOf(active.alert()))));
+                        .append(dannypx.foe.helper.FoeChat.highlight(active.alert() == Alert.FABLED ? "until caught" : timeLeft(active.msLeft())));
+                if (Configs.hudConfig.alertChatTeleport.get()) line.append(EventTeleport.inline(locationOf(active.alert())));
+                else EventTeleport.offered(locationOf(active.alert()));     // no button, and no separate one either
+                dannypx.foe.helper.FoeChat.send(line);
             }
             // its own sound (O → Customize → Sounds)
             dannypx.foe.handler.store.NotifySounds.play(soundId(active.alert()));

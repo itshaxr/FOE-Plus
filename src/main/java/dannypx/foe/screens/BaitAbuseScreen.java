@@ -112,11 +112,11 @@ public class BaitAbuseScreen extends Screen {
                 place = name;
                 rebuildWidgets();
             }).bounds(left + 166, by - 22, 60, H).build());
-            addRenderableWidget(Button.builder(Component.literal("Reset to FOE+'s list"), b -> {
+            addRenderableWidget(Button.builder(Component.literal("Reset to FOE+'s list"), b -> ConfirmReset.restore(this,
+                    "the bait abuse list (every change you made to it)", () -> {
                 BaitAbuse.reset();
                 place = "";
-                rebuildWidgets();
-            }).bounds(left + PANEL_W - 12 - 150, by - 22, 150, H)
+            })).bounds(left + PANEL_W - 12 - 150, by - 22, 150, H)
                     .tooltip(Tooltip.create(Component.literal("Every change you made goes: back to the list FOE+ came with"))).build());
         }
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(width / 2 - 50, by, 100, 18).build());

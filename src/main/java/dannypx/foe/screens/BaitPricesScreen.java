@@ -237,12 +237,12 @@ public class BaitPricesScreen extends Screen {
                 b -> { Configs.mainConfig.baitTooltipValue.accept(!Configs.mainConfig.baitTooltipValue.get()); Configs.mainConfig.save(); rebuildWidgets(); })
                 .bounds(left + 12 + half + 4, by, half, H).build());
         by += H + 4;
-        addRenderableWidget(Button.builder(Component.literal("Reset all prices"), b -> {
+        addRenderableWidget(Button.builder(Component.literal("Reset all prices"), b -> ConfirmReset.restore(this,
+                "every bait price (the rarities, each bait and the bait pack prices)", () -> {
             for (Rarity r : rarities()) r.price().accept(r.start());
             Configs.mainConfig.save();
             BaitPriceOverrides.clear();
-            rebuildWidgets();
-        }).bounds(left + 12, by, half, H).tooltip(Tooltip.create(Component.literal("Rarities back to 250 / 500 / 1,000 / 5,000 / 10,000, every bait back to its rarity, bait pack prices cleared"))).build());
+        })).bounds(left + 12, by, half, H).tooltip(Tooltip.create(Component.literal("Rarities back to 250 / 500 / 1,000 / 5,000 / 10,000, every bait back to its rarity, bait pack prices cleared"))).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(left + 12 + half + 4, by, half, H).build());
     }
 

@@ -28,12 +28,24 @@ public final class TrailTracker {
     public static final class Trail {
         public double start, last;
         long lastTick;
+        /// The tick its first splash came.
+        final long startTick;
         public int steps;
 
         Trail(double d, long tick) {
             start = d;
             last = d;
             lastTick = tick;
+            startTick = tick;
+        }
+
+        /// How fast this fish has really been coming, in blocks a tick: a tenth when the bobber sees the sky, often
+        /// about half that under a roof or trees (the game's wait then skips ticks), more in rain; -1 before it's
+        /// known (its first splash).
+        public double speed() {
+            long ticks = lastTick - startTick;
+            if (ticks <= 0 || start <= last) return -1;
+            return (start - last) / ticks;
         }
     }
 

@@ -61,16 +61,18 @@ public final class FoeRHotbar {
     static final int BAR_W = 9 * SLOT + 4, GROUP_W = 3 * GROUP_SLOT + 4;
 
     static float barScale() {
-        return Math.max(0.5f, Math.min(1.5f, Configs.hudConfig.foeRHotbarScale.get()));
+        return Math.max(0.5f, Math.min(2.0f, Configs.hudConfig.foeRHotbarScale.get()));
     }
 
     /// Where a small bar sits by itself (above the bar's left end for the rod parts, the right for the armour):
     /// {x, y} in GUI units, its top-left, at its own size.
     public static int[] defaultGroupPos(boolean armor, int guiW, int guiH) {
-        float s = barScale();
-        float barLeft = guiW / 2f - BAR_W * s / 2f;
+        float[] bar = barPlace(guiW, guiH);
+        float s = bar[2];
+        float barLeft = bar[0];
         float x = armor ? barLeft + (BAR_W - GROUP_W) * s : barLeft;
-        float y = guiH - (30 + GROUP_H) * s;
+        // above the bar, as high above it as at the bottom of the screen
+        float y = bar[1] + BAR_H * s - (30 + GROUP_H) * s;
         return new int[]{Math.round(x), Math.round(y)};
     }
 
@@ -91,11 +93,35 @@ public final class FoeRHotbar {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         Font font = mc.font;
-        float s = barScale();
         int guiW = g.guiWidth(), guiH = g.guiHeight();
+        float[] at = barPlace(guiW, guiH);
         g.pose().pushMatrix();
-        g.pose().translate(guiW / 2f, guiH);
-        g.pose().scale(s, s);
+        g.pose().translate(at[0], at[1]);
+        g.pose().scale(at[2], at[2]);
+        drawBarAt(g);
+        g.pose().popMatrix();
+
+        // the rod parts and the armour: above the bar's ends, clear of the experience bar, or where they were moved
+        if (Configs.hudConfig.foeRHotbarParts.get()) drawGroup(g, false, guiW, guiH);
+        if (Configs.hudConfig.foeRHotbarArmor.get()) drawGroup(g, true, guiW, guiH);
+    }
+
+    /// Where the bar is: {left, top, size} in GUI units. Until it's moved, the middle of the bottom of the screen.
+    static float[] barPlace(int guiW, int guiH) {
+        var cfg = Configs.hudConfig;
+        float s = barScale();
+        float px = cfg.foeRHotbarX.get(), py = cfg.foeRHotbarY.get();
+        if (px < 0 || py < 0) return new float[]{guiW / 2f - BAR_W * s / 2f, guiH - BAR_H * s, s};
+        return new float[]{px / 100f * guiW, py / 100f * guiH, s};
+    }
+
+    /// The bar with its top-left at 0, 0, at its own size (for the HUD mover too).
+    public static void drawBarAt(GuiGraphics g) {
+        Minecraft mc = Minecraft.getInstance();
+        Font font = mc.font;
+        g.pose().pushMatrix();
+        g.pose().translate(BAR_W / 2f, BAR_H);
+        if (mc.player == null) { frame(g, -BAR_W / 2, -BAR_H, BAR_W, BAR_H); g.pose().popMatrix(); return; }
         int w = BAR_W;
         int x = -w / 2, y = -BAR_H;
         frame(g, x, y, w, BAR_H);
@@ -117,15 +143,13 @@ public final class FoeRHotbar {
             ItemStack stack = mc.player.getInventory().getNonEquipmentItems().get(i);
             int ix = x + 4 + SLOT * i, iy = y + 4;
             if (stack.isEmpty()) continue;
+            // rarity circles or squares, as on the game's hotbar: not the first and last slot (the server's own)
+            if (i != 0 && i != 8) dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawRarityCircle(g, stack, ix, iy);
             dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawEquippedPetHighlight(g, stack, ix, iy);
             g.renderItem(stack, ix, iy);
             g.renderItemDecorations(font, stack, ix, iy);
         }
         g.pose().popMatrix();
-
-        // the rod parts and the armour: above the bar's ends, clear of the experience bar, or where they were moved
-        if (Configs.hudConfig.foeRHotbarParts.get()) drawGroup(g, false, guiW, guiH);
-        if (Configs.hudConfig.foeRHotbarArmor.get()) drawGroup(g, true, guiW, guiH);
     }
 
     private static void drawGroup(GuiGraphics g, boolean armor, int guiW, int guiH) {
@@ -170,7 +194,8 @@ public final class FoeRHotbar {
                 if (item.value1()) rarity = item.value2().getRarity();
             }
             if (stack.isEmpty()) continue;
-            // a pixel clear of the frame all round, the underline below it
+            // a pixel clear of the frame all round, the underline below it (rarity circles or squares behind)
+            dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawRarityCircle(g, stack, sx + 2, y + 3);
             g.renderItem(stack, sx + 2, y + 3);
             if (parts != null) dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawMaxRodPart(g, stack, sx + 2, y + 3);
             int color = FoeLocations.rarityColor(rarity);
