@@ -2129,9 +2129,22 @@ public final class TravelMapHandler {
     private void goToCrew(Minecraft mc, boolean personal) {
         if (mc.player == null || mc.getConnection() == null) return;
         mc.player.closeContainer();
+        long now = System.currentTimeMillis();
+        if (personal && onCrewIsland) {
+            // already on a crew island: straight to your personal home
+            crewSentAt = now;
+            crewLandedAt = now - CREW_PHOME_AFTER_MS;
+            crewTries = 0;
+            crewPhomeAt = 0L;
+            crewLevel = mc.level;
+            crewFrom = mc.player.position();
+            return;
+        }
         mc.getConnection().sendCommand("crew home");
-        crewSentAt = personal ? System.currentTimeMillis() : 0L;
+        crewSentAt = personal ? now : 0L;
         crewLandedAt = 0L;
+        crewTries = 0;
+        crewPhomeAt = 0L;
         crewLevel = mc.level;
         crewFrom = mc.player.position();
     }
@@ -2142,7 +2155,9 @@ public final class TravelMapHandler {
     /// Sent too soon all the same ("You are not in a crew." just after it): tried again this long after, up to
     /// this many times in all.
     static final long CREW_RETRY_MS = 3_000L;
-    static final int CREW_TRIES = 4;
+    static final int CREW_TRIES = 6;
+    /// No move seen this long after /crew home (already next to it, or the move was too small to tell): taken as there.
+    static final long CREW_LAND_GUESS_MS = 6_000L;
     private long crewPhomeAt = 0L;
     private int crewTries = 0;
 
@@ -2153,7 +2168,7 @@ public final class TravelMapHandler {
         if (mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) return;
         if (crewLandedAt == 0L) {
             boolean moved = mc.level != crewLevel || crewFrom == null || mc.player.position().distanceToSqr(crewFrom) > 16 * 16;
-            if (moved) { crewLandedAt = now; crewTries = 0; crewPhomeAt = 0L; }
+            if (moved || now - crewSentAt > CREW_LAND_GUESS_MS) { crewLandedAt = now; crewTries = 0; crewPhomeAt = 0L; }
             return;
         }
         if (crewPhomeAt != 0L) {
@@ -2165,6 +2180,7 @@ public final class TravelMapHandler {
         crewPhomeAt = now;
         crewTries++;
         mc.getConnection().sendCommand("crew phome");
+        dannypx.foe.handler.logic.LoggerHandler.info("Travel: /crew phome sent (try " + crewTries + ")");
     }
 
     /// Every chat line: "You are not in a crew." just after FOE+'s /crew phome means the island hadn't loaded your
@@ -2176,12 +2192,17 @@ public final class TravelMapHandler {
         if (plain != null) {
             String lower = plain.toLowerCase(Locale.ROOT);
             // the server's own line only (no player's chat: "Name: ...")
-            if (lower.startsWith("crews") && lower.contains("teleported to") && !plain.contains(": "))
+            if (lower.startsWith("crews") && lower.contains("teleported to") && !plain.contains(": ")) {
                 noteIsland(Minecraft.getInstance(), System.currentTimeMillis());
+                // FOE+'s /crew home got you there: /crew phome follows after the usual wait
+                if (crewSentAt != 0L && crewLandedAt == 0L) { crewLandedAt = System.currentTimeMillis(); crewTries = 0; crewPhomeAt = 0L; }
+            }
         }
         if (crewSentAt == 0L || crewPhomeAt == 0L) return;
         String text = plain;
-        if (text == null || !text.toLowerCase(Locale.ROOT).contains("you are not in a crew")) return;
+        if (text == null) return;
+        String l = text.toLowerCase(Locale.ROOT);
+        if (!l.contains("you are not in a crew") && !l.contains("still loading") && !l.startsWith("wait ")) return;
         long now = System.currentTimeMillis();
         if (now - crewPhomeAt > CREW_RETRY_MS + 1_000L) return;
         if (crewTries >= CREW_TRIES) { crewSentAt = 0L; return; }
