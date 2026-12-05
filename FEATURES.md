@@ -329,10 +329,10 @@ The server's Presets menu on one screen, without paging.
 <p align="center"><img src="docs/images/foe-plus-sounds.png" alt="FOE+ Sounds screen" width="640"></p>
 
 **O → Tools → Sounds** lists every sound FOE+ plays: event alerts, server events, catches (including **Fish bite**, when BITE! pops up), the daily quest warning ("About to complete daily quest") and more. Turn each one on or off, pick any game or resource-pack sound, and set its volume and pitch.
-- **Fish bite** replaces the server's own bite sound while it's on: the server's never plays, even though it comes before the BITE! title, and yours plays the moment it would have (FOE+ learns which one it is over your first few bites and remembers it).
+- **Fish bite** plays the server's own bite sound to start (**Server's own**). Pick a sound and it replaces the server's: the server's never plays, even though it comes before the BITE! title, and yours plays the moment it would have (FOE+ learns which one it is over your first few bites and remembers it).
 - **Shard caught:** your sound plays the moment a shard's chat line comes (only for a shard), and the server's own shard sound is muted while yours is on (FOE+ picks it out from your shards, never taking a sound that plays with ordinary fish).
 - **Infusion Capsule, Lightning Bottle and Prospecting Amulet** each have their own sound.
-- **Fish caught:** your sound for common, rare, epic and legendary catches, with the server's pop and achievement sounds muted while it's on.
+- **Fish caught:** the server's own catch sound to start (**Server's own**); pick a sound and it plays for common, rare, epic and legendary catches in place of the server's. The server's sound is only muted once you pick your own (or None).
 - **Cryptid sightings** (dragged, snatched, swallowed, conjured, disappeared), **Contest, Event and Quest pets**, **Tackle Shop** warnings, **quest complete**, **pet level 100**, and **rain, thunderstorm and supercell** starting each have their own sound.
 - **Once per event:** a sound never plays twice for the same thing, and any sound can be muted.
 - **Event endings:** a sound when each event ends (Witching Hour, the cryptids, the Fabled event, the moon, Blooming Oasis, Gold Rush, Fish Frenzy, thunderstorms, global boosters), all off to start.

@@ -248,11 +248,12 @@ public final class CatchSound {
         return false;
     }
 
-    /// The bite sound is replaced while "Fish bite (BITE!)" is on (with your sound, or none), or muted with None.
+    /// The bite sound is replaced while "Fish bite (BITE!)" is on with a sound of yours, or silenced with None. On with
+    /// "Server's own" (no sound of yours), or off, the server's own plays.
     private static boolean replacingBite() {
         try {
             NotifySounds.Setting s = NotifySounds.get(BITE_ID);
-            return s.on || s.muted;
+            return s.muted || (s.on && s.sound != null && !s.sound.isBlank());
         } catch (Throwable t) {
             return false;
         }
@@ -335,11 +336,12 @@ public final class CatchSound {
     private static long heldAt = 0L, caughtAt = 0L;
     private static boolean caughtCre = false;
 
-    /// The server's catch sound is replaced: you picked a sound for it, or None, or turned it off.
+    /// The server's catch sound is replaced only when you picked a sound of your own for it (while it's on), or
+    /// None. "Server's own" (no sound picked, the default) or switched off: the server's own plays.
     static boolean replacingCatch() {
         try {
             NotifySounds.Setting s = NotifySounds.get(ID);
-            return !s.on || s.muted || (s.sound != null && !s.sound.isBlank());
+            return s.muted || (s.on && s.sound != null && !s.sound.isBlank());
         } catch (Throwable t) {
             return false;
         }

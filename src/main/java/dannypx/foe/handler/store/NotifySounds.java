@@ -229,6 +229,9 @@ public final class NotifySounds {
         Boolean catchPling;
         /// "Fish bite" has had its chime put in (once, 1.1.11). Null in older files.
         Boolean biteChime;
+        /// "Fish caught" and "Fish bite" are back to the server's own sounds (once, 1.1.12): the pling and chime 1.1.11
+        /// gave them go, a sound you picked stays. Null in older files.
+        Boolean serverOwn;
         Map<String, Setting> sounds = new LinkedHashMap<>();
         List<Custom> custom = new ArrayList<>();
     }
@@ -400,8 +403,7 @@ public final class NotifySounds {
                             s.echoPitch = 1.5f; s.echoVolume = 1f; }
                         case "pet_level_100" -> { s.sound = "minecraft:ui.toast.challenge_complete"; s.volume = 0.8f; }
                         case "gigantic" -> { s.sound = "minecraft:block.amethyst_block.chime"; s.pitch = 0.8f; }
-                        case dannypx.foe.handler.logic.CatchSound.ID -> s.sound = "minecraft:block.note_block.pling";
-                        case dannypx.foe.handler.logic.CatchSound.BITE_ID -> s.sound = "minecraft:block.note_block.chime";
+                        // Fish caught and Fish bite: no sound of FOE+'s, the server's own plays (until you pick one)
                         case "albino", "melanistic" -> { s.sound = "minecraft:block.note_block.chime"; s.volume = 0.6f;
                             s.pitch = 1.2f; s.echoPitch = 1.25f; s.echoVolume = 1f; }
                         default -> {}
@@ -434,6 +436,7 @@ public final class NotifySounds {
         saved = new Saved();
         saved.catchPling = true;
         saved.biteChime = true;
+        saved.serverOwn = true;
         try {
             Path f = FILE.get();
             if (f != null && Files.exists(f)) {
@@ -458,23 +461,17 @@ public final class NotifySounds {
                         s.bigCatchSounds = true;
                         save();
                     }
-                    if (!Boolean.TRUE.equals(s.catchPling)) {
-                        // "Fish caught" had no sound of its own before 1.1.11: it gets the pling once (one you picked stays)
-                        Setting old = s.sounds.get(dannypx.foe.handler.logic.CatchSound.ID);
-                        if (old != null && !old.muted && (old.sound == null || old.sound.isBlank()))
-                            old.sound = defaults(dannypx.foe.handler.logic.CatchSound.ID).sound;
-                        s.catchPling = true;
-                        save();
-                    }
-                    if (!Boolean.TRUE.equals(s.biteChime)) {
-                        // "Fish bite" had no sound of its own before 1.1.11: it gets the chime once, switched on (a sound
-                        // you picked, or None, stays as it is)
-                        Setting old = s.sounds.get(dannypx.foe.handler.logic.CatchSound.BITE_ID);
-                        if (old != null && !old.muted && (old.sound == null || old.sound.isBlank())) {
-                            old.sound = defaults(dannypx.foe.handler.logic.CatchSound.BITE_ID).sound;
-                            old.on = true;
-                        }
-                        s.biteChime = true;
+                    // (1.1.11 gave Fish caught a pling and Fish bite a chime; 1.1.12 takes them back, below)
+                    s.catchPling = true;
+                    s.biteChime = true;
+                    if (!Boolean.TRUE.equals(s.serverOwn)) {
+                        // Fish caught and Fish bite back to the server's own sounds: the pling and chime FOE+ put in go
+                        // (a sound you picked yourself, or None, stays)
+                        Setting c = s.sounds.get(dannypx.foe.handler.logic.CatchSound.ID);
+                        if (c != null && !c.muted && "minecraft:block.note_block.pling".equals(c.sound)) { c.sound = ""; c.on = true; }
+                        Setting b = s.sounds.get(dannypx.foe.handler.logic.CatchSound.BITE_ID);
+                        if (b != null && !b.muted && "minecraft:block.note_block.chime".equals(b.sound)) { b.sound = ""; b.on = true; }
+                        s.serverOwn = true;
                         save();
                     }
                 }

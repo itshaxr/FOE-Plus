@@ -16,6 +16,15 @@ public final class ContainerBoxes {
     private ContainerBoxes() {}
 
     /// Package-private for tests: which boxes a menu titled `title` gets: {fish value, sorters on the right}.
+    /// Whether the menu open now is one you move your own things in and out of: a chest, your vault or a trade.
+    /// (A pet that comes into your inventory from one is yours already, never a new pet.)
+    public static boolean storageOpen() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return false;
+        String title = screen.getTitle().getString();
+        return which(title, screen instanceof ContainerScreen)[1] || TradeValueBox.partner(title) != null;
+    }
+
     static boolean[] which(String title, boolean chestMenu) {
         boolean chest = chestMenu && GenericContainerScreenHandler.STORAGE_SCREEN_CONTAINER.equals(title);
         boolean vault = chestMenu && title.startsWith(GenericContainerScreenHandler.PERSONAL_VAULT_SCREEN_CONTAINER);

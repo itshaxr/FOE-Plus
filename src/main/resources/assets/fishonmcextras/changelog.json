@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "versionNumber": "1.1.12+1.21.11",
+      "name": "FOE+ 1.1.12+1.21.11",
+      "datePublished": "2026-12-05",
+      "changelog": "## What's Changed\n- New: Fish caught, Fish bite and Shard caught have a Server's own choice in Sounds, so you can always go back to the server's normal sound by @phckd\n- Changed: Fish caught and Fish bite play the server's own sounds by default again. The server's sound is only muted once you pick a sound of your own (or None). The pling and chime 1.1.11 gave them are taken back, a sound you picked yourself stays by @phckd\n- Changed: pet qualities show in the server's colours in the fishing stats and Edit Stats (Amazing purple, Excellent aqua, Below Average yellow and the rest), even for ones imported and never caught with FOE+ by @phckd\n- Fixed: pets taken out of your vault or a chest, or got in a trade, no longer get a DAILY PET!, QUEST PET! or other pet line and aren't counted as new pets by @phckd"
+    },
+    {
       "versionNumber": "1.1.11+1.21.11",
       "name": "FOE+ 1.1.11+1.21.11",
       "datePublished": "2026-12-05",

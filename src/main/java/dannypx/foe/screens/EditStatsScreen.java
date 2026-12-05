@@ -126,8 +126,7 @@ public class EditStatsScreen extends Screen {
         keys.addAll(data.petData.getOrDefault(PetTagObject.RATING, Map.of()).keySet());
         Map<String, Component> looks = constants.petData == null ? Map.of() : constants.petData.getOrDefault(PetTagObject.RATING, Map.of());
         for (String key : InventoryStatsTab.ratingOrder(keys)) {
-            Component look = looks.get(key);
-            right.add(pet(look != null ? look : plain(key), PetTagObject.RATING, key));
+            right.add(pet(InventoryStatsTab.qualityLook(looks, key), PetTagObject.RATING, key));
         }
     }
 

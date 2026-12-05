@@ -73,8 +73,7 @@ public final class InventoryStatsTab {
             out.add(new Row(Component.literal("ᴘᴇᴛ ǫᴜᴀʟɪᴛʏ"), "", "", true));
             Map<String, Component> looks = constants.petData == null ? Map.of() : constants.petData.getOrDefault(dannypx.foe.item.PetTagObject.RATING, Map.of());
             for (String key : ratingOrder(keys)) {
-                Component look = looks.get(key);
-                add(out, look != null ? look : Component.literal(key), ratings.get(key), fish,
+                add(out, qualityLook(looks, key), ratings.get(key), fish,
                         rewards ? stats.rewardPets(dannypx.foe.item.PetTagObject.RATING, key) : 0);
             }
         }
@@ -247,9 +246,39 @@ public final class InventoryStatsTab {
         boolean badge = label.getString().codePoints().anyMatch(cp -> cp >= 0xE000 && cp <= 0xF8FF);
         Component styled = badge || label.getStyle().getColor() != null ? label : label.copy().withColor(color & 0xFFFFFF);
         if (font.width(styled) <= max || badge) return styled;
+        // cut short in the label's own colour (a server look keeps its colour on a part inside it)
+        int own = firstColor(label);
         String s = label.getString();
         while (!s.isEmpty() && font.width(s + "…") > max) s = s.substring(0, s.length() - 1);
-        return Component.literal(s + "…").withColor(color & 0xFFFFFF);
+        return Component.literal(s + "…").withColor(own >= 0 ? own : color & 0xFFFFFF);
+    }
+
+    /// The first colour in a text (its own or a part's), or -1.
+    private static int firstColor(Component c) {
+        int[] out = {-1};
+        c.visit((style, text) -> {
+            if (out[0] < 0 && !text.isEmpty() && style.getColor() != null) out[0] = style.getColor().getValue();
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out[0];
+    }
+
+    /// The server's colour for each pet quality, for one FOE+ hasn't seen on a pet yet (imported stats).
+    private static final Map<String, net.minecraft.ChatFormatting> QUALITY_COLORS = Map.of(
+            "ᴀᴍᴀᴢɪɴɢ", net.minecraft.ChatFormatting.LIGHT_PURPLE,
+            "ᴇxᴄᴇʟʟᴇɴᴛ", net.minecraft.ChatFormatting.AQUA,
+            "ɢʀᴇᴀᴛ", net.minecraft.ChatFormatting.DARK_GREEN,
+            "ɢᴏᴏᴅ", net.minecraft.ChatFormatting.GREEN,
+            "ᴀᴠᴇʀᴀɢᴇ", net.minecraft.ChatFormatting.GOLD,
+            "ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", net.minecraft.ChatFormatting.YELLOW,
+            "ʙᴀᴅ", net.minecraft.ChatFormatting.RED);
+
+    /// A pet quality as the server writes it: the look seen on a pet, else its name in the server's colour.
+    public static Component qualityLook(Map<String, Component> looks, String key) {
+        Component look = looks == null ? null : looks.get(key);
+        if (look != null && firstColor(look) >= 0) return look;
+        net.minecraft.ChatFormatting c = QUALITY_COLORS.get(key);
+        return c != null ? Component.literal(key).withStyle(c) : look != null ? look : Component.literal(key);
     }
 
     private static boolean in(double mx, double my, int[] r) {

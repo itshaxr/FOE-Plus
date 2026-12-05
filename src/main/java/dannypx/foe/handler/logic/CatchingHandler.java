@@ -118,6 +118,20 @@ public class CatchingHandler extends Handler {
         } catch (RuntimeException ignored) {}
     }
 
+    /// A pet that came into your inventory from your vault, a chest or a trade: yours already, never a new pet.
+    public void markOwned(ItemStack stack) {
+        try {
+            Pair<Boolean, TagObject> t = ValidateItem.isType(stack);
+            if (!t.value1()) return;
+            Pair<Boolean, PetTagObject> p = ValidateItem.isPet(t.value2());
+            if (!p.value1()) return;
+            java.util.UUID id = p.value2().getID();
+            if (id != null) petFirstSeen.put(id, 0L);
+            String key = id != null ? id.toString() : p.value2().getName().getString() + "|" + p.value2().getTotalPercent();
+            handledPets.add(key);
+        } catch (RuntimeException ignored) {}
+    }
+
     /// A pet you had before now (seen a while ago, or your equipped one): not a new pet.
     private boolean hadBefore(PetTagObject pet) {
         try {

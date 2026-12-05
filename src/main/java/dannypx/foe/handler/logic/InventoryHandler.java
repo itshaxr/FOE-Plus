@@ -172,10 +172,17 @@ public class InventoryHandler extends Handler {
         snapshottedItems.add(Triplet.of(System.currentTimeMillis(), newStack, count));
         // a new pet: looked at straight away (its line comes the moment its "PET DROP!" or reward line is in), not
         // only after the catch's own check
-        if (dannypx.foe.helper.Safe.get("new pet check", () -> {
+        boolean pet = dannypx.foe.helper.Safe.get("new pet check", () -> {
             var t = dannypx.foe.item.ValidateItem.isType(newStack);
             return t.value1() && dannypx.foe.item.ValidateItem.isPet(t.value2()).value1();
-        }, false) && !petLookQueued) {
+        }, false);
+        // a pet taken out of your vault or a chest, or got in a trade, is yours already: never a new pet
+        if (pet && dannypx.foe.helper.Safe.get("pet from storage", dannypx.foe.handler.renderer.ContainerBoxes::storageOpen, false)) {
+            CatchingHandler.instance().markOwned(newStack);
+            return;
+        }
+        // looked at straight away only when the server has just said you got one (its "PET DROP!" or reward line)
+        if (pet && !petLookQueued && PetSourceHandler.instance().sourceOfNewPet() != PetSourceHandler.Source.UNKNOWN) {
             // one look for however many pets came in this tick
             petLookQueued = true;
             CodeExecuterHandler.runLater(1, () -> {

@@ -99,6 +99,9 @@ public class SoundsScreen extends Screen {
     /// The quick picks with your own sound files (config/fishonmcextras/sounds) as a group of their own, first.
     /// "None" at the top of the quick picks: no sound at all.
     static final String[] MUTE = {"No sound", "", "None (muted)"};
+    /// "Server's own" in the quick picks of Fish caught, Fish bite and Shard caught: no sound of FOE+'s, the
+    /// server's own plays (as before FOE+ gave them sounds).
+    static final String SERVER_OWN = "#server_own";
 
     static String[][] quick() {
         List<dannypx.foe.handler.store.FileSounds.Entry> files = dannypx.foe.handler.store.FileSounds.all();
@@ -386,7 +389,27 @@ public class SoundsScreen extends Screen {
     }
 
     /// Picking a sound: it's set, played, and turned on; FOE+'s old played-twice echo goes (your sound plays once).
+    /// Whether a sound is one the server plays its own sound for (Fish caught, Fish bite, Shard caught).
+    static boolean serverOwnFits(Entry e) {
+        if (e == null || e.kind() == null) return false;
+        String k = e.kind().id();
+        return k.equals(dannypx.foe.handler.logic.CatchSound.ID) || k.equals(dannypx.foe.handler.logic.CatchSound.BITE_ID)
+                || k.equals(dannypx.foe.handler.logic.CatchSound.SHARD_ID);
+    }
+
     private void pick(String id) {
+        if (SERVER_OWN.equals(id)) {
+            // no sound of FOE+'s: the server's own plays
+            change(s -> {
+                s.sound = "";
+                s.muted = false;
+                s.on = true;
+                s.echoPitch = 0f;
+                s.echoVolume = 0f;
+            });
+            rebuildWidgets();
+            return;
+        }
         change(s -> {
             s.sound = id;
             // None: no sound at all (the server's own for it silenced too); any sound: on, and heard
@@ -416,8 +439,8 @@ public class SoundsScreen extends Screen {
     /// What a row says it plays ("Chompy", "Server's own", "None (muted)"), with its volume when it isn't full.
     private static String playsLabel(Entry e, NotifySounds.Setting s) {
         String label = soundName(s.sound);
-        if (e.kind() != null && (e.kind().id().equals(dannypx.foe.handler.logic.CatchSound.ID) || e.kind().id().equals(dannypx.foe.handler.logic.CatchSound.SHARD_ID))
-                && (s.sound == null || s.sound.isBlank())) label = s.on ? "Server's own" : "Muted";
+        if (serverOwnFits(e) && (s.sound == null || s.sound.isBlank()))
+            label = s.on || !e.kind().id().equals(dannypx.foe.handler.logic.CatchSound.SHARD_ID) ? "Server's own" : "Muted";
         if (s.muted) label = "None (muted)";
         if (s.sound != null && !s.sound.isBlank() && s.volume < 0.995f) label += "  " + Math.round(s.volume * 100) + "%";
         return label;
@@ -590,6 +613,7 @@ public class SoundsScreen extends Screen {
         String q = filter == null ? "" : filter.getValue().trim().toLowerCase(Locale.ROOT);
         switch (tab) {
             case 0 -> {
+                if (serverOwnFits(current())) out.add(new String[]{SERVER_OWN, "Server's own"});
                 out.add(new String[]{"", "None (muted)"});
                 for (int i = 1; i + 1 < QUICK[0].length; i += 2) out.add(new String[]{QUICK[0][i], QUICK[0][i + 1]});
             }
@@ -955,7 +979,7 @@ public class SoundsScreen extends Screen {
             int x = ix + col * (cw + 3), y = top + row * (CHIP_H + 2);
             String id = picks.get(i)[0];
             boolean add = id.equals(ADD_FILES);
-            boolean sel = !add && (id.isEmpty() ? s.muted : !cur.isEmpty() && (cur.equals(id) || ("minecraft:" + cur).equals(id) || cur.equals("minecraft:" + id)));
+            boolean sel = !add && (SERVER_OWN.equals(id) ? !s.muted && (s.sound == null || s.sound.isBlank()) : id.isEmpty() ? s.muted : !cur.isEmpty() && (cur.equals(id) || ("minecraft:" + cur).equals(id) || cur.equals("minecraft:" + id)));
             boolean hot = mxs >= x && mxs < x + cw && mys >= y && mys < y + CHIP_H;
             card(g, x, y, cw, CHIP_H, sel ? 0xFF1C3547 : hot ? CARD2 : CARD);
             if (sel || add) outline(g, x, y, cw, CHIP_H, add && !hot ? 0xFF2E5C73 : ACC);
