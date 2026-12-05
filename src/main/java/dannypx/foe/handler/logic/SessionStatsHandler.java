@@ -17,7 +17,7 @@ public final class SessionStatsHandler {
         return INSTANCE;
     }
 
-    private int fish = 0, pets = 0, shards = 0, quests = 0;
+    private int fish = 0, pets = 0, shards = 0, quests = 0, rewardPets = 0, rewardShards = 0;
     private final Map<String, Integer> rarities = new HashMap<>();
     private final Map<String, Integer> variants = new HashMap<>();
     private final Map<String, Integer> sizes = new HashMap<>();
@@ -32,11 +32,35 @@ public final class SessionStatsHandler {
     /// FOE+'s fishing timer when the session began (-1 = not yet read).
     private long activeAtStart = -1L;
 
+    // for the Session Summary
+    /// Pets pulled by rarity (common, rare, epic, legendary, mythical).
+    private final int[] petRarities = new int[5];
+    /// Cryptid items pulled (Bigfoot Tooth, Silver Scale...).
+    private int cryptids = 0;
+    /// This session's most valuable catch, or null.
+    private Best best;
+    /// Money from selling fish ("SELL » You just earned $2.97K...") and from rewards (quests, missions, contests).
+    private double sold = 0, rewards = 0;
+    /// Fishing time at each place (its name, as the boss bar shows it), in the order you went.
+    private final Map<String, Long> places = new java.util.LinkedHashMap<>();
+    /// Fish caught at each place: only places you caught something at are shown.
+    private final Map<String, Integer> placeFish = new HashMap<>();
+    /// FOE+'s fishing timer at the last tick (-1: not read yet), to share its time out between places.
+    private long lastActive = -1L;
+    /// Auto Tip's own totals when the session began (-1: not read yet): what's tipped this session is the rest.
+    private long tipBase = -1L;
+    private int tipCountBase = 0;
+    /// When the session began (the first tick after logging in), 0 until then.
+    private long startedAt = 0L;
+
+    /// A catch for the Session Summary: its name ("Gigantic Bluegill"), rarity ("mythical"), worth and picture.
+    public record Best(String name, String rarity, double value, net.minecraft.world.item.ItemStack icon, com.google.gson.JsonElement iconJson) {}
+
     private SessionStatsHandler() {}
 
     /// Logged out: start over.
     public void reset() {
-        fish = pets = shards = quests = 0;
+        fish = pets = shards = quests = rewardPets = rewardShards = 0;
         rarities.clear();
         variants.clear();
         sizes.clear();
@@ -45,6 +69,108 @@ public final class SessionStatsHandler {
         eventFish.clear();
         eventFishAtLast.clear();
         activeAtStart = -1L;
+        java.util.Arrays.fill(petRarities, 0);
+        cryptids = 0;
+        best = null;
+        sold = rewards = 0;
+        places.clear();
+        placeFish.clear();
+        lastActive = -1L;
+        tipBase = -1L;
+        tipCountBase = 0;
+        startedAt = 0L;
+    }
+
+    /// A catch (from the catch hook): kept when it's worth more than this session's best so far.
+    public void onBest(dannypx.foe.item.FishTagObject fish) {
+        if (fish == null) return;
+        double value = fish.getSellValue();
+        if (best != null && value <= best.value()) return;
+        net.minecraft.world.item.ItemStack pic = dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack());
+        best = new Best(catchName(fish), key(fish.getRarity()), value, pic, dannypx.foe.helper.ItemIcons.encode(pic));
+    }
+
+    /// "Gigantic Albino Bluegill": the fish's name, with its size (Gigantic) and variant before it when its name
+    /// doesn't already say them.
+    static String catchName(dannypx.foe.item.FishTagObject fish) {
+        String name = clean(fish.getName().getString());
+        if (name.isEmpty()) name = words(fish.getFish());
+        String lower = name.toLowerCase(Locale.ROOT);
+        String variant = words(fish.getVariant());
+        if (!variant.isEmpty() && !variant.equalsIgnoreCase("normal") && !variant.equalsIgnoreCase("none")
+                && !lower.contains(variant.toLowerCase(Locale.ROOT))) name = variant + " " + name;
+        if ("gigantic".equalsIgnoreCase(fish.getFishSize()) && !lower.contains("gigantic")) name = "Gigantic " + name;
+        return name;
+    }
+
+    /// Text without the server's icon glyphs and formatting.
+    static String clean(String s) {
+        if (s == null) return "";
+        String t = net.minecraft.ChatFormatting.stripFormatting(s);
+        return t == null ? "" : t.replaceAll("[\\uE000-\\uF8FF]", "").replaceAll("\\s+", " ").trim();
+    }
+
+    /// "giant_squid" → "Giant Squid".
+    static String words(String id) {
+        if (id == null || id.isBlank()) return "";
+        StringBuilder out = new StringBuilder();
+        for (String w : id.trim().replace('_', ' ').split("\\s+")) {
+            if (w.isEmpty()) continue;
+            if (out.length() > 0) out.append(' ');
+            out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1).toLowerCase(Locale.ROOT));
+        }
+        return out.toString();
+    }
+
+    /// A pet pulled (from the catch hook), by its rarity.
+    public void onPetRarity(String rarity) {
+        int i = dannypx.foe.handler.store.PetPrices.rarityIndex(rarity);
+        if (i >= 0 && i < petRarities.length) petRarities[i]++;
+    }
+
+    /// An item pulled (from the catch hook): a cryptid's item is counted.
+    public void onPulledItem(String name, String type, int count) {
+        var item = dannypx.foe.handler.store.ItemPrices.of(name);
+        if (item == null && type != null) item = dannypx.foe.handler.store.ItemPrices.of(type.replace('_', ' '));
+        if (item != null && item.kind() == dannypx.foe.handler.store.ItemPrices.Kind.CRYPTID) cryptids += Math.max(1, count);
+    }
+
+    public int cryptids() { return cryptids; }
+
+    /// Fish of any variant (not the normal ones) this session.
+    public int variantsTotal() {
+        int n = 0;
+        for (var e : variants.entrySet()) if (!e.getKey().isEmpty() && !e.getKey().equals("normal") && !e.getKey().equals("none")) n += e.getValue();
+        return n;
+    }
+
+    public void onSold(double amount) {
+        if (amount > 0) sold += amount;
+    }
+
+    public void onReward(double amount) {
+        if (amount > 0) rewards += amount;
+    }
+
+    public int[] petRarities() { return petRarities.clone(); }
+    public Best best() { return best; }
+    public double sold() { return sold; }
+    public double rewards() { return rewards; }
+    public long startedAt() { return startedAt; }
+
+    /// Fishing time at each place you caught fish at, most first.
+    public java.util.List<Map.Entry<String, Long>> places() {
+        java.util.List<Map.Entry<String, Long>> out = new java.util.ArrayList<>();
+        for (var e : places.entrySet()) if (placeFish.getOrDefault(e.getKey(), 0) > 0) out.add(e);
+        out.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        return out;
+    }
+
+    /// What Auto Tip has tipped this session: {amount, tips}.
+    public long[] tipped() {
+        var h = AutotipHandler.instance();
+        if (tipBase < 0) return new long[]{0, 0};
+        return new long[]{Math.max(0, h.getSessionTotal() - tipBase), Math.max(0, h.getSessionCount() - tipCountBase)};
     }
 
     public void onFish(String rarity, String variant, String size) {
@@ -57,6 +183,10 @@ public final class SessionStatsHandler {
             if (eventOn.test(key)) eventFish.merge(key, 1, Integer::sum);
         }
         fish++;
+        try {
+            String place = placeName();
+            if (place != null) placeFish.merge(place, 1, Integer::sum);
+        } catch (RuntimeException ignored) {}
         add(rarities, key(rarity), "rarity:");
         add(variants, key(variant), "variant:");
         add(sizes, key(size), "size:");
@@ -77,6 +207,23 @@ public final class SessionStatsHandler {
         rare.merge(key, Math.max(1, count), Integer::sum);
         lastAt.put("rare:" + key, fish);
         eventFishAtLast.put(key, eventFish.getOrDefault(key, 0));
+    }
+
+    public void onRewardPet() {
+        rewardPets++;
+    }
+
+    public void onRewardShards(int count) {
+        rewardShards += Math.max(0, count);
+    }
+
+    /// Pets and shards for Session Stats: fished, and the reward ones too when that's switched on.
+    public int petsShown() {
+        return pets + (dannypx.foe.config.Configs.hudConfig.statsCountRewardPets.get() ? rewardPets : 0);
+    }
+
+    public int shardsShown() {
+        return shards + (dannypx.foe.config.Configs.hudConfig.statsCountRewardShards.get() ? rewardShards : 0);
     }
 
     public void onQuest() {
@@ -127,6 +274,37 @@ public final class SessionStatsHandler {
 
     /// Note FOE+'s fishing timer as the session's start (first tick after logging in).
     public void tick() {
-        if (activeAtStart < 0) activeAtStart = FishSessionHandler.instance().getActiveTimeMs();
+        long active = FishSessionHandler.instance().getActiveTimeMs();
+        if (activeAtStart < 0) activeAtStart = active;
+        if (startedAt == 0L) startedAt = System.currentTimeMillis();
+        if (tipBase < 0) {
+            tipBase = AutotipHandler.instance().getSessionTotal();
+            tipCountBase = AutotipHandler.instance().getSessionCount();
+        }
+        // the fishing time since the last tick goes to the place you're at (a jump, as when your stats load or the
+        // timer is reset, goes nowhere)
+        long step = lastActive < 0 ? 0 : active - lastActive;
+        lastActive = active;
+        if (step > 0 && step <= 5_000L) {
+            String place = placeName();
+            if (place != null) places.merge(place, step, Long::sum);
+        }
+    }
+
+    /// The boss bar's place text last tick, and the name it gave (worked out again only when the text changes).
+    private static String lastPlaceText = null, lastPlace = null;
+
+    /// The place you're at, as its proper name ("Everglades"), or null when it isn't one.
+    private static String placeName() {
+        try {
+            String raw = dannypx.foe.handler.fetch.BossEventHandler.instance().getLocation().getString();
+            if (raw.equals(lastPlaceText)) return lastPlace;
+            lastPlaceText = raw;
+            var loc = dannypx.foe.helper.FoeLocations.fromName(clean(raw));
+            lastPlace = loc == null ? null : dannypx.foe.helper.FoeLocations.displayName(loc);
+            return lastPlace;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 }

@@ -73,7 +73,7 @@ public final class NotifySounds {
             new Kind("thunderstorm_end", "Thunderstorm ends", Group.ENDS, 0xC8C8FF, false),
             new Kind("booster_end", "Global booster ends", Group.ENDS, 0x55FF55, false),
 
-            new Kind("fish_bite", "Fish bite (BITE!)", Group.CATCHES, 0x55FFFF, false),
+            new Kind("fish_bite", "Fish bite (BITE!)", Group.CATCHES, 0x55FFFF, true),
             new Kind(dannypx.foe.handler.logic.CatchSound.ID, "Fish caught", Group.CATCHES, 0x7CF07C, true),
             new Kind(dannypx.foe.handler.logic.CatchSound.SHARD_ID, "Shard caught", Group.CATCHES, 0x55FF55, true),
             // the big catch sounds, from tacklebox by landofif (MIT, used with permission)
@@ -225,6 +225,10 @@ public final class NotifySounds {
         int version = 1;
         /// The variant sounds have had the big catch sounds put in (once, 1.1.3). Null in older files.
         Boolean bigCatchSounds;
+        /// "Fish caught" has had its pling put in (once, 1.1.11). Null in older files.
+        Boolean catchPling;
+        /// "Fish bite" has had its chime put in (once, 1.1.11). Null in older files.
+        Boolean biteChime;
         Map<String, Setting> sounds = new LinkedHashMap<>();
         List<Custom> custom = new ArrayList<>();
     }
@@ -262,6 +266,23 @@ public final class NotifySounds {
             saved.sounds.put(id, s);
         }
         return s;
+    }
+
+    /// Whether one of FOE+'s sounds is set differently from how it starts.
+    public static boolean isChanged(String id) {
+        Setting now = get(id), start = defaults(id);
+        return now.on != start.on || now.muted != start.muted || !java.util.Objects.equals(blank(now.sound), blank(start.sound))
+                || Math.abs(now.volume - start.volume) > 0.004f || Math.abs(now.pitch - start.pitch) > 0.004f
+                || !java.util.Objects.equals(now.source, start.source);
+    }
+
+    private static String blank(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    /// The sound one of FOE+'s sounds starts with ("" for none).
+    public static String defaultSound(String id) {
+        return blank(defaults(id).sound);
     }
 
     /// Puts one of FOE+'s sounds back to how it starts (Restore default in Sounds).
@@ -379,6 +400,8 @@ public final class NotifySounds {
                             s.echoPitch = 1.5f; s.echoVolume = 1f; }
                         case "pet_level_100" -> { s.sound = "minecraft:ui.toast.challenge_complete"; s.volume = 0.8f; }
                         case "gigantic" -> { s.sound = "minecraft:block.amethyst_block.chime"; s.pitch = 0.8f; }
+                        case dannypx.foe.handler.logic.CatchSound.ID -> s.sound = "minecraft:block.note_block.pling";
+                        case dannypx.foe.handler.logic.CatchSound.BITE_ID -> s.sound = "minecraft:block.note_block.chime";
                         case "albino", "melanistic" -> { s.sound = "minecraft:block.note_block.chime"; s.volume = 0.6f;
                             s.pitch = 1.2f; s.echoPitch = 1.25f; s.echoVolume = 1f; }
                         default -> {}
@@ -409,6 +432,8 @@ public final class NotifySounds {
     private static void load() {
         if (saved != null) return;
         saved = new Saved();
+        saved.catchPling = true;
+        saved.biteChime = true;
         try {
             Path f = FILE.get();
             if (f != null && Files.exists(f)) {
@@ -431,6 +456,25 @@ public final class NotifySounds {
                             if (old != null && (old.sound == null || old.sound.isBlank())) s.sounds.put(id, defaults(id));
                         }
                         s.bigCatchSounds = true;
+                        save();
+                    }
+                    if (!Boolean.TRUE.equals(s.catchPling)) {
+                        // "Fish caught" had no sound of its own before 1.1.11: it gets the pling once (one you picked stays)
+                        Setting old = s.sounds.get(dannypx.foe.handler.logic.CatchSound.ID);
+                        if (old != null && !old.muted && (old.sound == null || old.sound.isBlank()))
+                            old.sound = defaults(dannypx.foe.handler.logic.CatchSound.ID).sound;
+                        s.catchPling = true;
+                        save();
+                    }
+                    if (!Boolean.TRUE.equals(s.biteChime)) {
+                        // "Fish bite" had no sound of its own before 1.1.11: it gets the chime once, switched on (a sound
+                        // you picked, or None, stays as it is)
+                        Setting old = s.sounds.get(dannypx.foe.handler.logic.CatchSound.BITE_ID);
+                        if (old != null && !old.muted && (old.sound == null || old.sound.isBlank())) {
+                            old.sound = defaults(dannypx.foe.handler.logic.CatchSound.BITE_ID).sound;
+                            old.on = true;
+                        }
+                        s.biteChime = true;
                         save();
                     }
                 }

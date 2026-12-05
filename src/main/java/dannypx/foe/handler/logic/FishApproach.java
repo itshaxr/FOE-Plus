@@ -38,8 +38,23 @@ public final class FishApproach {
             distances.put(hook.getId(), d);
             if (d < near) { near = d; nearHook = hook.getId(); }
         }
-        int owner = distances.isEmpty() ? -1 : tracker.offer(distances, tick);
+        // in a crowd: a splash right at someone else's bobber (their bite, their cast) or much nearer someone else's
+        // bobber than yours is theirs, and never starts or carries on a trail to yours (it made the ring think a fish
+        // was coming that wasn't)
+        int myHook = mine == null ? Integer.MIN_VALUE : mine.getId();
+        Double toMineNow = distances.get(myHook);
+        // (your bobber stays in the list, so its trails are kept: the splash just can't go to them)
+        int notMine = toMineNow != null && nearHook != myHook && nearHook >= 0
+                && (near < 0.6 || (toMineNow - near > CROWD_MARGIN && !tracker.sure(myHook, tick))) ? myHook : Integer.MIN_VALUE;
+        int owner = distances.isEmpty() ? -1 : tracker.offer(distances, tick, notMine);
         if (mine != null && owner == mine.getId()) dannypx.foe.handler.renderer.WaterRings.onWake(x, y, z);
+        // other players' bobbers: their splashes (casts, bites, catches) hidden
+        if (Configs.hudConfig.hideOtherBobberParticles.get() && nearHook >= 0 && nearHook != myHook && near < 1.5
+                && (toMineNow == null || toMineNow > 1.5)) {
+            hidden[hiddenAt] = new double[]{x, z, tick};
+            hiddenAt = (hiddenAt + 1) % hidden.length;
+            return true;
+        }
         if (!Configs.hudConfig.hideOtherFishTrails.get()) return false;
         int myId = mine == null ? Integer.MIN_VALUE : mine.getId();
         boolean hide;
@@ -58,9 +73,38 @@ public final class FishApproach {
     }
 
     /// A bubble at (x, y, z); true when it belongs to a trail just hidden.
+    /// How much nearer another bobber than yours a splash must be to be theirs, in a crowd (before your fish is sure).
+    static final double CROWD_MARGIN = 2.5;
+
+    /// Any other splash (the game's splash, bubbles) right at someone else's bobber; true when it should not be drawn.
+    public static boolean atOtherBobber(double x, double y, double z) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !Configs.hudConfig.hideOtherBobberParticles.get()) return false;
+        FishingHook mine = mc.player.fishing;
+        if (mine != null && mine.distanceToSqr(x, y, z) < 1.5 * 1.5) return false;
+        // the other bobbers, found once a tick (bubbles come many a tick in a crowd)
+        long tick = mc.level.getGameTime();
+        if (tick != othersTick) {
+            othersTick = tick;
+            others.clear();
+            for (Entity e : mc.level.entitiesForRendering())
+                if (e instanceof FishingHook hook && hook != mine) others.add(new double[]{hook.getX(), hook.getY(), hook.getZ()});
+        }
+        for (double[] h : others) {
+            double dx = x - h[0], dy = y - h[1], dz = z - h[2];
+            if (dx * dx + dy * dy + dz * dz < 1.5 * 1.5) return true;
+        }
+        return false;
+    }
+
+    private static long othersTick = Long.MIN_VALUE;
+    private static final java.util.List<double[]> others = new java.util.ArrayList<>();
+
     public static boolean onBubble(double x, double y, double z) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !Configs.hudConfig.hideOtherFishTrails.get()) return false;
+        if (mc.level == null) return false;
+        if (atOtherBobber(x, y, z)) return true;
+        if (!Configs.hudConfig.hideOtherFishTrails.get()) return false;
         long tick = mc.level.getGameTime();
         for (double[] h : hidden) {
             if (h == null || tick - (long) h[2] > 1) continue;

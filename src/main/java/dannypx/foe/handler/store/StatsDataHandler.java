@@ -106,6 +106,7 @@ public class StatsDataHandler extends Handler {
         countEventCatch();
         if (!fabled && !fabledEventOn()) skipFabled(statsData);
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onFish(fish.getRarity(), fish.getVariant(), fish.getFishSize());
+        dannypx.foe.helper.Safe.run("session best catch", () -> dannypx.foe.handler.logic.SessionStatsHandler.instance().onBest(fish));
 
         Pair<String, Integer> rarityDrystreak = this.updateFishData(statsData, FishTagObject.RARITY, fish.getRarity(), 1);
         ConstantDataHandler.instance().updateFishData(FishTagObject.RARITY, fish.getRarity(), fish.getRarityComponent());
@@ -149,6 +150,7 @@ public class StatsDataHandler extends Handler {
         statsData.petTotal++;
         statsData.petCaughtOn = statsData.fishTotal;
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onPet();
+        dannypx.foe.handler.logic.SessionStatsHandler.instance().onPetRarity(dannypx.foe.helper.Safe.get("pet rarity", () -> dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(pet), pet.getRarity()));
         markStreakKnown("pet:any");
 
         Pair<String, Integer> rarityDrystreak = this.updatePetData(statsData, PetTagObject.RARITY, pet.getRarity());
@@ -186,6 +188,54 @@ public class StatsDataHandler extends Handler {
         statsData.rewardPetCountOn.put(kind, now);
         this.needsUpdate = true;
         return dry;
+    }
+
+    /// A contest, event, quest or daily missions pet came in (counted apart from fished pets).
+    public void addRewardPet(dannypx.foe.item.PetTagObject pet) {
+        statsData.rewardPetTotal++;
+        if (statsData.rewardPetData == null) statsData.rewardPetData = new HashMap<>();
+        if (pet != null) {
+            try {
+                String rarity = pet.getRarity(), rating = pet.getRatingComponent().getString();
+                if (rarity != null && !rarity.isBlank())
+                    statsData.rewardPetData.computeIfAbsent(dannypx.foe.item.TagObject.RARITY, k -> new HashMap<>()).merge(rarity, 1, Integer::sum);
+                if (rating != null && !rating.isBlank()) {
+                    statsData.rewardPetData.computeIfAbsent(dannypx.foe.item.PetTagObject.RATING, k -> new HashMap<>()).merge(rating, 1, Integer::sum);
+                    ConstantDataHandler.instance().updatePetData(dannypx.foe.item.PetTagObject.RATING, rating, pet.getRatingComponent());
+                }
+            } catch (RuntimeException ignored) {}
+        }
+        dannypx.foe.handler.logic.SessionStatsHandler.instance().onRewardPet();
+        this.needsUpdate = true;
+    }
+
+    /// Shards from a contest, event, quest or daily missions reward, or a strongbox (counted apart from fished ones).
+    public void addRewardShards(int count) {
+        if (count <= 0) return;
+        statsData.rewardShardTotal += count;
+        dannypx.foe.handler.logic.SessionStatsHandler.instance().onRewardShards(count);
+        this.needsUpdate = true;
+    }
+
+    /// Pets for the All-Time Stats: fished, and the reward pets too when that's switched on.
+    /// Reward pets of one rarity or quality (`category`: "rarity" or "rating").
+    public int rewardPets(String category, String key) {
+        if (statsData.rewardPetData == null) return 0;
+        return statsData.rewardPetData.getOrDefault(category, Map.of()).getOrDefault(key, 0);
+    }
+
+    public java.util.Set<String> rewardPetKeys(String category) {
+        if (statsData.rewardPetData == null) return java.util.Set.of();
+        return statsData.rewardPetData.getOrDefault(category, Map.of()).keySet();
+    }
+
+    public int petsShown() {
+        return statsData.petTotal + (dannypx.foe.config.Configs.hudConfig.statsCountRewardPets.get() ? statsData.rewardPetTotal : 0);
+    }
+
+    /// Shards for the All-Time Stats: fished, and the reward shards too when that's switched on.
+    public int shardsShown() {
+        return shardTotal() + (dannypx.foe.config.Configs.hudConfig.statsCountRewardShards.get() ? statsData.rewardShardTotal : 0);
     }
 
     /// You're on a contest's board (`contest`: the hour it started): counted once per contest.
@@ -291,6 +341,7 @@ public class StatsDataHandler extends Handler {
         }
         Pair<String, Integer> itemDrystreak = this.updateOtherItemData(statsData, item.getType(), count);
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onItem(item.getType(), count);
+        dannypx.foe.helper.Safe.run("session cryptid item", () -> dannypx.foe.handler.logic.SessionStatsHandler.instance().onPulledItem(item.getName().getString(), item.getType(), count));
         ConstantDataHandler.instance().updateItemData(item.getType(), item.getItemStack());
 
         // Notify Item
@@ -631,6 +682,15 @@ public class StatsDataHandler extends Handler {
         this.needsUpdate = true;
     }
 
+    /// From Edit Fishing Stats: how many pets of a rarity or quality (`category`: "rarity" or "rating"), keeping its
+    /// streak.
+    public void setPetCountManually(String category, String field, int value) {
+        Map<String, Stat<Integer, Integer>> fields = statsData.petData.computeIfAbsent(category, k -> new HashMap<>());
+        Stat<Integer, Integer> stat = fields.get(field);
+        fields.put(field, Stat.of(Math.max(0, value), stat == null || stat.caughtOn() == null ? statsData.fishTotal : stat.caughtOn()));
+        this.needsUpdate = true;
+    }
+
     public void addQuestCompleted() {
         statsData.questsCompleted++;
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onQuest();
@@ -776,6 +836,13 @@ public class StatsDataHandler extends Handler {
         /// Contests you've been on the board of (your first catch that counted in each), and the last one counted
         /// (the hour it started, by the server's clock), so each is counted once.
         public int contestsEntered = 0;
+
+        /// Pets from contests, events, quests and daily missions, and shards from their rewards (and strongboxes):
+        /// kept apart from what you fish up, and added to the totals only when that's switched on.
+        public int rewardPetTotal = 0;
+        /// The reward pets by rarity and by quality ("rarity" → "epic" → 3, "rating" → "ɢʀᴇᴀᴛ" → 1).
+        public Map<String, Map<String, Integer>> rewardPetData = new HashMap<>();
+        public int rewardShardTotal = 0;
         public long lastContestEntered = -1L;
 
         /// Fish count at your last pet (any rarity), or null to work it out from the pet rarities.

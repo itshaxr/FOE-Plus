@@ -19,6 +19,7 @@ final class RewardPets {
         if (now - lastAt < 15_000L && ItemStack.isSameItemSameComponents(last, stack)) return;
         last = stack.copy();
         lastAt = now;
+        dannypx.foe.helper.Safe.run("reward pet count", () -> dannypx.foe.handler.store.StatsDataHandler.instance().addRewardPet(pet));
         NotifierHandler.instance().notifyRewardPet(pet, source);
     }
 }

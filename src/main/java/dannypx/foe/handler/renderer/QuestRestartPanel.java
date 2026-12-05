@@ -44,7 +44,7 @@ public final class QuestRestartPanel {
     static final int PAD = 7, BTN_H = 13, GAP = 3, LINE = 10;
     static final int TITLE_Y = 7, SUB_Y = 18, RULE1_Y = 30, STARTS_LABEL_Y = 35, ROW1_Y = 45, ROW2_Y = 56, RULE2_Y = 68,
             DIFF_LABEL_Y = 73, DIFF_Y = 83, KIND_LABEL_Y = DIFF_Y + 2 * BTN_H + GAP + 6, KIND_Y = KIND_LABEL_Y + 10,
-            RULE3_Y = KIND_Y + 3 * BTN_H + 2 * GAP + 6, NOTE_Y = RULE3_Y + 5;
+            RULE3_Y = KIND_Y + 3 * BTN_H + 2 * GAP + 6, SLOT_Y = RULE3_Y + 6, RULE4_Y = SLOT_Y + 18, NOTE_Y = RULE4_Y + 5;
 
     /// The server's colours for each difficulty and kind, until FOE+ has seen them in its menus (then those:
     /// {@link QuestQuickStart#styleOf}).
@@ -114,7 +114,7 @@ public final class QuestRestartPanel {
         return new Place(tabX, tabY, x, y, s, h);
     }
 
-    static final String NOTE = "Default uses the last quest you started here.";
+    static final String NOTE = "Default uses the last quest you started here. Per slot: each slot restarts the quest it had.";
 
     private static List<FormattedCharSequence> note(Font font) {
         return font.split(Component.literal(NOTE), W - 2 * PAD);
@@ -215,8 +215,15 @@ public final class QuestRestartPanel {
             g.drawString(font, t, b.x() + (b.w() - font.width(t) + 1) / 2, b.y() + 3, tc, false);
         }
 
-        // the note
+        // per slot
         g.fill(PAD, RULE3_Y, W - PAD, RULE3_Y + 1, DIVIDER);
+        boolean per = QuestQuickStart.perSlot();
+        boolean slotHot = mx >= PAD && mx < W - PAD && my >= SLOT_Y && my < SLOT_Y + 14;
+        g.drawString(font, "Per slot", PAD, SLOT_Y + 3, slotHot ? BTN_TEXT_HOT : KEY, false);
+        dannypx.foe.screens.SoundsScreen.toggle(g, W - PAD - dannypx.foe.screens.SoundsScreen.TOGGLE_W, SLOT_Y + 1, per, "questPerSlot");
+
+        // the note
+        g.fill(PAD, RULE4_Y, W - PAD, RULE4_Y + 1, DIVIDER);
         int ny = NOTE_Y;
         for (FormattedCharSequence line : note(font)) {
             g.drawString(font, line, PAD, ny, SUB, false);
@@ -295,6 +302,11 @@ public final class QuestRestartPanel {
         if (!onPanel(p, event.x(), event.y())) return true;
         if (event.button() != 0) return false;
         double mx = (event.x() - p.x()) / p.s(), my = (event.y() - p.y()) / p.s();
+        if (mx >= PAD && mx < W - PAD && my >= SLOT_Y && my < SLOT_Y + 14) {
+            QuestQuickStart.setPerSlot(!QuestQuickStart.perSlot());
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+            return false;
+        }
         for (Button b : buttons()) {
             if (mx >= b.x() && mx < b.x() + b.w() && my >= b.y() && my < b.y() + b.h()) {
                 QuestQuickStart.pick(b.kind(), b.value());

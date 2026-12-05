@@ -34,6 +34,10 @@ public class KeyBindConfig extends Config {
     @Name("Open Pet Prices menu")
     public ValidatedKeybind openPetPricesKeybind = new ValidatedKeybind(GLFW.GLFW_KEY_U, ContextInput.KEYBOARD, false, false, false);
 
+    @Name("Open Session Summary")
+    @Desc("§7This session at a glance: fish, pets, shards, money earned and tipped, your best catch. Not set by default: pick a key")
+    public ValidatedKeybind openSessionSummaryKeybind = new ValidatedKeybind();
+
     @Name("Open Presets menu")
     @Desc("§7Runs /presets, which opens in FOE+'s presets panel. Not set by default: pick a key")
     public ValidatedKeybind openPresetsKeybind = new ValidatedKeybind();

@@ -80,6 +80,13 @@ public class KeyBindHandler extends Handler {
             minecraft.setScreen(new dannypx.foe.screens.PetPriceScreen(minecraft.screen));
         }
 
+        if(minecraft.screen == null
+                && minecraft.player != null
+                && KeyBindHelper.isPressed(Configs.keyBindConfig.openSessionSummaryKeybind)
+        ) {
+            minecraft.setScreen(new dannypx.foe.screens.SessionSummaryScreen(minecraft.screen, false));
+        }
+
         // The presets menu: once per press (the menu takes a moment to arrive), only when nothing is open.
         boolean presetsDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.openPresetsKeybind);
         if (presetsDown && !wasPresetsKeyDown && minecraft.getConnection() != null

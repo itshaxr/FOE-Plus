@@ -64,9 +64,37 @@ public final class TradeScreen {
                 && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath().endsWith("stained_glass_pane");
     }
 
+    /// The last trade laid out (its slots, its value tags) and when: while the server sends the trade again (each
+    /// countdown second, back from the money box) its slots come in a moment after the menu, and the panel keeps this
+    /// shape and these values till they're in, instead of shrinking for a frame (the flashing).
+    private Layout lastLayout;
+    private TradeValueBox.Side[] lastSides;
+    private long lastLayoutAt;
+    static final long KEEP_MS = 5_000L;
+
     private Layout layoutOf(Screen screen) {
         if (!(screen instanceof ContainerScreen chest) || !TradeValueBox.wood(screen)) return null;
-        return layout(chest.getMenu());
+        Layout l = layout(chest.getMenu());
+        long now = System.currentTimeMillis();
+        if (l != null && filling(chest.getMenu())) {
+            if (lastLayout != null && now - lastLayoutAt <= KEEP_MS) return lastLayout;
+            return l;
+        }
+        if (l != null) { lastLayout = l; lastLayoutAt = now; }
+        return l;
+    }
+
+    /// The trade's slots aren't in yet (the menu just opened again).
+    private static boolean filling(ChestMenu menu) {
+        return menu.getRowCount() == 6 && menu.getSlot(YOUR_MONEY).getItem().isEmpty();
+    }
+
+    /// The value tags: the last ones while the slots are still coming in.
+    private TradeValueBox.Side[] sidesOf(ContainerScreen screen) {
+        if (filling(screen.getMenu()) && lastSides != null && System.currentTimeMillis() - lastLayoutAt <= KEEP_MS) return lastSides;
+        TradeValueBox.Side[] s = TradeValueBox.read(screen);
+        if (!filling(screen.getMenu())) lastSides = s;
+        return s;
     }
 
     //region Where things are (GUI pixels)
@@ -78,7 +106,7 @@ public final class TradeScreen {
     static int[] panelAt(Screen screen, Layout l) {
         int w = 2 * PAD + 2 * COL + CENTER + 2 * GAP;
         if (w > screen.width - 4) return null;
-        TradeValueBox.Side[] sides = TradeValueBox.read((ContainerScreen) screen);
+        TradeValueBox.Side[] sides = INSTANCE.sidesOf((ContainerScreen) screen);
         int body = bodyH(l, sides);
         int h = PAD + HEAD + GAP + body + GAP + VERDICT + PAD;
         int top = (screen.height - (114 + 6 * 18)) / 2;
@@ -316,7 +344,7 @@ public final class TradeScreen {
         if (!countdown.isEmpty()) g.drawString(font, countdown, x + (w - font.width(countdown)) / 2, hy + 3 + 11, 0xFF8CF07A, false);
 
         // the two price tags, each under its side's grid
-        TradeValueBox.Side[] sides = TradeValueBox.read((ContainerScreen) screen);
+        TradeValueBox.Side[] sides = sidesOf((ContainerScreen) screen);
         int ty = y + PAD + HEAD + GAP + gridH(l) + GAP;
         TradeValueBox.drawTag(g, colX(p, true), ty, COL, "YOU GIVE", sides[0]);
         TradeValueBox.drawTag(g, colX(p, false), ty, COL, "THEY GIVE", sides[1]);

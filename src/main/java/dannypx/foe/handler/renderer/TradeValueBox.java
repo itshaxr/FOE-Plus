@@ -62,7 +62,7 @@ public final class TradeValueBox {
 
     /// Package-private for tests: the trade's other player ("Trade with MarcyPoro" → "MarcyPoro"), or null when the
     /// menu isn't a trade.
-    static String partner(String title) {
+    public static String partner(String title) {
         if (title == null) return null;
         String t = title.replaceAll("§.", "").trim();
         if (!t.regionMatches(true, 0, "Trade with ", 0, "Trade with ".length())) return null;
@@ -71,7 +71,7 @@ public final class TradeValueBox {
     }
 
     /// Package-private for tests: "$1,500" in a line → 1500 ("$2.5M" → 2,500,000), or -1.
-    static long dollars(String line) {
+    public static long dollars(String line) {
         if (line == null) return -1;
         var m = java.util.regex.Pattern.compile("\\$\\s?([0-9][0-9,]*(?:\\.[0-9]+)?)\\s?([kKmMbB])?").matcher(line);
         if (!m.find()) return -1;
@@ -86,7 +86,7 @@ public final class TradeValueBox {
 
     /// Package-private for tests: the trade's money button's amount ("Money: 100" → 100, "Money: 1.5K" → 1500,
     /// "Money: 6MIO" → 6000000: the server writes millions as MIO), or -1 for anything else.
-    static long moneyOf(String name) {
+    public static long moneyOf(String name) {
         if (name == null) return -1;
         var m = MONEY.matcher(name);
         if (!m.matches()) return -1;

@@ -59,8 +59,8 @@ public class SessionStatsPanelElement extends PanelElement {
         lines.add(join(plain("Total Quests "), white(String.valueOf(s.quests()))));
         lines.add(Component.empty());
 
-        lines.add(totalLine("Pets", PET_COLOR, PAW, s.pets(), s.since("pet")));
-        lines.add(totalLine("Shards", SHARD_COLOR, SHARD, s.shards(), s.since("shard")));
+        lines.add(totalLine("Pets", PET_COLOR, PAW, s.petsShown(), s.since("pet")));
+        lines.add(totalLine("Shards", SHARD_COLOR, SHARD, s.shardsShown(), s.since("shard")));
         if (Configs.hudConfig.statsPanelShowCapsules.get()) {
             lines.add(totalLine("Infusion", CAPSULE_COLOR, CAPSULE, capsules, s.since("rare:" + RareCatchHandler.INFUSION_CAPSULE)));
         }

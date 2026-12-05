@@ -18,6 +18,7 @@ Murray River|Rare||2|French Fry|
 Murray River|Rare||3|Zebra Muscles|
 Murray River|Legendary|1k+ Luck|1|Worms|
 Murray River|Pet Leveling||1|Mozzarella Cheese Cube|
+Everglades|Epic||1|Medium Cut Squid|
 Everglades|Rare||1|OG Herring Live Bait|
 Everglades|Rare||2|White Shrimp|Y
 Everglades|Rare||2|Herring Live Bait|Y

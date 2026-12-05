@@ -72,12 +72,36 @@ public class GearWarningPanelElement extends PanelElement {
         // Hidden with the dismiss key (default -) until you press it again.
         if (!isCopy && dannypx.foe.handler.logic.WarningDismissHandler.instance().isDismissed()) return lines;
         gearLines(mc, lines);
+        // Hide it by itself after a while: once the same warning has shown that long, until something new is wrong
+        if (!isCopy && autoHidden(lines)) return new ArrayList<>();
         // last: how to hide it
         if (!lines.isEmpty() && Configs.hudConfig.gearWarningDismissHint.get()) {
-            lines.add(Component.literal("Press \"" + dannypx.foe.handler.logic.WarningDismissHandler.key() + "\" to dismiss")
+            lines.add(Component.literal("Press \"" + dannypx.foe.handler.logic.WarningDismissHandler.key() + "\" to hide it here")
                     .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         }
         return lines;
+    }
+
+    /// What the warning said, and since when it's said it (for Hide it by itself after a while).
+    private static String shownText = "";
+    private static long shownSince = 0L;
+
+    /// Whether the warning has shown long enough to hide by itself. Its numbers (slots left) don't make it new.
+    private static boolean autoHidden(List<Component> lines) {
+        if (lines.isEmpty()) {
+            shownText = "";
+            return false;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (Component c : lines) sb.append(c.getString()).append('\n');
+        String text = sb.toString().replaceAll("[0-9]", "");
+        long now = System.currentTimeMillis();
+        if (!text.equals(shownText)) {
+            shownText = text;
+            shownSince = now;
+        }
+        if (!Configs.hudConfig.gearWarningAutoHide.get()) return false;
+        return now - shownSince >= Configs.hudConfig.gearWarningAutoHideSeconds.get() * 1000L;
     }
 
     private void gearLines(Minecraft mc, List<Component> lines) {
@@ -120,7 +144,8 @@ public class GearWarningPanelElement extends PanelElement {
             }
         }
 
-        if (isCopy || armorShown(armorSignature(armorLines, location), System.currentTimeMillis())) lines.addAll(armorLines);
+        // shown for as long as it's wrong (it used to go after 3 seconds, so it was easy to miss)
+        lines.addAll(armorLines);
 
         // Rod: every part made for the water here (always shown while it's wrong) (salt at a freshwater place, or fresh at a saltwater one).
         if (Configs.hudConfig.showWrongRodWarning.get()) lines.addAll(wrongRodLines(mc, location, locationName));

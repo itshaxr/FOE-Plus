@@ -39,7 +39,8 @@ public final class PetSourceHandler {
         }
     }
     /// A contest's results or prizes ("CONTEST » You placed #2", "Contest rewards", "won the contest").
-    static final Pattern CONTEST = Pattern.compile("\\bcontest\\b.*\\b(reward|rewards|prize|prizes|won|winner|winners|placed|place|results?|#\\d)\\b"
+    /// (the server's own: "FISHING CONTEST PLACEMENT", then "Rewards:" and the prizes, a pet among them)
+    static final Pattern CONTEST = Pattern.compile("\\bcontest\\b.*\\b(reward|rewards|prize|prizes|won|winner|winners|placed|place|placement|results?|#\\d)\\b"
             + "|\\b(reward|rewards|prize|won|placed)\\b.*\\bcontest\\b", Pattern.CASE_INSENSITIVE);
     /// An event's reward ("COMMUNITY EVENT » Reward", "MINI EVENT » MISSION COMPLETE", "event milestone reached").
     static final Pattern EVENT = Pattern.compile("\\bevent\\b.*\\b(reward|rewards|prize|milestone|claimed|complete|completed|unlocked|received)\\b"
@@ -110,12 +111,14 @@ public final class PetSourceHandler {
         }
     }
 
-    /// After a line saying you got a pet: look for it in your inventory a second and three seconds on (once the
-    /// pet has arrived), in case it wasn't found with a catch.
+    /// After a line saying you got a pet: look for it in your inventory straight away, and again half a second and
+    /// two seconds on (in case it comes in after the line).
     private static void lookSoon() {
         try {
-            CodeExecuterHandler.runLater(20, () -> CatchingHandler.instance().lookForNewPets());
-            CodeExecuterHandler.runLater(60, () -> CatchingHandler.instance().lookForNewPets());
+            // at once (the pet is usually in already), then again in case it comes in a moment later
+            CodeExecuterHandler.runLater(1, () -> CatchingHandler.instance().lookForNewPets());
+            CodeExecuterHandler.runLater(10, () -> CatchingHandler.instance().lookForNewPets());
+            CodeExecuterHandler.runLater(40, () -> CatchingHandler.instance().lookForNewPets());
         } catch (RuntimeException | NoClassDefFoundError ignored) {
             // (the tests run without the game)
         }

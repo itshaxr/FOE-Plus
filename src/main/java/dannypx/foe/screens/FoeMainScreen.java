@@ -255,8 +255,8 @@ public class FoeMainScreen extends Screen {
                             Component.literal("Undo").withStyle(ChatFormatting.GOLD), Component.literal("Cancel")));
                 }));
                 out.add(tile("Restore FOE+ Stats", Items.CHEST, "From a copy saved as you play", b -> mc.setScreen(new StatsRestoreScreen(this))));
-                out.add(tile("Edit Dry Streaks", Items.NAME_TAG, "Set your dry streaks by hand", b -> mc.setScreen(new DryStreakEditScreen(this))));
-                out.add(tile("Edit All-Time Stats", Items.KNOWLEDGE_BOOK, "Fix any total that counted wrong", b -> mc.setScreen(new StatsEditScreen(this))));
+                out.add(tile("Session Summary", Items.FILLED_MAP, "This session at a glance: fish, pets, money earned, your best catch", b -> mc.setScreen(new SessionSummaryScreen(this, false))));
+                out.add(tile("Edit Stats", Items.KNOWLEDGE_BOOK, "Any count or dry streak, by hand", b -> mc.setScreen(new EditStatsScreen(this))));
                 out.add(tile("Reset Fish Timer", Items.COMPASS, "Start fish/hour from zero", b -> ConfirmReset.ask(this, "Reset the fish timer?",
                         "Fish/hour and fish time start again from zero. It can't be undone.", "Reset",
                         () -> dannypx.foe.handler.logic.FishSessionHandler.instance().reset())));
@@ -302,6 +302,7 @@ public class FoeMainScreen extends Screen {
                 out.add(new TileSpec("Pet Prices", null, Items.EMERALD,
                         PetPriceScreen.ENABLED ? "What pets sell for, and yours to edit (U)" : "Being reworked: back in a later update", PetPriceScreen.ENABLED,
                         b -> { if (PetPriceScreen.ENABLED) mc.setScreen(new PetPriceScreen(this)); }));
+                out.add(tile("Trade History", Items.WRITABLE_BOOK, "Every trade you've finished, and whether it was fair", b -> mc.setScreen(new TradeHistoryScreen(this))));
                 out.add(tile("Bait & Item Prices", Items.WHEAT_SEEDS, "What your baits, shards, amulets and cryptid items are worth", b -> mc.setScreen(new BaitPricesScreen(this))));
                 out.add(tile("Bait Abuse", Items.COD, "The best baits at each place, best first: yours to edit", b -> mc.setScreen(new BaitAbuseScreen(this))));
                 out.add(tile("Wiki", Items.BOOK, "The FishOnMC wiki, right here in game", b -> mc.setScreen(new WikiScreen(this))));

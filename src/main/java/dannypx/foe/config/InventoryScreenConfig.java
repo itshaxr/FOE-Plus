@@ -28,6 +28,10 @@ public class InventoryScreenConfig extends Config {
     @Desc("§7The fishing stats beside your inventory: opened and closed with the S tab on its right edge")
     public ValidatedBoolean showFishingStatsList = new ValidatedBoolean(false);
 
+    @Name("Fishing stats: count reward pets")
+    @Desc("§7Pets from contests, quests, events and daily missions are added to the Pets section of the fishing stats (the total, each rarity and each quality). Dry streaks stay your fished pets'")
+    public ValidatedBoolean fishingStatsCountRewardPets = new ValidatedBoolean(false);
+
     @ConfigGroup.Pop
     @Name("Show the search bar")
     @Desc("§7Above your inventory, like the Personal Vault's: matching items get a red outline")
@@ -79,10 +83,18 @@ public class InventoryScreenConfig extends Config {
     @Desc("§7What FOE+ adds to chests and your Personal Vault")
     public ConfigGroup chestsGroup = new ConfigGroup("chests_vault_group");
 
-    @ConfigGroup.Pop
     @Name("Show what your fish are worth beside chests and your vault")
-    @Desc("§7The Value panel at the right: your fish and bait, what each rarity is worth, and the total")
+    @Desc("§7The Value panel at the right: the fish in the chest or vault and in your inventory, and their total")
     public ValidatedBoolean showFishValue = new ValidatedBoolean(true);
+
+    @Name("Show what your shards and items are worth beside chests and your vault")
+    @Desc("§7The Value panel at the right: shards, amulets, cryptid items and chummers in the chest or vault, at your Bait & Item Prices")
+    public ValidatedBoolean showItemValue = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Show what your pets are worth beside chests and your vault")
+    @Desc("§7The Value panel at the right: the pets in the chest or vault by rarity, priced from your Pet Prices sheet")
+    public ValidatedBoolean showPetValue = new ValidatedBoolean(true);
 
     @Name("Quests")
     @Desc("§7The server's quest menu (/quests)")

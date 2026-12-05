@@ -209,16 +209,17 @@ public class NotifierHandler extends Handler {
             MutableComponent line = dannypx.foe.helper.FoeChat.badgeLine(badge, badgeColor)
                     .append(rarityBadge(pet))
                     .append(Component.literal(" "))
-                    .append(pet.getName())
+                    .append(dannypx.foe.helper.FoeChat.petName(pet.getName()))
                     .append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
                     .append(Component.literal(String.format(java.util.Locale.ROOT, "%.1f%%", pet.getTotalPercent() * 100f)).withStyle(ChatFormatting.WHITE));
             Component rating = pet.getRatingComponent();
             if (!rating.getString().isBlank()) line.append(Component.literal(" ")).append(dannypx.foe.helper.FoeChat.ratingLetter(rating));
             line.append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
             appendMax(line, pet);
-            if (dry >= 0) line.append(!counted ? dannypx.foe.helper.FoeChat.dryStreak(dry)
-                    : source == PetSourceHandler.Source.CONTEST ? dannypx.foe.helper.FoeChat.countStreak(dry, "contest", "contests")
-                    : dannypx.foe.helper.FoeChat.countStreak(dry, "quest", "quests"));
+            // (an event pet's line has no streak: it doesn't fit an event)
+            if (dry >= 0 && source != PetSourceHandler.Source.EVENT) line.append(!counted ? dannypx.foe.helper.FoeChat.dryStreak(dry)
+                    : source == PetSourceHandler.Source.CONTEST ? dannypx.foe.helper.FoeChat.countStreak(dry, "contest drystreak", "contest drystreak")
+                    : dannypx.foe.helper.FoeChat.countStreak(dry, "quest drystreak", "quest drystreak"));
             dannypx.foe.helper.FoeChat.send(line);
         }
     }
@@ -296,7 +297,7 @@ public class NotifierHandler extends Handler {
         MutableComponent line = dannypx.foe.helper.FoeChat.badgeLine("PET PULLED!", dannypx.foe.helper.FoeChat.PURPLE)
                 .append(rarityBadge(pet))
                 .append(Component.literal(" "))
-                .append(pet.getName())
+                .append(dannypx.foe.helper.FoeChat.petName(pet.getName()))
                 .append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
                 .append(Component.literal(String.format(java.util.Locale.ROOT, "%.1f%%", pet.getTotalPercent() * 100f)).withStyle(ChatFormatting.WHITE));
         Component rating = pet.getRatingComponent();

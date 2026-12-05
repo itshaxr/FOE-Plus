@@ -72,7 +72,14 @@ public final class WaterRings {
     private static double wakeX = Double.NaN, wakeZ = Double.NaN;
 
     public static void register() {
-        WorldRenderEvents.END_MAIN.register(ctx -> dannypx.foe.helper.Safe.run("water rings", () -> render(ctx)));
+        WorldRenderEvents.END_MAIN.register(ctx -> dannypx.foe.helper.Safe.run("water rings", () -> {
+            if (!dannypx.foe.helper.ShaderHelper.isShaderPackInUse()) render(ctx, false);
+        }));
+        // with a shader pack (Iris: Photon, Complementary, BSL...) what's drawn at the end of the world goes nowhere:
+        // the rings go with the entities instead, as an entity's see-through, lit-up surface the pack draws itself
+        WorldRenderEvents.AFTER_ENTITIES.register(ctx -> dannypx.foe.helper.Safe.run("water rings (shaders)", () -> {
+            if (dannypx.foe.helper.ShaderHelper.isShaderPackInUse()) render(ctx, true);
+        }));
     }
 
     private static boolean on() {
@@ -200,11 +207,16 @@ public final class WaterRings {
     }
 
     /// Vertices are relative to the camera, like every other quad the world renderer draws.
-    private static void render(WorldRenderContext context) {
+    static final net.minecraft.resources.Identifier WHITE = net.minecraft.resources.Identifier.fromNamespaceAndPath(
+            dannypx.foe.FishOnMCExtras.MOD_ID, "textures/misc/white.png");
+    private static boolean entityLook = false;
+
+    private static void render(WorldRenderContext context, boolean shaders) {
         if (rings.isEmpty() || !on()) return;
         long now = System.currentTimeMillis();
         Vec3 camera = context.worldState().cameraRenderState.pos;
-        VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugQuads());
+        entityLook = shaders;
+        VertexConsumer buffer = context.consumers().getBuffer(shaders ? RenderTypes.entityTranslucentEmissive(WHITE) : RenderTypes.debugQuads());
         float width = WIDTH * Configs.rendererConfig.waterRingsWidth.get();
         for (Ring ring : List.copyOf(rings)) {
             int alpha = Math.round(ring.alpha(now) * 255);
@@ -215,16 +227,35 @@ public final class WaterRings {
         }
     }
 
+    /// One corner: just its colour for the plain look; for the shader packs' entity look, its full light, a flat
+    /// normal facing up, and the white picture's middle.
+    private static void vertex(VertexConsumer buffer, float x, float y, float z, int color) {
+        if (!entityLook) {
+            buffer.addVertex(x, y, z).setColor(color);
+            return;
+        }
+        buffer.addVertex(x, y, z).setColor(color).setUv(0.5f, 0.5f)
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                .setLight(0xF000F0).setNormal(0f, 1f, 0f);
+    }
+
     /// A flat ring around (cx, y, cz): SEGMENTS quads, `width` wide, centred on `radius`.
     private static void emit(float cx, float y, float cz, float radius, float width, VertexConsumer buffer, int color) {
         float in = Math.max(0, radius - width / 2), out = radius + width / 2;
         for (int i = 0; i < SEGMENTS; i++) {
             double a = Math.PI * 2 * i / SEGMENTS, b = Math.PI * 2 * (i + 1) / SEGMENTS;
             float ca = (float) Math.cos(a), sa = (float) Math.sin(a), cb = (float) Math.cos(b), sb = (float) Math.sin(b);
-            buffer.addVertex(cx + ca * in, y, cz + sa * in).setColor(color);
-            buffer.addVertex(cx + ca * out, y, cz + sa * out).setColor(color);
-            buffer.addVertex(cx + cb * out, y, cz + sb * out).setColor(color);
-            buffer.addVertex(cx + cb * in, y, cz + sb * in).setColor(color);
+            vertex(buffer, cx + ca * in, y, cz + sa * in, color);
+            vertex(buffer, cx + ca * out, y, cz + sa * out, color);
+            vertex(buffer, cx + cb * out, y, cz + sb * out, color);
+            vertex(buffer, cx + cb * in, y, cz + sb * in, color);
+            if (entityLook) {
+                // the other way round too, so it shows from either side whatever the pack culls
+                vertex(buffer, cx + cb * in, y, cz + sb * in, color);
+                vertex(buffer, cx + cb * out, y, cz + sb * out, color);
+                vertex(buffer, cx + ca * out, y, cz + sa * out, color);
+                vertex(buffer, cx + ca * in, y, cz + sa * in, color);
+            }
         }
     }
 }

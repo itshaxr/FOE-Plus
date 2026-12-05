@@ -79,6 +79,28 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
 
         this.width = element.width;
         this.height = element.height;
+        keepOnScreen();
+        // where it starts from when dragged: the place it's shown at (moved on screen if it was off it)
+        int sw = minecraft.getWindow().getGuiScaledWidth(), sh = minecraft.getWindow().getGuiScaledHeight();
+        switch (element.alignment) {
+            case LEFT, TOP_LEFT, BOTTOM_LEFT -> this.originalX = getX();
+            case RIGHT, BOTTOM_RIGHT, TOP_RIGHT -> this.originalX = sw - (getX() + element.width);
+            case TOP, BOTTOM -> this.originalX = getX() + (element.width / 2);
+        }
+        switch (element.alignment) {
+            case TOP_LEFT, TOP, TOP_RIGHT -> this.originalY = getY();
+            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> this.originalY = sh - (getY() + element.height);
+            case LEFT, RIGHT -> this.originalY = getY() + (element.height / 2);
+        }
+    }
+
+    /// The box always on screen, as the HUD itself is drawn (a HUD placed partly off screen, as switching HUD Style
+    /// can leave one, is drawn pulled back on: its box was left off screen, where it couldn't be grabbed).
+    private void keepOnScreen() {
+        int sw = minecraft.getWindow().getGuiScaledWidth(), sh = minecraft.getWindow().getGuiScaledHeight();
+        if (sw <= 0 || sh <= 0) return;
+        this.setX(Math.max(0, Math.min(sw - Math.max(1, element.width), getX())));
+        this.setY(Math.max(0, Math.min(sh - Math.max(1, element.height), getY())));
     }
 
     /// The HUD this box moves.

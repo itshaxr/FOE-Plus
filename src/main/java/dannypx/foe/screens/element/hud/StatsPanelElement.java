@@ -86,8 +86,23 @@ public class StatsPanelElement extends PanelElement {
         lines.add(join(plain("Quests "), white(String.valueOf(stats.questsCompleted))));
         lines.add(Component.empty());
 
-        lines.add(namedLine("Pets", PET_COLOR, PAW, stats.petTotal, handler.petDryStreak()));
-        lines.add(namedLine("Shards", SHARD_COLOR, SHARD, handler.shardTotal(), handler.shardDryStreak()));
+        lines.add(namedLine("Pets", PET_COLOR, PAW, handler.petsShown(), handler.petDryStreak()));
+        // each pet rarity under it, with its dry streak (fish since your last of it): off unless switched on
+        if (Configs.hudConfig.statsPanelShowPetRarities.get()) {
+            Map<String, StatsDataHandler.Stat<Integer, Integer>> pets = stats.petData.getOrDefault(TagObject.RARITY, Map.of());
+            boolean rewards = Configs.hudConfig.statsCountRewardPets.get();
+            int petsTotal = handler.petsShown();
+            for (String rarity : RARITIES) {
+                StatsDataHandler.Stat<Integer, Integer> stat = pets.get(rarity);
+                int amount = (stat == null || stat.amount() == null ? 0 : stat.amount()) + (rewards ? handler.rewardPets(TagObject.RARITY, rarity) : 0);
+                int dryStreak = stat == null || stat.caughtOn() == null ? fishTotal : Math.max(0, fishTotal - stat.caughtOn());
+                lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(rarity),
+                        white(" " + amount + " "),
+                        share(amount, petsTotal, true),
+                        Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY)));
+            }
+        }
+        lines.add(namedLine("Shards", SHARD_COLOR, SHARD, handler.shardsShown(), handler.shardDryStreak()));
         if (Configs.hudConfig.statsPanelShowCapsules.get()) {
             lines.add(namedLine("Infusion", CAPSULE_COLOR, CAPSULE, capsules,
                     handler.rareCatchStreak(dannypx.foe.handler.logic.RareCatchHandler.INFUSION_CAPSULE)));

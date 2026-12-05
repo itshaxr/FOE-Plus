@@ -39,9 +39,9 @@ public final class MoneyOfferScreen {
     }
 
     //region Where things are (GUI pixels)
-    static final int W = 196, H = 94, PAD = 6, HEAD = 13, FIELD_H = 16, CHIP_H = 13, BTN_H = 15;
-    static final String[] CHIPS = {"+1K", "+10K", "+100K", "+1M", "Clear"};
-    static final long[] ADDS = {1_000, 10_000, 100_000, 1_000_000, 0};
+    static final int W = 224, H = 94, PAD = 6, HEAD = 13, FIELD_H = 16, CHIP_H = 13, BTN_H = 15;
+    static final String[] CHIPS = {"+1", "+1K", "+10K", "+100K", "+1M", "Clear"};
+    static final long[] ADDS = {1, 1_000, 10_000, 100_000, 1_000_000, 0};
 
     static int[] panelAt(Screen s) {
         return new int[]{(s.width - W) / 2, (s.height - H) / 2, W, H};
@@ -53,7 +53,7 @@ public final class MoneyOfferScreen {
 
     static int[] chipAt(int[] p, int i) {
         int y = fieldAt(p)[1] + FIELD_H + 13;
-        int w = (p[2] - 2 * PAD - 4 * 3) / 5;
+        int w = (p[2] - 2 * PAD - (CHIPS.length - 1) * 3) / CHIPS.length;
         return new int[]{p[0] + PAD + i * (w + 3), y, w, CHIP_H};
     }
 
@@ -168,7 +168,7 @@ public final class MoneyOfferScreen {
         int[] p = panelAt(s);
         int x = p[0], y = p[1], w = p[2], h = p[3];
         g.nextStratum();
-        g.fill(0, 0, s.width, s.height, 0xF00A0705);   // the anvil under it stays out of sight
+        g.fill(0, 0, s.width, s.height, 0xFF0A0705);   // the anvil under it stays out of sight (none of it shows through)
         // the frame, as the trade screen's
         g.fill(x - 3, y - 3, x + w + 3, y + h + 3, TradeValueBox.EDGE);
         g.fill(x - 2, y - 2, x + w + 2, y + h + 2, TradeValueBox.RIM);

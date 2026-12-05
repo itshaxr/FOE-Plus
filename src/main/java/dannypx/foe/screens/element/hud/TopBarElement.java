@@ -434,6 +434,12 @@ public class TopBarElement extends Element {
             if (!out.getSiblings().isEmpty()) out.append(Component.literal(gap));
             out.append(dannypx.foe.screens.element.hud.TpsPing.now());
         }
+        if (level == 0 && cfg.topBarShowFps.get()) {
+            if (!out.getSiblings().isEmpty()) out.append(Component.literal(cfg.topBarShowTpsPing.get() ? "  " : gap));
+            int fps = Minecraft.getInstance().getFps();
+            out.append(Component.literal("ꜰᴘѕ ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(String.valueOf(fps)).withColor(fps >= 60 ? 0x55FF55 : fps >= 30 ? 0xFFFF55 : 0xFF5555));
+        }
         return out;
     }
 

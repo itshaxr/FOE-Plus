@@ -218,12 +218,8 @@ public class HUDConfig extends Config {
     @Desc("§7This will scale based on the ratio. So 0.5 would be half the size")
     public ValidatedFloat notifierElementScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
-    @Name("Notifications Options")
-    @Desc("§7Options for the notifications")
-    public ConfigGroup notificationOptions = new ConfigGroup("notifications_options_group");
-
-    @Name("Catch Notification")
-    @Desc("§7Options for the notifications when catching")
+    @Name("Fish catches")
+    @Desc("§7The notification when you catch a fish")
     public ConfigGroup catchingOptions = new ConfigGroup("catching_options_group");
 
     @Name("Show notification when catching fish")
@@ -236,24 +232,89 @@ public class HUDConfig extends Config {
     @Name("Show drystreak in notification when catching fish")
     public ValidatedBoolean showFishDrystreakNotification = new ValidatedBoolean(true);
 
+    @ConfigGroup.Pop
     @Name("Fish dismissal time")
     @Desc("§7How long in seconds, before the notification dismisses")
     public ValidatedInt fishDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
 
+    @Name("Pet catches")
+    @Desc("§7The notification when you pull a pet")
+    public ConfigGroup petCatchOptions = new ConfigGroup("pet_catch_options_group");
+
     @Name("Show notification when catching pets")
     public ValidatedBoolean showPetCatchNotification = new ValidatedBoolean(true);
-
-    @Name("Warn before an Anywhere daily quest is done")
-    @Desc("§7\"You are about to complete daily quest\" in big red letters at the top of the screen for 5 seconds, when the last Anywhere mission left is one away")
-    public ValidatedBoolean questWarningAnywhere = new ValidatedBoolean(true);
-
-    @Name("Warn before a location's daily quest is done")
-    @Desc("§7\"You are about to complete Everglades daily quest\" in big red letters at the top of the screen for 5 seconds, when the last mission left for a place is one away")
-    public ValidatedBoolean questWarningLocation = new ValidatedBoolean(true);
 
     @Name("Pet catch style")
     @Desc("§7FOE: the pet in the middle of the screen, like a fish (its rating and its four stats; move it in Move HUD Elements, where it has its own box)\nBOX: the notification box")
     public ValidatedEnum<CatchPopupStyle> petCatchStyle = new ValidatedEnum<>(CatchPopupStyle.FOE, ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("Show drystreak in notification when catching pets")
+    public ValidatedBoolean showPetsDrystreakNotification = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Pet dismissal time")
+    @Desc("§7How long in seconds, before the notification dismisses")
+    public ValidatedInt petDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Other items")
+    @Desc("§7The notification when you pull something else (shards, capsules...)")
+    public ConfigGroup otherItemOptions = new ConfigGroup("other_item_options_group");
+
+    @Name("Show notification when catching other items")
+    public ValidatedBoolean showOtherItemCatchNotification = new ValidatedBoolean(true);
+
+    @Name("Show drystreak in notification when catching other items")
+    public ValidatedBoolean showOtherItemDrystreakNotification = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Other items dismissal time")
+    @Desc("§7How long in seconds, before the notification dismisses")
+    public ValidatedInt otherDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Crew")
+    @Desc("§7The notification when your crew come online or go offline")
+    public ConfigGroup crewOptions = new ConfigGroup("crew_options_group");
+
+    @Name("Show notification when crew join/leave the server (status)")
+    public ValidatedBoolean showCrewStatusNotification = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Crew status dismissal time")
+    @Desc("§7How long in seconds, before the notification dismisses")
+    public ValidatedInt crewDismissalTime = new ValidatedInt(10, 60, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Quests")
+    @Desc("§7The notification when you complete a quest")
+    public ConfigGroup questOptions = new ConfigGroup("quest_options_group");
+
+    @Name("Show notification when completing quests")
+    public ValidatedBoolean showQuestCompletionNotification = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @Name("Quest completion dismissal time")
+    @Desc("§7How long in seconds, before the notification dismisses")
+    public ValidatedInt questDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Inventory filling up")
+    @Desc("§7The notification when your inventory is nearly full")
+    public ConfigGroup emptySlotsOptions = new ConfigGroup("empty_slots_options_group");
+
+    @Name("Show notification when nearing full inventory")
+    public ValidatedBoolean showEmptySlotsNotification = new ValidatedBoolean(true);
+
+    @ConfigGroup.Pop
+    @ConfigGroup.Pop
+    @Name("Show notification when empty slots left")
+    @Desc("§7How many empty slots before it shows the notification")
+    public ValidatedInt showNotificationAtEmptySlots = new ValidatedInt(3, 36, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Chat Lines")
+    @Desc("§7FOE+'s own lines in chat: pets, variants, Gigantic, shards, capsules, bottles, amulets, crew and friends")
+    public ConfigGroup chatLinesGroup = new ConfigGroup("chat_lines_group");
+
+    @Name("Chat message when you pull a pet")
+    @Desc("§7Rarity, rating % and dry streak of every pet you catch, in chat")
+    public ValidatedBoolean showPetCatchChat = new ValidatedBoolean(true);
 
     @Name("Chat message when you catch a variant")
     @Desc("§7Albino, Melanistic, Trophy and Fabled catches with the fish and its dry streak, in chat")
@@ -263,6 +324,10 @@ public class HUDConfig extends Config {
     @Desc("§7The fish and your Gigantic dry streak, in chat")
     public ValidatedBoolean showGiganticCatchChat = new ValidatedBoolean(true);
 
+    @Name("Chat message when you pull a shard")
+    @Desc("§7The shard and your shard dry streak (fish since your last shard of any climate), in chat")
+    public ValidatedBoolean showShardChat = new ValidatedBoolean(true);
+
     @Name("Chat message when you pull an Infusion Capsule")
     @Desc("§7The capsule and your Infusion Capsule dry streak, in chat")
     public ValidatedBoolean showInfusionCapsuleChat = new ValidatedBoolean(true);
@@ -270,10 +335,6 @@ public class HUDConfig extends Config {
     @Name("Chat message when you pull a Lightning in a Bottle")
     @Desc("§7The bottle and your Lightning Bottle dry streak, in chat")
     public ValidatedBoolean showLightningBottleChat = new ValidatedBoolean(true);
-
-    @Name("Chat message when you pull a shard")
-    @Desc("§7The shard and your shard dry streak (fish since your last shard of any climate), in chat")
-    public ValidatedBoolean showShardChat = new ValidatedBoolean(true);
 
     @Name("Chat message when you pull a Prospecting Amulet")
     @Desc("§7The amulet and your Prospecting Amulet dry streak, in chat")
@@ -287,42 +348,13 @@ public class HUDConfig extends Config {
     @Desc("§7Leave empty for FOE+'s line. Otherwise your text, with & colour codes and %item% %count% %streak%. Example: &d%item% &7after &f%streak% &7catches")
     public ValidatedString rarePullChatText = new ValidatedString("");
 
-    @Name("Teleport button on event lines")
-    @Desc("§7Under a chat line about an event at a place (a Fish Frenzy, the Fabled fish, a mini event), a [Teleport] button: it opens /travel and takes you to your favourite spot there (★ on the travel map), or its first spot")
-    public ValidatedBoolean eventTeleportButton = new ValidatedBoolean(true);
-
     @Name("Hide the server's line when FOE+ has its own")
     @Desc("§7The server's \"RARE CATCH!\" line for a shard, capsule, bottle or amulet, and its \"PET DROP!\" line, are hidden while FOE+'s line for it is on. Everything is still counted")
     public ValidatedBoolean hideServerPullLines = new ValidatedBoolean(true);
 
-    @Name("Chat message when you pull a pet")
-    @Desc("§7Rarity, rating % and dry streak of every pet you catch, in chat")
-    public ValidatedBoolean showPetCatchChat = new ValidatedBoolean(true);
-
-    @Name("Show drystreak in notification when catching pets")
-    public ValidatedBoolean showPetsDrystreakNotification = new ValidatedBoolean(true);
-
-    @Name("Pet dismissal time")
-    @Desc("§7How long in seconds, before the notification dismisses")
-    public ValidatedInt petDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Show notification when catching other items")
-    public ValidatedBoolean showOtherItemCatchNotification = new ValidatedBoolean(true);
-
-    @Name("Show drystreak in notification when catching other items")
-    public ValidatedBoolean showOtherItemDrystreakNotification = new ValidatedBoolean(true);
-
-    @ConfigGroup.Pop
-    @Name("Other items dismissal time")
-    @Desc("§7How long in seconds, before the notification dismisses")
-    public ValidatedInt otherDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Crew Notification")
-    @Desc("§7Options for the notifications of crews")
-    public ConfigGroup crewOptions = new ConfigGroup("crew_options_group");
-
-    @Name("Show notification when crew join/leave the server (status)")
-    public ValidatedBoolean showCrewStatusNotification = new ValidatedBoolean(true);
+    @Name("Teleport button on event lines")
+    @Desc("§7Under a chat line about an event at a place (a Fish Frenzy, the Fabled fish, a mini event), a [Teleport] button: it opens /travel and takes you to your favourite spot there (★ on the travel map), or its first spot")
+    public ValidatedBoolean eventTeleportButton = new ValidatedBoolean(true);
 
     @Name("Chat line when a crew member comes online / goes offline")
     @Desc("§7[FOE+] CREW Ewiksen is online")
@@ -333,35 +365,9 @@ public class HUDConfig extends Config {
     public ValidatedBoolean friendStatusChat = new ValidatedBoolean(true);
 
     @ConfigGroup.Pop
-    @Name("Crew status dismissal time")
-    @Desc("§7How long in seconds, before the notification dismisses")
-    public ValidatedInt crewDismissalTime = new ValidatedInt(10, 60, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Quest Notification")
-    @Desc("§7Options for the notifications when questing")
-    public ConfigGroup questOptions = new ConfigGroup("quest_options_group");
-
-    @Name("Show notification when completing quests")
-    public ValidatedBoolean showQuestCompletionNotification = new ValidatedBoolean(true);
-
-    @ConfigGroup.Pop
-    @Name("Quest completion dismissal time")
-    @Desc("§7How long in seconds, before the notification dismisses")
-    public ValidatedInt questDismissalTime = new ValidatedInt(15, 60, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Empty Slots Notification")
-    @Desc("§7Options for empty slots notifications")
-    public ConfigGroup emptySlotsOptions = new ConfigGroup("empty_slots_options_group");
-
-    @Name("Show notification when nearing full inventory")
-    public ValidatedBoolean showEmptySlotsNotification = new ValidatedBoolean(true);
-
-    @ConfigGroup.Pop
-    @ConfigGroup.Pop
-    @ConfigGroup.Pop
-    @Name("Show notification when empty slots left")
-    @Desc("§7How many empty slots before it shows the notification")
-    public ValidatedInt showNotificationAtEmptySlots = new ValidatedInt(3, 36, 0, ValidatedNumber.WidgetType.SLIDER);
+    @Name("Your last session in chat when you join")
+    @Desc("§7When you log back in: what you fished, pulled and earned last time, with a button to open its Session Summary card")
+    public ValidatedBoolean lastSessionChat = new ValidatedBoolean(true);
 
     @Name("HUD style")
     @Desc("§7FOE+: FOE+'s panels and the top bar. FOE-R: the look FOE-R's HUDs have (a see-through box between dark bars), with profile, pet and location boxes in place of the top bar. Each HUD can have its own style in the HUD Editor")
@@ -378,10 +384,6 @@ public class HUDConfig extends Config {
 
     @Name("Show Contest Panel")
     public ValidatedBoolean showContestPanel = new ValidatedBoolean(true);
-
-    @Name("Experimental: player heads in the Contest HUD")
-    @Desc("§7The top three in the Contest HUD with each player's head in place of the medal (from their skin, when they're on your server's player list; else the medal). Also in O → Experimental")
-    public ValidatedBoolean experimentalContestHeads = new ValidatedBoolean(false);
 
     @Name("Refresh every minute")
     @Desc("§7Quietly run /contest once a minute during a contest (the chat output is hidden)")
@@ -406,6 +408,10 @@ public class HUDConfig extends Config {
     @Name("Bait sheet link")
     @Desc("§7Google Sheets link (shared 'anyone with the link'). Columns: Location, Family, Fish, Rarity, Habitat, Bait Strategy")
     public ValidatedString contestBaitSheetUrl = new ValidatedString.Builder("https://docs.google.com/spreadsheets/d/1CJDgpV0FFdlJ4RuuZIHJEoZ02FJiCWRG/edit?usp=sharing").withCorrector().build();
+
+    @Name("Experimental: player heads in the Contest HUD")
+    @Desc("§7The top three in the Contest HUD with each player's head in place of the medal (from their skin, when they're on your server's player list; else the medal). Also in O → Experimental")
+    public ValidatedBoolean experimentalContestHeads = new ValidatedBoolean(false);
 
     @Name("X Position in %")
     public ValidatedInt contestPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -447,6 +453,14 @@ public class HUDConfig extends Config {
     @Desc("§7Quietly reads Daily Missions from /menu after each catch (the menu never shows), so progress is exact")
     public ValidatedBoolean dailyQuestAutoRefresh = new ValidatedBoolean(true);
 
+    @Name("Warn before an Anywhere daily quest is done")
+    @Desc("§7\"You are about to complete daily quest\" in big red letters at the top of the screen for 5 seconds, when the last Anywhere mission left is one away")
+    public ValidatedBoolean questWarningAnywhere = new ValidatedBoolean(true);
+
+    @Name("Warn before a location's daily quest is done")
+    @Desc("§7\"You are about to complete Everglades daily quest\" in big red letters at the top of the screen for 5 seconds, when the last mission left for a place is one away")
+    public ValidatedBoolean questWarningLocation = new ValidatedBoolean(true);
+
     @Name("X Position in %")
     public ValidatedInt dailyQuestPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
@@ -475,8 +489,13 @@ public class HUDConfig extends Config {
     @Desc("§7Follow corner (right when the panel is on the right), or always left, centred or right")
     public ValidatedEnum<dannypx.foe.type.TextAlign> statsPanelTextAlign = new ValidatedEnum<>(dannypx.foe.type.TextAlign.AUTO, ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("Show gigantic fish")
-    public ValidatedBoolean statsPanelShowGigantic = new ValidatedBoolean(true);
+    @Name("Show catch rate")
+    @Desc("§7The catch rate after Caught (\"Caught 12345 87.2%\"), in the All-Time Stats and Session Stats HUDs")
+    public ValidatedBoolean statsPanelShowCatchRate = new ValidatedBoolean(true);
+
+    @Name("Show percentages")
+    @Desc("§7The % after each count, in the All-Time Stats and Session Stats HUDs. Off: only the counts and dry streaks (the catch rate after Caught has its own setting)")
+    public ValidatedBoolean statsPanelShowPercent = new ValidatedBoolean(true);
 
     @Name("Dry streaks: regular fish")
     @Desc("§7Fish caught since your last of each rarity (\"Mythical 57547 (312)\"), in the All-Time Stats and Session Stats HUDs")
@@ -486,13 +505,8 @@ public class HUDConfig extends Config {
     @Desc("§7Fish caught since your last Albino, Melanistic, Trophy, Fabled and Gigantic (\"Albino 21 (5185)\"), in the All-Time Stats and Session Stats HUDs")
     public ValidatedBoolean statsPanelShowVariantDry = new ValidatedBoolean(true);
 
-    @Name("Show percentages")
-    @Desc("§7The % after each count, in the All-Time Stats and Session Stats HUDs. Off: only the counts and dry streaks (the catch rate after Caught has its own setting)")
-    public ValidatedBoolean statsPanelShowPercent = new ValidatedBoolean(true);
-
-    @Name("Show catch rate")
-    @Desc("§7The catch rate after Caught (\"Caught 12345 87.2%\"), in the All-Time Stats and Session Stats HUDs")
-    public ValidatedBoolean statsPanelShowCatchRate = new ValidatedBoolean(true);
+    @Name("Show gigantic fish")
+    public ValidatedBoolean statsPanelShowGigantic = new ValidatedBoolean(true);
 
     @Name("Show Infusion Capsules")
     @Desc("§7How many you've pulled, and the dry streak (Blood Moon catches since the last one)")
@@ -501,6 +515,18 @@ public class HUDConfig extends Config {
     @Name("Show Lightning Bottles")
     @Desc("§7How many you've pulled, and the dry streak (catches in a thunderstorm or supercell since the last one)")
     public ValidatedBoolean statsPanelShowBottles = new ValidatedBoolean(true);
+
+    @Name("Show pet rarities")
+    @Desc("§7Under Pets: how many pets of each rarity you've pulled, their share of your pets, and each one's dry streak")
+    public ValidatedBoolean statsPanelShowPetRarities = new ValidatedBoolean(false);
+
+    @Name("Count reward pets")
+    @Desc("§7Pets from contests, quests, events and daily missions are added to the Pets total (All-Time and Session Stats)")
+    public ValidatedBoolean statsCountRewardPets = new ValidatedBoolean(false);
+
+    @Name("Count reward shards")
+    @Desc("§7Shards from contests, quests, events, daily missions and strongboxes are added to the Shards total (All-Time and Session Stats)")
+    public ValidatedBoolean statsCountRewardShards = new ValidatedBoolean(false);
 
     @Name("X Position in %")
     public ValidatedInt statsPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -590,7 +616,7 @@ public class HUDConfig extends Config {
     public ValidatedString petPanelXpBarColor = new ValidatedString("");
 
     @Name("Colour around the pet")
-    @Desc("§7Rating: the colour of the pet's rating (Excellent is aqua), the default. Rarity: the colour of its rarity (Legendary is orange). The FOE-R pet box uses it too")
+    @Desc("§7Rating: the colour of the pet's rating (Excellent is aqua), the default. Rarity: the colour of its rarity (Legendary is orange)")
     public ValidatedEnum<dannypx.foe.type.PetFrameColor> petPanelFrameColor = new ValidatedEnum<>(dannypx.foe.type.PetFrameColor.RATING, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Show the item box")
@@ -793,10 +819,6 @@ public class HUDConfig extends Config {
     @Desc("§7\"$ Booster 2x · 59:12\" in place of \"$ Money Booster 2x · 59:12\": the picture says which booster it is")
     public ValidatedBoolean eventsShortBoosters = new ValidatedBoolean(false);
 
-    @Name("Check /events quietly now and then")
-    @Desc("§7/events and /active, after you join and every 15 minutes, never while a menu is open; their answers are hidden. Syncs the frenzy, the Tackle Shop / Cosmetic Store timers and the booster timers")
-    public ValidatedBoolean eventsAutoRefresh = new ValidatedBoolean(true);
-
     @Name("Show weather events")
     @Desc("§7Rain showers, thunderstorms, supercells and moons, with how long they have left once FOE+ has seen one end")
     public ValidatedBoolean eventsShowWeather = new ValidatedBoolean(true);
@@ -840,6 +862,10 @@ public class HUDConfig extends Config {
 
     @Name("Events: Fabled Fish")
     public ValidatedBoolean eventsShowFabled = new ValidatedBoolean(true);
+
+    @Name("Check /events quietly now and then")
+    @Desc("§7/events and /active, after you join and every 15 minutes, never while a menu is open; their answers are hidden. Syncs the frenzy, the Tackle Shop / Cosmetic Store timers and the booster timers")
+    public ValidatedBoolean eventsAutoRefresh = new ValidatedBoolean(true);
 
     @Name("X Position in %")
     public ValidatedInt eventsPanelXPosition = new ValidatedInt(22, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -1133,13 +1159,23 @@ public class HUDConfig extends Config {
     @Name("Show Wrong Gear Warning")
     public ValidatedBoolean showGearWarning = new ValidatedBoolean(true);
 
-    @Name("Warning box hidden")
-    @Desc("§7On after you press the dismiss key (default -) on the warning box: it stays hidden everywhere until you press the key again or turn this off")
+    /// (Before 1.1.11 the dismiss key hid the box everywhere: that's cleared once, as it's now for each location.)
     public ValidatedBoolean gearWarningDismissed = new ValidatedBoolean(false);
+
+    @Name("Warning box hidden at")
+    @Desc("§7The locations where you pressed the dismiss key (default -) on the warning box: it stays hidden there, and only there, until you press the key there again. Empty: shown everywhere")
+    public ValidatedString gearWarningHiddenAt = new ValidatedString("");
 
     @Name("Show \"press - to dismiss\"")
     @Desc("§7A last line in the warning box saying which key hides it")
     public ValidatedBoolean gearWarningDismissHint = new ValidatedBoolean(true);
+
+    @Name("Hide it by itself after a while")
+    @Desc("§7The warning box goes away on its own after the seconds below, until something new is wrong (other gear, another place). Off: it stays until you fix it or press the dismiss key")
+    public ValidatedBoolean gearWarningAutoHide = new ValidatedBoolean(false);
+
+    @Name("Seconds before it hides")
+    public ValidatedInt gearWarningAutoHideSeconds = new ValidatedInt(10, 120, 1, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Warn about the wrong rod")
     @Desc("§7A saltwater rod (line, pole, reel or bait) at a freshwater place, or the other way round")
@@ -1336,6 +1372,10 @@ public class HUDConfig extends Config {
     @Desc("§7The server's TPS and your ping, on the right of the bar")
     public ValidatedBoolean topBarShowTpsPing = new ValidatedBoolean(true);
 
+    @Name("Show FPS")
+    @Desc("§7Your frames per second, on the right of the bar")
+    public ValidatedBoolean topBarShowFps = new ValidatedBoolean(false);
+
     @Name("Show community event")
     @Desc("§7The community event total and your contribution (only while the Timers panel doesn't show it)")
     public ValidatedBoolean topBarShowCommunity = new ValidatedBoolean(true);
@@ -1355,9 +1395,11 @@ public class HUDConfig extends Config {
     @Desc("§7A ring by the crosshair: it fills in blue as a fish swims to your bobber, then in green as you reel it in (both colours yours to pick). Move and size it in Move HUD Elements")
     public ConfigGroup catchRingGroup = new ConfigGroup("catch_ring_group");
 
-    // a new name, so it starts off for everyone (it used to be on)
     @Name("Show the catch ring")
-    public ValidatedBoolean catchRingOn = new ValidatedBoolean(false);
+    public ValidatedBoolean catchRingOn = new ValidatedBoolean(true);
+
+    /// (1.1.11: the ring became on for everyone, with only its blue part: set once, then yours to change.)
+    public ValidatedBoolean catchRingDefaults2 = new ValidatedBoolean(false);
 
     @Name("X Position in % (its centre)")
     public ValidatedFloat catchRingX = new ValidatedFloat(45f, 100f, 0f);
@@ -1371,7 +1413,7 @@ public class HUDConfig extends Config {
 
     @Name("Show reeling in (green part)")
     @Desc("§7The ring fills green as you reel the fish in. Turn this off to keep only the blue part")
-    public ValidatedBoolean catchRingReel = new ValidatedBoolean(true);
+    public ValidatedBoolean catchRingReel = new ValidatedBoolean(false);
 
     @Name("Colour while the fish comes")
     @Desc("§7The ring's colour as a fish swims to your bobber. Click to pick one; Default is blue")
@@ -1384,6 +1426,10 @@ public class HUDConfig extends Config {
     @Name("Hide other players' fish trails")
     @Desc("§7Only your own fish's trail is drawn in the water: the ones swimming to other players' bobbers are hidden")
     public ValidatedBoolean hideOtherFishTrails = new ValidatedBoolean(true);
+
+    @Name("Hide other players' bobber splashes")
+    @Desc("§7The splashes and bubbles at other players' bobbers (their casts, bites and catches) aren't drawn, and never count as a fish coming to yours")
+    public ValidatedBoolean hideOtherBobberParticles = new ValidatedBoolean(true);
 
     @ConfigGroup.Pop
     @Name("Size")
@@ -1470,12 +1516,6 @@ public class HUDConfig extends Config {
     public ValidatedBoolean showCatchPopup = new ValidatedBoolean(true);
 
 
-    @Name("X Position in %")
-    public ValidatedInt catchPopupXPosition = new ValidatedInt(50, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Y Position in %")
-    public ValidatedInt catchPopupYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
     @Name("Show the catch icon")
     @Desc("§7The server's big catch picture above the name")
     public ValidatedBoolean catchPopupShowIcon = new ValidatedBoolean(true);
@@ -1508,6 +1548,12 @@ public class HUDConfig extends Config {
     @Name("Show \"Inventory Full!\"")
     public ValidatedBoolean catchPopupShowInventoryFull = new ValidatedBoolean(true);
 
+    @Name("X Position in %")
+    public ValidatedInt catchPopupXPosition = new ValidatedInt(50, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt catchPopupYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
     @Name("Border colour")
     @Desc("§7A box behind the catch popup with a border in this colour. Click to pick one; Default is no box, just the words")
     public ValidatedString catchPopupBorderColor = new ValidatedString("");
@@ -1532,13 +1578,6 @@ public class HUDConfig extends Config {
     @Name("Show the pet popup")
     public ValidatedBoolean showPetPopup = new ValidatedBoolean(true);
 
-    @Name("Pet popup X position")
-    @Desc("§7Where the pet popup shows: move it in Move HUD Elements")
-    public ValidatedInt petPopupXPosition = new ValidatedInt(50, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
-    @Name("Pet popup Y position")
-    public ValidatedInt petPopupYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
-
     @Name("Show the name")
     public ValidatedBoolean petPopupName = new ValidatedBoolean(true);
 
@@ -1562,6 +1601,13 @@ public class HUDConfig extends Config {
 
     @Name("Show \"Inventory Full!\"")
     public ValidatedBoolean petPopupShowInventoryFull = new ValidatedBoolean(true);
+
+    @Name("X Position in %")
+    @Desc("§7Where the pet popup shows: move it in Move HUD Elements")
+    public ValidatedInt petPopupXPosition = new ValidatedInt(50, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt petPopupYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Border colour")
     @Desc("§7A box behind the pet popup with a border in this colour. Click to pick one; Default is no box, just the words")

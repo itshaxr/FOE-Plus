@@ -56,7 +56,7 @@ public final class PetPrices {
     static Saved defaults() {
         Saved s = new Saved();
         s.rows.add(new Row(0, 20, 100_000, 150_000));
-        s.version = 2;
+        s.version = 3;
         addLow(s.rows);
         long[] climb = {5_000, 6_000, 7_000, 8_000, 9_500, 11_000, 13_000, 15_000, 18_000, 21_000,
                 25_000, 30_000, 35_000, 40_000, 47_500, 55_000, 65_000, 75_000, 87_500, 100_000};
@@ -67,19 +67,32 @@ public final class PetPrices {
         return s;
     }
 
-    /// 21% to 59%, a price for each: doubling every 10% (30% $313, 40% $625, 50% $1,250), the community sheet's.
-    static long lowPrice(int p) {
+    /// 21% to 59%: $2,000 each (a Common's).
+    static final long LOW_PRICE = 2_000;
+
+    /// The 21-59% prices before they were all $2,000: doubling every 10% (30% $313, 40% $625, 50% $1,250).
+    static long oldLowPrice(int p) {
         return Math.round(312.5 * Math.pow(2, (p - 30) / 10.0));
     }
 
     private static void addLow(List<Row> rows) {
-        for (int p = 21; p <= 59; p++) rows.add(new Row(p, p, lowPrice(p), 0));
+        for (int p = 21; p <= 59; p++) rows.add(new Row(p, p, LOW_PRICE, 0));
     }
 
-    /// Package-private for tests: a table saved before 21-59% had a price each: its one 21-59% band, if still
-    /// the old default ($100 - $3K), becomes the new prices; one you changed is kept.
+    /// Package-private for tests: brings an older saved table up to date. Version 2: its one 21-59% band, if still
+    /// the old default ($100 - $3K), becomes a price for each percent. Version 3: those at their old default become
+    /// $2,000. Prices you changed are kept.
     static void upgrade(Saved s) {
-        if (s.version >= 2) return;
+        if (s.version < 2) upgradeTo2(s);
+        if (s.version < 3) {
+            // 21% to 59% became $2,000 each: a price still at its old default moves; one you changed is kept
+            for (Row r : s.rows)
+                if (r.from == r.to && r.from >= 21 && r.from <= 59 && r.high == 0 && r.low == oldLowPrice(r.from)) r.low = LOW_PRICE;
+            s.version = 3;
+        }
+    }
+
+    private static void upgradeTo2(Saved s) {
         for (int i = 0; i < s.rows.size(); i++) {
             Row r = s.rows.get(i);
             if (r.from == 21 && r.to == 59 && r.low == 100 && r.high == 3_000) {

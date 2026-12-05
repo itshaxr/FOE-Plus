@@ -213,22 +213,36 @@ public class CatchingHandler extends Handler {
                     // not (yet) a "PET DROP!": look again in two seconds. Its line can come a moment after the pet,
                     // and it wins: a pet pulled just as a quest is completed is the pulled pet, not the quest's
                     // reward. So can the reward line ("QUEST Complete [#3] ... 1x Fox Pet").
-                    ItemStack copy = itemStack.copy();
-                    PetTagObject pet = validatePet.value2();
-                    CodeExecuterHandler.runLater(40, () -> safely("new pet", () -> {
-                        PetSourceHandler.Source later = PetSourceHandler.instance().sourceOfNewPet();
-                        if (later == PetSourceHandler.Source.FISHED) fished(pet);
-                        // a pet bought on the auction house just as a reward line came is the purchase, not the reward
-                        else if (!PetSourceHandler.instance().wasBought(pet.getName().getString())) RewardPets.notify(copy, pet, later);
-                    }));
+                    resolvePet(itemStack.copy(), validatePet.value2(), 0);
                 }
             } else {
+                // a quest's, event's, contest's or strongbox's shard that came in with the catch: counted as a reward
+                String type = validatedItem.value2().getType();
+                if (type != null && type.toLowerCase(java.util.Locale.ROOT).contains("shard") && RewardShards.isReward(type, count)) return;
                 Pair<String, Integer> prevStats = StatsDataHandler.instance().setOtherItem(validatedItem.value2(), count);
                 lastCaughtItems.add(Triplet.of(validatedItem.value2(), count, prevStats));
                 DailyQuestHandler.instance().onItemCaught(validatedItem.value2(), count);
             }
             LoggerHandler._debug("Found Item: " + itemStack.getHoverName().getString(), itemStack);
         }
+    }
+
+    /// A new pet whose line hasn't come yet: looked at again every 2 ticks, and told the moment it's known. Its
+    /// "PET DROP!" (fished) is told at once; a contest, event or quest reward after half a second (a "PET DROP!" can
+    /// come a moment after the pet, and wins: a pet pulled just as a quest is completed is the pulled pet); with
+    /// neither, it's given up on after 2 seconds.
+    private void resolvePet(ItemStack copy, PetTagObject pet, int ticks) {
+        CodeExecuterHandler.runLater(2, () -> safely("new pet", () -> {
+            int t = ticks + 2;
+            PetSourceHandler.Source s = PetSourceHandler.instance().sourceOfNewPet();
+            if (s == PetSourceHandler.Source.FISHED) { fished(pet); return; }
+            if ((s != PetSourceHandler.Source.UNKNOWN && t >= 10) || t >= 40) {
+                // a pet bought on the auction house just as a reward line came is the purchase, not the reward
+                if (!PetSourceHandler.instance().wasBought(pet.getName().getString())) RewardPets.notify(copy, pet, s);
+                return;
+            }
+            resolvePet(copy, pet, t);
+        }));
     }
 
     /// The pets already handled (their ids), so none gets two lines.

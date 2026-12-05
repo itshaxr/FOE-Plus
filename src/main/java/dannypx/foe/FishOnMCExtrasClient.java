@@ -57,6 +57,9 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(this::onEndClientTick));
         // Test builds: the map scan (/foe map scan), wherever you are.
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.FoeProfiler.tick()));
+        // the Session Summary's last-session lines once you're in game, and the trade being made (for Trade History)
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.SessionSummary::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.TradeLog::tick));
         // each HUD Style keeps where your HUDs are
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.store.HudStyleLayouts.tick()));
         // water rings at your bobber (from tacklebox)
@@ -89,6 +92,8 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
             dannypx.foe.helper.Safe.run("chat weather", () -> dannypx.foe.handler.logic.WeatherEventHandler.instance().onChat(message.getString(), System.currentTimeMillis()));
             dannypx.foe.helper.Safe.run("chat rainbow", () -> dannypx.foe.handler.logic.AlertHandler.instance().onRainbowLine(message));
             dannypx.foe.helper.Safe.run("chat event teleport", () -> dannypx.foe.handler.logic.EventTeleport.onGameMessage(message));
+            dannypx.foe.helper.Safe.run("chat reward shards", () -> dannypx.foe.handler.logic.RewardShards.onGameMessage(message.getString()));
+            dannypx.foe.helper.Safe.run("chat trade log", () -> dannypx.foe.handler.logic.TradeLog.onGameMessage(message.getString()));
             return true;
         });
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
@@ -219,7 +224,9 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         dannypx.foe.handler.io.DataFileHandler.instance().flush(true);   // nothing left unwritten
         ConnectionHandler.instance().onLeave();
         LoadingHandler.instance().onLeave();
+        dannypx.foe.helper.Safe.run("last session", dannypx.foe.handler.logic.SessionSummary::onLeave); // kept before it's cleared
         dannypx.foe.handler.logic.SessionStatsHandler.instance().reset(); // a session ends at logout
+        dannypx.foe.handler.logic.TradeLog.onLeave();
 
         InventoryHandler.instance().onLeave();
         ChummerHandler.instance().onLeave();
@@ -230,6 +237,8 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
     private void onJoin(ClientPacketListener clientPacketListener, PacketSender packetSender, Minecraft minecraft) {
         ConnectionHandler.instance().init();
         if(ConnectionHandler.instance().isOnServer()) {
+            dannypx.foe.handler.logic.SessionSummary.onJoin();
+            dannypx.foe.handler.logic.TradeLog.preload();
             ProfileDataHandler.instance().init();
             StatsDataHandler.instance().init();
             dannypx.foe.handler.logic.ProfileStatsHandler.instance().onJoin();

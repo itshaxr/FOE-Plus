@@ -125,7 +125,11 @@ public class FoeSettingsScreen extends Screen {
     /// Options no longer used (kept in the file so old settings load).
     static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub",
             // circles or squares: picked with the rarity mark itself (one option, "Rarity marks behind items")
-            "rarityCircleShape", "rarityCircleGradient");
+            "rarityCircleShape", "rarityCircleGradient",
+            // moved to O → Customize → Sounds (only set what the sound started as)
+            "inventoryWarningSoundType",
+            // set with the dismiss key (default -) at each place, not typed in
+            "gearWarningHiddenAt");
     /// The developer options from the general page.
     static final List<Node> DEV_MAIN = new ArrayList<>();
 
@@ -453,19 +457,7 @@ public class FoeSettingsScreen extends Screen {
         for (Node c : root.children) if (!c.group()) general.children.add(c);
         out.add(general);
         for (Node c : root.children) if (c.group()) out.add(c);
-        // the colour round the pet is the pet panel's option, and the FOE-R pet box's too: shown on both
-        Node frame = null, petBox = null;
-        for (Node g : out) {
-            if (g.fieldName.equals("petElementGroup")) petBox = g;
-            for (Node c : g.children) if (c.fieldName.equals("petPanelFrameColor")) frame = c;
-        }
-        if (frame != null && petBox != null) {
-            Node copy = new Node(frame.name, frame.desc, frame.entry, frame.config, frame.fieldName);
-            copy.parent = petBox;
-            int at = petBox.children.size();
-            for (int i = 0; i < petBox.children.size(); i++) if (petBox.children.get(i).group()) { at = i; break; }
-            petBox.children.add(at, copy);
-        }
+        // (the FOE-R pet box has its own "Colour around the pet" now: the pet panel's isn't copied onto it any more)
         return out;
     }
 

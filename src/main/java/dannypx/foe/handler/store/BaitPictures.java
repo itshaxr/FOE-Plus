@@ -202,10 +202,17 @@ public final class BaitPictures {
     /// Package-private for tests: a bait's name with its lure colour ("Roostertail" and "Fire Tiger" → "Roostertail
     /// (Fire Tiger)"), unless the name has it already.
     static String withColor(String name, String color) {
-        String c = color == null ? "" : color.replaceAll("<#[0-9A-Fa-f]{6}>|</?[a-zA-Z_:#0-9]+>", "")
-                .replaceAll("§x(§[0-9A-Fa-f]){6}", "").replaceAll("§.", "").trim();
+        String c = color == null ? "" : stripCodes(color).trim();
         if (c.isEmpty() || (" " + key(name) + " ").contains(" " + key(c) + " ")) return name;
         return name + " (" + colourName(c) + ")";
+    }
+
+    /// A text without its colour codes: "<#3d54b1>", "§x§3§d...", "§a", and the "&" ones the server now uses for
+    /// a lure's colour ("&x&3&d&5&4&b&1B&x&3&a&5&c&8&el..." → "Bl...").
+    public static String stripCodes(String text) {
+        if (text == null) return "";
+        return text.replaceAll("<#[0-9A-Fa-f]{6}>|</?[a-zA-Z_:#0-9]+>", "")
+                .replaceAll("[§&][xX]([§&][0-9A-Fa-f]){6}", "").replaceAll("[§&][0-9A-Fa-fk-orK-OR]", "");
     }
 
     /// A lure colour as the wiki names it: the server calls the Smokin' Shad crankbait's colour "Sexy Shad".
@@ -347,6 +354,19 @@ public final class BaitPictures {
             if (root.isJsonObject()) for (var e : root.getAsJsonObject().entrySet()) saved.put(e.getKey(), e.getValue());
         } catch (Exception e) {
             LoggerHandler.error(e);
+        }
+        // lures kept with the server's colour codes in their name ("Crankbait (&x&3&d...)"): their real name, and your
+        // price for one moved with it
+        for (var e : new java.util.ArrayList<>(saved.entrySet())) {
+            if (!e.getValue().isJsonObject() || !e.getValue().getAsJsonObject().has("name")) continue;
+            String name = e.getValue().getAsJsonObject().get("name").getAsString();
+            String clean = stripCodes(name);
+            if (clean.equals(name)) continue;
+            saved.remove(e.getKey());
+            e.getValue().getAsJsonObject().addProperty("name", clean);
+            saved.put(key(clean), e.getValue());
+            BaitPriceOverrides.rename(name, clean);
+            dirty = true;
         }
     }
 

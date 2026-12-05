@@ -140,6 +140,7 @@ public final class BaitAbuse {
                     read.removeIf(e -> e == null || e.place == null || e.goal == null || e.bait == null);
                     for (Entry e : read) if (e.condition == null) e.condition = "";
                     entries = new ArrayList<>(read);
+                    addNew();
                     return;
                 }
             }
@@ -147,6 +148,39 @@ public final class BaitAbuse {
             // a broken file: FOE+'s copy
         }
         entries = defaults();
+    }
+
+    /// Lines FOE+ added to its copy after people had saved their own: each put into yours once (unless you already
+    /// have that bait there), so an update brings it without touching your changes. Taking one away keeps it away.
+    static final List<String> ADDED = List.of(
+            "Everglades|Epic||1|Medium Cut Squid|");
+
+    private static Path addedFile() {
+        return file().resolveSibling("bait_abuse_added.txt");
+    }
+
+    private static void addNew() {
+        try {
+            java.util.Set<String> done = new java.util.HashSet<>();
+            if (Files.exists(addedFile())) done.addAll(Files.readAllLines(addedFile(), StandardCharsets.UTF_8));
+            boolean changed = false;
+            for (String line : ADDED) {
+                if (done.contains(line)) continue;
+                Entry add = parse(line);
+                done.add(line);
+                changed = true;
+                if (add == null) continue;
+                boolean have = entries.stream().anyMatch(e -> e.place.equalsIgnoreCase(add.place) && e.goal.equalsIgnoreCase(add.goal)
+                        && e.bait.equalsIgnoreCase(add.bait));
+                if (!have) entries.add(add);
+            }
+            if (changed) {
+                Files.write(addedFile(), done, StandardCharsets.UTF_8);
+                save();
+            }
+        } catch (Exception ignored) {
+            // next time then
+        }
     }
 
     /// FOE+'s copy of the sheet. Package-private for tests.

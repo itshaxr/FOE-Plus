@@ -17,8 +17,18 @@ import java.util.List;
 final class ValuePanel {
     private ValuePanel() {}
 
-    /// A section: its heading ("FISH"), rows and total.
-    record Section(String name, List<ValueBox.Row> rows, double total) {}
+    /// A section: its heading ("FISH"), rows and total (low and high: pets are priced as a range; high equals total
+    /// when it's one number).
+    record Section(String name, List<ValueBox.Row> rows, double total, double high) {
+        Section(String name, List<ValueBox.Row> rows, double total) {
+            this(name, rows, total, total);
+        }
+    }
+
+    /// "$45K", or "$45K–60K" for a range.
+    static String money(double low, double high) {
+        return Math.round(high) > Math.round(low) ? money(low) + "–" + money(high).substring(1) : money(low);
+    }
 
     static final int PAD = 5, MARK = 2, GAP = 10, HEAD = 14, LABEL = 11, ROW = 11, TOTAL = 13, ALL = 14, MIN_W = 124;
     private static final float SMALL = 0.75f;
@@ -52,7 +62,13 @@ final class ValuePanel {
                 int left = font.width(r.name()) + 3 + Math.round(font.width(r.count()) * SMALL);
                 w = Math.max(w, PAD + MARK + 4 + left + GAP + font.width(r.money()) + PAD);
             }
-            w = Math.max(w, PAD + font.width(totalLabel(s)) + GAP + font.width(money(s.total())) + PAD);
+            w = Math.max(w, PAD + font.width(totalLabel(s)) + GAP + font.width(money(s.total(), s.high())) + PAD);
+        }
+        if (sections.size() > 1) {
+            double low = 0, high = 0;
+            for (Section s : sections) { low += s.total(); high += s.high(); }
+            Component all = Component.literal(money(low, high)).withStyle(ChatFormatting.BOLD);
+            w = Math.max(w, PAD + font.width(Component.literal("ALL").withStyle(ChatFormatting.BOLD)) + GAP + font.width(all) + PAD);
         }
         return Math.max(MIN_W, w);
     }
@@ -76,10 +92,11 @@ final class ValuePanel {
         g.drawString(font, head, x + (w - font.width(head)) / 2, top + 3, TITLE, false);
 
         int y = top + HEAD + 1;
-        double all = 0;
+        double all = 0, allHigh = 0;
         for (int i = 0; i < sections.size(); i++) {
             Section s = sections.get(i);
             all += s.total();
+            allHigh += s.high();
             small(g, font, Component.literal(s.name()), x + PAD, y + 3, LABEL_C);
             y += LABEL;
             for (ValueBox.Row r : s.rows()) {
@@ -92,7 +109,7 @@ final class ValuePanel {
                 y += ROW;
             }
             g.drawString(font, totalLabel(s), x + PAD, y + 3, TOTAL_C, false);
-            String t = money(s.total());
+            String t = money(s.total(), s.high());
             g.drawString(font, t, x + w - PAD - font.width(t), y + 3, GREEN, false);
             y += TOTAL;
             // a line under each section
@@ -100,10 +117,10 @@ final class ValuePanel {
             y += 1;
         }
         if (sections.size() > 1) {
-            // the fish and the bait added up
+            // the sections added up
             g.fill(x + 1, y, x + w - 1, top + h - 1, ALL_BAND);
             g.drawString(font, Component.literal("ALL").withStyle(ChatFormatting.BOLD), x + PAD, y + 3, TITLE, false);
-            String t = money(all);
+            String t = money(all, allHigh);
             g.drawString(font, Component.literal(t).withStyle(ChatFormatting.BOLD), x + w - PAD - font.width(Component.literal(t).withStyle(ChatFormatting.BOLD)), y + 3, GREEN, false);
         }
     }
@@ -124,6 +141,99 @@ final class ValuePanel {
                 new ValueBox.Row(0xB0B8C4, Component.literal("Inventory").withColor(0xF2F2F2),
                         Component.literal(t.mineCount() + " fish"), Component.literal(money(t.mine()))));
         return new Section("FISH", rows, t.chest() + t.mine());
+    }
+
+    /// The pets section: each rarity there are pets of (how many, and what they're worth on your pet price sheet, a
+    /// range), or null when there are none. A pet that can't be priced is counted but adds nothing.
+    static Section pets(PetValues v) {
+        List<ValueBox.Row> rows = new ArrayList<>();
+        double low = 0, high = 0;
+        for (int r = 0; r < BaitValueBox.NAMES.length; r++) {
+            if (v.count()[r] == 0) continue;
+            low += v.low()[r];
+            high += v.high()[r];
+            String worth = v.low()[r] == 0 && v.high()[r] == 0 ? "—" : money(v.low()[r], v.high()[r]);
+            rows.add(new ValueBox.Row(BaitValueBox.COLORS[r], Component.literal(BaitValueBox.NAMES[r]).withColor(BaitValueBox.COLORS[r]),
+                    Component.literal(String.valueOf(v.count()[r])), Component.literal(worth)));
+        }
+        if (rows.isEmpty()) return null;
+        return new Section("PETS", rows, low, high);
+    }
+
+    /// The items section: shards, amulets, cryptid items and chummers in the menu's own slots (how many, and what
+    /// they're worth at your Bait & Item Prices), or null when there are none. One you haven't priced is counted but
+    /// adds nothing; a row with none priced reads "—".
+    static Section items(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        String[] names = {"Shards", "Amulets", "Cryptid items", "Chummers"};
+        int[] colors = {0x55C8FF, 0xF2C230, 0xB7A2EC, 0xE8EEF5};
+        long[] count = new long[4], worth = new long[4];
+        boolean[] priced = new boolean[4];
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot.container instanceof net.minecraft.world.entity.player.Inventory) continue;
+            net.minecraft.world.item.ItemStack st = slot.getItem();
+            if (st.isEmpty()) continue;
+            String name = st.getHoverName().getString();
+            int k;
+            var item = dannypx.foe.handler.store.ItemPrices.of(name);
+            if (item != null) {
+                k = switch (item.kind()) {
+                    case SHARD, VARIANT_SHARD -> 0;
+                    case AMULET -> 1;
+                    case CRYPTID -> 2;
+                };
+            } else if (name.toLowerCase(java.util.Locale.ROOT).contains("chummer")) k = 3;
+            else continue;
+            count[k] += Math.max(1, dannypx.foe.handler.logic.BaitboxHandler.countOf(st));
+            long v = dannypx.foe.handler.store.ItemPrices.stackValue(st);
+            if (v >= 0) {
+                worth[k] += v;
+                priced[k] = true;
+            }
+        }
+        List<ValueBox.Row> rows = new ArrayList<>();
+        double total = 0;
+        for (int k = 0; k < 4; k++) {
+            if (count[k] == 0) continue;
+            total += worth[k];
+            rows.add(new ValueBox.Row(colors[k], Component.literal(names[k]).withColor(colors[k]),
+                    Component.literal(String.format(java.util.Locale.ROOT, "%,d", count[k])),
+                    Component.literal(priced[k] ? money(worth[k]) : "—")));
+        }
+        return rows.isEmpty() ? null : new Section("ITEMS", rows, total);
+    }
+
+    /// The pets in a menu's own slots, by rarity: how many, and their worth (low, high).
+    record PetValues(int[] count, long[] low, long[] high) {}
+
+    static PetValues petsIn(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        return count(menu);
+    }
+
+    private static PetValues count(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        int n = BaitValueBox.NAMES.length;
+        int[] count = new int[n];
+        long[] low = new long[n], high = new long[n];
+        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
+            if (slot.container instanceof net.minecraft.world.entity.player.Inventory) continue;
+            net.minecraft.world.item.ItemStack st = slot.getItem();
+            if (st.isEmpty()) continue;
+            var pet = dannypx.foe.item.ValidateItem.isPet(st);
+            if (!pet.value1() || pet.value2() == null) continue;
+            int r;
+            try {
+                r = dannypx.foe.handler.store.PetPrices.rarityIndex(dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(pet.value2()));
+            } catch (RuntimeException e) {
+                r = -1;
+            }
+            if (r < 0 || r >= n) continue;
+            count[r]++;
+            long[] p = TradeValueBox.petPrice(pet.value2());
+            if (p != null) {
+                low[r] += p[0];
+                high[r] += p[1];
+            }
+        }
+        return new PetValues(count, low, high);
     }
 
     /// The bait section: each rarity there is bait of, or null when there's none.

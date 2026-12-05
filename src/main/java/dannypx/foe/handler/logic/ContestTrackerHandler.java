@@ -390,6 +390,16 @@ public class ContestTrackerHandler {
 
     /// Package-private for tests: a line that can't be part of a /contest answer: the server telling everyone about
     /// a catch or pull ("TROPHY! Name caught a Northern Pike").
+    /// A line /contest's answer is made of: its heading, blank lines and bars, Type / Location / Level, and the
+    /// rankings ("name → 7.57lb", "You → #2 (18.93lb) (out of 4)"). Anything else landing in the middle of it (an
+    /// event starting, a player's chat, the server's news) is never part of it, so it shows. Package-private for tests.
+    static boolean answerLine(String text) {
+        String t = text.strip();
+        if (isSeparator(text) || t.contains("FISHING CONTEST RANKINGS")) return true;
+        if (t.startsWith("Type: ") || t.startsWith("Location: ") || t.startsWith("Level: ")) return true;
+        return t.contains("→") && !t.contains("»") && !t.startsWith("!") && !t.startsWith("[");
+    }
+
     static boolean notOurs(String text) {
         return text.strip().matches("(?i).*\\b(caught|pulled) an?\\b.*");
     }
@@ -443,7 +453,7 @@ public class ContestTrackerHandler {
 
         // the server telling everyone about a catch or a pull, landing in the middle of our answer: never part of
         // it, so it shows
-        if (notOurs(text)) return false;
+        if (notOurs(text) || !answerLine(text)) return false;
         this.onReceiveMessage(message);
         if (text.startsWith("You → ")) {
             hidingOutput = false;

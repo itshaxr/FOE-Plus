@@ -57,6 +57,19 @@ public class CommandRegistry {
                                 .then(command("cancel").executes(Command.Stats::cancelStats))
                                 .then(command("reset").executes(Command.Stats::resetStats))
                         )
+                        // the Session Summary card: this session, or your last one (its chat lines' [Open card])
+                        .then(command("session").executes(context -> {
+                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, false)));
+                                    return 1;
+                                })
+                                .then(command("last").executes(context -> {
+                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, true)));
+                                    return 1;
+                                })))
+                        .then(command("trades").executes(context -> {
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.TradeHistoryScreen(null)));
+                            return 1;
+                        }))
                         .then(command("friend").executes(Command.Friend::open)
                                 .then(command("add").then(ClientCommandManager.argument("name", StringArgumentType.word())
                                         .suggests((context, builder) -> {

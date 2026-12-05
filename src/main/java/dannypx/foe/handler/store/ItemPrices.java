@@ -112,7 +112,7 @@ public final class ItemPrices {
             if (!rarity.isEmpty() && !rarity.equals("special"))
                 each = BaitPriceOverrides.get(Character.toUpperCase(rarity.charAt(0)) + rarity.substring(1) + " Chummer");
         }
-        return each == null ? -1 : each * Math.max(1, st.getCount());
+        return each == null ? -1 : each * Math.max(1, dannypx.foe.handler.logic.BaitboxHandler.countOf(st));
     }
 
     //region Pictures

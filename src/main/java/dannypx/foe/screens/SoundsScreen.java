@@ -4,7 +4,6 @@ import dannypx.foe.handler.store.NotifySounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -16,21 +15,18 @@ import net.minecraft.sounds.SoundSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /**
- * O → Customize → Sounds: every sound FOE+ plays on the left (event alerts, server events, catches, social lines,
- * warnings, and your own sound triggers), each with On/Off, its sound, volume and pitch and a ▶ to hear it; the
- * one you click opens on the right: quick picks, a search of every game and resource-pack sound, volume, pitch,
- * which of Minecraft's volume sliders it plays under, and Test. "Every notifier" changes all of FOE+'s own at once.
+ * O → Tools → Sounds: every sound FOE+ plays, and your own sound triggers. Groups down the left (with On / Changed /
+ * Muted to narrow them), the group's sounds in the middle (each with ▶ and an on/off switch, and one switch for the
+ * whole group), and the open sound on the right: its sound picked from FOE+'s, Minecraft's, your own files or every
+ * sound, its volume and pitch, Test, Mute and Reset. The search at the top finds a sound by its name or by the sound it
+ * plays.
  * <p>
  * The quick-pick lists and the picker's idea come from ChatNotify by TerminalMC
  * (https://github.com/TerminalMC/ChatNotify, Apache-2.0).
  */
 public class SoundsScreen extends Screen {
-    private static final int ROW_H = 22, ROW_GAP = 3;
-    static final String ALL = "*all*";
-
     /// The quick picks (by group), with names to read: FOE+'s own sounds, then ChatNotify's.
     static final String[][] QUICK = {
             // FOE+'s own sounds, all made from scratch for FOE+ and shipped with it (assets/foeplus/sounds, made by tools/foe_sounds.py)
@@ -125,95 +121,267 @@ public class SoundsScreen extends Screen {
         return out;
     }
 
-    private String[][] shownQuick = QUICK;
-
     private final Screen parent;
-    private int px, py, pw, ph, lx, lw, rx, rw, listTop, listBottom;
-    private int scroll = 0, rightScroll = 0;
-    /// The open row: a sound id, ALL, or "custom:<index>".
+
+    //region Look
+    static final int BG = 0xF20B0F15, CARD = 0xFF18202B, CARD2 = 0xFF1E2835, LINE = 0xFF263241, TXT = 0xFFE8EEF5,
+            DIM = 0xFF8592A3, FAINT = 0xFF5A6676, ACC = 0xFF4FC3F7, GREEN = 0xFF3DDC84, GOLD = 0xFFFFC857, OFF = 0xFF3A4553,
+            INK = 0xFF0B0F15,
+            /// The accent as a fill (deeper, so white words on it read cleanly), and pointed at.
+            FILL = 0xFF2A7AB0, FILL_HOT = 0xFF3389C2;
+
+    /// A box with its corners cut by a pixel (a softer edge).
+    static void card(GuiGraphics g, int x, int y, int w, int h, int c) {
+        if (w <= 2 || h <= 2) { g.fill(x, y, x + w, y + h, c); return; }
+        g.fill(x + 1, y, x + w - 1, y + h, c);
+        g.fill(x, y + 1, x + 1, y + h - 1, c);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, c);
+    }
+
+    static void outline(GuiGraphics g, int x, int y, int w, int h, int c) {
+        g.fill(x + 1, y, x + w - 1, y + 1, c);
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, c);
+        g.fill(x, y + 1, x + 1, y + h - 1, c);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, c);
+    }
+
+    public static final int TOGGLE_W = 22, TOGGLE_H = 12;
+
+    /// Each switch's knob, 0 (off) to 1 (on), and when it was last drawn: it slides to where it should be.
+    private static final java.util.Map<Object, float[]> KNOBS = new java.util.HashMap<>();
+    private static final java.util.Map<Object, Long> KNOB_AT = new java.util.HashMap<>();
+
+    /// A switch: green with the knob on the right when on, grey with it on the left when off.
+    static void toggle(GuiGraphics g, int x, int y, boolean on) {
+        toggle(g, x, y, on, x + ":" + y);
+    }
+
+    /// A switch whose knob slides (and colour fades) when it's flipped; `key` is what it's the switch of, so the
+    /// slide follows it when the list scrolls.
+    public static void toggle(GuiGraphics g, int x, int y, boolean on, Object key) {
+        long now = System.nanoTime();
+        float target = on ? 1f : 0f;
+        float[] k = KNOBS.get(key);
+        Long last = KNOB_AT.get(key);
+        if (k == null || last == null || now - last > 250_000_000L) {
+            // not drawn just now (first time, or the screen was away): where it should be, no slide
+            k = new float[]{target};
+            KNOBS.put(key, k);
+        } else {
+            float dt = (now - last) / 1_000_000_000f;
+            // eased: quick at first, settling in (about 0.15 s)
+            k[0] += (target - k[0]) * Math.min(1f, dt * 18f);
+            if (Math.abs(target - k[0]) < 0.01f) k[0] = target;
+        }
+        KNOB_AT.put(key, now);
+        if (KNOBS.size() > 512) { KNOBS.clear(); KNOB_AT.clear(); }
+        float t = k[0];
+        card(g, x, y, TOGGLE_W, TOGGLE_H, mix(OFF, GREEN, t));
+        int kx = x + 1 + Math.round(t * (TOGGLE_W - 12));
+        // the knob: white, with a darker edge so it stands out on either colour
+        card(g, kx, y + 1, 10, 10, 0xFF0B0F15);
+        card(g, kx + 1, y + 2, 8, 8, 0xFFFFFFFF);
+    }
+
+    /// Between two colours (ARGB), `t` of the way.
+    static int mix(int a, int b, float t) {
+        int out = 0;
+        for (int sh = 0; sh <= 24; sh += 8) {
+            int ca = (a >>> sh) & 0xFF, cb = (b >>> sh) & 0xFF;
+            out |= (Math.round(ca + (cb - ca) * t) & 0xFF) << sh;
+        }
+        return out;
+    }
+
+    /// Words centred on `cx`, flat (no drop shadow: shadowed words look smudged on the screen's flat colours).
+    static void centered(GuiGraphics g, net.minecraft.client.gui.Font font, String text, int cx, int y, int color) {
+        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
+    }
+
+    static void centered(GuiGraphics g, net.minecraft.client.gui.Font font, Component text, int cx, int y, int color) {
+        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
+    }
+
+    /// A small play triangle (drawn in pixels: the font's ▶ is blocky).
+    static void playIcon(GuiGraphics g, int x, int y, int color) {
+        for (int i = 0; i < 4; i++) g.fill(x + i, y + i, x + i + 1, y + 7 - i, color);
+    }
+
+    /// A small rounded label ("7"), filled in `fill`, the words in `text`.
+    private void pill(GuiGraphics g, int x, int y, String s, int fill, int text) {
+        int w = font.width(s) + 6;
+        card(g, x, y, w, 10, fill);
+        g.drawString(font, s, x + 3, y + 1, text, false);
+    }
+    //endregion
+
+    //region Groups (the left side)
+    /// The groups down the left. Cryptids, Weather and Pets gather sounds from across FOE+'s own groups.
+    enum Side {
+        ALL("All sounds", 0x4FC3F7), EVENTS("Event alerts", 0xFF9F43), CRYPTIDS("Cryptids", 0xB7A2EC),
+        SERVER("Server events", 0x55FFFF), WEATHER("Weather", 0x63B6EC), ENDS("Event endings", 0x8592A3),
+        CATCHES("Catches", 0x7CF07C), PETS("Pets", 0xB04CFF), SOCIAL("Social & chat", 0xFFAA00),
+        WARNINGS("Warnings", 0xFF6B6B), MINE("Your triggers", 0xFF7AC8);
+        final String label;
+        final int color;
+        Side(String label, int color) { this.label = label; this.color = color; }
+    }
+
+    static boolean weather(String id) { return id.startsWith("weather_") || id.equals("thunderstorm"); }
+    static boolean cryptid(String id) { return id.startsWith("cryptid_"); }
+    static boolean pet(String id) {
+        return id.startsWith("reward_pet") || id.equals("pet_pulled") || id.equals("perfect_pet") || id.equals("pet_level_100");
+    }
+
+    /// Package-private for tests: whether one of FOE+'s sounds is in a group.
+    static boolean in(Side side, NotifySounds.Kind k) {
+        String id = k.id();
+        return switch (side) {
+            case ALL -> true;
+            case MINE -> false;
+            case WEATHER -> weather(id);
+            case CRYPTIDS -> cryptid(id);
+            case PETS -> pet(id);
+            case EVENTS -> k.group() == NotifySounds.Group.EVENTS && !weather(id);
+            case SERVER -> k.group() == NotifySounds.Group.SERVER && !weather(id);
+            case ENDS -> k.group() == NotifySounds.Group.ENDS;
+            case CATCHES -> k.group() == NotifySounds.Group.CATCHES && !cryptid(id) && !pet(id);
+            case SOCIAL -> k.group() == NotifySounds.Group.SOCIAL;
+            case WARNINGS -> k.group() == NotifySounds.Group.WARNINGS;
+        };
+    }
+
+    /// One sound in the list: one of FOE+'s, or one of your triggers.
+    record Entry(NotifySounds.Kind kind, NotifySounds.Custom custom, int index) {
+        String key() { return kind != null ? kind.id() : "custom:" + index; }
+        String name() { return kind != null ? kind.label() : custom.name == null || custom.name.isBlank() ? "Trigger " + (index + 1) : custom.name; }
+        int color() { return kind != null ? kind.color() : 0xFF7AC8; }
+        NotifySounds.Setting setting() { return kind != null ? NotifySounds.get(kind.id()) : custom; }
+        boolean changed() { return kind != null && NotifySounds.isChanged(kind.id()); }
+        String groupLabel() {
+            if (kind == null) return "Your triggers";
+            for (Side s : Side.values()) if (s != Side.ALL && in(s, kind)) return s.label;
+            return kind.group().label;
+        }
+    }
+
+    private static List<Entry> everything() {
+        List<Entry> out = new ArrayList<>();
+        for (NotifySounds.Kind k : NotifySounds.KINDS) out.add(new Entry(k, null, -1));
+        List<NotifySounds.Custom> mine = NotifySounds.custom();
+        for (int i = 0; i < mine.size(); i++) out.add(new Entry(null, mine.get(i), i));
+        return out;
+    }
+
+    private static List<Entry> of(Side side) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : everything()) if (e.kind() == null ? side == Side.MINE || side == Side.ALL : in(side, e.kind())) out.add(e);
+        return out;
+    }
+
+    /// What the middle shows: the group's sounds (or, while you search, every sound whose name or sound has the words),
+    /// narrowed by the On / Changed / Muted chips.
+    private List<Entry> shown() {
+        String q = find == null ? "" : find.getValue().trim().toLowerCase(Locale.ROOT);
+        List<Entry> base = q.isEmpty() ? of(side) : everything();
+        List<Entry> out = new ArrayList<>();
+        for (Entry e : base) {
+            NotifySounds.Setting s = e.setting();
+            if (!q.isEmpty()) {
+                String hay = (e.name() + " " + soundName(s.sound) + " " + (s.sound == null ? "" : s.sound) + " " + e.groupLabel()).toLowerCase(Locale.ROOT);
+                boolean all = true;
+                for (String w : q.split("\\s+")) if (!hay.contains(w)) { all = false; break; }
+                if (!all) continue;
+            }
+            if (onlyOn && !s.on) continue;
+            if (onlyChanged && !changed(e)) continue;
+            if (onlyMuted && !s.muted) continue;
+            out.add(e);
+        }
+        return out;
+    }
+
+    private Side side = Side.EVENTS;
+    private boolean onlyOn = false, onlyChanged = false, onlyMuted = false;
+    //endregion
+
+    //region State
+    private int px, py, pw, ph, sx, sw, mx, mw, ix, iw, bodyTop, bodyBottom;
+    /// buildMatch / buildAlso lay out from these (the editing side, with 8 of room either side).
+    private int rx, rw;
+    private int listScroll = 0, gridScroll = 0;
+    /// The open sound: a FOE+ sound's id, or "custom:<index>".
     private String selected = "witching_hour";
-    private EditBox soundBox, nameBox;
+    /// Where the picker is: 0 FOE+, 1 Minecraft, 2 your files, 3 every sound.
+    private int tab = 0;
     /// Your own trigger's page: 0 Match (when it sounds), 1 Sound, 2 Also (what else it does).
-    private int customTab = 0;
-    /// Small grey headings on the right side ({x, y} and the words), drawn with the page.
+    private int customTab = 1;
+    private EditBox find, filter, nameBox;
+    /// Small grey headings on the editing side ({x, y} and the words), drawn with the page.
     private final List<Object[]> labels = new ArrayList<>();
     static final int[] COOLDOWNS = {0, 1, 3, 5, 10, 30, 60};
     static final int MAX_TRIGGERS = 4, MAX_EXCEPTIONS = 3;
-    private String typed = null;
-    private final List<int[]> quickButtons = new ArrayList<>();
+    /// The slider being dragged: 0 none, 1 volume, 2 pitch.
+    private int dragging = 0;
+    static final int ROW_H = 26, ROW_GAP = 3, CHIP_H = 14, SIDE_TOP = 38;
+    /// A group's line height (smaller on a short screen, so they all fit).
+    private int sideRow = 15;
 
     public SoundsScreen(Screen parent) {
         super(Component.literal("Sounds"));
         this.parent = parent;
     }
 
-    //region What's in the list
-    /// A line of the list: a group heading (kind == null, custom == null), one of FOE+'s sounds, or one of yours.
-    record Row(String heading, NotifySounds.Kind kind, NotifySounds.Custom custom, int customIndex, boolean all, boolean add) {}
-
-    private List<Row> rows() {
-        List<Row> out = new ArrayList<>();
-        out.add(new Row("All at once", null, null, -1, false, false));
-        out.add(new Row(null, null, null, -1, true, false));
-        NotifySounds.Group group = null;
-        for (NotifySounds.Kind k : NotifySounds.KINDS) {
-            if (k.group() != group) {
-                group = k.group();
-                out.add(new Row(group.label, null, null, -1, false, false));
-            }
-            out.add(new Row(null, k, null, -1, false, false));
-        }
-        out.add(new Row(NotifySounds.Group.CUSTOM.label, null, null, -1, false, false));
-        List<NotifySounds.Custom> mine = NotifySounds.custom();
-        for (int i = 0; i < mine.size(); i++) out.add(new Row(null, null, mine.get(i), i, false, false));
-        out.add(new Row(null, null, null, -1, false, true));
-        return out;
-    }
-
-    private static int rowHeight(Row r) {
-        return r.heading() != null ? 12 : ROW_H + ROW_GAP;
-    }
-
-    /// The settings the right side changes.
-    private NotifySounds.Setting current() {
-        if (selected.equals(ALL)) return allProxy();
+    private Entry current() {
+        // straight to it (this is asked many times a frame): your trigger by its number, else FOE+'s sound by its id
         if (selected.startsWith("custom:")) {
-            int i = Integer.parseInt(selected.substring(7));
-            List<NotifySounds.Custom> mine = NotifySounds.custom();
-            return i >= 0 && i < mine.size() ? mine.get(i) : NotifySounds.get("witching_hour");
-        }
-        return NotifySounds.get(selected);
-    }
-
-    private NotifySounds.Custom currentCustom() {
-        return current() instanceof NotifySounds.Custom c ? c : null;
-    }
-
-    /// "Every notifier": shows the first of FOE+'s sounds; whatever you change on it goes to all of them.
-    private NotifySounds.Setting allProxy() {
-        NotifySounds.Setting first = NotifySounds.get(NotifySounds.notifiers().getFirst().id());
-        NotifySounds.Setting p = new NotifySounds.Setting();
-        p.on = NotifySounds.notifiers().stream().anyMatch(k -> NotifySounds.get(k.id()).on);
-        p.sound = allSame(s -> s.sound) ? first.sound : first.sound;
-        p.volume = first.volume;
-        p.pitch = first.pitch;
-        p.source = first.source;
-        return p;
-    }
-
-    private static boolean allSame(java.util.function.Function<NotifySounds.Setting, Object> f) {
-        Object v = f.apply(NotifySounds.get(NotifySounds.notifiers().getFirst().id()));
-        for (NotifySounds.Kind k : NotifySounds.notifiers()) if (!java.util.Objects.equals(f.apply(NotifySounds.get(k.id())), v)) return false;
-        return true;
-    }
-
-    /// Applies a change to the open row (or to all of FOE+'s sounds for "Every notifier") and saves.
-    private void change(java.util.function.Consumer<NotifySounds.Setting> edit) {
-        if (selected.equals(ALL)) {
-            for (NotifySounds.Kind k : NotifySounds.notifiers()) edit.accept(NotifySounds.get(k.id()));
+            try {
+                int i = Integer.parseInt(selected.substring(7));
+                List<NotifySounds.Custom> mine = NotifySounds.custom();
+                if (i >= 0 && i < mine.size()) return new Entry(null, mine.get(i), i);
+            } catch (NumberFormatException ignored) {}
         } else {
-            edit.accept(current());
+            for (NotifySounds.Kind k : NotifySounds.KINDS) if (k.id().equals(selected)) return new Entry(k, null, -1);
         }
+        return new Entry(NotifySounds.KINDS.getFirst(), null, -1);
+    }
+
+    //region Counts, worked out a few times a second (not every frame)
+    private long statsAt = 0L;
+    private int statAll, statOn, statChanged;
+    private final java.util.Map<Side, Integer> sideCounts = new java.util.EnumMap<>(Side.class);
+    private final java.util.Set<String> changedKeys = new java.util.HashSet<>();
+
+    private void refreshStats() {
+        long now = System.currentTimeMillis();
+        if (now - statsAt < 250L) return;
+        statsAt = now;
+        List<Entry> all = everything();
+        statAll = all.size();
+        statOn = 0;
+        changedKeys.clear();
+        for (Entry e : all) {
+            if (e.setting().on) statOn++;
+            if (e.changed()) changedKeys.add(e.key());
+        }
+        statChanged = changedKeys.size();
+        for (Side sd : Side.values()) sideCounts.put(sd, of(sd).size());
+    }
+
+    private boolean changed(Entry e) {
+        return changedKeys.contains(e.key());
+    }
+
+    /// The list as shown, worked out once a frame.
+    private List<Entry> frameShown;
+    //endregion
+
+    private NotifySounds.Setting setting() {
+        return current().setting();
+    }
+
+    private void change(java.util.function.Consumer<NotifySounds.Setting> edit) {
+        edit.accept(setting());
         NotifySounds.save();
     }
 
@@ -227,8 +395,7 @@ public class SoundsScreen extends Screen {
             s.echoPitch = 0f;
             s.echoVolume = 0f;
         });
-        typed = null;
-        if (!id.isEmpty()) NotifySounds.play(current(), true);
+        if (!id.isEmpty()) NotifySounds.play(setting(), true);
         rebuildWidgets();
     }
     //endregion
@@ -242,238 +409,321 @@ public class SoundsScreen extends Screen {
         String bare = id.startsWith("minecraft:") ? id.substring(10) : id;
         for (String[] g : QUICK) for (int i = 1; i + 1 < g.length; i += 2) if (g[i].equals(bare)) return g[i + 1];
         String last = bare.substring(bare.lastIndexOf('.') + 1).replace('_', ' ');
+        last = last.substring(last.lastIndexOf(':') + 1);
         return last.isEmpty() ? bare : Character.toUpperCase(last.charAt(0)) + last.substring(1);
+    }
+
+    /// What a row says it plays ("Chompy", "Server's own", "None (muted)"), with its volume when it isn't full.
+    private static String playsLabel(Entry e, NotifySounds.Setting s) {
+        String label = soundName(s.sound);
+        if (e.kind() != null && (e.kind().id().equals(dannypx.foe.handler.logic.CatchSound.ID) || e.kind().id().equals(dannypx.foe.handler.logic.CatchSound.SHARD_ID))
+                && (s.sound == null || s.sound.isBlank())) label = s.on ? "Server's own" : "Muted";
+        if (s.muted) label = "None (muted)";
+        if (s.sound != null && !s.sound.isBlank() && s.volume < 0.995f) label += "  " + Math.round(s.volume * 100) + "%";
+        return label;
     }
 
     private static String sourceName(String source) {
         String s = NotifySounds.sourceOf(source).getName();
-        return Component.translatable("soundCategory." + s).getString();
+        String name = Component.translatable("soundCategory." + s).getString();
+        return name.endsWith(" Volume") ? name.substring(0, name.length() - " Volume".length()) : name;
     }
     //endregion
 
     //region Layout
     @Override
     protected void init() {
-        pw = Math.min(width - 16, 720);
-        ph = Math.min(height - 16, 460);
+        statsAt = 0L;
+        pw = Math.min(width - 12, 760);
+        ph = Math.min(height - 12, 440);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
-        lx = px + 10;
-        lw = Math.min(330, (pw - 30) * 47 / 100);
-        rx = lx + lw + 12;
-        rw = px + pw - 10 - rx;
-        listTop = py + 42;
-        listBottom = py + ph - 10;
-        quickButtons.clear();
+        bodyTop = py + 44;
+        bodyBottom = py + ph - 10;
+        sx = px + 10;
+        sw = 126;
+        iw = Math.max(190, Math.min(260, pw * 34 / 100));
+        ix = px + pw - 10 - iw;
+        mx = sx + sw + 10;
+        mw = ix - 10 - mx;
+        rx = ix - 8;
+        rw = iw + 16;
         labels.clear();
+        wells.clear();
 
-        NotifySounds.Setting s = current();
-        NotifySounds.Custom custom = currentCustom();
-        int y = py + 60 + (selected.equals(ALL) ? 12 : 0);
+        // the groups fit the height there is
+        sideRow = Math.max(11, Math.min(15, (bodyBottom - bodyTop - SIDE_TOP - 34) / Side.values().length));
 
-        if (custom != null) {
-            // your own trigger: three pages, like ChatNotify's (when it sounds, the sound, what else it does)
-            String[] tabs = {"Match", "Sound", "Also"};
-            int tw = (rw - 16 - 8) / 3;
-            for (int i = 0; i < tabs.length; i++) {
-                int tab = i;
-                Component label = i == customTab ? Component.literal(tabs[i]).withStyle(ChatFormatting.AQUA, ChatFormatting.UNDERLINE) : Component.literal(tabs[i]);
-                addRenderableWidget(Button.builder(label, b -> { customTab = tab; typed = null; rightScroll = 0; rebuildWidgets(); })
-                        .bounds(rx + 8 + i * (tw + 4), listTop + 4, tw, 14).build());
-            }
-            y = listTop + 24;
-            if (customTab == 0 || customTab == 2) {
-                if (customTab == 0) buildMatch(custom, y);
-                else buildAlso(custom, y);
-                addRenderableWidget(Button.builder(Component.literal("Delete").withStyle(ChatFormatting.RED), b -> {
-                    NotifySounds.removeCustom(custom);
-                    selected = "witching_hour";
-                    customTab = 0;
-                    rebuildWidgets();
-                }).bounds(rx + rw - 8 - 50, listBottom - 20, 50, 14).build());
-                addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(px + pw - 60, py + 8, 50, 16).build());
-                return;
-            }
-        }
+        // the buttons on the right of the top, each as wide as its words
+        int hb = 18, hy = py + 10;
+        int doneW = fit("Done"), filesW = fit("Sound folder"), restoreW = fit("Restore all");
+        int bx = px + pw - 10 - doneW;
+        addRenderableWidget(new Flat(bx, hy, doneW, hb, Component.literal("Done"), true, b -> onClose()));
+        bx -= 4 + filesW;
+        addRenderableWidget(new Flat(bx, hy, filesW, hb, Component.literal("Sound folder"), false, b -> openFolder(),
+                "Opens your sounds folder: put .ogg files in it and they show under Files, ready to pick for any sound"));
+        bx -= 4 + restoreW;
+        addRenderableWidget(new Flat(bx, hy, restoreW, hb, Component.literal("Restore all"), false, b -> confirm(
+                "every one of FOE+'s sounds (your own triggers stay)", NotifySounds::restoreAll),
+                "Puts every one of FOE+'s sounds back to how it starts (your own triggers stay)"));
 
-        // the sound: type to search every sound, or pick one below
-        soundBox = new EditBox(font, rx + 8, y, rw - 16 - 44, 16, Component.literal("Sound"));
-        soundBox.setMaxLength(240);
-        soundBox.setValue(typed != null ? typed : (s.sound == null ? "" : s.sound));
-        soundBox.setHint(Component.literal("none: type to search every sound").withStyle(ChatFormatting.DARK_GRAY));
-        soundBox.setResponder(v -> {
-            String was = current().sound == null ? "" : current().sound;
-            if (v.equals(was)) return;
-            typed = v;
-            rightScroll = 0;
-        });
-        addRenderableWidget(soundBox);
-        addRenderableWidget(Button.builder(Component.literal("None"), b -> pick("")).bounds(rx + rw - 8 - 40, y, 40, 16)
-                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("No sound at all (for Bite and Shard caught, the server's own sound is silenced too)"))).build());
-        y += 22;
+        // the main way to add your own: at the top of the groups
+        addRenderableWidget(new Flat(sx, bodyTop, sw, 18, Component.literal("+ New sound trigger"), true, b -> newTrigger(),
+                "A sound of your own when a chat line says what you pick (like ChatNotify)"));
 
-        int bottom = listBottom - 2;
-        int slidersY = bottom - 3 * 19;
-        int bw = (rw - 20) / 2;
-        if (typed != null && !typed.isBlank()) {
-            // search results, under their count
-            y += 10;
-            List<String> found = search(typed);
-            int max = Math.max(1, (slidersY - 4 - y) / 15) * 2;
-            for (int i = rightScroll * 2; i < Math.min(found.size(), rightScroll * 2 + max); i++) {
-                int col = (i - rightScroll * 2) % 2, row = (i - rightScroll * 2) / 2;
-                String id = found.get(i);
-                var file = dannypx.foe.handler.store.FileSounds.byId(id);
-                addRenderableWidget(new QuickButton(rx + 8 + col * (bw + 4), y + row * 15, bw, 13, file != null ? file.name() : id.startsWith("foeplus:") ? soundName(id) : id.replace("minecraft:", ""), id, this));
-            }
-        } else {
-            // quick picks, in their groups
-            int yy = y - rightScroll * 15;
-            shownQuick = quick();
-            for (String[] g : shownQuick) {
-                if (yy >= y && yy < slidersY - 12) quickButtons.add(new int[]{yy, java.util.Arrays.asList(shownQuick).indexOf(g)});
-                yy += 10;
-                for (int i = 1; i + 1 < g.length; i += 2) {
-                    int k = (i - 1) / 2, col = k % 2;
-                    if (yy >= y && yy + 13 <= slidersY - 4) {
-                        addRenderableWidget(new QuickButton(rx + 8 + col * (bw + 4), yy, bw, 13, g[i + 1], g[i], this));
-                    }
-                    if (col == 1 || i + 2 >= g.length) yy += 15;
-                }
-                yy += 3;
+        // the search across every sound, at the top
+        String q = find == null ? "" : find.getValue();
+        boolean findFocused = find != null && find.isFocused();
+        // between the heading and the buttons, as wide as there's room for (up to 240)
+        int gapL = px + 150, gapR = bx - 8;
+        int fw = Math.max(90, Math.min(240, gapR - gapL));
+        find = new EditBox(font, gapL + Math.max(0, (gapR - gapL - fw) / 2) + 16, py + 15, fw - 20, 12, Component.literal("Search"));
+        find.setBordered(false);
+        find.setMaxLength(60);
+        find.setHint(Component.literal("Search any sound or trigger...").withColor(FAINT & 0xFFFFFF));
+        find.setValue(q);
+        find.setResponder(v -> listScroll = 0);
+        addRenderableWidget(find);
+        if (findFocused) { setFocused(find); find.setFocused(true); }
+
+        Entry e = current();
+        NotifySounds.Custom custom = e.custom();
+        // the open sound's buttons along the bottom of the right side
+        if (custom == null || customTab == 1) {
+            String[] bl = {"Test", setting().muted ? "Unmute" : "Mute", custom != null ? "Delete" : "Reset"};
+            int by = controlsTop() + 44, gap = 4, each = (iw - 2 * gap) / 3;
+            for (int i = 0; i < 3; i++) {
+                int x = ix + i * (each + gap), w = i == 2 ? iw - 2 * (each + gap) : each;
+                final int k = i;
+                Look look = i == 0 ? Look.MAIN : i == 2 && custom != null ? Look.DANGER : Look.NORMAL;
+                Flat btn = new Flat(x, by, w, 16, Component.literal(bl[i]), look, b -> bottomButton(k));
+                addRenderableWidget(i == 0 ? btn.play() : btn);
             }
         }
-
-        // volume, pitch, plays as, test
-        int sx = rx + 8, sw = rw - 16;
-        addRenderableWidget(new Slider(sx, slidersY, sw, 15, "Volume", s.volume, 0, 1, v -> change(t -> t.volume = v), true));
-        addRenderableWidget(new Slider(sx, slidersY + 19, sw, 15, "Pitch", s.pitch, 0.5f, 2, v -> change(t -> t.pitch = v), false));
-        addRenderableWidget(Button.builder(Component.literal("Plays as: " + sourceName(s.source)), b -> {
-            SoundSource[] all = SoundSource.values();
-            SoundSource next = all[(NotifySounds.sourceOf(current().source).ordinal() + 1) % all.length];
-            change(t -> t.source = next.name());
-            rebuildWidgets();
-        }).bounds(sx, slidersY + 38, sw / 2 - 2, 15).build());
-        addRenderableWidget(Button.builder(Component.literal("▶ Test"), b -> NotifySounds.play(current(), true))
-                .bounds(sx + sw / 2 + 2, slidersY + 38, sw - sw / 2 - 2, 15).build());
-
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(px + pw - 60, py + 8, 50, 16).build());
-        // put the open sound (or, on Every notifier, all of FOE+'s) back as it starts: asked first
-        boolean all = selected.equals(ALL);
-        addRenderableWidget(Button.builder(Component.literal(all ? "Restore all sounds" : "Restore default"), b -> {
-                    String what = all ? "every one of FOE+'s sounds (your own sound triggers stay)" : "this sound's settings";
-                    minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
-                        if (yes) {
-                            if (all) NotifySounds.restoreAll();
-                            else NotifySounds.restore(selected);
-                            typed = null;
-                        }
-                        minecraft.setScreen(this);
-                    }, Component.literal("Restore defaults?"),
-                            Component.literal("This puts " + what + " back to how FOE+ starts. It can't be undone."),
-                            Component.literal("Restore").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
-                }).bounds(px + pw - 60 - 4 - 104 - 4 - 104, py + 8, 104, 16).build());
-        // your own .ogg files: put them in this folder and they're listed under "Your sound files"
-        addRenderableWidget(Button.builder(Component.literal("Your sound files…"), b -> {
-                    try {
-                        java.nio.file.Files.createDirectories(dannypx.foe.handler.store.FileSounds.folder());
-                        net.minecraft.util.Util.getPlatform().openPath(dannypx.foe.handler.store.FileSounds.folder());
-                    } catch (Exception ignored) {}
-                }).bounds(px + pw - 60 - 4 - 104, py + 8, 104, 16)
-                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Opens your sounds folder: put .ogg files in it and they show under \"Your sound files\", ready to pick for any sound"))).build());
+        if (custom != null && customTab != 1) {
+            int y = bodyTop + 54;
+            if (customTab == 0) buildMatch(custom, y); else buildAlso(custom, y);
+            addRenderableWidget(new Flat(ix + iw - fit("Delete trigger"), bodyBottom - 16, fit("Delete trigger"), 16,
+                    Component.literal("Delete trigger"), Look.DANGER, b -> bottomButton(2)));
+            return;
+        }
+        // the picker's filter
+        String fv = filter == null ? "" : filter.getValue();
+        boolean ff = filter != null && filter.isFocused();
+        filter = new EditBox(font, ix + 14, pickerTop() + 3, iw - 18, 10, Component.literal("Filter"));
+        filter.setBordered(false);
+        filter.setMaxLength(60);
+        filter.setValue(fv);
+        filter.setHint(Component.literal(tab == 3 ? "Type to search every sound..." : "Filter these sounds...").withColor(FAINT & 0xFFFFFF));
+        filter.setResponder(v -> gridScroll = 0);
+        addRenderableWidget(filter);
+        if (ff) { setFocused(filter); filter.setFocused(true); }
     }
 
-    /// The Match page: the name, the triggers (any of them sets it off), the exceptions (none of them may be in the
-    /// line), and who / case / your own lines / cooldown.
+    private void openFolder() {
+        try {
+            java.nio.file.Files.createDirectories(dannypx.foe.handler.store.FileSounds.folder());
+            net.minecraft.util.Util.getPlatform().openPath(dannypx.foe.handler.store.FileSounds.folder());
+        } catch (Exception ignored) {}
+    }
+
+    /// A new sound trigger of your own, opened on its Match page (what in chat sets it off).
+    private void newTrigger() {
+        NotifySounds.addCustom();
+        side = Side.MINE;
+        find.setValue("");
+        customTab = 0;
+        listScroll = Math.max(0, NotifySounds.custom().size() * (ROW_H + ROW_GAP) - (bodyBottom - listTop()) + ROW_H);
+        select("custom:" + (NotifySounds.custom().size() - 1));
+    }
+
+    /// Test, Mute / Unmute, Reset (FOE+'s sounds) or Delete (your triggers).
+    private void bottomButton(int i) {
+        Entry e = current();
+        if (i == 0) { NotifySounds.play(setting(), true); return; }
+        if (i == 1) {
+            if (setting().muted) change(s -> { s.muted = false; s.sound = e.kind() != null ? NotifySounds.defaultSound(e.kind().id()) : ""; });
+            else pick("");
+            rebuildWidgets();
+            return;
+        }
+        if (e.kind() != null) { confirm("this sound's settings", () -> NotifySounds.restore(e.kind().id())); return; }
+        NotifySounds.Custom c = e.custom();
+        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+            if (yes) {
+                NotifySounds.removeCustom(c);
+                customTab = 1;
+                side = Side.MINE;
+                selected = NotifySounds.custom().isEmpty() ? "witching_hour" : "custom:0";
+                if (NotifySounds.custom().isEmpty()) side = Side.EVENTS;
+            }
+            minecraft.setScreen(this);
+        }, Component.literal("Delete this trigger?"), Component.literal("\"" + e.name() + "\" and its sound are removed. It can't be undone."),
+                Component.literal("Delete").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
+    }
+
+    /// Where the picker's filter box sits (under the header card and the tabs).
+    private int pickerTop() {
+        return bodyTop + 34 + (current().custom() != null ? 18 : 0) + 16;
+    }
+
+    /// The sliders' and buttons' top.
+    private int controlsTop() {
+        return bodyBottom - 74;
+    }
+
+    private void confirm(String what, Runnable run) {
+        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+            if (yes) run.run();
+            minecraft.setScreen(this);
+        }, Component.literal("Restore defaults?"),
+                Component.literal("This puts " + what + " back to how FOE+ starts. It can't be undone."),
+                Component.literal("Restore").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
+    }
+
+    /// The Files tab's first chip: opens your sounds folder.
+    static final String ADD_FILES = "\u0001add-files";
+
+    /// The picks on the picker's tab: {id, name} ("" is no sound at all).
+    private List<String[]> picks() {
+        List<String[]> out = new ArrayList<>();
+        String q = filter == null ? "" : filter.getValue().trim().toLowerCase(Locale.ROOT);
+        switch (tab) {
+            case 0 -> {
+                out.add(new String[]{"", "None (muted)"});
+                for (int i = 1; i + 1 < QUICK[0].length; i += 2) out.add(new String[]{QUICK[0][i], QUICK[0][i + 1]});
+            }
+            case 1 -> {
+                for (int g = 1; g < QUICK.length; g++)
+                    for (int i = 1; i + 1 < QUICK[g].length; i += 2) out.add(new String[]{QUICK[g][i], QUICK[g][i + 1]});
+            }
+            case 2 -> {
+                out.add(new String[]{ADD_FILES, "+ Add sound files"});
+                for (var f : dannypx.foe.handler.store.FileSounds.all()) out.add(new String[]{f.id(), f.name()});
+            }
+            default -> {
+                if (q.isEmpty()) return out;
+                for (String id : search(q)) out.add(new String[]{id, id.startsWith("minecraft:") ? id.substring(10) : soundName(id)});
+                return out;
+            }
+        }
+        if (q.isEmpty()) return out;
+        List<String[]> hit = new ArrayList<>();
+        for (String[] p : out) if (p[0].equals(ADD_FILES) || p[1].toLowerCase(Locale.ROOT).contains(q) || p[0].toLowerCase(Locale.ROOT).contains(q)) hit.add(p);
+        return hit;
+    }
+    //endregion
+
+    /// The text boxes drawn in the screen's look (a dark well, outlined in the accent colour while typing in it).
+    private final List<EditBox> wells = new ArrayList<>();
+
+    /// A text box in a well: `x, y, w` the well (16 high), the words inside it.
+    private EditBox well(int x, int y, int w, String value, String hint, int max, java.util.function.Consumer<String> changed) {
+        EditBox box = new EditBox(font, x + 5, y + 4, w - 8, 10, Component.literal(hint));
+        box.setBordered(false);
+        box.setMaxLength(max);
+        box.setValue(value == null ? "" : value);
+        box.setHint(Component.literal(hint).withColor(FAINT & 0xFFFFFF));
+        box.setResponder(changed);
+        addRenderableWidget(box);
+        wells.add(box);
+        return box;
+    }
+
+    /// The Match page: the name (and on / off), the triggers (any of them sets it off), the exceptions (none of them
+    /// may be in the line), and who / case / your own lines / wait.
     private void buildMatch(NotifySounds.Custom c, int y) {
         NotifySounds.upgrade(c);
         int x = rx + 8, w = rw - 16;
-        labels.add(new Object[]{x, y + 3, "Name"});
-        nameBox = new EditBox(font, x + 32, y, w - 32 - 34, 14, Component.literal("Name"));
-        nameBox.setMaxLength(40);
-        nameBox.setValue(c.name);
-        nameBox.setResponder(v -> { c.name = v; NotifySounds.save(); });
-        addRenderableWidget(nameBox);
-        addRenderableWidget(Button.builder(Component.literal(c.on ? "On" : "Off").withStyle(c.on ? ChatFormatting.GREEN : ChatFormatting.RED),
-                b -> { c.on = !c.on; NotifySounds.save(); rebuildWidgets(); }).bounds(x + w - 30, y, 30, 14).build());
-        y += 20;
-        y = rules(c, c.triggers, "ᴡʜᴇɴ ᴄʜᴀᴛ ʜᴀꜱ (any of these)", "+ Add a trigger", MAX_TRIGGERS, x, y, w);
-        y = rules(c, c.exceptions, "ʙᴜᴛ ɴᴏᴛ ᴡʜᴇɴ ɪᴛ ʜᴀꜱ", "+ Add an exception", MAX_EXCEPTIONS, x, y, w);
-        int bw = (w - 9) / 4;
-        String from = switch (c.from == null ? "" : c.from) { case "PLAYERS" -> "Players"; case "SERVER" -> "Server"; default -> "Anyone"; };
-        addRenderableWidget(Button.builder(Component.literal("From: " + from), b -> {
+        labels.add(new Object[]{x, y, "NAME"});
+        y += 10;
+        nameBox = well(x, y, w - TOGGLE_W - 10, c.name, "My trigger", 40, v -> { c.name = v; NotifySounds.save(); });
+        addRenderableWidget(new SwitchRow(x + w - TOGGLE_W - 6, y - 1, TOGGLE_W + 6, "", () -> c.on,
+                b -> { c.on = !c.on; NotifySounds.save(); }).tipped(c.on ? "On: click to turn it off" : "Off: click to turn it on"));
+        y += 22;
+        y = rules(c, c.triggers, "PLAYS WHEN CHAT HAS (ANY OF THESE)", "+ Add text to listen for", MAX_TRIGGERS, x, y, w);
+        y = rules(c, c.exceptions, "BUT NOT WHEN IT HAS", "+ Add an exception", MAX_EXCEPTIONS, x, y, w);
+        labels.add(new Object[]{x, y, "OPTIONS"});
+        y += 10;
+        int tw = (w - 4) / 2;
+        String from = switch (c.from == null ? "" : c.from) { case "PLAYERS" -> "Players' chat"; case "SERVER" -> "Server lines"; default -> "Anyone"; };
+        addRenderableWidget(new Tile(x, y, tw, "From", Component.literal(from), b -> {
             c.from = "ANYONE".equals(c.from) ? "PLAYERS" : "PLAYERS".equals(c.from) ? "SERVER" : "ANYONE";
             NotifySounds.save(); rebuildWidgets();
-        }).bounds(x, y, bw, 14).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Anyone, players' chat only, or the server's own lines only"))).build());
-        addRenderableWidget(Button.builder(Component.literal("Case: " + (c.caseSensitive ? "Match" : "Ignore")), b -> {
+        }).tip("Anyone, players' chat only, or the server's own lines only"));
+        addRenderableWidget(new Tile(x + tw + 4, y, w - tw - 4, "Capitals", Component.literal(c.caseSensitive ? "Must match" : "Ignored"), b -> {
             c.caseSensitive = !c.caseSensitive; NotifySounds.save(); rebuildWidgets();
-        }).bounds(x + bw + 3, y, bw, 14).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Match: SHINY and shiny are different"))).build());
-        addRenderableWidget(Button.builder(Component.literal("Mine: " + (c.skipOwn ? "Skip" : "Include")), b -> {
+        }).tip("Must match: SHINY and shiny are different"));
+        y += 28;
+        addRenderableWidget(new Tile(x, y, tw, "Your own chat", Component.literal(c.skipOwn ? "Left out" : "Counted"), b -> {
             c.skipOwn = !c.skipOwn; NotifySounds.save(); rebuildWidgets();
-        }).bounds(x + 2 * (bw + 3), y, bw, 14).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Your own chat lines: left out, or counted too"))).build());
-        addRenderableWidget(Button.builder(Component.literal("Wait: " + c.cooldown + "s"), b -> {
+        }).tip("Whether your own chat lines can set it off"));
+        addRenderableWidget(new Tile(x + tw + 4, y, w - tw - 4, "Wait between", Component.literal(c.cooldown == 0 ? "None" : c.cooldown + "s"), b -> {
             int i = 0;
             while (i < COOLDOWNS.length && COOLDOWNS[i] != c.cooldown) i++;
             c.cooldown = COOLDOWNS[(i + 1) % COOLDOWNS.length];
             NotifySounds.save(); rebuildWidgets();
-        }).bounds(x + 3 * (bw + 3), y, w - 3 * (bw + 3), 14).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Seconds before it can sound again"))).build());
+        }).tip("Seconds before it can sound again"));
     }
 
     /// A list of triggers or exceptions: the text, how it's looked for (click to change), and × to take it away.
     private int rules(NotifySounds.Custom c, List<NotifySounds.Rule> list, String heading, String add, int max, int x, int y, int w) {
         labels.add(new Object[]{x, y, heading});
-        y += 11;
+        y += 10;
+        int modeW = fit("Whole word") - 4;
         for (NotifySounds.Rule rule : List.copyOf(list)) {
-            EditBox box = new EditBox(font, x, y, w - 100, 14, Component.literal("Text"));
-            box.setMaxLength(240);
-            box.setValue(rule.text);
-            box.setHint(Component.literal("KEY".equals(rule.mode) ? "a message key" : "REGEX".equals(rule.mode) ? "a pattern (regex)" : "text in the chat line").withStyle(ChatFormatting.DARK_GRAY));
-            box.setResponder(v -> { rule.text = v; NotifySounds.save(); });
-            addRenderableWidget(box);
-            addRenderableWidget(Button.builder(Component.literal(NotifySounds.modeName(rule.mode)), b -> {
+            well(x, y, w - modeW - 4 - 16 - 4, rule.text,
+                    "KEY".equals(rule.mode) ? "a message key" : "REGEX".equals(rule.mode) ? "a pattern (regex)" : "words in the chat line",
+                    240, v -> { rule.text = v; NotifySounds.save(); });
+            addRenderableWidget(new Flat(x + w - 16 - 4 - modeW, y, modeW, 16, Component.literal(NotifySounds.modeName(rule.mode)), Look.NORMAL, b -> {
                 rule.mode = NotifySounds.nextMode(rule.mode); NotifySounds.save(); rebuildWidgets();
-            }).bounds(x + w - 96, y, 76, 14).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                    "Contains: anywhere in the line\nWhole word: on its own, not inside another word\nStarts with: the line starts with it\nPattern: a regular expression\nKey: the game's message key (for its own messages)"))).build());
-            addRenderableWidget(Button.builder(Component.literal("×").withStyle(ChatFormatting.RED), b -> {
+            }).tip("How it's looked for (click to change):\nContains: anywhere in the line\nWhole word: on its own, not inside another word\n"
+                    + "Starts with: the line starts with it\nPattern: a regular expression\nKey: the game's message key (for its own messages)"));
+            addRenderableWidget(new Flat(x + w - 16, y, 16, 16, Component.literal("×"), Look.DANGER, b -> {
                 list.remove(rule); NotifySounds.save(); rebuildWidgets();
-            }).bounds(x + w - 16, y, 16, 14).build());
-            y += 17;
+            }).tip("Take this one away"));
+            y += 19;
         }
         if (list.size() < max) {
-            addRenderableWidget(Button.builder(Component.literal(add).withColor(0x55FFFF), b -> {
+            addRenderableWidget(new Flat(x, y, Math.min(fit(add), w), 15, Component.literal(add), Look.GHOST, b -> {
                 list.add(new NotifySounds.Rule()); NotifySounds.save(); rebuildWidgets();
-            }).bounds(x, y, Math.min(140, w), 13).build());
-            y += 16;
+            }));
+            y += 18;
         }
-        return y + 2;
+        return y + 4;
     }
 
     /// The Also page: colour the matched words in chat (and bold / underline them), show the line on screen, flash the
     /// game's icon.
     private void buildAlso(NotifySounds.Custom c, int y) {
         int x = rx + 8, w = rw - 16;
-        labels.add(new Object[]{x, y, "ᴡʜᴀᴛ ᴇʟꜱᴇ ɪᴛ ᴅᴏᴇꜱ"});
-        y += 12;
-        addRenderableWidget(Button.builder(onOff("Colour the words in chat", c.colorWords), b -> { c.colorWords = !c.colorWords; NotifySounds.save(); rebuildWidgets(); })
-                .bounds(x, y, w, 15).build());
-        y += 19;
-        int bw = (w - 6) / 3;
-        // any colour, on the colour wheel (Default: the gold it starts as)
-        addRenderableWidget(Button.builder(Component.literal("Colour ■").withColor(c.wordColor & 0xFFFFFF), b ->
-                minecraft.setScreen(new ColorPickerScreen(this, "Colour of the words in chat", String.format(java.util.Locale.ROOT, "#%06X", c.wordColor & 0xFFFFFF), 0xFFD866,
-                        hex -> {
-                            int col = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
-                            c.wordColor = col < 0 ? 0xFFD866 : col;
-                        }, NotifySounds::save))
-        ).bounds(x, y, bw, 15).build());
-        addRenderableWidget(Button.builder(onOff("Bold", c.bold), b -> { c.bold = !c.bold; NotifySounds.save(); rebuildWidgets(); }).bounds(x + bw + 3, y, bw, 15).build());
-        addRenderableWidget(Button.builder(onOff("Underline", c.underline), b -> { c.underline = !c.underline; NotifySounds.save(); rebuildWidgets(); }).bounds(x + 2 * (bw + 3), y, w - 2 * (bw + 3), 15).build());
-        y += 23;
-        addRenderableWidget(Button.builder(onOff("Show the line on screen", c.title), b -> { c.title = !c.title; NotifySounds.save(); rebuildWidgets(); })
-                .bounds(x, y, w, 15).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Big, at the top middle of the screen for 5 seconds"))).build());
-        y += 19;
-        addRenderableWidget(Button.builder(onOff("Flash the game's icon on your taskbar", c.flash), b -> { c.flash = !c.flash; NotifySounds.save(); rebuildWidgets(); })
-                .bounds(x, y, w, 15).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("When the game isn't the window in front"))).build());
+        labels.add(new Object[]{x, y, "IN CHAT"});
+        y += 10;
+        addRenderableWidget(new SwitchRow(x, y, w, "Colour the words it found", () -> c.colorWords,
+                b -> { c.colorWords = !c.colorWords; NotifySounds.save(); rebuildWidgets(); }));
+        y += 20;
+        if (c.colorWords) {
+            int bw = (w - 8) / 3;
+            addRenderableWidget(new Flat(x, y, bw, 16, Component.literal("■ Colour").withColor(c.wordColor & 0xFFFFFF), Look.NORMAL, b ->
+                    minecraft.setScreen(new ColorPickerScreen(this, "Colour of the words in chat", String.format(java.util.Locale.ROOT, "#%06X", c.wordColor & 0xFFFFFF), 0xFFD866,
+                            hex -> {
+                                int col = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
+                                c.wordColor = col < 0 ? 0xFFD866 : col;
+                            }, NotifySounds::save))));
+            addRenderableWidget(new Flat(x + bw + 4, y, bw, 16, Component.literal("Bold").withStyle(ChatFormatting.BOLD), c.bold ? Look.MAIN : Look.NORMAL,
+                    b -> { c.bold = !c.bold; NotifySounds.save(); rebuildWidgets(); }));
+            addRenderableWidget(new Flat(x + 2 * (bw + 4), y, w - 2 * (bw + 4), 16, Component.literal("Underline").withStyle(ChatFormatting.UNDERLINE),
+                    c.underline ? Look.MAIN : Look.NORMAL, b -> { c.underline = !c.underline; NotifySounds.save(); rebuildWidgets(); }));
+            y += 22;
+        }
+        y += 4;
+        labels.add(new Object[]{x, y, "ON SCREEN"});
+        y += 10;
+        addRenderableWidget(new SwitchRow(x, y, w, "Show the line big on screen", () -> c.title,
+                b -> { c.title = !c.title; NotifySounds.save(); }).tipped("At the top middle of the screen for 5 seconds"));
+        y += 20;
+        addRenderableWidget(new SwitchRow(x, y, w, "Flash the game on the taskbar", () -> c.flash,
+                b -> { c.flash = !c.flash; NotifySounds.save(); }).tipped("When the game isn't the window in front"));
     }
 
     private static Component onOff(String what, boolean on) {
@@ -500,266 +750,512 @@ public class SoundsScreen extends Screen {
     //endregion
 
     //region Drawing
+    private int[] sideRect(int i) { return new int[]{sx, bodyTop + SIDE_TOP + i * sideRow, sw, sideRow - 1}; }
+
+    private int chipsTop() { return bodyTop + SIDE_TOP + Side.values().length * sideRow + 16; }
+
+    private int[] chipRect(int i) {
+        String[] labs = {"On", "Changed", "Muted"};
+        int x = sx;
+        for (int k = 0; k < i; k++) x += font.width(labs[k]) + 10 + 3;
+        return new int[]{x, chipsTop(), font.width(labs[i]) + 10, 12};
+    }
+
+    private int listTop() { return bodyTop + 26; }
+
+    private int[] groupSwitch() { return new int[]{mx + mw - TOGGLE_W - 2, bodyTop + 3, TOGGLE_W, TOGGLE_H}; }
+
+    private int[] customTabRect(int i) {
+        int w = (iw - 6) / 3;
+        return new int[]{ix + i * (w + 3), bodyTop + 34, w, 14};
+    }
+
+    private int[] pickerTabRect(int i) {
+        String[] labs = {"FOE+", "Minecraft", "Files", "Search all"};
+        int x = ix;
+        for (int k = 0; k < i; k++) x += font.width(labs[k]) + 10 + 3;
+        return new int[]{x, pickerTop() - 16, font.width(labs[i]) + 10, 12};
+    }
+
+    private int gridTop() { return pickerTop() + 20; }
+
+    private int gridBottom() { return controlsTop() - 16; }
+
+    /// How many whole rows of sounds fit.
+    private int gridRows() { return Math.max(1, (gridBottom() - gridTop() + 2) / (CHIP_H + 2)); }
+
+    private int[] slider(int i) { return new int[]{ix, controlsTop() + 10 + i * 22, iw, 4}; }
+
+    private static boolean inside(int[] r, double x, double y) { return x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]; }
+
+    private void icon(GuiGraphics g, int x, int y) {
+        outline(g, x, y, 6, 6, DIM);
+        g.fill(x + 5, y + 5, x + 6, y + 6, DIM);
+        g.fill(x + 6, y + 6, x + 8, y + 8, DIM);
+    }
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.renderBackground(g, mouseX, mouseY, delta);
-        FoeMainScreen.box(g, px, py, pw, ph, FoeMainScreen.RIM, 0xE0081320);
-        FoeMainScreen.box(g, rx, listTop, rw, listBottom - listTop, FoeMainScreen.TILE_EDGE, 0xFF0D1A28);
+        g.fill(0, 0, width, height, 0x60000000);
+        card(g, px, py, pw, ph, BG);
+        outline(g, px, py, pw, ph, LINE);
+
+        // heading
+        g.pose().pushMatrix();
+        g.pose().translate(px + 12, py + 10);
+        g.pose().scale(1.25f, 1.25f);
+        g.drawString(font, Component.literal("Sounds").withStyle(ChatFormatting.BOLD), 0, 0, TXT, false);
+        g.pose().popMatrix();
+        refreshStats();
+        frameShown = shown();
+        g.drawString(font, statAll + " sounds · " + statOn + " on · " + statChanged + " changed", px + 12, py + 24, DIM, false);
+        // the search's well
+        int fx = find.getX() - 16, fw = find.getWidth() + 20;
+        card(g, fx, py + 11, fw, 16, CARD);
+        outline(g, fx, py + 11, fw, 16, find.isFocused() ? ACC : LINE);
+        icon(g, fx + 5, py + 15);
+        g.fill(px + 10, py + 36, px + pw - 10, py + 37, LINE);
+
+        drawSide(g, mouseX, mouseY);
+        g.fill(mx - 5, bodyTop, mx - 4, bodyBottom, LINE);
+        drawList(g, mouseX, mouseY);
+        g.fill(ix - 5, bodyTop, ix - 4, bodyBottom, LINE);
+        drawInspector(g, mouseX, mouseY);
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
-        g.drawString(font, Component.literal("Notification Sounds").withStyle(ChatFormatting.BOLD), px + 12, py + 10, FoeMainScreen.TITLE, true);
-        g.drawString(font, "Every sound FOE+ plays, and your own: pick any game or resource-pack sound", px + 12, py + 24, FoeMainScreen.DIM, false);
-        g.fill(px + 10, py + 36, px + pw - 10, py + 37, FoeMainScreen.RULE);
+    private boolean searching() { return find != null && !find.getValue().isBlank(); }
 
-        // the list
-        g.enableScissor(lx, listTop, lx + lw, listBottom);
-        int y = listTop - scroll;
-        for (Row r : rows()) {
-            int h = rowHeight(r);
-            if (y + h > listTop && y < listBottom) drawRow(g, r, lx, y, lw, mouseX, mouseY);
-            y += h;
+    private void drawSide(GuiGraphics g, int mxs, int mys) {
+        g.drawString(font, "GROUPS", sx, bodyTop + SIDE_TOP - 11, FAINT, false);
+        Side[] sides = Side.values();
+        for (int i = 0; i < sides.length; i++) {
+            Side s = sides[i];
+            int[] r = sideRect(i);
+            boolean sel = s == side && !searching(), hot = inside(r, mxs, mys);
+            if (sel || hot) card(g, r[0], r[1], r[2], r[3], sel ? CARD2 : 0x60263241);
+            if (sel) g.fill(r[0], r[1], r[0] + 2, r[1] + r[3], ACC);
+            int ty = r[1] + (r[3] - 8) / 2;
+            card(g, r[0] + 6, ty + 1, 5, 5, 0xFF000000 | s.color);
+            g.drawString(font, s.label, r[0] + 15, ty, sel ? TXT : 0xFFC3CCD8, false);
+            String n = String.valueOf(sideCounts.getOrDefault(s, 0));
+            pill(g, r[0] + r[2] - font.width(n) - 8, ty - 1, n, sel ? FILL : LINE, 0xFFFFFFFF);
+        }
+        g.drawString(font, "SHOW", sx, chipsTop() - 11, FAINT, false);
+        String[] labs = {"On", "Changed", "Muted"};
+        boolean[] ons = {onlyOn, onlyChanged, onlyMuted};
+        for (int i = 0; i < 3; i++) {
+            int[] r = chipRect(i);
+            card(g, r[0], r[1], r[2], r[3], ons[i] ? FILL : inside(r, mxs, mys) ? LINE : CARD2);
+            g.drawString(font, labs[i], r[0] + 5, r[1] + 2, ons[i] ? 0xFFFFFFFF : DIM, false);
+        }
+    }
+
+    private void drawList(GuiGraphics g, int mxs, int mys) {
+        List<Entry> list = frameShown != null ? frameShown : shown();
+        int on = 0;
+        for (Entry e : list) if (e.setting().on) on++;
+        g.drawString(font, Component.literal(searching() ? "Results" : side.label).withStyle(ChatFormatting.BOLD), mx, bodyTop + 1, TXT, false);
+        g.drawString(font, list.size() + (list.size() == 1 ? " sound" : " sounds") + " · " + on + " on", mx, bodyTop + 12, DIM, false);
+        if (!list.isEmpty()) {
+            int[] sw_ = groupSwitch();
+            g.drawString(font, "All", sw_[0] - font.width("All") - 4, sw_[1] + 1, DIM, false);
+            toggle(g, sw_[0], sw_[1], on == list.size(), "group:" + side + ":" + searching());
+        }
+        int top = listTop();
+        g.enableScissor(mx, top, mx + mw, bodyBottom);
+        int y = top - listScroll;
+        for (Entry e : list) {
+            if (y + ROW_H > top && y < bodyBottom) drawRow(g, e, y, mxs, mys);
+            y += ROW_H + ROW_GAP;
+        }
+        if (side == Side.MINE && !searching()) {
+            if (list.isEmpty()) {
+                centered(g, font, "No triggers yet.", mx + mw / 2, y + 4, TXT);
+                centered(g, font, font.plainSubstrByWidth("A trigger plays a sound when chat says something.", mw - 8), mx + mw / 2, y + 16, DIM);
+                y += 32;
+            }
+            boolean hot = mys >= y && mys < y + ROW_H && mxs >= mx && mxs < mx + mw;
+            card(g, mx, y, mw, ROW_H, hot ? 0xFF1C3547 : CARD);
+            outline(g, mx, y, mw, ROW_H, hot ? ACC : 0xFF2E5C73);
+            centered(g, font, "+ New sound trigger", mx + mw / 2, y + 9, ACC);
+        } else if (list.isEmpty()) {
+            centered(g, font, searching() ? "No sound or trigger matches" : "Nothing here with these filters", mx + mw / 2, top + 20, FAINT);
         }
         g.disableScissor();
-
-        // the right side's heading
-        NotifySounds.Setting s = current();
-        NotifySounds.Custom custom = currentCustom();
-        Component title = selected.equals(ALL) ? Component.literal("Every notifier").withColor(0xFFD966)
-                : custom != null ? Component.literal(custom.name).withColor(0xFFFFFF)
-                : Component.literal(kindOf(selected).label()).withColor(kindOf(selected).color());
-        if (custom == null) g.drawString(font, Component.empty().append(title).append(Component.literal("  sound").withColor(FoeMainScreen.DIM & 0xFFFFFF)), rx + 8, listTop + 6, -1, true);
-        if (selected.equals(ALL)) g.drawString(font, "Changes here go to every one of FOE+'s sounds", rx + 8, listTop + 18, FoeMainScreen.DIM, false);
-        for (Object[] l : labels) g.drawString(font, (String) l[2], (int) l[0], (int) l[1], FoeMainScreen.DIM, false);
-        if (custom != null && customTab != 1) {
-            if (customTab == 2) g.drawString(font, "Restyled words show on lines that set it off.", rx + 8, listBottom - 32, FoeMainScreen.DIM, false);
-            return;
-        }
-        if (typed == null || typed.isBlank()) {
-            for (int[] q : quickButtons) g.drawString(font, shownQuick[q[1]][0].toUpperCase(Locale.ROOT), rx + 8, q[0] + 1, FoeMainScreen.DIM, false);
-        } else {
-            int n = search(typed).size();
-            g.drawString(font, n == 0 ? "No sound has \"" + typed + "\" in its name" : n + " sounds (scroll for more)", rx + 8, soundBox.getY() + 19, FoeMainScreen.DIM, false);
-        }
     }
 
-    private static NotifySounds.Kind kindOf(String id) {
-        return NotifySounds.KINDS.stream().filter(k -> k.id().equals(id)).findFirst().orElse(NotifySounds.KINDS.getFirst());
+    private void drawRow(GuiGraphics g, Entry e, int y, int mxs, int mys) {
+        NotifySounds.Setting s = e.setting();
+        boolean sel = e.key().equals(selected), hot = mys >= y && mys < y + ROW_H && mxs >= mx && mxs < mx + mw;
+        card(g, mx, y, mw, ROW_H, sel ? CARD2 : hot ? 0xFF1B2430 : CARD);
+        if (sel) outline(g, mx, y, mw, ROW_H, ACC);
+        card(g, mx + 6, y + 5, 3, 16, 0xFF000000 | e.color());
+        int room = mw - 14 - 56;
+        String name = font.plainSubstrByWidth(e.name(), room);
+        g.drawString(font, name, mx + 14, y + 4, s.on ? TXT : DIM, false);
+        if (changed(e)) card(g, mx + 14 + font.width(name) + 4, y + 6, 4, 4, GOLD);
+        String plays = font.plainSubstrByWidth(playsLabel(e, s), room - 10);
+        g.drawString(font, "♪", mx + 14, y + 15, s.on ? ACC : FAINT, false);
+        g.drawString(font, plays, mx + 24, y + 15, s.on ? DIM : FAINT, false);
+        int bx = mx + mw - 50;
+        boolean playHot = mys >= y + 6 && mys < y + 20 && mxs >= bx && mxs < bx + 16;
+        card(g, bx, y + 6, 16, 14, playHot ? FILL : LINE);
+        playIcon(g, bx + 6, y + 9, 0xFFFFFFFF);
+        toggle(g, mx + mw - TOGGLE_W - 6, y + 7, s.on, "row:" + e.key());
     }
 
-    private void drawRow(GuiGraphics g, Row r, int x, int y, int w, int mx, int my) {
-        if (r.heading() != null) {
-            g.drawString(font, r.heading().toUpperCase(Locale.ROOT), x + 1, y + 2, FoeMainScreen.DIM, false);
-            return;
-        }
-        if (r.add()) {
-            boolean hot = mx >= x && mx < x + w && my >= y && my < y + ROW_H;
-            FoeMainScreen.box(g, x, y, w, ROW_H, hot ? FoeMainScreen.ACCENT : FoeMainScreen.TILE_EDGE, hot ? FoeMainScreen.TILE_HOT : FoeMainScreen.TILE);
-            g.drawCenteredString(font, "+ Add a sound trigger (a sound when chat says…)", x + w / 2, y + 7, FoeMainScreen.ACCENT);
-            return;
-        }
-        String id = rowId(r);
-        NotifySounds.Setting s = r.all() ? allProxy() : r.custom() != null ? r.custom() : NotifySounds.get(r.kind().id());
-        boolean sel = id.equals(selected);
-        FoeMainScreen.box(g, x, y, w, ROW_H, sel ? FoeMainScreen.ACCENT : FoeMainScreen.TILE_EDGE, sel ? FoeMainScreen.TILE_HOT : FoeMainScreen.TILE);
-        String icon = r.all() ? "★" : "♦";
-        int color = r.all() ? 0xFFD966 : r.custom() != null ? 0xFFFFFF : r.kind().color();
-        String name = r.all() ? "Every notifier" : r.custom() != null ? r.custom().name : r.kind().label();
-        g.drawString(font, Component.literal(icon).withColor(color), x + 6, y + 7, -1, true);
-        int nameW = w - 6 - 12 - 26 - 4 - 92 - 4 - 18 - 4;
-        g.drawString(font, font.plainSubstrByWidth(name, nameW), x + 18, y + 7, FoeMainScreen.TITLE, true);
-        // on / off
-        int bx = x + w - 4 - 18 - 4 - 92 - 4 - 26;
-        FoeMainScreen.box(g, bx, y + 4, 26, 14, s.on ? 0xFF2E7D32 : 0xFF6B2B2B, s.on ? 0xFF1E5A22 : 0xFF4A1C1C);
-        g.drawCenteredString(font, s.on ? "On" : "Off", bx + 13, y + 7, s.on ? 0xFF8BF08F : 0xFFF08B8B);
-        // the sound, its volume and pitch
-        int sx = bx + 30;
-        FoeMainScreen.box(g, sx, y + 4, 92, 14, FoeMainScreen.RULE, 0xFF0D1A28);
-        String label = r.all() && !allSame(t -> t.sound) ? "(mixed)" : soundName(s.sound);
-        if (!r.all() && r.custom() == null && r.kind() != null && (r.kind().id().equals(dannypx.foe.handler.logic.CatchSound.ID)
-                || r.kind().id().equals(dannypx.foe.handler.logic.CatchSound.SHARD_ID))
-                && (s.sound == null || s.sound.isBlank())) label = s.on ? "Server's own" : "Muted";
-        if (s.muted) label = "None (muted)";
-        // the volume only when it isn't full
-        String tail = s.sound == null || s.sound.isBlank() || s.volume >= 0.995f ? "" : " " + Math.round(s.volume * 100) + "%";
-        g.drawString(font, Component.literal("♪ ").withColor(FoeMainScreen.ACCENT & 0xFFFFFF)
-                .append(Component.literal(font.plainSubstrByWidth(label, 92 - 6 - font.width("♪ ") - font.width(tail))).withColor((s.sound == null || s.sound.isBlank() ? FoeMainScreen.DIM : FoeMainScreen.TEXT) & 0xFFFFFF))
-                .append(Component.literal(tail).withColor(FoeMainScreen.DIM & 0xFFFFFF)), sx + 3, y + 7, -1, false);
-        // ▶
-        FoeMainScreen.box(g, x + w - 22, y + 4, 18, 14, FoeMainScreen.TILE_EDGE, 0xFF203A55);
-        g.drawCenteredString(font, "▶", x + w - 13, y + 7, FoeMainScreen.ACCENT);
-    }
+    private void drawInspector(GuiGraphics g, int mxs, int mys) {
+        Entry e = current();
+        NotifySounds.Setting s = e.setting();
+        card(g, ix, bodyTop, iw, 30, CARD);
+        card(g, ix + 6, bodyTop + 7, 3, 16, 0xFF000000 | e.color());
+        g.drawString(font, Component.literal(font.plainSubstrByWidth(e.name(), iw - 20)).withStyle(ChatFormatting.BOLD), ix + 14, bodyTop + 6, TXT, false);
+        g.drawString(font, e.custom() != null ? "Your trigger · a sound when chat says…" : e.groupLabel(), ix + 14, bodyTop + 17, DIM, false);
 
-    private static String rowId(Row r) {
-        return r.all() ? ALL : r.custom() != null ? "custom:" + r.customIndex() : r.kind() != null ? r.kind().id() : "";
+        if (e.custom() != null) {
+            String[] tabs = {"Match", "Sound", "Also"};
+            for (int i = 0; i < 3; i++) {
+                int[] r = customTabRect(i);
+                boolean on = i == customTab;
+                card(g, r[0], r[1], r[2], r[3], on ? FILL : inside(r, mxs, mys) ? LINE : CARD2);
+                centered(g, font, tabs[i], r[0] + r[2] / 2, r[1] + 3, on ? 0xFFFFFFFF : DIM);
+            }
+            if (customTab != 1) {
+                for (Object[] l : labels) g.drawString(font, (String) l[2], (int) l[0], (int) l[1], FAINT, false);
+                for (EditBox b : wells) {
+                    card(g, b.getX() - 5, b.getY() - 4, b.getWidth() + 8, 16, 0xFF0F151D);
+                    outline(g, b.getX() - 5, b.getY() - 4, b.getWidth() + 8, 16, b.isFocused() ? ACC : LINE);
+                }
+                return;
+            }
+        }
+
+        // the picker
+        String[] labs = {"FOE+", "Minecraft", "Files", "Search all"};
+        for (int i = 0; i < 4; i++) {
+            int[] r = pickerTabRect(i);
+            if (r[0] + r[2] > ix + iw) break;
+            boolean on = i == tab;
+            card(g, r[0], r[1], r[2], r[3], on ? FILL : inside(r, mxs, mys) ? LINE : CARD2);
+            g.drawString(font, labs[i], r[0] + 5, r[1] + 2, on ? 0xFFFFFFFF : DIM, false);
+        }
+        card(g, ix, pickerTop(), iw, 16, CARD);
+        if (filter != null) outline(g, ix, pickerTop(), iw, 16, filter.isFocused() ? ACC : CARD);
+        icon(g, ix + 4, pickerTop() + 4);
+
+        List<String[]> picks = picks();
+        int top = gridTop(), bottom = gridBottom();
+        int cw = (iw - 3) / 2;
+        String cur = s.sound == null ? "" : s.sound.trim();
+        int fit = gridRows();
+        for (int i = 0; i < picks.size(); i++) {
+            int col = i % 2, row = i / 2 - gridScroll;
+            if (row < 0 || row >= fit) continue;               // only whole rows: none cut off at the bottom
+            int x = ix + col * (cw + 3), y = top + row * (CHIP_H + 2);
+            String id = picks.get(i)[0];
+            boolean add = id.equals(ADD_FILES);
+            boolean sel = !add && (id.isEmpty() ? s.muted : !cur.isEmpty() && (cur.equals(id) || ("minecraft:" + cur).equals(id) || cur.equals("minecraft:" + id)));
+            boolean hot = mxs >= x && mxs < x + cw && mys >= y && mys < y + CHIP_H;
+            card(g, x, y, cw, CHIP_H, sel ? 0xFF1C3547 : hot ? CARD2 : CARD);
+            if (sel || add) outline(g, x, y, cw, CHIP_H, add && !hot ? 0xFF2E5C73 : ACC);
+            else outline(g, x, y, cw, CHIP_H, hot ? 0xFF3C4A5C : 0xFF1F2834);
+            String name = picks.get(i)[1];
+            if (font.width(name) > cw - 8) name = font.plainSubstrByWidth(name, cw - 8 - font.width("…")) + "…";
+            g.drawString(font, name, x + 4, y + 3, sel || add ? ACC : 0xFFC3CCD8, false);
+        }
+        // more below / above: a hint where the list goes on
+        int rows = (picks.size() + 1) / 2;
+        if (rows > fit) {
+            String more = (gridScroll + fit < rows ? "▼ " : "") + "scroll for more (" + Math.min(rows, gridScroll + fit) + "/" + rows + " rows)";
+            g.drawString(font, more, ix + iw - font.width(more), top + fit * (CHIP_H + 2), FAINT, false);
+        }
+        if (picks.isEmpty()) {
+            String msg = tab == 3 && (filter == null || filter.getValue().isBlank()) ? "Type above to search every sound"
+                    : tab == 2 ? "No files yet: Your files opens the folder" : "No sound matches";
+            centered(g, font, msg, ix + iw / 2, top + 8, FAINT);
+        }
+
+        // volume and pitch
+        String[] sl = {"Volume", "Pitch"};
+        String[] val = {Math.round(s.volume * 100) + "%", String.format(Locale.ROOT, "%.2f", s.pitch)};
+        float[] frac = {Math.max(0f, Math.min(1f, s.volume)), Math.max(0f, Math.min(1f, (s.pitch - 0.5f) / 1.5f))};
+        for (int i = 0; i < 2; i++) {
+            int[] r = slider(i);
+            g.drawString(font, sl[i], r[0], r[1] - 10, DIM, false);
+            g.drawString(font, val[i], r[0] + r[2] - font.width(val[i]), r[1] - 10, TXT, false);
+            card(g, r[0], r[1], r[2], r[3], LINE);
+            int fx = r[0] + Math.round(r[2] * frac[i]);
+            card(g, r[0], r[1], Math.max(3, fx - r[0]), r[3], ACC);
+            card(g, Math.max(r[0], Math.min(r[0] + r[2] - 8, fx - 4)), r[1] - 2, 8, 8, 0xFFFFFFFF);
+        }
+        String plays = "Volume channel: " + sourceName(s.source) + "  ›";
+        boolean hot = mys >= controlsTop() + 63 && mys < controlsTop() + 73 && mxs >= ix && mxs < ix + font.width(plays);
+        g.drawString(font, plays, ix, controlsTop() + 64, hot ? ACC : FAINT, false);
     }
     //endregion
 
     //region Input
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        double mx = event.x(), my = event.y();
-        if (mx >= lx && mx < lx + lw && my >= listTop && my < listBottom) {
-            int y = listTop - scroll;
-            for (Row r : rows()) {
-                int h = rowHeight(r);
-                if (r.heading() == null && my >= y && my < y + ROW_H) {
-                    click(r, mx, y);
-                    return true;
-                }
-                y += h;
-            }
-            return true;
-        }
-        return super.mouseClicked(event, doubleClick);
+    private void click() {
+        statsAt = 0L;   // something changed: the counts are worked out again next frame
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
     }
 
-    private void click(Row r, double mx, int y) {
-        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
-        if (r.add()) {
-            NotifySounds.addCustom();
-            selected = "custom:" + (NotifySounds.custom().size() - 1);
-            typed = null;
-            rebuildWidgets();
-            return;
-        }
-        String id = rowId(r);
-        int x = lx, w = lw;
-        int bx = x + w - 4 - 18 - 4 - 92 - 4 - 26;
-        if (mx >= x + w - 22) {
-            // ▶
-            NotifySounds.Setting s = r.all() ? NotifySounds.get(NotifySounds.notifiers().getFirst().id()) : r.custom() != null ? r.custom() : NotifySounds.get(r.kind().id());
-            NotifySounds.play(s, true);
-            return;
-        }
-        if (mx >= bx && mx < bx + 26) {
-            // on / off
-            if (r.all()) {
-                boolean to = !allProxy().on;
-                for (NotifySounds.Kind k : NotifySounds.notifiers()) NotifySounds.get(k.id()).on = to;
-            } else {
-                NotifySounds.Setting s = r.custom() != null ? r.custom() : NotifySounds.get(r.kind().id());
-                s.on = !s.on;
-            }
-            NotifySounds.save();
-            return;
-        }
-        selected = id;
-        typed = null;
-        rightScroll = 0;
+    private void select(String key) {
+        statsAt = 0L;
+        selected = key;
+        gridScroll = 0;
         rebuildWidgets();
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double h, double v) {
-        if (mx >= lx && mx < lx + lw) {
-            int total = 0;
-            for (Row r : rows()) total += rowHeight(r);
-            int max = Math.max(0, total - (listBottom - listTop));
-            scroll = Math.max(0, Math.min(max, scroll + (v > 0 ? -25 : 25)));
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        // a click away from the search boxes: typing no longer goes into them
+        if (getFocused() instanceof EditBox box) { box.setFocused(false); setFocused(null); }
+        double x = event.x(), y = event.y();
+        // groups
+        Side[] sides = Side.values();
+        for (int i = 0; i < sides.length; i++) if (inside(sideRect(i), x, y)) {
+            click();
+            side = sides[i];
+            listScroll = 0;
+            find.setValue("");
+            List<Entry> list = shown();
+            if (!list.isEmpty() && list.stream().noneMatch(e -> e.key().equals(selected))) selected = list.getFirst().key();
+            rebuildWidgets();
             return true;
         }
-        if (mx >= rx && mx < rx + rw) {
-            rightScroll = Math.max(0, rightScroll + (v > 0 ? -1 : 1));
-            rightScroll = Math.min(rightScroll, typed != null && !typed.isBlank() ? Math.max(0, search(typed).size() / 2) : 40);
-            String keep = soundBox == null ? null : soundBox.getValue();
-            rebuildWidgets();
-            if (typed != null && soundBox != null && keep != null) {
-                soundBox.setValue(keep);
-                setFocused(soundBox);
-                soundBox.setFocused(true);
+        for (int i = 0; i < 3; i++) if (inside(chipRect(i), x, y)) {
+            click();
+            if (i == 0) onlyOn = !onlyOn; else if (i == 1) onlyChanged = !onlyChanged; else onlyMuted = !onlyMuted;
+            listScroll = 0;
+            return true;
+        }
+        // the list
+        List<Entry> list = shown();
+        if (!list.isEmpty() && inside(groupSwitch(), x, y)) {
+            click();
+            boolean to = !list.stream().allMatch(e -> e.setting().on);
+            for (Entry e : list) e.setting().on = to;
+            NotifySounds.save();
+            return true;
+        }
+        if (x >= mx && x < mx + mw && y >= listTop() && y < bodyBottom) {
+            int ry = listTop() - listScroll;
+            for (Entry e : list) {
+                if (y >= ry && y < ry + ROW_H) {
+                    click();
+                    if (x >= mx + mw - 50 && x < mx + mw - 34) { NotifySounds.play(e.setting(), true); return true; }
+                    if (x >= mx + mw - TOGGLE_W - 8) { e.setting().on = !e.setting().on; NotifySounds.save(); return true; }
+                    customTab = 1;
+                    select(e.key());
+                    return true;
+                }
+                ry += ROW_H + ROW_GAP;
+            }
+            if (side == Side.MINE && list.isEmpty()) ry += 32;
+            if (side == Side.MINE && !searching() && y >= ry && y < ry + ROW_H) {
+                click();
+                newTrigger();
             }
             return true;
         }
-        return super.mouseScrolled(mx, my, h, v);
+        // the editing side
+        Entry e = current();
+        if (e.custom() != null) {
+            for (int i = 0; i < 3; i++) if (inside(customTabRect(i), x, y)) { click(); customTab = i; rebuildWidgets(); return true; }
+            if (customTab != 1) return false;
+        }
+        for (int i = 0; i < 4; i++) {
+            int[] r = pickerTabRect(i);
+            if (r[0] + r[2] <= ix + iw && inside(r, x, y)) { click(); tab = i; gridScroll = 0; filter.setValue(""); rebuildWidgets(); return true; }
+        }
+        if (x >= ix && x < ix + iw && y >= gridTop() && y < gridBottom()) {
+            List<String[]> picks = picks();
+            int cw = (iw - 3) / 2;
+            int col = x < ix + cw + 1 ? 0 : 1, row = (int) ((y - gridTop()) / (CHIP_H + 2)) + gridScroll;
+            int i = row * 2 + col;
+            if (row - gridScroll >= gridRows()) return true;
+            if (i >= 0 && i < picks.size()) {
+                click();
+                if (picks.get(i)[0].equals(ADD_FILES)) openFolder();
+                else pick(picks.get(i)[0]);
+            }
+            return true;
+        }
+        for (int i = 0; i < 2; i++) {
+            int[] r = slider(i);
+            if (x >= r[0] && x < r[0] + r[2] && y >= r[1] - 4 && y < r[1] + r[3] + 4) { dragging = i + 1; slide(x); return true; }
+        }
+        if (y >= controlsTop() + 63 && y < controlsTop() + 73 && x >= ix && x < ix + iw) {
+            click();
+            SoundSource[] all = SoundSource.values();
+            SoundSource next = all[(NotifySounds.sourceOf(setting().source).ordinal() + 1) % all.length];
+            change(t -> t.source = next.name());
+            return true;
+        }
+        return false;
+    }
+
+    private void slide(double x) {
+        int[] r = slider(dragging - 1);
+        float f = (float) Math.max(0, Math.min(1, (x - r[0]) / r[2]));
+        if (dragging == 1) { float v = Math.round(f * 100f) / 100f; setting().volume = v; }
+        else { float p = Math.round((0.5f + f * 1.5f) * 20f) / 20f; setting().pitch = p; }
     }
 
     @Override
-    public void tick() {
-        // a search as you type: rebuild the results (keeping the box focused)
-        if (soundBox != null && typed != null && !typed.equals(shownSearch)) {
-            shownSearch = typed;
-            String keep = soundBox.getValue();
-            int cursor = soundBox.getCursorPosition();
-            rebuildWidgets();
-            soundBox.setValue(keep);
-            soundBox.setCursorPosition(cursor);
-            setFocused(soundBox);
-            soundBox.setFocused(true);
-        }
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (dragging != 0) { slide(event.x()); return true; }
+        return super.mouseDragged(event, dx, dy);
     }
 
-    private String shownSearch = null;
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragging != 0) { dragging = 0; NotifySounds.save(); return true; }
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double h, double v) {
+        int step = v > 0 ? -1 : 1;
+        if (x >= mx && x < mx + mw && y >= listTop()) {
+            int total = shown().size() * (ROW_H + ROW_GAP) + (side == Side.MINE ? ROW_H + 32 : 0);
+            int max = Math.max(0, total - (bodyBottom - listTop()));
+            listScroll = Math.max(0, Math.min(max, listScroll + step * 29));
+            return true;
+        }
+        if (x >= ix && x < ix + iw && y >= gridTop() && y < gridBottom()) {
+            int rows = (picks().size() + 1) / 2, fit = gridRows();
+            gridScroll = Math.max(0, Math.min(Math.max(0, rows - fit), gridScroll + step));
+            return true;
+        }
+        return super.mouseScrolled(x, y, h, v);
+    }
 
     @Override
     public void onClose() {
         NotifySounds.save();
         Minecraft.getInstance().setScreen(parent);
     }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
     //endregion
 
-    //region Widgets
-    /// A quick pick or a search result: picks the sound and plays it.
-    static final class QuickButton extends Button {
-        final String id;
-        QuickButton(int x, int y, int w, int h, String label, String id, SoundsScreen screen) {
-            super(x, y, w, h, Component.literal(label), b -> screen.pick(id), DEFAULT_NARRATION);
-            this.id = id;
+    /// How a flat button looks: MAIN (the accent colour), NORMAL, DANGER (red), GHOST (accent words on an outline).
+    enum Look { MAIN, NORMAL, DANGER, GHOST }
+
+    /// A button as wide as its words need (with room either side).
+    static int fit(String words) {
+        return Minecraft.getInstance().font.width(words) + 16;
+    }
+
+    /// A flat button in the screen's look; words that don't fit end in "…".
+    static class Flat extends Button {
+        final Look look;
+
+        Flat(int x, int y, int w, int h, Component msg, Look look, OnPress press) {
+            super(x, y, w, h, msg, press, DEFAULT_NARRATION);
+            this.look = look;
+        }
+
+        Flat(int x, int y, int w, int h, Component msg, boolean main, OnPress press) {
+            this(x, y, w, h, msg, main ? Look.MAIN : Look.NORMAL, press);
+        }
+
+        Flat(int x, int y, int w, int h, Component msg, boolean main, OnPress press, String tip) {
+            this(x, y, w, h, msg, main, press);
+            tip(tip);
+        }
+
+        /// A play triangle before the words (the Test button).
+        boolean play = false;
+
+        Flat play() {
+            play = true;
+            return this;
+        }
+
+        Flat tip(String tip) {
+            setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tip)));
+            return this;
         }
 
         @Override
         protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
-            SoundsScreen s = Minecraft.getInstance().screen instanceof SoundsScreen ss ? ss : null;
-            String cur = s == null ? "" : s.current().sound;
-            // "None" is lit only when the sound is muted (not for a sound that's simply left as the server's own)
-            boolean sel = id.isEmpty() ? s != null && s.current().muted
-                    : cur != null && (cur.equals(id) || ("minecraft:" + cur).equals(id) || cur.equals("minecraft:" + id));
             boolean hot = isHovered();
-            FoeMainScreen.box(g, getX(), getY(), width, height, sel || hot ? FoeMainScreen.ACCENT : FoeMainScreen.TILE_EDGE, sel ? FoeMainScreen.TILE_HOT : FoeMainScreen.TILE);
+            int fill, edge, text;
+            switch (look) {
+                case MAIN -> { fill = hot ? FILL_HOT : FILL; edge = hot ? 0xFF55A9DC : 0xFF3B8FC6; text = 0xFFFFFFFF; }
+                case DANGER -> { fill = hot ? 0xFF8C2F2F : 0xFF3A1A1E; edge = hot ? 0xFFE06464 : 0xFF6B2A2F; text = 0xFFFFC2C2; }
+                case GHOST -> { fill = hot ? 0xFF1C3547 : CARD; edge = ACC; text = ACC; }
+                default -> { fill = hot ? 0xFF2B3746 : CARD2; edge = hot ? 0xFF3C4A5C : LINE; text = TXT; }
+            }
+            card(g, getX(), getY(), width, height, fill);
+            outline(g, getX(), getY(), width, height, edge);
             var font = Minecraft.getInstance().font;
-            g.drawCenteredString(font, font.plainSubstrByWidth(getMessage().getString(), width - 4), getX() + width / 2, getY() + 3, sel ? FoeMainScreen.TITLE : FoeMainScreen.TEXT);
+            String words = getMessage().getString();
+            int room = width - 8;
+            if (font.width(words) > room) words = font.plainSubstrByWidth(words, room - font.width("…")) + "…";
+            Component shown = font.width(getMessage()) <= room ? getMessage() : Component.literal(words);
+            int ty = getY() + (height - 8) / 2 + 1;
+            if (play) {
+                int total = 4 + 5 + font.width(shown);
+                int x0 = getX() + (width - total) / 2;
+                playIcon(g, x0, ty, text);
+                g.drawString(font, shown, x0 + 9, ty, text, false);
+            } else centered(g, font, shown, getX() + width / 2, ty, text);
+        }
+    }
+
+    /// A setting as a small card: its name on top (grey), what it's set to under it, and › (click for the next).
+    static final class Tile extends Flat {
+        final String name;
+
+        Tile(int x, int y, int w, String name, Component value, OnPress press) {
+            super(x, y, w, 24, value, Look.NORMAL, press);
+            this.name = name;
         }
 
         @Override
-        public void playDownSound(net.minecraft.client.sounds.SoundManager manager) {
-            // the pick plays its own sound
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            boolean hot = isHovered();
+            card(g, getX(), getY(), width, height, hot ? 0xFF2B3746 : CARD2);
+            outline(g, getX(), getY(), width, height, hot ? ACC : LINE);
+            var font = Minecraft.getInstance().font;
+            g.drawString(font, name, getX() + 6, getY() + 3, DIM, false);
+            String v = font.plainSubstrByWidth(getMessage().getString(), width - 22);
+            g.drawString(font, v, getX() + 6, getY() + 13, TXT, false);
+            g.drawString(font, "›", getX() + width - 9, getY() + 8, hot ? ACC : FAINT, false);
         }
     }
 
-    /// Volume (0–100%) or pitch (0.5–2.0).
-    static final class Slider extends AbstractSliderButton {
-        final String label;
-        final float min, max;
-        final java.util.function.Consumer<Float> apply;
-        final boolean percent;
+    /// A line with words on the left and an on/off switch on the right; a click anywhere on it flips it.
+    static final class SwitchRow extends Flat {
+        final java.util.function.BooleanSupplier on;
 
-        Slider(int x, int y, int w, int h, String label, float value, float min, float max, java.util.function.Consumer<Float> apply, boolean percent) {
-            super(x, y, w, h, Component.empty(), (Math.max(min, Math.min(max, value)) - min) / (max - min));
-            this.label = label;
-            this.min = min;
-            this.max = max;
-            this.apply = apply;
-            this.percent = percent;
-            updateMessage();
+        SwitchRow(int x, int y, int w, String words, java.util.function.BooleanSupplier on, OnPress press) {
+            super(x, y, w, 18, Component.literal(words), Look.NORMAL, press);
+            this.on = on;
         }
 
-        float real() {
-            float v = min + (float) value * (max - min);
-            return percent ? Math.round(v * 100f) / 100f : Math.round(v * 20f) / 20f;
+        SwitchRow tipped(String tip) {
+            tip(tip);
+            return this;
         }
 
         @Override
-        protected void updateMessage() {
-            float v = real();
-            setMessage(Component.literal(label + ": " + (percent ? Math.round(v * 100) + "%" : String.format(Locale.ROOT, "%.2f", v))));
-        }
-
-        @Override
-        protected void applyValue() {
-            apply.accept(real());
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            boolean hot = isHovered();
+            card(g, getX(), getY(), width, height, hot ? 0xFF222C39 : CARD);
+            var font = Minecraft.getInstance().font;
+            String w = font.plainSubstrByWidth(getMessage().getString(), width - TOGGLE_W - 16);
+            g.drawString(font, w, getX() + 6, getY() + 5, TXT, false);
+            toggle(g, getX() + width - TOGGLE_W - 4, getY() + 3, on.getAsBoolean(), getMessage().getString() + "@" + getX());
         }
     }
-    //endregion
 }

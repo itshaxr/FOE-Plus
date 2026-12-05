@@ -286,6 +286,70 @@ public final class QuestQuickStart {
     }
     //endregion
 
+    //region Per slot: each quest slot restarts the quest it had last (an option in the Restart panel)
+    public static boolean perSlot() {
+        return "1".equals(picks().get("_perSlot"));
+    }
+
+    public static void setPerSlot(boolean on) {
+        picks().put("_perSlot", on ? "1" : "0");
+        savePicks();
+    }
+
+    private static int slotTick;
+
+    /// Every so often while a quest menu is up: each slot's quest ("AMAZON_RIVER#12" → "HARD|Adult"), so a slot
+    /// knows what it had once it's claimed, however that quest was started.
+    static void learnSlots(ChestMenu menu) {
+        if (++slotTick % 10 != 0) return;
+        String place = place();
+        if (place == null) return;
+        boolean changed = false;
+        for (int i = 0; i < menu.getContainer().getContainerSize(); i++) {
+            ItemStack st = menu.getSlot(i).getItem();
+            if (st.isEmpty()) continue;
+            String name = st.getHoverName().getString().trim();
+            if (!name.startsWith("Fishing Quest")) continue;
+            String l = lore(st);
+            if (emptyQuest(name, l)) continue;
+            String d = difficultyOf(l), k = kindOf(l);
+            if (d == null || k == null) continue;
+            changed |= !(d + "|" + k).equals(places().put(place + "#" + i, d + "|" + k));
+        }
+        if (changed) savePlaces();
+    }
+
+    private static void savePlaces() {
+        try {
+            java.nio.file.Path f = FILE.get();
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, new com.google.gson.Gson().toJson(places()));
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+
+    /// Package-private for tests: what a slot restarts with Per slot on: a finished quest its own kind (from its lore),
+    /// an empty one the quest it had last; null when it isn't known (then as without Per slot).
+    static String[] slotChoice(String place, int slot, String name, String lore) {
+        if (doneQuest(name, lore)) {
+            String d = difficultyOf(lore), k = kindOf(lore);
+            if (d != null && k != null) return new String[]{d, k};
+        }
+        return place == null ? null : lastAt(place + "#" + slot);
+    }
+
+    /// What a right-click on this slot starts.
+    static String[] choiceFor(ChestMenu menu, Slot slot) {
+        if (perSlot()) {
+            ItemStack st = slot.getItem();
+            String[] own = slotChoice(place(), slot.index, st.getHoverName().getString().trim(), lore(st));
+            if (own != null) return own;
+        }
+        return choice(menu);
+    }
+    //endregion
+
     public static List<String> difficulties() { return DIFFICULTIES; }
     public static List<String> kinds() { return KINDS; }
     public static boolean panelOn() { return on() && Configs.inventoryScreenConfig.questRestartPanel.get(); }
@@ -352,7 +416,7 @@ public final class QuestQuickStart {
         String lr = lore(st);
         boolean done = doneQuest(name, lr);
         if (event.button() != 1 || !(done || emptyQuest(name, lr))) return true;
-        String[] want = choice(c.getMenu());
+        String[] want = choiceFor(c.getMenu(), slot);
         if (want == null) {
             message(Component.literal("Start one quest by hand first, or pick a difficulty and rarity in the Restart panel beside the menu.").withStyle(ChatFormatting.GRAY));
             return false;
@@ -373,7 +437,7 @@ public final class QuestQuickStart {
     /// Every tick: the next click of a quick start, once the server's next menu is up and has stopped changing.
     public static void tick() {
         Minecraft mc0 = Minecraft.getInstance();
-        if (mc0.screen instanceof ContainerScreen c0 && questMenu(c0)) learnStyles(c0.getMenu());
+        if (mc0.screen instanceof ContainerScreen c0 && questMenu(c0)) { learnStyles(c0.getMenu()); learnSlots(c0.getMenu()); }
         if (step == Step.NONE) return;
         long now = System.currentTimeMillis();
         if (now - stepSince > 5000L) { step = Step.NONE; return; }      // the server never showed it: give up
@@ -421,7 +485,14 @@ public final class QuestQuickStart {
         String nm = stack.getHoverName().getString().trim(), lr = lore(stack);
         boolean done = doneQuest(nm, lr);
         if (!questMenu(mc.screen) || !(done || emptyQuest(nm, lr))) return;
-        String[] want = choice(((ContainerScreen) mc.screen).getMenu());
+        ContainerScreen cs = (ContainerScreen) mc.screen;
+        String[] want = null;
+        if (perSlot()) {
+            for (Slot sl : cs.getMenu().slots) {
+                if (sl.container == cs.getMenu().getContainer() && sl.getItem() == stack) { want = choiceFor(cs.getMenu(), sl); break; }
+            }
+        }
+        if (want == null) want = choice(cs.getMenu());
         if (want == null) return;
         String what = want[0].charAt(0) + want[0].substring(1).toLowerCase(Locale.ROOT) + " " + want[1];
         lines.add(Component.literal(done ? "Right-click: claim it and start a " + what + " quest" : "Right-click: start a " + what + " quest").withStyle(ChatFormatting.AQUA));

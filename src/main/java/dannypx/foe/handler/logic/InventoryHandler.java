@@ -165,9 +165,24 @@ public class InventoryHandler extends Handler {
         snapshottedRemovedItems.removeIf(item -> now - item.value1() > removedWindow);
     }
 
+    private static boolean petLookQueued = false;
+
     private void addToSnapshotItems(ItemStack newStack, int count) {
         LoggerHandler._debug("Snapshotted Item: " + newStack.getHoverName().getString() + " at " + System.currentTimeMillis());
         snapshottedItems.add(Triplet.of(System.currentTimeMillis(), newStack, count));
+        // a new pet: looked at straight away (its line comes the moment its "PET DROP!" or reward line is in), not
+        // only after the catch's own check
+        if (dannypx.foe.helper.Safe.get("new pet check", () -> {
+            var t = dannypx.foe.item.ValidateItem.isType(newStack);
+            return t.value1() && dannypx.foe.item.ValidateItem.isPet(t.value2()).value1();
+        }, false) && !petLookQueued) {
+            // one look for however many pets came in this tick
+            petLookQueued = true;
+            CodeExecuterHandler.runLater(1, () -> {
+                petLookQueued = false;
+                dannypx.foe.helper.Safe.run("new pet", () -> CatchingHandler.instance().lookForNewPets());
+            });
+        }
     }
 
     private void addToRemovedSnapshotItems(ItemStack oldStack, int slot) {

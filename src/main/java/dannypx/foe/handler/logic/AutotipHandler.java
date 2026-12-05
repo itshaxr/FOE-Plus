@@ -41,6 +41,49 @@ public class AutotipHandler {
     private final List<Tip> log = new ArrayList<>();
     private long lastPayTime = 0L;
     private long sessionTotal = 0L;
+    private int sessionCount = 0;
+
+    //region Lifetime: every tip that went through, kept on your computer (config/fishonmcextras/autotip_lifetime.json)
+    private static final class Lifetime { long total = 0L; int count = 0; }
+    private static Lifetime lifetime;
+
+    private static java.nio.file.Path lifetimeFile() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(dannypx.foe.FishOnMCExtras.MOD_ID).resolve("autotip_lifetime.json");
+    }
+
+    private static Lifetime lifetime() {
+        if (lifetime != null) return lifetime;
+        lifetime = new Lifetime();
+        try {
+            if (java.nio.file.Files.exists(lifetimeFile())) {
+                Lifetime l = new com.google.gson.Gson().fromJson(java.nio.file.Files.readString(lifetimeFile()), Lifetime.class);
+                if (l != null) lifetime = l;
+            }
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+        return lifetime;
+    }
+
+    private static void saveLifetime() {
+        try {
+            java.nio.file.Files.createDirectories(lifetimeFile().getParent());
+            java.nio.file.Files.writeString(lifetimeFile(), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(lifetime()));
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+
+    /// Everything you've tipped, and how many tips (since FOE+ started keeping count).
+    public long getLifetimeTotal() { return lifetime().total; }
+    public int getLifetimeCount() { return lifetime().count; }
+    public int getSessionCount() { return sessionCount; }
+
+    public void resetLifetime() {
+        lifetime = new Lifetime();
+        saveLifetime();
+    }
+    //endregion
 
     public static AutotipHandler instance() {
         if (INSTANCE == null) {
@@ -116,6 +159,9 @@ public class AutotipHandler {
         Tip tip = pending;
         if (t.contains("You sent")) {
             pending = null;
+            lifetime().total += tip.amount();
+            lifetime().count++;
+            saveLifetime();
             if (!Configs.autotipConfig.announceTips.get()) return false;
             // [FOE+] AUTO TIP Tipped Steve $500 · reaction
             dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("AUTO TIP", dannypx.foe.helper.FoeChat.GOLD)
@@ -129,6 +175,7 @@ public class AutotipHandler {
         if (lower.contains("not online") || lower.contains("not found") || lower.contains("never played")) {
             pending = null;
             sessionTotal -= tip.amount();
+            sessionCount = Math.max(0, sessionCount - 1);
             log.remove(tip);
             if (Configs.autotipConfig.announceTips.get()) {
                 dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("AUTO TIP", dannypx.foe.helper.FoeChat.GOLD)
@@ -196,6 +243,7 @@ public class AutotipHandler {
         tip = new Tip(payName(tip.player()), tip.amount(), tip.reason(), tip.time());
         lastPayTime = now;
         sessionTotal += tip.amount();
+        sessionCount++;
         log.add(tip);
         if (log.size() > 20) log.removeFirst();
         mc.getConnection().sendCommand("pay " + tip.player() + " " + tip.amount());

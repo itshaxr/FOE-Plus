@@ -93,7 +93,24 @@ public final class CatchRing {
     /// Its size (gui pixels): outer radius and thickness.
     static final float RADIUS = 7f, THICKNESS = 2f;
 
+    private static boolean defaultsChecked;
+
+    /// Once (1.1.11): the catch ring on, with only its blue part (the fish coming), for everyone; after that it's
+    /// yours to change.
+    private static void newDefaults() {
+        if (defaultsChecked) return;
+        defaultsChecked = true;
+        var cfg = Configs.hudConfig;
+        if (cfg.catchRingDefaults2.get()) return;
+        cfg.catchRingOn.accept(true);
+        cfg.catchRingApproach.accept(true);
+        cfg.catchRingReel.accept(false);
+        cfg.catchRingDefaults2.accept(true);
+        cfg.save();
+    }
+
     public static void render(GuiGraphics g) {
+        newDefaults();
         if (!Configs.hudConfig.catchRingOn.get()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;

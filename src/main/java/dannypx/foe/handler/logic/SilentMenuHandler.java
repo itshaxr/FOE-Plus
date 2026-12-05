@@ -178,6 +178,9 @@ public class SilentMenuHandler {
         lastBackgroundCommand = command;
     }
 
+    /// "Data is still loading in. Please wait a moment before trying again."
+    private static final java.util.regex.Pattern STILL_LOADING = java.util.regex.Pattern.compile(
+            "(?i)^\\s*data is still loading in\\.?\\s*please wait a moment before trying again\\.?\\s*$");
     private static final java.util.regex.Pattern COOLDOWN = java.util.regex.Pattern.compile("^\\s*Wait (\\d+) seconds?\\.?\\s*$");
 
     /// The server's "Wait 5 seconds." answer to one of our background commands: hidden from chat,
@@ -188,8 +191,12 @@ public class SilentMenuHandler {
         if (lastUserActivity >= lastBackgroundCommandAt) return false; // the reply may be to your own command
         String plain = net.minecraft.ChatFormatting.stripFormatting(text);
         java.util.regex.Matcher m = COOLDOWN.matcher(plain == null ? "" : plain);
-        if (!m.matches()) return false;
-        long retryMs = Long.parseLong(m.group(1)) * 1000L + 1_500L;
+        long retryMs;
+        if (m.matches()) retryMs = Long.parseLong(m.group(1)) * 1000L + 1_500L;
+        // just after joining the server isn't ready for commands yet: try again in a few seconds (this used to
+        // leave the Mini Event HUD empty until you typed /minievent yourself)
+        else if (STILL_LOADING.matcher(plain == null ? "" : plain).matches()) retryMs = 3_000L;
+        else return false;
         Target retry = null;
         for (Target t : Target.values()) if (t.command.equals(lastBackgroundCommand)) retry = t;
         if (retry != null) {
@@ -337,7 +344,11 @@ public class SilentMenuHandler {
     /// thinking it was open, so clicks, casting and NPCs stopped working until another opened.
     public boolean onOpenScreen(int id, String title) {
         Minecraft mc = Minecraft.getInstance();
-        if (current == null || System.currentTimeMillis() > expectMenuUntil || mc.screen != null) return false;
+        // a screen of FOE+'s (the O menu), chat or the pause menu opened while our read was on its way: the read stays
+        // quiet behind it (the server's /menu used to pop up over it). A server menu open (a chest, the Auction House):
+        // what comes next is shown, as it may be yours.
+        if (current == null || System.currentTimeMillis() > expectMenuUntil
+                || mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
         if (!current.title.equals(title)) return false;
         if (userCommandDuringWait) return false; // you asked for it yourself: show it
         expectMenuUntil = 0L;

@@ -141,6 +141,8 @@ public abstract class ClientPacketListenerMixin {
                 if (dannypx.foe.handler.logic.FishApproach.onSplash(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
             } else if (type == net.minecraft.core.particles.ParticleTypes.BUBBLE) {
                 if (dannypx.foe.handler.logic.FishApproach.onBubble(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
+            } else if (type == net.minecraft.core.particles.ParticleTypes.SPLASH || type == net.minecraft.core.particles.ParticleTypes.BUBBLE_POP) {
+                if (dannypx.foe.handler.logic.FishApproach.atOtherBobber(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
             }
         } catch (Throwable foe$t) {
             if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;

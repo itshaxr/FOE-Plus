@@ -97,6 +97,29 @@ public final class FoeChat {
 
     /// " · Dry streak 1,234"
     /// " | 5 quests" / " | 3 contests": how many since the last pet of its kind.
+    /// A pet's name without the word "Pet" at its end ("Marsh Rabbit Pet" → "Marsh Rabbit"), its colours kept: the
+    /// line's badge already says it's a pet.
+    public static Component petName(Component name) {
+        java.util.List<java.util.Map.Entry<net.minecraft.network.chat.Style, String>> parts = new java.util.ArrayList<>();
+        name.visit((style, text) -> {
+            if (!text.isEmpty()) parts.add(java.util.Map.entry(style, text));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        String whole = name.getString();
+        if (!whole.matches("(?s).*\\s+[Pp]et\\s*$")) return name;
+        int cut = whole.replaceAll("(?s)\\s+[Pp]et\\s*$", "").length();
+        MutableComponent out = Component.empty();
+        int at = 0;
+        for (var p : parts) {
+            String t = p.getValue();
+            if (at >= cut) break;
+            if (at + t.length() > cut) t = t.substring(0, cut - at);
+            out.append(Component.literal(t).withStyle(p.getKey()));
+            at += p.getValue().length();
+        }
+        return out;
+    }
+
     public static Component countStreak(long value, String one, String many) {
         long n = Math.max(0, value);
         return Component.empty().append(sep()).append(number(n)).append(text(" " + (n == 1 ? one : many)));

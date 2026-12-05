@@ -55,6 +55,16 @@ public final class BaitPriceOverrides {
         save();
     }
 
+    /// Moves your price from one name to another (a bait whose name was kept wrongly before), unless it has one.
+    public static void rename(String from, String to) {
+        load();
+        String a = key(from), b = key(to);
+        if (a.isEmpty() || b.isEmpty() || a.equals(b) || !prices.containsKey(a)) return;
+        Long p = prices.remove(a);
+        prices.putIfAbsent(b, p);
+        save();
+    }
+
     public static int count() {
         load();
         return prices.size();

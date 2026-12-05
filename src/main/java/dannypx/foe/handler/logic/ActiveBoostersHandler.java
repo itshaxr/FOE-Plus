@@ -56,11 +56,15 @@ public final class ActiveBoostersHandler {
         // a late answer's blank padding (a few seconds past the window): hidden, not an empty chat line
         if (whole.isBlank() && System.currentTimeMillis() < hideUntil + EventTimesHandler.BLANK_GRACE_MS) return true;
         // The answer may come as one message with line breaks: every line is read.
-        boolean hide = false;
+        // hidden only when every line with words in it is ours: an announcement that starts with a blank line ("\nBLOOMING
+        // OASIS » ...") isn't hidden for its blank line
+        boolean hide = false, keep = false;
         for (String line : whole.split("\n")) {
-            if (onLine(line, ours)) hide = true;
+            boolean mine = onLine(line, ours);
+            if (line.isBlank()) continue;
+            if (mine) hide = true; else keep = true;
         }
-        return hide;
+        return hide && !keep;
     }
 
     /// One line; true when it's part of our own quiet answer (hidden). Package-private for tests.

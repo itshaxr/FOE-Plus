@@ -6,7 +6,6 @@ import dannypx.foe.helper.WikiBaits;
 import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,7 +24,7 @@ import java.util.Locale;
  * yet: you type what each is worth to you.
  */
 public class BaitPricesScreen extends Screen {
-    private static final int PANEL_W = 396, H = 18, ROW = 20, PRICE_W = 74;
+    private static final int ROW = 19, PRICE_W = 70;
 
     record Rarity(String name, String letter, int color, ValidatedInt price, int start) {}
 
@@ -36,16 +35,22 @@ public class BaitPricesScreen extends Screen {
                 new Rarity("Mythical", "M", dannypx.foe.helper.FoeLocations.rarityColor("mythical"), c.baitPriceMythical, 10000));
     }
 
-    /// The groups across the top of the list.
+    /// The groups down the left, under their headings (BAITS, ITEMS, YOURS).
     enum Group {
-        ALL("All"), COMMON("Common"), RARE("Rare"), EPIC("Epic"), LEGENDARY("Legendary"), MYTHICAL("Mythical"),
-        LURES("Lures"), PACKS("Packs"), CHUMMERS("Chummers"), SHARDS("Shards"), VARIANT("Variant"), AMULETS("Amulets"), CRYPTID("Cryptid"), MINE("Yours");
+        ALL("All baits", "BAITS"), COMMON("Common", null), RARE("Rare", null), EPIC("Epic", null), LEGENDARY("Legendary", null),
+        MYTHICAL("Mythical", null), LURES("Lures", null), PACKS("Bait packs", null), CHUMMERS("Chummers", null),
+        SHARDS("Shards", "ITEMS"), VARIANT("Variant shards", null), AMULETS("Amulets", null), CRYPTID("Cryptid items", null),
+        MINE("Your prices", "YOURS");
         final String label;
-        Group(String label) { this.label = label; }
+        /// The heading above it, or null.
+        final String heading;
+        Group(String label, String heading) { this.label = label; this.heading = heading; }
     }
 
     private final Screen parent;
-    private int left, top, listTop, listBottom;
+    private int px, py, pw, ph, sx, sw, mx, mw, bodyTop, bodyBottom, listTop, listBottom, sideRow = 13;
+    /// How many in each group (worked out when the screen opens, and again after a price changes).
+    private final java.util.Map<Group, Integer> counts = new java.util.EnumMap<>(Group.class);
     private Group group = Group.ALL;
     private String search = "";
     private boolean searchFocused = false;
@@ -55,6 +60,8 @@ public class BaitPricesScreen extends Screen {
     /// scroll changes so the search box keeps your typing.
     private final List<net.minecraft.client.gui.components.AbstractWidget> rowWidgets = new ArrayList<>();
     private final List<EditBox> priceBoxes = new ArrayList<>();
+    private EditBox find;
+    private final List<EditBox> rarityBoxes = new ArrayList<>();
 
     public BaitPricesScreen(Screen parent) {
         super(Component.literal("Bait & Item Prices"));
@@ -183,18 +190,85 @@ public class BaitPricesScreen extends Screen {
         return Math.max(1, (listBottom - listTop) / ROW);
     }
 
+    /// What the list shows: the group's (or, while you search, everything whose name has the words).
+    private List<WikiBaits.Bait> list() {
+        java.util.function.Predicate<String> yours = n -> BaitPriceOverrides.get(n) != null;
+        if (search.isBlank()) return filter(everything(), group, "", yours);
+        List<WikiBaits.Bait> out = new ArrayList<>(filter(everything(), Group.ALL, search, yours));
+        for (Group g : new Group[]{Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID})
+            out.addAll(filter(everything(), g, search, yours));
+        return out;
+    }
+
+    private void count() {
+        counts.clear();
+        List<WikiBaits.Bait> all = everything();
+        for (Group g : Group.values()) counts.put(g, filter(all, g, "", n -> BaitPriceOverrides.get(n) != null).size());
+    }
+
+    private int[] sideRect(int i) {
+        int y = bodyTop + 21;
+        Group[] gs = Group.values();
+        for (int k = 0; k < i; k++) y += (gs[k].heading != null ? 11 : 0) + sideRow;
+        if (gs[i].heading != null) y += 11;
+        return new int[]{sx, y, sw, sideRow - 1};
+    }
+
     @Override
     protected void init() {
-        left = width / 2 - PANEL_W / 2;
-        top = Math.max(6, height / 2 - 150);
-        int bottom = Math.min(height - 6, height / 2 + 150);
-        listTop = top + 122;
-        listBottom = bottom - 52;
+        pw = Math.min(width - 12, 480);
+        ph = Math.min(height - 12, 310);
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        bodyTop = py + 42;
+        bodyBottom = py + ph - 10;
+        sx = px + 10;
+        sw = 118;
+        mx = sx + sw + 14;
+        mw = px + pw - 10 - mx;
+        listTop = bodyTop + 58;
+        listBottom = bodyBottom - 26;
+        sideRow = Math.max(10, Math.min(13, (bodyBottom - bodyTop - 21 - 33) / Group.values().length));
+        count();
+        groupIcons();
 
-        // the rarity prices, side by side
-        int x = left + 12, w = (PANEL_W - 24) / 5;
-        for (Rarity r : rarities()) {
-            EditBox box = new EditBox(font, x + 14, top + 38, w - 20, H, Component.literal(r.name()));
+        // top right: Reset all, Done
+        int dw = SoundsScreen.fit("Done"), rw = SoundsScreen.fit("Reset all");
+        addRenderableWidget(new SoundsScreen.Flat(px + pw - 10 - dw, py + 10, dw, 18, Component.literal("Done"), true, b -> onClose()));
+        addRenderableWidget(new SoundsScreen.Flat(px + pw - 10 - dw - 4 - rw, py + 10, rw, 18, Component.literal("Reset all"), SoundsScreen.Look.DANGER,
+                b -> ConfirmReset.restore(this, "every price here (the rarities, each bait, and your bait pack, chummer, shard, amulet and cryptid item prices)", () -> {
+                    for (Rarity r : rarities()) r.price().accept(r.start());
+                    Configs.mainConfig.save();
+                    BaitPriceOverrides.clear();
+                })).tip("Rarities back to 250 / 500 / 1,000 / 5,000 / 10,000, every bait back to its rarity, your own prices cleared"));
+
+        // the search, over everything
+        boolean focused = find != null && find.isFocused();
+        find = new EditBox(font, sx + 5, bodyTop + 4, sw - 8, 10, Component.literal("Search"));
+        find.setBordered(false);
+        find.setMaxLength(40);
+        int total = 0;
+        for (Group g : new Group[]{Group.ALL, Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID}) total += counts.getOrDefault(g, 0);
+        find.setHint(Component.literal("Search " + total + " items...").withColor(SoundsScreen.FAINT & 0xFFFFFF));
+        find.setValue(search);
+        find.setResponder(t -> {
+            if (t.equals(search)) return;
+            search = t;
+            scroll = 0;
+            buildRows();
+        });
+        addRenderableWidget(find);
+        if (focused || searchFocused) { setFocused(find); find.setFocused(true); find.moveCursorToEnd(false); }
+
+        // the rarities' prices, side by side
+        rarityBoxes.clear();
+        List<Rarity> rs = rarities();
+        int cw = (mw - 12 - 4 * 4) / 5;
+        for (int i = 0; i < rs.size(); i++) {
+            Rarity r = rs.get(i);
+            int cx = mx + 6 + i * (cw + 4);
+            EditBox box = new EditBox(font, cx + 22, bodyTop + 20, cw - 26, 10, Component.literal(r.name()));
+            box.setBordered(false);
             box.setMaxLength(9);
             box.setFilter(t -> t.matches("\\d*"));
             box.setValue(String.valueOf(r.price().get()));
@@ -207,68 +281,26 @@ public class BaitPricesScreen extends Screen {
                 } catch (NumberFormatException ignored) {}
             });
             addRenderableWidget(box);
-            x += w;
+            rarityBoxes.add(box);
         }
 
-        // search
-        EditBox find = new EditBox(font, left + 12, top + 62, PANEL_W - 24, H, Component.literal("Search"));
-        find.setHint(Component.literal(group == Group.SHARDS || group == Group.VARIANT || group == Group.AMULETS || group == Group.CRYPTID
-                ? "Search " + (group == Group.VARIANT ? "variant shards" : group == Group.CRYPTID ? "cryptid items" : group.label.toLowerCase(Locale.ROOT)) + "..." : "Search " + everything().size() + " baits and lures...").withStyle(ChatFormatting.DARK_GRAY));
-        find.setValue(search);
-        find.setResponder(t -> {
-            if (t.equals(search)) return;
-            search = t;
-            scroll = 0;
-            buildRows();
-        });
-        addRenderableWidget(find);
-        if (searchFocused) {
-            setFocused(find);
-            find.setFocused(true);
-            find.moveCursorToEnd(false);
-        }
+        // the switches along the bottom
+        int fy = bodyBottom - 18, hw = (mw - 4) / 2;
+        addRenderableWidget(new SoundsScreen.SwitchRow(mx, fy, hw, "Total in chat", () -> Configs.mainConfig.baitboxValueChat.get(), b -> {
+            Configs.mainConfig.baitboxValueChat.accept(!Configs.mainConfig.baitboxValueChat.get());
+            Configs.mainConfig.save();
+        }).tipped("Opening a baitbox adds up what's inside, in chat"));
+        addRenderableWidget(new SoundsScreen.SwitchRow(mx + hw + 4, fy, mw - hw - 4, "Value in tooltips", () -> Configs.mainConfig.baitTooltipValue.get(), b -> {
+            Configs.mainConfig.baitTooltipValue.accept(!Configs.mainConfig.baitTooltipValue.get());
+            Configs.mainConfig.save();
+        }).tipped("Hovering a bait or item shows what the stack is worth, and each"));
 
-        // groups, in two rows: the rarities, then the rest (each row's buttons share its width, so every label has
-        // room and sits in the middle of its button)
-        Group[][] tabRows = {{Group.ALL, Group.COMMON, Group.RARE, Group.EPIC, Group.LEGENDARY, Group.MYTHICAL},
-                {Group.LURES, Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID, Group.MINE}};
-        for (int row = 0; row < tabRows.length; row++) {
-            Group[] gs = tabRows[row];
-            int span = PANEL_W - 24, gap = 2;
-            float each = (span + gap) / (float) gs.length;
-            for (int i = 0; i < gs.length; i++) {
-                Group g = gs[i];
-                int x0 = left + 12 + Math.round(i * each), x1 = left + 12 + Math.round((i + 1) * each) - gap;
-                Button b = Button.builder(Component.literal(g.label).withStyle(g == group ? ChatFormatting.YELLOW : ChatFormatting.GRAY),
-                        btn -> { group = g; scroll = 0; searchFocused = false; rebuildWidgets(); }).bounds(x0, top + 84 + row * 18, x1 - x0, 16).build();
-                addRenderableWidget(b);
-            }
-        }
-
-        // the list
         rowWidgets.clear();
         priceBoxes.clear();
         buildRows();
-
-        // bottom
-        int by = listBottom + 8, half = (PANEL_W - 24) / 2 - 2;
-        addRenderableWidget(Button.builder(Component.literal("Chat total: ").append(onOff(Configs.mainConfig.baitboxValueChat.get())),
-                b -> { Configs.mainConfig.baitboxValueChat.accept(!Configs.mainConfig.baitboxValueChat.get()); Configs.mainConfig.save(); rebuildWidgets(); })
-                .bounds(left + 12, by, half, H).build());
-        addRenderableWidget(Button.builder(Component.literal("Tooltip value: ").append(onOff(Configs.mainConfig.baitTooltipValue.get())),
-                b -> { Configs.mainConfig.baitTooltipValue.accept(!Configs.mainConfig.baitTooltipValue.get()); Configs.mainConfig.save(); rebuildWidgets(); })
-                .bounds(left + 12 + half + 4, by, half, H).build());
-        by += H + 4;
-        addRenderableWidget(Button.builder(Component.literal("Reset all prices"), b -> ConfirmReset.restore(this,
-                "every price here (the rarities, each bait, and your bait pack, chummer, shard, amulet and cryptid item prices)", () -> {
-            for (Rarity r : rarities()) r.price().accept(r.start());
-            Configs.mainConfig.save();
-            BaitPriceOverrides.clear();
-        })).bounds(left + 12, by, half, H).tooltip(Tooltip.create(Component.literal("Rarities back to 250 / 500 / 1,000 / 5,000 / 10,000, every bait back to its rarity, bait pack prices cleared"))).build());
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(left + 12 + half + 4, by, half, H).build());
     }
 
-    /// The rows the list shows now: their price boxes and × buttons (the old ones taken away first).
+    /// The rows the list shows now: their price boxes and reset buttons (the old ones taken away first).
     private void buildRows() {
         for (var w : rowWidgets) {
             if (getFocused() == w) setFocused(null);
@@ -276,39 +308,67 @@ public class BaitPricesScreen extends Screen {
         }
         rowWidgets.clear();
         priceBoxes.clear();
-        shown = filter(everything(), group, search, n -> BaitPriceOverrides.get(n) != null);
+        shown = list();
         scroll = Math.max(0, Math.min(scroll, shown.size() - rowsFit()));
-        int y = listTop + 1;
+        int y = listTop;
+        int right = mx + mw - 6;
         for (int i = scroll; i < Math.min(shown.size(), scroll + rowsFit()); i++) {
             WikiBaits.Bait bait = shown.get(i);
             Rarity r = rarityOf(bait);
-            int px = left + PANEL_W - 12 - 16 - 2 - PRICE_W;
-            EditBox price = new EditBox(font, px, y + 1, PRICE_W, ROW - 4, Component.literal(bait.name()));
+            int bx = right - 20 - PRICE_W;
+            EditBox price = new EditBox(font, bx + 12, y + 5, PRICE_W - 15, 10, Component.literal(bait.name()));
+            price.setBordered(false);
             price.setMaxLength(9);
             price.setFilter(t -> t.matches("\\d*"));
             Long own = BaitPriceOverrides.get(bait.name());
             price.setValue(own == null ? "" : String.valueOf(own));
+            price.setTextColor(0xFFFFC857);
             Pack pack = packOf(bait);
             boolean chummer = isChummer(bait) || itemOf(bait) != null;
-            price.setHint(Component.literal(hintFor(bait, r)).withStyle(ChatFormatting.DARK_GRAY));
+            price.setHint(Component.literal(hintFor(bait, r)).withColor(SoundsScreen.FAINT & 0xFFFFFF));
             price.setTooltip(Tooltip.create(pack != null ? packTooltip(pack)
                     : itemOf(bait) != null ? Component.literal("Your price for one " + bait.name() + ". It has no set price: fill it in yourself. It shows when you hover one (the stack's worth, and each).")
                     : chummer ? Component.literal("Your price for one " + bait.name() + ". Chummers have no set price: fill it in yourself. It shows when you hover a chummer.")
                     : Component.literal("Your price for one " + bait.name() + ". Empty: its rarity's price.")));
             price.setResponder(t -> {
                 try {
+                    boolean had = BaitPriceOverrides.get(bait.name()) != null;
                     BaitPriceOverrides.set(bait.name(), t.isEmpty() ? null : Long.parseLong(t));
+                    // its "yours" tag and reset button come or go: the rows are made again, and you keep typing in this box
+                    if (had != (BaitPriceOverrides.get(bait.name()) != null)) { count(); minecraft.execute(() -> refocus(bait.name())); }
                 } catch (NumberFormatException ignored) {}
             });
             rowWidgets.add(addRenderableWidget(price));
             priceBoxes.add(price);
-            rowWidgets.add(addRenderableWidget(Button.builder(Component.literal("×"), btn -> {
-                        BaitPriceOverrides.set(bait.name(), null);
-                        price.setValue("");
-                        setFocused(null);
-                    }).bounds(left + PANEL_W - 12 - 16, y + 1, 16, ROW - 4)
-                    .tooltip(Tooltip.create(Component.literal(pack != null || chummer ? "Clear your price" : "Back to its rarity's price"))).build()));
+            if (own != null) {
+                rowWidgets.add(addRenderableWidget(new SoundsScreen.Flat(right - 16, y + 1, 16, 16, Component.literal("×"), false, btn -> {
+                    BaitPriceOverrides.set(bait.name(), null);
+                    setFocused(null);
+                    count();
+                    buildRows();
+                }, pack != null || chummer ? "Clear your price" : "Back to its rarity's price")));
+            }
             y += ROW;
+        }
+    }
+
+    /// The rows made again with the typing still in `name`'s price box (the cursor where it was).
+    private void refocus(String name) {
+        // in Your prices, a price emptied while you retype it stays in the list till you're done
+        if (group == Group.MINE && search.isBlank()) return;
+        int cursor = 0;
+        if (getFocused() instanceof EditBox b) cursor = b.getCursorPosition();
+        buildRows();
+        for (int i = 0; i < priceBoxes.size(); i++) {
+            int at = scroll + i;
+            if (at < shown.size() && shown.get(at).name().equals(name)) {
+                EditBox box = priceBoxes.get(i);
+                setFocused(box);
+                box.setFocused(true);
+                box.setCursorPosition(Math.min(cursor, box.getValue().length()));
+                box.setHighlightPos(box.getCursorPosition());
+                return;
+            }
         }
     }
 
@@ -327,13 +387,29 @@ public class BaitPricesScreen extends Screen {
         return Component.literal("Your price for one " + p.name() + ". Packs have no set price: fill it in yourself.");
     }
 
-    private static Component onOff(boolean on) {
-        return Component.literal(on ? "On" : "Off").withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED);
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        if (getFocused() instanceof EditBox box) { box.setFocused(false); setFocused(null); }
+        Group[] gs = Group.values();
+        for (int i = 0; i < gs.length; i++) {
+            int[] r = sideRect(i);
+            if (event.x() >= r[0] && event.x() < r[0] + r[2] && event.y() >= r[1] && event.y() < r[1] + r[3] + 1) {
+                group = gs[i];
+                scroll = 0;
+                search = "";
+                find.setValue("");
+                net.minecraft.client.Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+                buildRows();
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        if (mouseY >= listTop && mouseY < listBottom && mouseX >= left && mouseX < left + PANEL_W && vertical != 0) {
+        if (mouseY >= listTop && mouseY < listBottom && mouseX >= mx && mouseX < mx + mw && vertical != 0) {
             int next = Math.max(0, Math.min(scroll - (int) Math.signum(vertical) * 2, shown.size() - rowsFit()));
             if (next != scroll) {
                 scroll = next;
@@ -344,93 +420,219 @@ public class BaitPricesScreen extends Screen {
         return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
     }
 
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
-        int bottom = listBottom + 52;
-        g.fill(left, top, left + PANEL_W, bottom, 0xC0101418);
-        g.renderOutline(left, top, PANEL_W, bottom - top, 0xFF5A6770);
-        // the list's well, its rows striped
-        g.fill(left + 10, listTop - 1, left + PANEL_W - 10, listBottom + 1, 0x60000000);
-        int y = listTop + 1;
-        for (int i = scroll; i < Math.min(shown.size(), scroll + rowsFit()); i++) {
-            if ((i & 1) == 1) g.fill(left + 10, y, left + PANEL_W - 10, y + ROW, 0x18FFFFFF);
-            y += ROW;
+    private static int nameColor(WikiBaits.Bait bait, Rarity r) {
+        var it = itemOf(bait);
+        return it != null ? it.color() : r == null ? 0xBBBBBB : r.color();
+    }
+
+    /// A bait's or item's picture as an item (empty when FOE+ has none for it yet).
+    private static ItemStack stackFor(WikiBaits.Bait bait) {
+        try {
+            Pack pack = packOf(bait);
+            var item = itemOf(bait);
+            if (item != null) return dannypx.foe.handler.store.ItemPrices.picture(item);
+            if (isChummer(bait)) {
+                ItemStack c = dannypx.foe.handler.store.ItemPrices.chummerPicture();
+                if (!c.isEmpty()) return c;
+                return dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel() ? dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon() : ItemStack.EMPTY;
+            }
+            ItemStack pic = pack != null ? packPicture(pack) : dannypx.foe.handler.store.BaitPictures.pictureFor(bait.name());
+            return pic == null ? ItemStack.EMPTY : pic;
+        } catch (RuntimeException e) {
+            return ItemStack.EMPTY;
         }
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, Component.literal("BAIT & ITEM PRICES").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.literal("Rarity prices, and your own for any bait, shard, amulet or cryptid item").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
+    /// Each group's little picture on the left (the first of its own that has one).
+    private final java.util.Map<Group, ItemStack> groupIcons = new java.util.EnumMap<>(Group.class);
 
-        int x = left + 12, w = (PANEL_W - 24) / 5;
-        for (Rarity r : rarities()) {
-            // the rarity's short badge (as in the HUDs), level with the middle of its price box
-            String glyph = dannypx.foe.screens.element.hud.ChummerPanelElement.badgeGlyph(r.name());
-            if (glyph != null) {
-                Component badge = dannypx.foe.screens.element.hud.PanelElement.shortBadges(Component.literal(glyph).withStyle(ChatFormatting.WHITE));
-                g.drawString(font, badge, x + 2, top + 44, 0xFFFFFFFF, false);
-            } else {
-                g.drawString(font, Component.literal(r.letter()).withColor(r.color()).withStyle(ChatFormatting.BOLD), x + 3, top + 43, 0xFFFFFFFF, true);
+    private void groupIcons() {
+        groupIcons.clear();
+        List<WikiBaits.Bait> all = everything();
+        for (Group g : new Group[]{Group.ALL, Group.LURES, Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID}) {
+            for (WikiBaits.Bait b : filter(all, g, "", n -> false)) {
+                ItemStack st = stackFor(b);
+                if (!st.isEmpty()) { groupIcons.put(g, st); break; }
             }
-            x += w;
+        }
+    }
+
+    private void picture(GuiGraphics g, WikiBaits.Bait bait, int x, int y) {
+        try {
+            Pack pack = packOf(bait);
+            var item = itemOf(bait);
+            if (item != null) {
+                ItemStack pic = dannypx.foe.handler.store.ItemPrices.picture(item);
+                if (!pic.isEmpty()) g.renderItem(pic, x, y);
+                else g.drawString(font, "?", x + 6, y + 4, SoundsScreen.FAINT, false);
+            } else if (isChummer(bait) && !dannypx.foe.handler.store.ItemPrices.chummerPicture().isEmpty()) {
+                g.renderItem(dannypx.foe.handler.store.ItemPrices.chummerPicture(), x, y);
+            } else if (isChummer(bait) && dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel()) {
+                g.renderItem(dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon(), x, y);
+            } else if (isChummer(bait)) {
+                g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dannypx.foe.screens.element.hud.ChummerPanelElement.BUCKET,
+                        x, y, 0f, 0f, 16, 16, 16, 16);
+            } else {
+                ItemStack pic = pack != null ? packPicture(pack) : dannypx.foe.handler.store.BaitPictures.pictureFor(bait.name());
+                if (pic != null && !pic.isEmpty()) g.renderItem(pic, x, y);
+            }
+        } catch (RuntimeException ignored) {}
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.renderBackground(g, mouseX, mouseY, delta);
+        g.fill(0, 0, width, height, 0x60000000);
+        SoundsScreen.card(g, px, py, pw, ph, SoundsScreen.BG);
+        SoundsScreen.outline(g, px, py, pw, ph, SoundsScreen.LINE);
+        // heading
+        g.fill(px + 12, py + 10, px + 15, py + 26, 0xFFFFAA00);
+        g.drawString(font, Component.literal("Bait & Item Prices").withStyle(ChatFormatting.BOLD), px + 20, py + 10, SoundsScreen.TXT, false);
+        g.drawString(font, "What your baits and items are worth, each", px + 20, py + 21, SoundsScreen.DIM, false);
+        g.fill(px + 10, py + 34, px + pw - 10, py + 35, SoundsScreen.LINE);
+
+        // the left: search, groups
+        well(g, sx, bodyTop, sw, find != null && find.isFocused());
+        boolean searching = !search.isBlank();
+        Group[] gs = Group.values();
+        for (int i = 0; i < gs.length; i++) {
+            Group gr = gs[i];
+            int[] r = sideRect(i);
+            if (gr.heading != null) g.drawString(font, gr.heading, sx, r[1] - 10, SoundsScreen.FAINT, false);
+            boolean sel = gr == group && !searching, hot = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3] + 1;
+            if (sel || hot) SoundsScreen.card(g, r[0], r[1], r[2], r[3], sel ? SoundsScreen.CARD2 : 0x60263241);
+            if (sel) g.fill(r[0], r[1], r[0] + 2, r[1] + r[3], SoundsScreen.ACC);
+            int ty = r[1] + (r[3] - 8) / 2 + 1;
+            int tx = r[0] + 6;
+            int dot = dot(gr);
+            if (dot >= 0) SoundsScreen.card(g, tx + 1, ty + 1, 5, 5, 0xFF000000 | dot);
+            else if (gr == Group.MINE) g.drawString(font, "$", tx + 1, ty, 0xFFFFC857, false);
+            tx += 11;
+            g.drawString(font, gr.label, tx, ty, sel ? SoundsScreen.TXT : 0xFFC3CCD8, false);
+            String n = String.valueOf(counts.getOrDefault(gr, 0));
+            g.drawString(font, n, r[0] + r[2] - 5 - font.width(n), ty, sel ? SoundsScreen.ACC : SoundsScreen.FAINT, false);
+        }
+        g.fill(mx - 7, bodyTop, mx - 6, bodyBottom, SoundsScreen.LINE);
+
+        // the rarities' prices
+        SoundsScreen.card(g, mx, bodyTop, mw, 36, SoundsScreen.CARD);
+        g.drawString(font, "Default price by rarity", mx + 6, bodyTop + 4, SoundsScreen.TXT, false);
+        String note = "for baits without their own";
+        g.drawString(font, note, mx + mw - 6 - font.width(note), bodyTop + 4, SoundsScreen.FAINT, false);
+        List<Rarity> rs = rarities();
+        int cw = (mw - 12 - 4 * 4) / 5;
+        for (int i = 0; i < rs.size(); i++) {
+            Rarity r = rs.get(i);
+            int cx = mx + 6 + i * (cw + 4);
+            boolean focus = i < rarityBoxes.size() && rarityBoxes.get(i).isFocused();
+            SoundsScreen.card(g, cx, bodyTop + 16, cw, 16, WELL);
+            SoundsScreen.outline(g, cx, bodyTop + 16, cw, 16, focus ? SoundsScreen.ACC : SoundsScreen.LINE);
+            SoundsScreen.card(g, cx + 2, bodyTop + 18, 10, 12, 0xFF000000 | darker(r.color()));
+            SoundsScreen.centered(g, font, r.letter(), cx + 7, bodyTop + 20, 0xFFFFFFFF);
+            g.drawString(font, "$", cx + 15, bodyTop + 20, SoundsScreen.FAINT, false);
         }
 
-        int y = listTop + 1;
+        // the list's heading
+        String title = searching ? "Results" : group == Group.ALL ? "All baits" : group == Group.MINE ? "Your prices"
+                : group.ordinal() <= Group.MYTHICAL.ordinal() ? group.label + " baits" : group.label;
+        g.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), mx, listTop - 13, SoundsScreen.TXT, false);
+        g.drawString(font, String.valueOf(shown.size()), mx + font.width(Component.literal(title).withStyle(ChatFormatting.BOLD)) + 6, listTop - 13, SoundsScreen.DIM, false);
+        int right = mx + mw - 6;
+        g.drawString(font, "PRICE EACH", right - 20 - PRICE_W, listTop - 13, SoundsScreen.FAINT, false);
+
+        // the rows
+        int y = listTop;
         for (int i = scroll; i < Math.min(shown.size(), scroll + rowsFit()); i++) {
             WikiBaits.Bait bait = shown.get(i);
-            Rarity r = rarityOf(bait);
-            try {
-                Pack pack = packOf(bait);
-                var item = itemOf(bait);
-                if (item != null) {
-                    // the server's own picture, once you've had one
-                    ItemStack pic = dannypx.foe.handler.store.ItemPrices.picture(item);
-                    if (!pic.isEmpty()) g.renderItem(pic, left + 14, y + 2);
-                    else g.drawCenteredString(font, Component.literal("?").withStyle(ChatFormatting.DARK_GRAY), left + 22, y + 6, 0xFFFFFFFF);
-                } else if (isChummer(bait) && !dannypx.foe.handler.store.ItemPrices.chummerPicture().isEmpty()) {
-                    g.renderItem(dannypx.foe.handler.store.ItemPrices.chummerPicture(), left + 14, y + 2);
-                } else if (isChummer(bait) && dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel()) {
-                    g.renderItem(dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon(), left + 14, y + 2);
-                } else if (isChummer(bait)) {
-                    g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dannypx.foe.screens.element.hud.ChummerPanelElement.BUCKET,
-                            left + 14, y + 2, 0f, 0f, 16, 16, 16, 16);
-                } else {
-                    ItemStack pic = pack != null ? packPicture(pack) : dannypx.foe.handler.store.BaitPictures.pictureFor(bait.name());
-                    if (pic != null && !pic.isEmpty()) g.renderItem(pic, left + 14, y + 2);
-                }
-            } catch (RuntimeException ignored) {}
+            boolean hot = mouseX >= mx && mouseX < right && mouseY >= y && mouseY < y + ROW - 1;
+            SoundsScreen.card(g, mx, y, right - mx, ROW - 1, hot ? 0xFF1B2430 : SoundsScreen.CARD);
+            int bx = right - 20 - PRICE_W;
+            int k = i - scroll;
             boolean own = BaitPriceOverrides.get(bait.name()) != null;
-            var it = itemOf(bait);
-            int nameColor = it != null ? it.color() : r == null ? 0xBBBBBB : r.color();
-            Component name = Component.literal(bait.name()).withColor(nameColor);
-            int nameRoom = PANEL_W - 12 - 16 - 2 - PRICE_W - 10 - 34;
-            String text = font.plainSubstrByWidth(bait.name(), nameRoom);
-            if (!text.equals(bait.name())) name = Component.literal(text + "…").withColor(nameColor);
-            g.drawString(font, name, left + 34, y + 6, 0xFFFFFFFF, true);
-            if (own) g.drawString(font, Component.literal("●").withStyle(ChatFormatting.YELLOW), left + PANEL_W - 12 - 16 - 2 - PRICE_W - 9, y + 6, 0xFFFFFFFF, false);
+            boolean focus = k < priceBoxes.size() && priceBoxes.get(k).isFocused();
+            SoundsScreen.card(g, bx, y + 1, PRICE_W, 16, WELL);
+            SoundsScreen.outline(g, bx, y + 1, PRICE_W, 16, focus ? SoundsScreen.ACC : own ? 0xFF6B5A2A : SoundsScreen.LINE);
+            g.drawString(font, "$", bx + 5, y + 5, SoundsScreen.FAINT, false);
+            if (own) {
+                String tag = "yours";
+                int tw = font.width(tag) + 6;
+                SoundsScreen.card(g, bx - 6 - tw, y + 4, tw, 10, 0xFF2A2516);
+                g.drawString(font, tag, bx - 3 - tw, y + 5, 0xFFFFC857, false);
+            }
             y += ROW;
         }
-        for (EditBox box : priceBoxes) {
-            if (!box.isFocused() || !box.getValue().isEmpty()) continue;
-            Rarity r = null;
-            int i = scroll + priceBoxes.indexOf(box);
-            if (i < shown.size()) r = rarityOf(shown.get(i));
-            String hint = i < shown.size() ? hintFor(shown.get(i), r) : "by rarity";
-            g.drawString(font, Component.literal(hint).withStyle(ChatFormatting.DARK_GRAY), box.getX() + 4 + font.width("_"), box.getY() + (box.getHeight() - 8) / 2, 0xFFFFFFFF, false);
-        }
-        if (shown.isEmpty()) g.drawCenteredString(font, Component.literal("Nothing matches").withStyle(ChatFormatting.DARK_GRAY), width / 2, listTop + 10, 0xFFFFFFFF);
         // scrollbar
         int fit = rowsFit();
         if (shown.size() > fit) {
             int trackH = listBottom - listTop;
             int barH = Math.max(10, trackH * fit / shown.size());
             int barY = listTop + (trackH - barH) * scroll / Math.max(1, shown.size() - fit);
-            g.fill(left + PANEL_W - 8, listTop, left + PANEL_W - 6, listBottom, 0x40FFFFFF);
-            g.fill(left + PANEL_W - 8, barY, left + PANEL_W - 6, barY + barH, 0xFFAAAAAA);
+            g.fill(right + 3, listTop, right + 5, listBottom, 0xFF1A222D);
+            SoundsScreen.card(g, right + 3, barY, 2, barH, 0xFF4A5868);
         }
+        g.fill(mx, bodyBottom - 22, mx + mw, bodyBottom - 21, SoundsScreen.LINE);
+    }
+
+    static final int WELL = 0xFF0F151D;
+
+    private static int rarityColor(String r) {
+        return dannypx.foe.helper.FoeLocations.rarityColor(r);
+    }
+
+    /// A rarity group's dot colour (Common's white when the game has none for it), or -1.
+    private static int dot(Group gr) {
+        String r = switch (gr) {
+            case COMMON -> "common"; case RARE -> "rare"; case EPIC -> "epic"; case LEGENDARY -> "legendary"; case MYTHICAL -> "mythical";
+            default -> null;
+        };
+        if (r == null) return -1;
+        // Common's own colour is pure white, which a 5-pixel dot drawn in it doesn't show as: the screen's off-white
+        if (r.equals("common")) return 0xE8EEF5;
+        int c = rarityColor(r);
+        return c >= 0 && (c & 0xFFFFFF) != 0 ? c : 0xAAAAAA;
+    }
+
+    private static int darker(int c) {
+        int r = (c >> 16) & 0xFF, gg = (c >> 8) & 0xFF, b = c & 0xFF;
+        return (r * 55 / 100) << 16 | (gg * 55 / 100) << 8 | (b * 55 / 100);
+    }
+
+    private void well(GuiGraphics g, int x, int y, int w, boolean focus) {
+        SoundsScreen.card(g, x, y, w, 16, WELL);
+        SoundsScreen.outline(g, x, y, w, 16, focus ? SoundsScreen.ACC : SoundsScreen.LINE);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.render(g, mouseX, mouseY, delta);
+        // each group's little picture
+        Group[] gs = Group.values();
+        for (int i = 0; i < gs.length; i++) {
+            ItemStack icon = groupIcons.get(gs[i]);
+            if (icon == null) continue;
+            int[] r = sideRect(i);
+            int ty = r[1] + (r[3] - 8) / 2 + 1;
+            g.pose().pushMatrix();
+            g.pose().translate(r[0] + 4, ty - 1);
+            g.pose().scale(0.5625f, 0.5625f);
+            try { g.renderItem(icon, 0, 0); } catch (RuntimeException ignored) {}
+            g.pose().popMatrix();
+        }
+        int y = listTop;
+        int right = mx + mw - 6;
+        int bx = right - 20 - PRICE_W;
+        for (int i = scroll; i < Math.min(shown.size(), scroll + rowsFit()); i++) {
+            WikiBaits.Bait bait = shown.get(i);
+            Rarity r = rarityOf(bait);
+            picture(g, bait, mx + 3, y + 1);
+            boolean own = BaitPriceOverrides.get(bait.name()) != null;
+            int room = bx - (mx + 23) - (own ? font.width("yours") + 14 : 6);
+            String text = bait.name();
+            if (font.width(text) > room) text = font.plainSubstrByWidth(text, room - font.width("…")) + "…";
+            g.drawString(font, Component.literal(text).withColor(nameColor(bait, r)), mx + 23, y + 5, 0xFFFFFFFF, false);
+            y += ROW;
+        }
+        if (shown.isEmpty()) SoundsScreen.centered(g, font, search.isBlank() ? "Nothing here yet" : "Nothing matches", mx + mw / 2, listTop + 10, SoundsScreen.FAINT);
     }
 
     @Override

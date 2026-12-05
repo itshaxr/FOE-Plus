@@ -158,18 +158,18 @@ public class EventTimesHandler {
         m = FRENZY_ANY.matcher(text);
         if (m.matches()) {
             onFrenzyLine(m.group(1), now);
-            return ours;
+            return ours && inOurAnswer && !announcement(text);
         }
         m = OASIS.matcher(text);
         if (m.matches()) {
             if (ENDED.matcher(text).find()) oasis.ended();
             else oasis.started(m.group(1) == null ? -1 : parseDuration(m.group(1)), now);
-            return ours;
+            return ours && inOurAnswer && !announcement(text);
         }
         m = GOLD_RUSH.matcher(text);
         if (m.matches()) {
             onGoldRush(m.group(1), now);
-            return ours;
+            return ours && inOurAnswer && !announcement(text);
         }
         // Inside our own answer: blank lines, and other event lines ("FABLED » ..."), which are
         // handed to the alerts first since a hidden line never reaches them.
@@ -177,12 +177,20 @@ public class EventTimesHandler {
             if (text.isBlank()) return true;
             // the server's own news that happens to come in the same moment (a mini event's MISSION COMPLETE, a
             // contest) is never part of /events: it always shows
-            if (EVENT_LINE.matcher(text).find() && !news(text)) {
+            if (EVENT_LINE.matcher(text).find() && !news(text) && !announcement(text)) {
                 AlertHandler.instance().onReceiveMessage(message);
                 return true;
             }
         }
         return false;
+    }
+
+    /// An event starting or ending ("A Blooming Oasis has appeared!", "The Oasis has retracted.", "A Gold Rush has
+    /// begun!"): the server's news, never a line of /events' answer, so it always shows. Package-private for tests.
+    static boolean announcement(String text) {
+        String l = text.toLowerCase(Locale.ROOT);
+        return l.contains("has appeared") || l.contains("retracted") || l.contains("has begun") || l.contains("has started")
+                || l.contains("has ended") || l.contains("has faded") || l.contains("is over");
     }
 
     /// The server's own news, never a line of /events' or /active's answer: a mini event's or the daily missions'

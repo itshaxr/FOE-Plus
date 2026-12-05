@@ -41,7 +41,7 @@ public class MiniEventHandler {
     private static final long REFRESH_MS = 10L * 60L * 1000L;
     /// With no event on, check far less often.
     private static final long IDLE_REFRESH_MS = 30L * 60L * 1000L;
-    private static final long FIRST_CHECK_MS = 3_000L;
+    private static final long FIRST_CHECK_MS = 500L;
     /// After a catch, refresh the progress at most this often, a few seconds later.
     private static final long CATCH_REFRESH_GAP_MS = 60L * 1000L;
     private static final long CATCH_REFRESH_DELAY_MS = 5_000L;

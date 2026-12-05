@@ -38,8 +38,8 @@ public final class InventoryStatsTab {
     }
 
     //region What's in it
-    private static final String[] RARITIES = {"common", "rare", "epic", "legendary", "mythical"};
-    private static final String[] VARIANTS = {"albino", "melanistic", "trophy", "fabled"};
+    public static final String[] RARITIES = {"common", "rare", "epic", "legendary", "mythical"};
+    public static final String[] VARIANTS = {"albino", "melanistic", "trophy", "fabled"};
 
     static List<Row> rows() {
         List<Row> out = new ArrayList<>();
@@ -55,13 +55,29 @@ public final class InventoryStatsTab {
         Map<String, Stat<Integer, Integer>> variant = data.fishData.getOrDefault(FishTagObject.VARIANT, Map.of());
         for (String v : VARIANTS) add(out, badge(constants.fishData, FishTagObject.VARIANT, v), variant.get(v), fish);
         Map<String, Stat<Integer, Integer>> size = data.fishData.getOrDefault(FishTagObject.FISH_SIZE, Map.of());
-        add(out, badge(constants.fishData, FishTagObject.FISH_SIZE, "gigantic"), size.get("gigantic"), fish);
+        add(out, dannypx.foe.screens.element.hud.StatsPanelElement.GIGANTIC_BADGE, size.get("gigantic"), fish);
 
         out.add(new Row(Component.literal("ᴘᴇᴛꜱ"), "", "", true));
-        out.add(new Row(Component.literal("Total"), num(data.petTotal), num(stats.petDryStreak()), false));
+        // with "count reward pets" on, contest, quest, event and daily pets are added (their dry streaks stay the fished ones')
+        boolean rewards = Configs.inventoryScreenConfig.fishingStatsCountRewardPets.get();
+        out.add(new Row(Component.literal("Total"), num(data.petTotal + (rewards ? data.rewardPetTotal : 0)), num(stats.petDryStreak()), false));
         Map<String, Stat<Integer, Integer>> pets = data.petData.getOrDefault(TagObject.RARITY, Map.of());
         // the same rarity badges as the fish
-        for (String r : RARITIES) add(out, badge(constants.fishData, TagObject.RARITY, r), pets.get(r), fish);
+        for (String r : RARITIES) add(out, badge(constants.fishData, TagObject.RARITY, r), pets.get(r), fish, rewards ? stats.rewardPets(TagObject.RARITY, r) : 0);
+
+        // each pet quality (its rating: Amazing, Great...), best first, in the server's own colour
+        Map<String, Stat<Integer, Integer>> ratings = data.petData.getOrDefault(dannypx.foe.item.PetTagObject.RATING, Map.of());
+        java.util.Set<String> keys = new java.util.HashSet<>(ratings.keySet());
+        if (rewards) keys.addAll(stats.rewardPetKeys(dannypx.foe.item.PetTagObject.RATING));
+        if (!keys.isEmpty()) {
+            out.add(new Row(Component.literal("ᴘᴇᴛ ǫᴜᴀʟɪᴛʏ"), "", "", true));
+            Map<String, Component> looks = constants.petData == null ? Map.of() : constants.petData.getOrDefault(dannypx.foe.item.PetTagObject.RATING, Map.of());
+            for (String key : ratingOrder(keys)) {
+                Component look = looks.get(key);
+                add(out, look != null ? look : Component.literal(key), ratings.get(key), fish,
+                        rewards ? stats.rewardPets(dannypx.foe.item.PetTagObject.RATING, key) : 0);
+            }
+        }
 
         out.add(new Row(Component.literal("ᴏᴛʜᴇʀ"), "", "", true));
         out.add(new Row(Component.literal("Shards"), num(stats.shardTotal()), num(stats.shardDryStreak()), false));
@@ -72,19 +88,38 @@ public final class InventoryStatsTab {
         return out;
     }
 
+    /// The qualities best first (as the server ranks them); any it has that FOE+ doesn't know go after, most first.
+    public static final List<String> QUALITIES = List.of("ᴘᴇʀꜰᴇᴄᴛ", "ᴀᴍᴀᴢɪɴɢ", "ᴇxᴄᴇʟʟᴇɴᴛ", "ɢʀᴇᴀᴛ", "ɢᴏᴏᴅ", "ᴀᴠᴇʀᴀɢᴇ",
+            "ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", "ʙᴀᴅ");
+
+    public static List<String> ratingOrder(java.util.Collection<String> have) {
+        List<String> out = new ArrayList<>();
+        for (String q : QUALITIES) for (String k : have) if (k.trim().equalsIgnoreCase(q) && !out.contains(k)) out.add(k);
+        List<String> rest = new ArrayList<>();
+        for (String k : have) if (!out.contains(k) && !k.isBlank()) rest.add(k);
+        rest.sort(String::compareTo);
+        out.addAll(rest);
+        return out;
+    }
+
     private static void add(List<Row> out, Component label, Stat<Integer, Integer> stat, int fishTotal) {
-        int amount = stat == null || stat.amount() == null ? 0 : stat.amount();
+        add(out, label, stat, fishTotal, 0);
+    }
+
+    /// `extra`: reward pets added to the amount (the dry streak is the fished ones').
+    private static void add(List<Row> out, Component label, Stat<Integer, Integer> stat, int fishTotal, int extra) {
+        int amount = (stat == null || stat.amount() == null ? 0 : stat.amount()) + extra;
         String dry = stat == null || stat.caughtOn() == null ? num(fishTotal) : num(Math.max(0, fishTotal - stat.caughtOn()));
         out.add(new Row(label, num(amount), dry, false));
     }
 
     /// The server's badge for it (from what FOE+ has seen), or its name.
-    private static Component badge(Map<String, Map<String, Component>> data, String category, String field) {
+    public static Component badge(Map<String, Map<String, Component>> data, String category, String field) {
         Component c = data == null ? null : data.getOrDefault(category, Map.of()).get(field);
         return c != null ? c : Component.literal(pretty(field));
     }
 
-    private static String pretty(String key) {
+    public static String pretty(String key) {
         String s = key.replace('_', ' ');
         StringBuilder b = new StringBuilder();
         for (String w : s.split(" ")) if (!w.isEmpty()) b.append(b.length() > 0 ? " " : "").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1).toLowerCase(Locale.ROOT));
@@ -121,6 +156,7 @@ public final class InventoryStatsTab {
         g.fill(t[0] - 1, t[1] + 1, t[0] + t[2], t[1] + t[3] - 1, fill);
         g.drawString(font, Component.literal("S").withStyle(open ? ChatFormatting.YELLOW : ChatFormatting.WHITE), t[0] + 4, t[1] + 5, 0xFFFFFFFF, true);
         if (in(mouseX, mouseY, t)) g.setTooltipForNextFrame(font, Component.literal(open ? "Hide your fishing stats" : "Show your fishing stats"), mouseX, mouseY);
+        editRect = null;
         if (!open || InventoryCalculator.isOpen()) return;
 
         int[] p = panel(invRight, invTop, invHeight, screenW);
@@ -158,7 +194,16 @@ public final class InventoryStatsTab {
         // the column names
         g.drawString(font, "ᴄᴀᴜɢʜᴛ", caughtRight - font.width("ᴄᴀᴜɢʜᴛ"), innerTop, dim, false);
         g.drawString(font, "ᴅʀʏ", dryRight - font.width("ᴅʀʏ"), innerTop, dim, false);
-        int listTop = innerTop + 11, listBottom = y + h - 4;
+        int listTop = innerTop + 11, listBottom = y + h - 18;
+        // the Edit button along the bottom: add what you'd tracked before
+        String ed = "✎ Edit";
+        int ew = font.width(ed) + 10, ex = x + w - 6 - ew, ey = y + h - 15;
+        editRect = new int[]{ex, ey, ew, 12};
+        boolean edHot = in(mouseX, mouseY, editRect);
+        g.fill(ex, ey, ex + ew, ey + 12, edHot ? (foeR ? 0xFF8A6440 : 0xFF2A4E6E) : (foeR ? 0xFF3A2A1A : 0xFF1B3450));
+        g.fill(ex, ey, ex + ew, ey + 1, 0x40FFFFFF);
+        g.drawString(font, ed, ex + 5, ey + 2, edHot ? 0xFFFFFFFF : labelColor, false);
+        if (edHot) g.setTooltipForNextFrame(font, Component.literal("Set any count or dry streak by hand"), mouseX, mouseY);
 
         List<Row> rows = rows();
         int total = 0;
@@ -212,7 +257,16 @@ public final class InventoryStatsTab {
     }
 
     /// A click on the tab opens or closes it (and stays that way). True when it was the tab.
+    /// Where the Edit button was last drawn (null: not shown).
+    private static int[] editRect;
+
     public static boolean click(double mx, double my, int invRight, int invTop) {
+        if (open() && editRect != null && in(mx, my, editRect)) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+            mc.setScreen(new dannypx.foe.screens.EditStatsScreen(mc.screen));
+            return true;
+        }
         if (!in(mx, my, tab(invRight, invTop))) return false;
         Configs.inventoryScreenConfig.showFishingStatsList.accept(!open());
         // one panel beside the inventory at a time: the calculator closes while the stats are open

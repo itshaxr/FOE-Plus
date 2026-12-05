@@ -59,12 +59,19 @@ public final class TrailTracker {
     /// A splash at these distances from the bobbers around (bobber id → blocks) at game tick `tick`. Returns the
     /// bobber whose trail it carries on, or -1 when it starts a trail (or is nobody's, as yet).
     public int offer(Map<Integer, Double> distances, long tick) {
+        return offer(distances, tick, Integer.MIN_VALUE);
+    }
+
+    /// As {@link #offer(Map, long)}, but the splash can't carry on or start a trail to bobber `not` (it's still
+    /// counted as there, so its trails are kept).
+    public int offer(Map<Integer, Double> distances, long tick, int not) {
         trails.keySet().retainAll(distances.keySet());
         for (List<Trail> list : trails.values()) list.removeIf(t -> tick - t.lastTick > (t.steps >= SURE ? SURE_GONE_TICKS : GONE_TICKS));
         int bestHook = -1;
         Trail best = null;
         double bestErr = Double.MAX_VALUE;
         for (var e : distances.entrySet()) {
+            if (e.getKey() == not) continue;
             List<Trail> list = trails.get(e.getKey());
             if (list == null) continue;
             double d = e.getValue();
@@ -88,6 +95,7 @@ public final class TrailTracker {
         }
         // a new trail, maybe coming to any of the bobbers it's near
         for (var e : distances.entrySet()) {
+            if (e.getKey() == not) continue;
             double d = e.getValue();
             if (d > MAX_START || d < 0.3) continue;
             List<Trail> list = trails.computeIfAbsent(e.getKey(), k -> new ArrayList<>());
@@ -106,6 +114,11 @@ public final class TrailTracker {
             if (best == null || t.steps > best.steps) best = t;
         }
         return best;
+    }
+
+    /// Whether a fish is surely coming to bobber `hook` now.
+    public boolean sure(int hook, long tick) {
+        return coming(hook, tick) != null;
     }
 
     /// Whether bobber `hook` has a trail that might be coming to it (not sure yet, or sure).
