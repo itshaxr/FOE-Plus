@@ -42,6 +42,8 @@ Panels stay exactly where you put them (only kept on screen), and can overlap if
 | **FOE-R bottom bar** | With the FOE-R HUD style: the hotbar in a dark brown frame, with your rod parts and armour above it. Size it, colour its border and glass, and drag the rod parts and armour bars anywhere in Move HUD Elements (scroll over them to size them). Each part can be turned off. |
 | **Catch ring** | A ring by the crosshair that fills in blue as a fish swims to your bobber (from its trail in the water, so you see the bite coming), then in green as you reel it in, and flashes full when it's caught. It only follows your own fish, even with other bobbers around, and other players' fish trails and bobber splashes can be hidden (on by default). On to start with only the blue part; both colours are yours to pick, and the blue part or the green part can each be turned off. Move and size it like a panel. |
 
+- **Game hotbar (FOE+ HUD Style):** drag the game's own hotbar anywhere in **Move HUD Elements** and scroll over it to size it. Until you move it, it's where the game puts it.
+
 ### Combining HUDs
 
 Put HUDs inside each other so they share one box (Timers with the Community Catches, Quests with the Daily Quests, the Warning with your Alerts...), each under a line with its title. Every HUD panel can go in, Pet and Bait included (their pictures in a row under their title). Everything inside keeps updating as before. Only the FOE-R boxes (profile, pet, location, bottom bar) stay on their own.
@@ -90,9 +92,9 @@ The Alerts panel and chat tell you when a rare catch is possible and how long th
 | **Witching Hour** (Bigfoot) | Cypress Lake | 1–3 AM in game | 1 in 300 |
 | **Titanoboa** (Titan's Fang) | Amazon River | 2–4 AM in game | 1 in 1,500 |
 | **Bessie** (Silver Scale) | Great Lakes | 4–6 AM in game | 1 in 1,000 |
-| **Bessie**, Blue Moon | Great Lakes | During a Blue Moon | 1 in 500 |
-| **Rougarou** (Blood / Claw) | Toledo Bend | 10 PM–12 AM in game, and during a Full Moon | 1 in 300 |
-| **Garaboncias** (Concoction / Essence) | Danube River | During a rainbow | 1 in 250 |
+| **Bessie**, Blue Moon | Great Lakes | During a Blue Moon (only blue moons) | 1 in 500 |
+| **Rougarou** (Blood / Claw) | Toledo Bend | 10 PM–12 AM in game during a Full Moon (only full moons) | 1 in 300 |
+| **Garaboncias** (Concoction / Essence) | Danube River | During a rainbow (5–7 minutes; it ends the rain or storm) | 1 in 250 |
 | **Fabled event** | Announced in chat | Until someone catches it | — |
 
 - **Fabled tracker:** starts when the event appears in chat and ends when the fish is caught, and FOE+ tells you who caught it.
@@ -202,6 +204,8 @@ Press **`U`** (or **O → Tools → Pet Prices**) for a price sheet of what a pe
   - **Contests:** what the contests paid you (money, shards, XP and items) and your best place.
   - **All time:** every pet with how you got it, every event and every contest that paid you, kept for good. The first time you start this version, FOE+ reads your own old game logs once (in the background) and fills it in from before: pets FOE+ told you the % of, contests that paid you and events it summed up. Only lines about you are read, never anything a player said, and nothing leaves your computer.
   - **Pet search:** type a pet (a small typo is fine), a % ("90%", "90+", "<50", "50-60"), a quality ("amazing", "below average"), a rarity ("epic"), how you got it ("contest", "daily") or a place; every word has to match. It predicts as you type (the rest of the word shows greyed: **Tab** fills it in).
+- **Update from /collections:** open `/collections` and your All-Time stats take the server's own counts (fish caught, each rarity, Gigantic and each variant), keeping every dry streak. A snapshot is kept first. Can be turned off.
+- **Stats you set yourself are kept:** when /collections or /stats says otherwise for a number you typed in, FOE+ asks in chat: **[Use the server's]** or **[Keep mine]**.
 - **Edit Stats:** every count and dry streak on one page, laid out like the fishing stats (fish, pets, pet quality, shards, Infusion Capsules, Lightning Bottles, quests). Click a number to change it; Undo puts back what you changed. Manual edits count as newest, so an import won't undo them. Also from ✎ Edit under the fishing stats beside your inventory.
 - **Import FOE-R stats:** finds your FOE-R install on its own (Modrinth, CurseForge, Prism, PolyMC, MultiMC, ATLauncher, GDLauncher, the official launcher and TLauncher, on Windows, macOS and Linux, including a Prism instance folder you moved) and uses its stats if it has more fish, after backing yours up. Not found? It opens a folder window to pick the install yourself (Shift-click the button to go straight there).
 - **Asks first:** Import Dry Streaks and Import All Stats ask before they write over anything.
@@ -258,6 +262,7 @@ The server's Presets menu on one screen, without paging.
 
 <p align="center"><img src="docs/images/foe-plus-bait-prices.png" alt="FOE+ Bait Prices" width="560"></p>
 
+- **Rows or columns:** sorted items can fill a page along each row (the start) or down each column (Bait Sorter settings, or the arrow button beside the sort panel).
 - **Bait sorter (`B`):** merges and sorts the baits and lures (mythical ones too; lures match by what they are: name, rarity, colour, size, intricacy and water, however the server wrote them; if the server won't take a merge, the lure goes back where it was) in your inventory, chests and vault, by rarity, amount or name. Every copy of a bait on a vault page merges through the one in your inventory and goes back, and twins that are only in the vault are pulled out to merge. It remembers the order you last picked on the vault's sort buttons.
 - **Save Layout:** arrange a vault page the way you like and press **Save Layout**: from then on `B` puts every item on that page back in the slot you saved it in, until you use one of the sort buttons. Each page has its own; Shift-click to forget it.
 - **Personal Vault:** page buttons 1–7 and a **Sort** panel on the left with **Bait / Pets / Armor** tabs: baits by amount, rarity or name (name groups every Crankbait together), pets by percent, luck, scale, rarity or name, armor by quality, rarity, climate or rolls, plus **Save Layout**. Everything else stays put, Shift-click reverses, the tab you picked stays picked, the panel is on chests too, and locked pages show their rank badge.
@@ -266,6 +271,7 @@ The server's Presets menu on one screen, without paging.
 
 ## Tools
 
+- **Share Setup (O menu, or `/foe setup`):** copy your whole setup as a code (HUD places for each HUD Style, looks, exact positions, sounds and settings) or put in someone else's. **What they'll see** previews it with the real box, border and title colours, combined HUDs and their parts. Your own pictures and private things (like your price sheet link) never go in a code, and a backup of yours is kept before you put one in.
 - **Quests:** right-click a finished quest to claim it and start the next one, or an empty quest slot to start a quest of the same kind as the last one you started there ("Hard Epic"): FOE+ picks the difficulty and kind in the server's menus for you. Its tooltip says what it starts.
 - **Quest Restart panel:** beside the Quests menu, pick the difficulty and rarity a right-click starts at each location (Default keeps your last quest there), with a tab to show or hide it.
 
@@ -316,7 +322,7 @@ The server's Presets menu on one screen, without paging.
 - **Variant pulse:** the moment an albino, melanistic, trophy or fabled fish bites *your* line (the server's badge over your bobber), the screen's edges pulse in its colour (white, black, gold, red) until it's caught: a **Heartbeat** glow from every edge with a fine line at the very edge (the default), or **Chasing light**, two streaks racing round the edge over a soft glow (**Pulse style**). Someone else's variant next to you never sets it off. Each variant has its own switch, all on to start (**HUD settings → Variant Pulse**).
 - **HUD decorations:** little pictures on a HUD's corners (a heart, a sleeping fox, a cat tree, flower pots, vines, the FOE+ sign, and FOE+'s own: snow, a star, a mushroom, a bobber in the water, a fish, a pumpkin...), each corner picked on its own in the HUD Editor's **Decor** tab. From FOECollab's flair.
 - **FOE+ sounds:** 42 sounds made from scratch for FOE+ come with it (all original, built in code by `tools/foe_sounds.py`: no recordings or borrowed tunes), under "FOE+ sounds" at the top of every sound picker (Coin Pickup, 1-Up Chime, Victory Fanfare, Rare Drop, Jackpot Spin, Sea Beast Roar, Wah Wah Fail and more), and searchable by name.
-- **Your own sounds:** put .ogg files in the folder the Sounds menu's **Your sound files…** button opens and they show under "Your sound files" with clean names, ready for any FOE+ sound.
+- **Your own sounds:** put .ogg, .mp3, .mp4/.m4a or .wav files in the folder the Sounds menu's **Your sound files…** button opens (or drag them onto the Sounds menu) and they show under "Your sound files" with clean names, ready for any FOE+ sound. Nothing has to be converted first.
 - **Amulet stars:** a colour for the equipped-pet star of each amulet (**O → Amulet Stars**), every amulet listed with its picture: Wade's, Midas, Onyx, Ivory, Fabled, Bigfoot's Necklace, Bigfoot's Amulet, Moon, Cryptid, Titan's Graceful Necklace and Prospecting.
 
 <p align="center"><img src="docs/images/foe-plus-amulet-stars.png" alt="FOE+ Amulet Stars" width="420"></p>
@@ -363,6 +369,8 @@ The server's Presets menu on one screen, without paging.
 | `B` | Sort baits |
 | `-` | Hide or show the warning box |
 | *(not set)* | Session Summary |
+| *(not set)* | Open Bait Abuse, Bait & Item Prices, Trade History, Sounds, Social or Move HUD Elements (each its own key) |
+| *(not set)* | Always show fish, pet or armor details (each its own switch) |
 | *(not set)* | Open the Presets menu |
 | *(not set)* | Open the Quests menu |
 | `Left Shift` | Inspect (hold) |
