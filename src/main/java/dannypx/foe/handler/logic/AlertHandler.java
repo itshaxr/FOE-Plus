@@ -47,9 +47,14 @@ public class AlertHandler {
                 "Titan's Fang 1/1500", "8 + Fabled Shard: Titan's Graceful Necklace"),
         BESSIE_NIGHT("Bessie", 0x7FB8FF, FoeLocations.Location.GREAT_LAKES, Kind.CLOCK, 4, 6,
                 "Silver Scale 1/1000", "7 + 2 Fabled Shards: Cryptid Amulet"),
+        /// Bessie in a Blue Moon (since 6 Dec 2026: only blue moons, not every moon).
         BESSIE_MOON("Bessie", 0x7FB8FF, FoeLocations.Location.GREAT_LAKES, Kind.MOON, 0, 0,
                 "Silver Scale 1/500", "7 + 2 Fabled Shards: Cryptid Amulet"),
+        /// The Rougarou in a Full Moon (since 6 Dec 2026: only full moons, not every moon).
         ROUGAROU("Rougarou", 0xB34A2E, FoeLocations.Location.TOLEDO_BEND, Kind.MOON, 0, 0,
+                "1/300: Blood or Claw (50/50)", "8 Claws + Fabled Shard: Moon Amulet"),
+        /// The Rougarou from 10 PM to 12 AM in game (since 6 Dec 2026).
+        ROUGAROU_NIGHT("Rougarou", 0xB34A2E, FoeLocations.Location.TOLEDO_BEND, Kind.CLOCK, 22, 0,
                 "1/300: Blood or Claw (50/50)", "8 Claws + Fabled Shard: Moon Amulet"),
         GARABONCIAS("Garaboncias", 0xC77DFF, FoeLocations.Location.DANUBE_RIVER, Kind.RAINBOW, 0, 0,
                 "1/250: Concoction or Essence (50/50)", "4 + Infusion Capsule: Wizard's Infusion"),
@@ -63,7 +68,7 @@ public class AlertHandler {
             return switch (this) {
                 case WITCHING_HOUR -> "\uE017";
                 case TITANOBOA -> "\uE018";
-                case ROUGAROU -> "\uE019";
+                case ROUGAROU, ROUGAROU_NIGHT -> "\uE019";
                 case GARABONCIAS -> "\uE01A";
                 case BESSIE_NIGHT, BESSIE_MOON -> "\uE01B";
                 case FABLED -> null;
@@ -74,7 +79,7 @@ public class AlertHandler {
             return switch (this) {
                 case WITCHING_HOUR -> 0xE09A5B;
                 case TITANOBOA -> 0x7CD67C;
-                case ROUGAROU -> 0xB7A2EC;
+                case ROUGAROU, ROUGAROU_NIGHT -> 0xB7A2EC;
                 case GARABONCIAS -> 0xD6A2EC;
                 case BESSIE_NIGHT, BESSIE_MOON -> 0x7FC4F0;
                 case FABLED -> color;
@@ -90,6 +95,15 @@ public class AlertHandler {
                     .append(net.minecraft.network.chat.Component.literal(i).withStyle(st -> st.withFont(
                             new net.minecraft.network.chat.FontDescription.Resource(net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "stat_icons"))).withColor(c)))
                     .append(net.minecraft.network.chat.Component.literal(" "));
+        }
+
+        /// The one kind of moon it comes in (moon cryptids), or null.
+        public MoonTimerHandler.Moon moon() {
+            return switch (this) {
+                case BESSIE_MOON -> MoonTimerHandler.Moon.BLUE;
+                case ROUGAROU -> MoonTimerHandler.Moon.FULL;
+                default -> null;
+            };
         }
 
         public final String displayName;
@@ -121,7 +135,11 @@ public class AlertHandler {
         }
     }
 
-    public record Upcoming(String what, long msUntil) {}
+    /// `notes`: lines under it (the moon's: which cryptid comes with which moon), each on its own line so the panel
+    /// doesn't get wide.
+    public record Upcoming(String what, long msUntil, List<String> notes) {
+        public Upcoming(String what, long msUntil) { this(what, msUntil, List.of()); }
+    }
 
     private final java.util.Set<String> shownUpcoming = new java.util.HashSet<>();
     private final java.util.Set<String> nowUpcoming = new java.util.HashSet<>();
@@ -479,7 +497,7 @@ public class AlertHandler {
     }
 
     private void announceFabledCaught(FabledRecord record) {
-        dannypx.foe.handler.store.NotifySounds.play("fabled_caught");
+        dannypx.foe.handler.store.NotifySounds.play("fabled_event_end");
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || !Configs.hudConfig.alertChat.get() || !Configs.hudConfig.alertFabled.get()) return;
         // [FOE+] FABLED CAUGHT Danube River · by Steve
@@ -555,8 +573,17 @@ public class AlertHandler {
 
     /// Its time left, when its start was seen and how long rainbows last is known; else -1.
     public long rainbowMsLeft() {
-        long since = rainbowSinceMs(), known = learned().rainbowLastedMs;
-        return since < 0 || known <= 0 ? -1L : Math.max(0L, known - since);
+        long since = rainbowSinceMs(), known = rainbowLength();
+        return since < 0 ? -1L : Math.max(0L, known - since);
+    }
+
+    /// Rainbows last 5-7 minutes (since 6 Dec 2026). The last one seen to end is taken when it's in that range;
+    /// else (none seen yet, or one learned from before the change) 7 minutes, so it never runs out before it does.
+    static final long RAINBOW_MIN_MS = 5L * 60_000L, RAINBOW_MAX_MS = 7L * 60_000L;
+
+    private long rainbowLength() {
+        long known = learned().rainbowLastedMs;
+        return known >= RAINBOW_MIN_MS && known <= RAINBOW_MAX_MS ? known : RAINBOW_MAX_MS;
     }
 
     private static final java.util.regex.Pattern RAINBOW_LINE = java.util.regex.Pattern.compile("^RAINBOW\\s*[»>]", java.util.regex.Pattern.CASE_INSENSITIVE);
@@ -568,8 +595,7 @@ public class AlertHandler {
     private void tickRainbow(long now) {
         if (rainbowStartedAt == 0L) return;
         long elapsed = now - rainbowStartedAt;
-        long known = learned().rainbowLastedMs;
-        if (elapsed > 45 * 60_000L || (known > 0 && elapsed > known * 3 / 2)) {
+        if (elapsed > rainbowLength() * 3 / 2) {
             endRainbow(false, elapsed);
             return;
         }
@@ -584,7 +610,7 @@ public class AlertHandler {
 
     private void endRainbow(boolean sawItEnd, long elapsed) {
         if (sawItEnd && rainbowExact && elapsed > 30_000L) {
-            learned().rainbowLastedMs = Math.max(learned().rainbowLastedMs, elapsed);
+            if (elapsed >= RAINBOW_MIN_MS - 60_000L && elapsed <= RAINBOW_MAX_MS + 60_000L) learned().rainbowLastedMs = elapsed;
             saveLearned();
         }
         rainbowStartedAt = 0L;
@@ -608,6 +634,8 @@ public class AlertHandler {
                 }
                 case MOON -> {
                     if (!isMoonUp()) continue;
+                    // only in its own kind of moon (which moon it is comes from the server's "has risen" line)
+                    if (alert.moon() != null && MoonTimerHandler.instance().getCurrentMoon() != alert.moon()) continue;
                     long known = moonDurationMs();
                     long since = moonElapsedMs();
                     out.add(new Active(alert, since >= 0 ? smooth("end:" + alert.name(), Math.max(0L, known - since)) : -1L));
@@ -626,6 +654,8 @@ public class AlertHandler {
         // Bessie during a moon that falls in her 4-6 AM window: one Bessie line, with the moon's
         // better odds (1/500), not two.
         if (out.stream().anyMatch(a -> a.alert() == Alert.BESSIE_MOON)) out.removeIf(a -> a.alert() == Alert.BESSIE_NIGHT);
+        // the Rougarou in a Full Moon that falls in his 10 PM-12 AM window: one line too
+        if (out.stream().anyMatch(a -> a.alert() == Alert.ROUGAROU)) out.removeIf(a -> a.alert() == Alert.ROUGAROU_NIGHT);
         return out;
     }
 
@@ -650,7 +680,10 @@ public class AlertHandler {
         }
         if (!isMoonUp() && (enabled(Alert.ROUGAROU) || enabled(Alert.BESSIE_MOON))) {
             long ms = MoonTimerHandler.instance().getTimeUntilNextMoon();
-            if (ms >= 0 && ms <= withinMs) out.add(new Upcoming("Moon (Rougarou, Bessie)", ms));
+            List<String> notes = new ArrayList<>();
+            if (enabled(Alert.ROUGAROU)) notes.add("Full Moon: Rougarou");
+            if (enabled(Alert.BESSIE_MOON)) notes.add("Blue Moon: Bessie");
+            if (ms >= 0 && ms <= withinMs) out.add(new Upcoming("Moon", ms, notes));
         }
         shownUpcoming.clear();
         shownUpcoming.addAll(nowUpcoming);
@@ -665,7 +698,7 @@ public class AlertHandler {
             case WITCHING_HOUR -> hud.alertWitchingHour.get();
             case TITANOBOA -> hud.alertTitanoboa.get();
             case BESSIE_NIGHT, BESSIE_MOON -> hud.alertBessie.get();
-            case ROUGAROU -> hud.alertRougarou.get();
+            case ROUGAROU, ROUGAROU_NIGHT -> hud.alertRougarou.get();
             case GARABONCIAS -> hud.alertGaraboncias.get();
             case FABLED -> hud.alertFabled.get();
         };
@@ -675,6 +708,7 @@ public class AlertHandler {
             case WITCHING_HOUR -> hud.alertHideInMoonWitchingHour.get();
             case TITANOBOA -> hud.alertHideInMoonTitanoboa.get();
             case BESSIE_NIGHT -> hud.alertHideInMoonBessie.get();
+            case ROUGAROU_NIGHT -> hud.alertHideInMoonRougarou.get();
             case GARABONCIAS -> hud.alertHideInMoonGaraboncias.get();
             default -> false;
         };
@@ -703,7 +737,7 @@ public class AlertHandler {
             case WITCHING_HOUR -> hud.alertChatWitchingHour.get();
             case TITANOBOA -> hud.alertChatTitanoboa.get();
             case BESSIE_NIGHT, BESSIE_MOON -> hud.alertChatBessie.get();
-            case ROUGAROU -> hud.alertChatRougarou.get();
+            case ROUGAROU, ROUGAROU_NIGHT -> hud.alertChatRougarou.get();
             case GARABONCIAS -> hud.alertChatGaraboncias.get();
             case FABLED -> hud.alertChatFabled.get();
         };
@@ -815,7 +849,7 @@ public class AlertHandler {
             case WITCHING_HOUR -> "witching_hour";
             case TITANOBOA -> "titanoboa";
             case BESSIE_NIGHT, BESSIE_MOON -> "bessie";
-            case ROUGAROU -> "rougarou";
+            case ROUGAROU, ROUGAROU_NIGHT -> "rougarou";
             case GARABONCIAS -> "garaboncias";
             case FABLED -> "fabled_event";
         };

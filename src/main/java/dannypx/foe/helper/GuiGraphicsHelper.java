@@ -14,6 +14,18 @@ import net.minecraft.util.CommonColors;
 import org.joml.Matrix3x2f;
 
 public class GuiGraphicsHelper {
+    /// A one-character icon (a symbol or a coloured emoji) drawn exactly centred on (cx, cy), with its shadow. Text
+    /// is measured with the gap after it, and half pixels count, so it doesn't sit a pixel off to one side.
+    public static void drawCentredIcon(GuiGraphics g, Font font, Component icon, float cx, float cy, int colour) {
+        float w = Math.max(1, font.width(icon) - 1);
+        float x = cx - w / 2f, y = cy - 3.5f;   // a glyph's ink is about 7 high from its top (emoji: 9 from one above)
+        int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
+        g.pose().pushMatrix();
+        g.pose().translate(x - ix, y - iy);
+        g.drawString(font, icon, ix, iy, colour, true);
+        g.pose().popMatrix();
+    }
+
     public static void drawString(GuiGraphics guiGraphics, Font font, Component component, int x, int y, StringStyle... stringStyles) {
         EnumSet<StringStyle> styles = stringStyles.length == 0
                 ? EnumSet.noneOf(StringStyle.class)

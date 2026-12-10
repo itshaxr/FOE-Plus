@@ -35,7 +35,20 @@ public class KeyBindHandler extends Handler {
     /// Inspect info is shown for this kind of item: the key is held, or the setting covers it
     /// (Always On, or Pets Only / Armor Only for that kind).
     public boolean isInspecting(dannypx.foe.type.InspectAlways.Kind kind) {
-        return isPressingInspect || inspectAlways().covers(kind);
+        return isPressingInspect || alwaysFor(kind);
+    }
+
+    /// Whether inspect info shows for this kind of item without the key: the setting covers it, or that kind's own
+    /// "Always show" switch is on (fish size letters, pet numbers, armor rolls).
+    public static boolean alwaysFor(dannypx.foe.type.InspectAlways.Kind kind) {
+        var cfg = Configs.keyBindConfig;
+        if (inspectAlways().covers(kind)) return true;
+        return switch (kind) {
+            case FISH -> cfg.inspectAlwaysFish.get();
+            case PET -> cfg.inspectAlwaysPets.get();
+            case ARMOR -> cfg.inspectAlwaysArmor.get();
+            case OTHER -> false;
+        };
     }
 
     public static dannypx.foe.type.InspectAlways inspectAlways() {
@@ -85,6 +98,22 @@ public class KeyBindHandler extends Handler {
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openSessionSummaryKeybind)
         ) {
             minecraft.setScreen(new dannypx.foe.screens.SessionSummaryScreen(minecraft.screen, false));
+        }
+
+        // the O menu's own screens, each on its own key (none set until you pick one)
+        if (minecraft.screen == null) {
+            var k = Configs.keyBindConfig;
+            java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> open = null;
+            if (KeyBindHelper.isPressed(k.openBaitAbuseKeybind)) open = () -> new dannypx.foe.screens.BaitAbuseScreen(null);
+            else if (KeyBindHelper.isPressed(k.openBaitPricesKeybind)) open = () -> new dannypx.foe.screens.BaitPricesScreen(null);
+            else if (KeyBindHelper.isPressed(k.openTradeHistoryKeybind)) open = () -> new dannypx.foe.screens.TradeHistoryScreen(null);
+            else if (KeyBindHelper.isPressed(k.openSoundsKeybind)) open = () -> new dannypx.foe.screens.SoundsScreen(null);
+            else if (KeyBindHelper.isPressed(k.openSocialKeybind)) open = () -> new dannypx.foe.screens.FriendsScreen(null);
+            else if (KeyBindHelper.isPressed(k.openMoveHudKeybind)) open = () -> new dannypx.foe.screens.MoveElementScreen(null);
+            else if (KeyBindHelper.isPressed(k.openHudEditorKeybind)) open = () -> new dannypx.foe.screens.HudEditorScreen(null);
+            else if (KeyBindHelper.isPressed(k.openShareSetupKeybind)) open = () -> new dannypx.foe.screens.ShareSetupScreen(null);
+            else if (KeyBindHelper.isPressed(k.openWikiKeybind)) open = () -> new dannypx.foe.screens.WikiScreen(null);
+            if (open != null) minecraft.setScreen(open.get());
         }
 
         // The presets menu: once per press (the menu takes a moment to arrive), only when nothing is open.

@@ -73,9 +73,12 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
         this.renderComponent(guiGraphics, mouseX, mouseY, delta);
         this.renderTooltip(guiGraphics, mouseX, mouseY, delta);
         this.buttonList.render(guiGraphics, mouseX, mouseY, delta);
+        this.renderIconPreview(guiGraphics);
+        if (picker != null) picker.render(guiGraphics, mouseX, mouseY);
     }
 
     private void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        if (picker != null) return;
         if(descriptionEditBox.isMouseOver(mouseX, mouseY)) {
             guiGraphics.setComponentTooltipForNextFrame(font, List.of(
                     Component.literal("Can be empty").withStyle(ChatFormatting.GRAY)
@@ -90,6 +93,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
 
         if(iconEditBox.isMouseOver(mouseX, mouseY)) {
             guiGraphics.setComponentTooltipForNextFrame(font, List.of(
+                    Component.literal("Pick icon… lists symbols and every item").withStyle(ChatFormatting.AQUA),
                     Component.literal("Must be a single character or is an item").withStyle(ChatFormatting.GRAY),
                     Component.literal("using one of the following formats: ").withStyle(ChatFormatting.GRAY),
                     Component.literal("\"minecraft:<id>\"").withStyle(ChatFormatting.GOLD),
@@ -170,6 +174,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
         widgets.add(getDescriptionEditBox());
         widgets.add(getActionEditBox());
         widgets.add(getIconEditBox());
+        widgets.add(getPickIconButton());
 
         widgets.forEach(this::addRenderableWidget);
     }
@@ -248,11 +253,12 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
     }
 
     private AbstractWidget getIconEditBox() {
+        int full = this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2) - PADDING * 2 - sideWidth;
         iconEditBox = new EditBox(
                 font,
-                (BUTTON_WIDTH + PADDING * 2) + PADDING + sideWidth,
+                (BUTTON_WIDTH + PADDING * 2) + PADDING + sideWidth + 24,
                 PADDING + (widgetHeight + PADDING) * 4,
-                this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2) - PADDING * 2 - sideWidth,
+                full - 24 - 90,
                 widgetHeight,
                 Component.empty()
         );
@@ -265,6 +271,60 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
         });
 
         return iconEditBox;
+    }
+
+    /// Opens the icon picker: symbols and every item, searchable; the pick goes in the Icon box.
+    private AbstractWidget getPickIconButton() {
+        int bx = iconEditBox.getX() + iconEditBox.getWidth() + 6;
+        return new SmallButtonBuilder(bx, iconEditBox.getY(), 84, widgetHeight,
+                button -> picker = new dannypx.foe.screens.widget.IconPicker(this.width, this.height, icon -> {
+                    iconEditBox.setValue(icon);
+                    iconEditBox.setHint(Component.literal(icon));
+                }, () -> picker = null))
+                .icon("Pick icon…")
+                .color(0xFF1E90FF)
+                .build();
+    }
+
+    private dannypx.foe.screens.widget.IconPicker picker;
+
+    /// The icon as it'll look: the item, or the symbol, in a little box left of the Icon box.
+    private void renderIconPreview(GuiGraphics g) {
+        int px = iconEditBox.getX() - 22, py = iconEditBox.getY() + 1;
+        g.fill(px, py, px + 18, py + 18, 0xFF1B2733);
+        g.renderOutline(px, py, 18, 18, 0xFF34506A);
+        String v = iconEditBox.getValue().trim();
+        if (v.isEmpty()) return;
+        if (v.startsWith("minecraft:")) {
+            String id = v.substring("minecraft:".length());
+            int b = id.indexOf('[');
+            if (b >= 0) id = id.substring(0, b);
+            var key = net.minecraft.resources.Identifier.tryParse("minecraft:" + id);
+            if (key != null) {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(key);
+                if (item != null && item != net.minecraft.world.item.Items.AIR) g.renderItem(new net.minecraft.world.item.ItemStack(item), px + 1, py + 1);
+            }
+            return;
+        }
+        dannypx.foe.helper.GuiGraphicsHelper.drawCentredIcon(g, font, net.minecraft.network.chat.Component.literal(v), px + 9f, py + 9f, CommonColors.WHITE);
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (picker != null) return picker.mouseClicked(event, doubleClick);
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double h, double v) {
+        if (picker != null) return picker.mouseScrolled(mx, my, h, v);
+        return super.mouseScrolled(mx, my, h, v);
+    }
+
+    @Override
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        if (picker != null) return picker.charTyped(event);
+        return super.charTyped(event);
     }
 
     private AbstractWidget getNewButtonElementButton() {
@@ -471,7 +531,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                 return false;
             }
 
-            Pattern iconPattern = Pattern.compile("^(?:([a-z_]+:[a-z_]+)(?:\\[(.*)\\])?|(.))$");
+            Pattern iconPattern = Pattern.compile("^(?:([a-z_]+:[a-z_]+)(?:\\[(.*)\\])?|(.|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]))$");
             if(!iconPattern.matcher(iconEditBox.getValue()).matches()) {
                 SystemToast.add(this.minecraft.getToastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
@@ -646,6 +706,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
 
     @Override
     public boolean keyPressed(KeyEvent keyEvent) {
+        if (picker != null) return picker.keyPressed(keyEvent);
         if(keyEvent.hasControlDown() && keyEvent.key() == GLFW.GLFW_KEY_S) {
             if(this.save()) {
                 SystemToast.add(this.minecraft.getToastManager(),

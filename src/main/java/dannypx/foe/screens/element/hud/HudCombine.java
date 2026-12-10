@@ -94,6 +94,31 @@ public final class HudCombine {
         return groups;
     }
 
+    /// Which HUDs are inside which, for a share code.
+    public static com.google.gson.JsonElement shareExport() {
+        return GSON.toJsonTree(groups());
+    }
+
+    /// Puts in which HUDs are inside which from a share code (only HUDs that can be combined; none: the start).
+    public static void shareImport(com.google.gson.JsonElement in) {
+        Map<String, List<String>> next = new LinkedHashMap<>();
+        try {
+            if (in != null && in.isJsonObject()) {
+                Map<String, List<String>> read = GSON.fromJson(in, new TypeToken<LinkedHashMap<String, List<String>>>() {}.getType());
+                if (read != null) read.forEach((host, members) -> {
+                    if (!PARTS.containsKey(host) || members == null) return;
+                    List<String> ok = new ArrayList<>();
+                    for (String m : members) if (PARTS.containsKey(m) && !m.equals(host) && !ok.contains(m)) ok.add(m);
+                    if (!ok.isEmpty()) next.put(host, ok);
+                });
+            }
+        } catch (RuntimeException ignored) {
+            // nothing combined then
+        }
+        groups = next;
+        save();
+    }
+
     private static void save() {
         try {
             Path f = FILE.get();
@@ -271,4 +296,126 @@ public final class HudCombine {
     static void drawn(String id) {
         DRAWN.put(id, System.nanoTime());
     }
+
+    //region Side by side
+    /// HUDs set beside another (their own boxes, side by side, moving together): member → {host, "right"|"left"}.
+    /// Saved in config/fishonmcextras/hud_beside.json.
+    private static Map<String, String[]> beside;
+    static java.util.function.Supplier<Path> BESIDE_FILE = () -> net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+            .resolve(dannypx.foe.FishOnMCExtras.MOD_ID).resolve("hud_beside.json");
+
+    private static Map<String, String[]> beside() {
+        if (beside != null) return beside;
+        beside = new LinkedHashMap<>();
+        try {
+            Path f = BESIDE_FILE.get();
+            if (f != null && Files.exists(f)) {
+                Map<String, String[]> read = GSON.fromJson(Files.readString(f), new TypeToken<LinkedHashMap<String, String[]>>() {}.getType());
+                if (read != null) read.forEach((m, v) -> {
+                    if (v != null && v.length == 2 && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) beside.put(m, v);
+                });
+            }
+        } catch (Throwable ignored) {
+            // none then
+        }
+        return beside;
+    }
+
+    private static void saveBeside() {
+        try {
+            Path f = BESIDE_FILE.get();
+            Files.createDirectories(f.getParent());
+            Files.writeString(f, GSON.toJson(beside()));
+        } catch (Throwable ignored) {
+            // kept for this session
+        }
+    }
+
+    /// The HUD `member` sits beside, or null.
+    public static String besideHost(String member) {
+        String[] v = beside().get(member);
+        return v == null ? null : v[0];
+    }
+
+    /// Whether `member` sits on its host's left (else its right).
+    public static boolean besideLeft(String member) {
+        String[] v = beside().get(member);
+        return v != null && "left".equals(v[1]);
+    }
+
+    /// The HUDs beside `host`.
+    public static List<String> besideOf(String host) {
+        List<String> out = new ArrayList<>();
+        for (var e : beside().entrySet()) if (e.getValue()[0].equals(host)) out.add(e.getKey());
+        return out;
+    }
+
+    /// Whether `member` can go beside `host`: two text HUDs, neither already beside another, `member` not inside one.
+    public static boolean canSetBeside(String host, String member) {
+        if (!combinable(host) || !combinable(member) || host.equals(member)) return false;
+        if (besideHost(host) != null || hostOf(member) != null || hostOf(host) != null) return false;
+        if (!besideOf(member).isEmpty()) return false;
+        return true;
+    }
+
+    /// Puts `member` beside `host`, on its `left` or right (replacing whatever was on that side).
+    public static void setBeside(String host, String member, boolean left) {
+        if (!canSetBeside(host, member)) return;
+        String side = left ? "left" : "right";
+        beside().entrySet().removeIf(e -> e.getValue()[0].equals(host) && e.getValue()[1].equals(side));
+        beside().put(member, new String[]{host, side});
+        saveBeside();
+    }
+
+    /// Takes `member` from beside its host (back to its own place).
+    public static void unsetBeside(String member) {
+        if (beside().remove(member) != null) saveBeside();
+    }
+
+    /// Share codes: which HUDs sit beside which.
+    public static com.google.gson.JsonElement shareExportBeside() {
+        return GSON.toJsonTree(beside());
+    }
+
+    public static void shareImportBeside(com.google.gson.JsonElement in) {
+        Map<String, String[]> next = new LinkedHashMap<>();
+        try {
+            if (in != null && in.isJsonObject()) {
+                Map<String, String[]> read = GSON.fromJson(in, new TypeToken<LinkedHashMap<String, String[]>>() {}.getType());
+                if (read != null) read.forEach((m, v) -> {
+                    if (v != null && v.length == 2 && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) next.put(m, v);
+                });
+            }
+        } catch (RuntimeException ignored) {
+            // none then
+        }
+        beside = next;
+        saveBeside();
+    }
+
+    /// Whether `id` is beside a HUD that is showing it as a column of its box, so it doesn't show in its own place.
+    public static boolean shownBeside(String id) {
+        String host = besideHost(id);
+        if (host == null || !on(host)) return false;
+        Long at = DRAWN.get(id);
+        return at != null && System.nanoTime() - at < 1_500_000_000L;
+    }
+
+    /// Whether the HUD `id` is switched on (for the HUD mover).
+    public static boolean on(String id) {
+        PanelElement p = part(id, false);
+        return p != null && p.enabled();
+    }
+
+    /// The room between two HUDs side by side.
+    public static final int BESIDE_GAP = 2;
+
+    /// Where a HUD `w`×`h` beside another goes (screen units, its top-left), given that one's box; it lines up with its
+    /// host's top (or bottom, for a host anchored at the bottom).
+    public static int[] besidePlace(String member, int[] host, int w, int h, boolean hostAtBottom) {
+        int x = besideLeft(member) ? host[0] - BESIDE_GAP - w : host[0] + host[2] + BESIDE_GAP;
+        int y = hostAtBottom ? host[1] + host[3] - h : host[1];
+        return new int[]{x, y};
+    }
+    //endregion
 }

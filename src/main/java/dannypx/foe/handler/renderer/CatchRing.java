@@ -184,16 +184,20 @@ public final class CatchRing {
             coming = swum(now);
         }
         if (coming >= 0) {
-            if (approachAt == 0) { approachAt = now; approachShown = 0f; }
+            if (approachAt == 0) { approachAt = now; approachShown = 0f; dannypx.foe.handler.logic.CatchRingLog.ringStarted(); }
             else coming = Math.max(coming, approachShown);   // the same fish: never back
             approachShown += (coming - approachShown) * 0.3f;
+            if (approachShown >= 0.9f) dannypx.foe.handler.logic.CatchRingLog.ringFull();
             float in = Math.min(1f, (now - approachAt) / 160f);
             float pop = 0.6f + 0.4f * easeOutBack(in);
             if (approachShown > 0.85f) pop += 0.06f * (float) Math.sin(now / 45.0);
             colours = ringColours(Configs.hudConfig.catchRingComingColor.get(), BLUE);
             draw(g, approachShown, in, pop, now, 0f);
             colours = GREEN;
-        } else approachAt = 0;
+        } else {
+            if (approachAt != 0) dannypx.foe.handler.logic.CatchRingLog.ringLost();
+            approachAt = 0;
+        }
     }
 
     private static long approachAt = 0, lastComingAt = 0;
@@ -233,7 +237,9 @@ public final class CatchRing {
     private static int reelHook = Integer.MIN_VALUE;
     static final long AFTER_REEL_MS = 2_500;
     /// How long the blue ring stays through a gap in the trail, and at the bite until the reel bar comes up.
-    static final long HOLD_GAP_MS = 900, HOLD_BITE_MS = 2_500;
+    /// How long the ring keeps going when the fish's trail is lost for a moment: in a crowd the trail drops out for
+    /// 1.0-1.4s and comes back for the same fish (9 times in 470 casts, every one came back), so 0.9s let it blink off.
+    static final long HOLD_GAP_MS = 1_800, HOLD_BITE_MS = 2_500;
     private static float approachShown = 0f;
     /// The fill's light and deep colour, the head's and the ripple's: green reeling in, blue while a fish comes.
     private static final int[] GREEN = {0x7CF07C, 0x3FCB5A, 0xD8FFD8}, BLUE = {0x7CD8FF, 0x3A9FE0, 0xDDF4FF};
@@ -263,8 +269,14 @@ public final class CatchRing {
     /// `caught` (0-1, 0 while reeling): the flash and the ripple spreading out after the catch.
     static void draw(GuiGraphics g, float fraction, float alpha, float size, long now, float caught) {
         Minecraft mc = Minecraft.getInstance();
-        draw(g, mc.getWindow().getGuiScaledWidth() * centreX(), mc.getWindow().getGuiScaledHeight() * centreY(),
-                fraction, alpha, size * Configs.hudConfig.catchRingScale.get(), now, caught);
+        int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+        if (Configs.hudConfig.catchRingOnCrosshair.get()) {
+            // the game draws its 15×15 crosshair from ((w - 15) / 2, (h - 15) / 2): its middle is the middle of pixel
+            // (that + 7), so the ring is drawn round that pixel's middle, the same on every side
+            drawOn(g, (w - 15) / 2 + 7, (h - 15) / 2 + 7, true, fraction, alpha, size * Configs.hudConfig.catchRingScale.get(), now, caught);
+            return;
+        }
+        draw(g, w * centreX(), h * centreY(), fraction, alpha, size * Configs.hudConfig.catchRingScale.get(), now, caught);
     }
 
     /// Where its centre is, as a fraction of the screen (from the settings).
@@ -290,21 +302,28 @@ public final class CatchRing {
     /// like the rest of the game's art: a dark outline, the track, and the fill in the server's greens with a light
     /// edge on top, a bright pixel at its head. A catch flashes it white and sends a pixel ring out.
     static void draw(GuiGraphics g, double centreX, double centreY, float fraction, float alpha, float size, long now, float caught) {
+        drawOn(g, (int) Math.round(centreX), (int) Math.round(centreY), false, fraction, alpha, size, now, caught);
+    }
+
+    /// The ring round a pixel corner (cx, cy), or with `onPixel`, round the middle of pixel (cx, cy) (as the
+    /// crosshair is), so the gap to it is the same on every side.
+    static void drawOn(GuiGraphics g, int cx, int cy, boolean onPixel, float fraction, float alpha, float size, long now, float caught) {
         int a = Math.round(255 * Math.max(0f, Math.min(1f, alpha)));
         if (a <= 4) return;
-        int cx = (int) Math.round(centreX), cy = (int) Math.round(centreY);
+        double half = onPixel ? 0.0 : 0.5;
         double outer = Math.max(4, Math.round(RADIUS * size)), inner = Math.max(2, outer - Math.max(2, Math.round(THICKNESS * size)));
         double end = fraction * Math.PI * 2;
         double headAng = end;
         float flash = caught > 0 ? Math.max(0f, 1f - caught * 3f) : 0f;
         int ripple = caught > 0 ? (int) Math.round(outer + 1 + caught * 6) : -1;
         int reach = (int) Math.max(outer + 2, ripple + 1);
-        for (int dy = -reach; dy < reach; dy++) {
+        int lastRow = onPixel ? reach : reach - 1, lastCol = onPixel ? reach + 1 : reach;
+        for (int dy = -reach; dy <= lastRow; dy++) {
             int runStart = 0, runColor = 0;
-            for (int dx = -reach; dx <= reach; dx++) {
+            for (int dx = -reach; dx <= lastCol; dx++) {
                 int color = 0;
-                if (dx < reach) {
-                    double fx = dx + 0.5, fy = dy + 0.5, d = Math.sqrt(fx * fx + fy * fy);
+                if (dx < lastCol) {
+                    double fx = dx + half, fy = dy + half, d = Math.sqrt(fx * fx + fy * fy);
                     double ang = Math.atan2(fx, -fy);
                     if (ang < 0) ang += Math.PI * 2;
                     if (d <= outer && d >= inner) {

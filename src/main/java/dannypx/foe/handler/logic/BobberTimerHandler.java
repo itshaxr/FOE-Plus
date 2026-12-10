@@ -31,7 +31,7 @@ public final class BobberTimerHandler {
 
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
-        boolean out = mc.player != null && mc.player.fishing != null;
+        boolean out = FishSessionHandler.lineOut(mc);
         if (out && !hadBobberOut) staleOverlayTicks = overlayTime(mc);
         else if (staleOverlayTicks > 0) staleOverlayTicks--;
         hadBobberOut = out;

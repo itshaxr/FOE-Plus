@@ -70,6 +70,8 @@ public final class SessionStatsHandler {
         eventFishAtLast.clear();
         activeAtStart = -1L;
         java.util.Arrays.fill(petRarities, 0);
+        petPulls.clear();
+        ContestRewards.reset();
         cryptids = 0;
         best = null;
         sold = rewards = 0;
@@ -132,7 +134,10 @@ public final class SessionStatsHandler {
     public void onPulledItem(String name, String type, int count) {
         var item = dannypx.foe.handler.store.ItemPrices.of(name);
         if (item == null && type != null) item = dannypx.foe.handler.store.ItemPrices.of(type.replace('_', ' '));
-        if (item != null && item.kind() == dannypx.foe.handler.store.ItemPrices.Kind.CRYPTID) cryptids += Math.max(1, count);
+        if (item != null && item.kind() == dannypx.foe.handler.store.ItemPrices.Kind.CRYPTID) {
+            cryptids += Math.max(1, count);
+            dannypx.foe.helper.Safe.run("event stats cryptid", () -> EventStats.onCryptid(count));
+        }
     }
 
     public int cryptids() { return cryptids; }
@@ -153,6 +158,45 @@ public final class SessionStatsHandler {
     }
 
     public int[] petRarities() { return petRarities.clone(); }
+
+    /// Each pet you pulled this session: its name, rarity, quality ("ᴀᴍᴀᴢɪɴɢ") in its colour, its overall %, when and
+    /// where. For the Session Summary's Pets tab.
+    /// `source`: how you got it (Pulled, Contest, Event, Quest, Daily); null in sessions from before it was kept.
+    public record PetPull(String name, String rarity, String rating, int ratingColor, float percent, long at, String place, String source) {}
+
+    /// A pet as the Session Summary and the all-time history keep it.
+    public static PetPull pullOf(dannypx.foe.item.PetTagObject pet, String rarity, String source) {
+        String name = dannypx.foe.helper.Safe.get("pet name", () -> pet.getItemStack().getHoverName().getString().trim(), "Pet");
+        net.minecraft.network.chat.Component rating = dannypx.foe.helper.Safe.get("pet rating", pet::getRatingComponent, net.minecraft.network.chat.Component.empty());
+        int colour = 0xFFFFFF;
+        var tc = rating.getStyle().getColor();
+        if (tc == null && !rating.getSiblings().isEmpty()) tc = rating.getSiblings().getFirst().getStyle().getColor();
+        if (tc != null) colour = tc.getValue();
+        // its rating % as the tooltip shows it (20-100): the pet's own number is 0-1
+        float pct = dannypx.foe.helper.Safe.get("pet percent", pet::getTotalPercent, 0f) * 100f;
+        var loc = PetLocationHandler.currentLocation();
+        String place = loc == null ? "" : dannypx.foe.helper.FoeLocations.displayName(loc);
+        return new PetPull(name, rarity == null ? "" : rarity, rating.getString().trim(), colour, pct, System.currentTimeMillis(), place == null ? "" : place, source);
+    }
+    private final java.util.List<PetPull> petPulls = new java.util.ArrayList<>();
+
+    public void onPetPulled(dannypx.foe.item.PetTagObject pet, String rarity) {
+        PetPull pull = pullOf(pet, rarity, "Pulled");
+        petPulls.add(pull);
+        dannypx.foe.helper.Safe.run("history pet", () -> dannypx.foe.handler.store.History.addPet(pull));
+        dannypx.foe.helper.Safe.run("event stats pet pull", () -> EventStats.onPetPulled(pull));
+        if (petPulls.size() > 500) petPulls.removeFirst();
+    }
+
+    public java.util.List<PetPull> petPulls() { return java.util.List.copyOf(petPulls); }
+
+    /// A pet from a contest, an event, a quest or your dailies: listed with this session's pets (with how you got
+    /// it), though only pulled pets count in the session's numbers.
+    public void addRewardPull(PetPull p) {
+        if (p == null) return;
+        petPulls.add(p);
+        if (petPulls.size() > 500) petPulls.removeFirst();
+    }
     public Best best() { return best; }
     public double sold() { return sold; }
     public double rewards() { return rewards; }
@@ -175,6 +219,7 @@ public final class SessionStatsHandler {
 
     public void onFish(String rarity, String variant, String size) {
         onFish(rarity, variant, size, RareCatchHandler::eventOn);
+        dannypx.foe.helper.Safe.run("event stats fish", () -> EventStats.onFish(rarity, variant, size));
     }
 
     /// Package-private for tests: {@code eventOn} says whether a rare pull's event is on now.
@@ -193,6 +238,7 @@ public final class SessionStatsHandler {
     }
 
     public void onPet() {
+        dannypx.foe.helper.Safe.run("event stats pet", EventStats::onPet);
         pets++;
         lastAt.put("pet", fish);
     }
@@ -201,6 +247,7 @@ public final class SessionStatsHandler {
         if (type == null || !type.toLowerCase(Locale.ROOT).contains("shard")) return;
         shards += Math.max(1, count);
         lastAt.put("shard", fish);
+        dannypx.foe.helper.Safe.run("event stats shard", () -> EventStats.onShards(count));
     }
 
     public void onRare(String key, int count) {

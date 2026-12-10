@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Your own sounds: .ogg files you put in config/fishonmcextras/sounds show in the Sounds menu (under "Your sound
+ * Your own sounds: .ogg, .mp3, .mp4/.m4a or .wav files you put in config/fishonmcextras/sounds show in the Sounds menu (under "Your sound
  * files", each with a clean name made from its file name) and play like any other sound. Nothing is downloaded or
  * shipped with FOE+: they're your files, on your computer.
  */
@@ -36,6 +36,69 @@ public final class FileSounds {
     public record Entry(String id, String name, Path file) {}
 
     public static final String PREFIX = "foeplus:file/";
+
+    /// The kinds of file that play: .ogg as the game plays it; .mp3, .mp4/.m4a and .wav turned into sound here
+    /// (see AudioDecode), so nothing has to be converted first.
+    static final String EXT = "(?i)\\.(ogg|mp3|mp4|m4a|wav)$";
+
+    static boolean playable(String file) {
+        String f = file.toLowerCase(Locale.ROOT);
+        return f.endsWith(".ogg") || AudioDecode.decodes(f);
+    }
+
+    /// Decoded sounds, kept while their file doesn't change (so a sound that plays often isn't decoded each time).
+    private static final Map<Path, Object[]> decoded = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static AudioDecode.Pcm pcm(Path file) throws java.io.IOException {
+        long mod = Files.getLastModifiedTime(file).toMillis();
+        Object[] hit = decoded.get(file);
+        if (hit != null && (long) hit[0] == mod) return (AudioDecode.Pcm) hit[1];
+        AudioDecode.Pcm p = AudioDecode.decode(file);
+        if (decoded.size() > 24) decoded.clear();
+        decoded.put(file, new Object[]{mod, p});
+        return p;
+    }
+
+    private static final java.util.Set<String> told = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /// Says once in chat why a sound file couldn't play.
+    private static void tell(String why) {
+        if (why == null || !told.add(why)) return;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) mc.player.displayClientMessage(dannypx.foe.helper.FoeChat.line("SOUNDS", dannypx.foe.helper.FoeChat.AQUA)
+                    .append(net.minecraft.network.chat.Component.literal(why).withStyle(net.minecraft.ChatFormatting.RED)), false);
+        });
+    }
+
+    /// A decoded sound, played in pieces as the game asks for them.
+    private static final class PcmStream implements AudioStream {
+        private final AudioDecode.Pcm pcm;
+        private int at = 0;
+
+        PcmStream(AudioDecode.Pcm pcm) {
+            this.pcm = pcm;
+        }
+
+        @Override
+        public javax.sound.sampled.AudioFormat getFormat() {
+            return new javax.sound.sampled.AudioFormat(pcm.rate(), 16, pcm.channels(), true, false);
+        }
+
+        @Override
+        public java.nio.ByteBuffer read(int size) {
+            int frame = 2 * Math.max(1, pcm.channels());
+            int n = Math.min(size - size % frame, pcm.data().length - at);
+            if (n <= 0) return null;
+            java.nio.ByteBuffer b = org.lwjgl.BufferUtils.createByteBuffer(n);
+            b.put(pcm.data(), at, n).flip();
+            at += n;
+            return b;
+        }
+
+        @Override
+        public void close() {}
+    }
 
     public static Path folder() {
         return FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("sounds");
@@ -53,7 +116,7 @@ public final class FileSounds {
             try {
                 Files.createDirectories(folder());
                 try (var files = Files.list(folder())) {
-                    files.filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ogg") && Files.isRegularFile(p))
+                    files.filter(p -> playable(p.getFileName().toString()) && Files.isRegularFile(p))
                             .sorted((a, b) -> cleanName(a.getFileName().toString()).compareToIgnoreCase(cleanName(b.getFileName().toString())))
                             .forEach(p -> {
                                 String file = p.getFileName().toString();
@@ -78,7 +141,7 @@ public final class FileSounds {
 
     /// Package-private for tests: a file's id ("Mario Coin.ogg" → "foeplus:file/mario_coin").
     static String idOf(String file) {
-        String stem = file.replaceAll("(?i)\\.ogg$", "");
+        String stem = file.replaceAll(EXT, "");
         String key = stem.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
         return PREFIX + (key.isEmpty() ? "sound" : key);
     }
@@ -106,7 +169,7 @@ public final class FileSounds {
     /// Package-private for tests: a clean name from a file name ("kirby_extra_life.ogg" → "Extra Life Jingle",
     /// "undertale-damage-taken_0iH1Nxl.ogg" → "Ouch Hit", "MarioCoin.ogg" → "Coin Pickup").
     static String cleanName(String file) {
-        String stem = file.replaceAll("(?i)\\.ogg$", "");
+        String stem = file.replaceAll(EXT, "");
         // what download sites add: "(1)", "(mp3cut.net)", a random code after the last _ ("_0iH1Nxl")
         stem = stem.replaceAll("\\s*\\([^)]*\\)", "").trim();
         java.util.regex.Matcher code = java.util.regex.Pattern.compile("_([A-Za-z0-9]{5,10})$").matcher(stem);
@@ -164,6 +227,14 @@ public final class FileSounds {
         public CompletableFuture<AudioStream> getAudioStream(SoundBufferLibrary loader, Identifier id, boolean repeatInstantly) {
             return CompletableFuture.supplyAsync(() -> {
                 try {
+                    if (AudioDecode.decodes(entry.file().getFileName().toString())) {
+                        try {
+                            return (AudioStream) new PcmStream(pcm(entry.file()));
+                        } catch (java.io.IOException e) {
+                            tell(e.getMessage());
+                            throw e;
+                        }
+                    }
                     InputStream in = new BufferedInputStream(Files.newInputStream(entry.file()));
                     return (AudioStream) new net.minecraft.client.sounds.JOrbisAudioStream(in);
                 } catch (Exception e) {

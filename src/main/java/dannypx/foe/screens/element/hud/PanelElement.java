@@ -43,6 +43,10 @@ public abstract class PanelElement extends Element {
     /// Where each HUD was last drawn on screen (GUI pixels: x, y, width, height), by its id: for scrolling one with
     /// the mouse while chat is open.
     public static final java.util.Map<String, int[]> DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
+    /// When each was drawn, and the same for the preview copies (the HUD mover's): for HUDs set beside another.
+    public static final java.util.Map<String, Long> DRAWN_AT = new java.util.concurrent.ConcurrentHashMap<>();
+    public static final java.util.Map<String, int[]> COPY_DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
+    public static final java.util.Map<String, Long> COPY_DRAWN_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
     /// Shown in its own place even when it's inside another HUD (the HUD Editor's preview of it).
     public boolean showAlone = false;
@@ -353,6 +357,20 @@ public abstract class PanelElement extends Element {
     private static final long LINES_REFRESH_NS = 50_000_000L;
     private List<Component> cachedLines = null;
     private long cachedAtNs = 0L;
+    /// Whether the cached lines were built as a column of another HUD's box (see [#columnLines]).
+    private boolean cachedAsColumn = false;
+    /// Building its lines as a column of another HUD's box: its title on a line across at the top, as a HUD inside
+    /// another has, not on the box.
+    private boolean asColumn = false;
+    /// Drawing as a column of another HUD's box: its lines only, no box, border or title of its own.
+    private boolean columnMode = false;
+    /// Its box drawn this much wider to the left and right, and at least this tall inside, for the HUDs beside it.
+    private int boxGrowLeft = 0, boxGrowRight = 0, boxInnerMin = 0;
+    /// With HUDs beside it: the box in parts, one per column at its own height ({left, right, inside height}), so a
+    /// shorter column leaves no empty box under it. Null: one plain box.
+    private List<int[]> boxParts = null;
+    /// How far a column beside a HUD reaches back over that HUD's outer margin (their text ends up 12 apart).
+    private static final int COLUMN_OVERLAP = PADDING * 2 + 4;
     private int cachedOuterWidth = 0, cachedOuterHeight = 0;
 
     /// The item boxes' size and the gap between them (the pet panel's are bigger).
@@ -926,7 +944,7 @@ public abstract class PanelElement extends Element {
     public void render(GuiGraphics guiGraphics) {
         if (!enabled()) return;
         // inside another HUD (that's showing): it shows there, not in its own place (but in the HUD Editor's preview)
-        if (!showAlone && HudCombine.shownInHost(lookId())) {
+        if (!showAlone && (HudCombine.shownInHost(lookId()) || HudCombine.shownBeside(lookId()))) {
             this.width = 0;
             this.height = 0;
             return;
@@ -947,6 +965,7 @@ public abstract class PanelElement extends Element {
         boolean nowTiny = scale() < scale - 0.001f;
         if (nowTiny != tiny) { tiny = nowTiny; cachedLines = null; }
         long nowNs = System.nanoTime();
+        if (cachedAsColumn) { cachedLines = null; cachedAsColumn = false; }
         if (cachedLines == null || nowNs - cachedAtNs >= LINES_REFRESH_NS) {
             long p = dannypx.foe.handler.logic.FoeProfiler.mark();
             List<Component> built = this.buildLines();
@@ -975,29 +994,176 @@ public abstract class PanelElement extends Element {
         boolean right = alignment == Alignment.TOP_RIGHT || alignment == Alignment.BOTTOM_RIGHT || alignment == Alignment.RIGHT;
         boolean bottom = alignment == Alignment.BOTTOM_LEFT || alignment == Alignment.BOTTOM_RIGHT || alignment == Alignment.BOTTOM;
 
+        // the HUDs beside this one: columns of its box, to its left and right, all in the one box
+        List<Column> columns = showAlone ? List.of() : columns(font);
+        int leftW = 0, rightW = 0, unionH = outerHeight;
+        for (Column c : columns) {
+            if (c.left()) leftW += c.w() - COLUMN_OVERLAP;
+            else rightW += c.w() - COLUMN_OVERLAP;
+            unionH = Math.max(unionH, c.h());
+        }
+        int unionW = outerWidth + leftW + rightW;
+        this.width = Math.round(unionW * scale);
+        this.height = Math.round(unionH * scale);
+
         int anchorX = right ? screenWidth - Math.round(screenWidth * xPos) : Math.round(screenWidth * xPos);
         int anchorY = bottom ? screenHeight - Math.round(screenHeight * yPos) : Math.round(screenHeight * yPos);
         // Top/bottom-centre anchors keep the box centred on its spot, so it grows evenly both ways.
         boolean centered = alignment == Alignment.TOP || alignment == Alignment.BOTTOM || alignment == Alignment.CENTER;
-        int outerX = centered ? anchorX - outerWidth / 2 : right ? anchorX - outerWidth : anchorX;
-        int outerY = bottom ? anchorY - outerHeight : anchorY;
+        int outerX = centered ? anchorX - unionW / 2 : right ? anchorX - unionW : anchorX;
+        int outerY = bottom ? anchorY - unionH : anchorY;
 
         // The panel stays exactly where you put it (only kept on screen). Panels don't push each
         // other around any more: they may overlap if that's how you place them.
         HudLayout.Rect wanted = new HudLayout.Rect(Math.round(outerX * scale), Math.round(outerY * scale),
-                Math.round(outerWidth * scale), Math.round(outerHeight * scale));
+                Math.round(unionW * scale), Math.round(unionH * scale));
         HudLayout.Rect placed = HudLayout.clamp(wanted, minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight());
-        outerX = Math.round(placed.x() / scale);
+        outerX = Math.round(placed.x() / scale) + leftW;
         outerY = Math.round(placed.y() / scale);
-        if (!isCopy) DRAWN.put(lookId(), new int[]{placed.x(), placed.y(), placed.w(), placed.h()});
+        if (!isCopy) {
+            DRAWN.put(lookId(), new int[]{placed.x(), placed.y(), placed.w(), placed.h(), bottom ? 1 : 0});
+            DRAWN_AT.put(lookId(), System.nanoTime());
+        } else {
+            COPY_DRAWN.put(lookId(), new int[]{placed.x(), placed.y(), placed.w(), placed.h(), bottom ? 1 : 0});
+            COPY_DRAWN_AT.put(lookId(), System.nanoTime());
+        }
 
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().scale(scale, scale);
         drawScale = scale;
         long dp = dannypx.foe.handler.logic.FoeProfiler.mark();
-        this.drawPanel(guiGraphics, font, lines, outerX, outerY, outerWidth, right);
+        boxGrowLeft = leftW;
+        boxGrowRight = rightW;
+        boxInnerMin = unionH - PADDING * 5;
+        int[][] places = columns.isEmpty() ? new int[0][] : placeColumns(columns, outerX, outerWidth);
+        boxParts = columns.isEmpty() ? null : boxParts(columns, places, outerX, outerWidth, outerHeight - PADDING * 5);
+        try {
+            this.drawPanel(guiGraphics, font, lines, outerX, outerY, outerWidth, right);
+        } finally {
+            boxGrowLeft = boxGrowRight = boxInnerMin = 0;
+            boxParts = null;
+        }
+        if (!columns.isEmpty()) drawColumns(guiGraphics, font, columns, places, outerY, outerHeight - PADDING * 5, right, scale);
         dannypx.foe.handler.logic.FoeProfiler.end("panel draw: " + lookId(), dp);
         guiGraphics.pose().popMatrix();
+    }
+
+    /// A HUD beside this one, as a column of its box: its lines and its size (panel units).
+    private record Column(PanelElement part, List<Component> lines, int w, int h, boolean left) {}
+
+    /// The HUDs set beside this one that have something to show, as columns.
+    private List<Column> columns(Font font) {
+        List<String> ids = HudCombine.besideOf(lookId());
+        if (ids.isEmpty()) return List.of();
+        List<Column> out = new ArrayList<>(ids.size());
+        for (String id : ids) {
+            PanelElement part = HudCombine.part(id, isCopy);
+            if (part == null || part == this || !part.enabled()) continue;
+            List<Component> lines = part.columnLines(tiny);
+            if (lines.isEmpty()) continue;
+            out.add(new Column(part, lines, part.steadyWidth(part.cachedOuterWidth, System.currentTimeMillis()),
+                    part.cachedOuterHeight, HudCombine.besideLeft(id)));
+        }
+        return out;
+    }
+
+    /// Its lines as a column of another HUD's box (its title on the box's top edge over its column, as on its own).
+    List<Component> columnLines(boolean hostTiny) {
+        if (tiny != hostTiny || !cachedAsColumn) { tiny = hostTiny; cachedLines = null; }
+        long now = System.nanoTime();
+        if (cachedLines == null || now - cachedAtNs >= LINES_REFRESH_NS) {
+            asColumn = true;
+            try {
+                cachedLines = buildLines();
+            } finally {
+                asColumn = false;
+            }
+            cachedAsColumn = true;
+            prepared.clear();
+            preparedCols = null;
+            preparedPicRoom = -1;
+            Font font = Minecraft.getInstance().font;
+            cachedOuterWidth = outerWidth(cachedLines, font);
+            cachedOuterHeight = outerHeight(cachedLines, font);
+            cachedAtNs = now;
+        }
+        return cachedLines;
+    }
+
+    /// The HUDs beside this one, each in its column of this one's box (drawn already), with a thin line between.
+    /// Where each column goes: its left edge and the line between it and the HUD on its inner side (panel units).
+    private int[][] placeColumns(List<Column> columns, int outerX, int outerWidth) {
+        int[][] out = new int[columns.size()][];
+        int leftEdge = outerX + PADDING * 2 + pad();                    // this HUD's text, left edge
+        int rightEdge = outerX + outerWidth - PADDING * 2 - pad();      // and right edge
+        int lx = outerX, rx = outerX + outerWidth;
+        for (int i = 0; i < columns.size(); i++) {
+            Column c = columns.get(i);
+            PanelElement p = c.part();
+            int cx, divider;
+            if (c.left()) {
+                cx = lx - (c.w() - COLUMN_OVERLAP);
+                int theirRight = cx + c.w() - PADDING * 2 - p.pad();
+                divider = (theirRight + leftEdge) / 2;
+                lx = cx;
+                leftEdge = cx + PADDING * 2 + p.pad();
+            } else {
+                cx = rx - COLUMN_OVERLAP;
+                int theirLeft = cx + PADDING * 2 + p.pad();
+                divider = (rightEdge + theirLeft) / 2;
+                rx = cx + c.w();
+                rightEdge = rx - PADDING * 2 - p.pad();
+            }
+            out[i] = new int[]{cx, divider};
+        }
+        return out;
+    }
+
+    /// The box in parts, left to right, one for each column at its own height: {left, right, inside height}. The
+    /// ends are the whole box's ends; between them, the lines between the columns.
+    private List<int[]> boxParts(List<Column> columns, int[][] places, int outerX, int outerWidth, int ownInner) {
+        record Part(int divLeft, int divRight, int inner, int order) {}
+        int frameLeft = outerX + PADDING - boxGrowLeft, frameRight = outerX + outerWidth - PADDING + boxGrowRight;
+        // left to right: the left columns (outermost first), this HUD, the right columns (innermost first)
+        List<int[]> left = new ArrayList<>(), right = new ArrayList<>();   // {divider, inner}
+        for (int i = 0; i < columns.size(); i++) {
+            int inner = columns.get(i).h() - PADDING * 5;
+            (columns.get(i).left() ? left : right).add(new int[]{places[i][1], inner});
+        }
+        java.util.Collections.reverse(left);   // placed innermost first: now outermost first
+        List<int[]> out = new ArrayList<>();
+        int x = frameLeft;
+        for (int[] l : left) { out.add(new int[]{x, l[0], l[1]}); x = l[0]; }
+        int hostRight = right.isEmpty() ? frameRight : right.getFirst()[0];
+        out.add(new int[]{x, hostRight, ownInner});
+        for (int i = 0; i < right.size(); i++) {
+            int end = i + 1 < right.size() ? right.get(i + 1)[0] : frameRight;
+            out.add(new int[]{right.get(i)[0], end, right.get(i)[1]});
+        }
+        return out;
+    }
+
+    private void drawColumns(GuiGraphics g, Font font, List<Column> columns, int[][] places, int outerY, int ownInner,
+                             boolean right, float scale) {
+        int innerTop = outerY + PADDING * 2;
+        int prevInner = ownInner;
+        for (int i = 0; i < columns.size(); i++) {
+            Column c = columns.get(i);
+            PanelElement p = c.part();
+            int cx = places[i][0], divider = places[i][1];
+            // the line between two columns runs as far down as the shorter of them
+            int inner = c.h() - PADDING * 5;
+            int neighbour = i > 0 && columns.get(i - 1).left() == c.left() ? columns.get(i - 1).h() - PADDING * 5 : ownInner;
+            g.fill(divider, innerTop, divider + 1, outerY + PADDING * 3 + Math.min(inner, neighbour) - 2, 0x66FFFFFF);
+            p.drawScale = scale;
+            p.columnMode = true;
+            try {
+                p.drawPanel(g, font, c.lines(), cx, outerY, c.w(), right);
+            } finally {
+                p.columnMode = false;
+            }
+            HudCombine.drawn(p.lookId());
+        }
     }
 
     /// A line laid out once (its parts, widths and the glyph sequences the font draws), reused every frame until the
@@ -1069,59 +1235,63 @@ public abstract class PanelElement extends Element {
         sections.clear();
         noteSection(lookId(), contentLeft - pad, top - PADDING - 4, contentRight - contentLeft + pad * 2, 12);
         int innerHeight = Math.max((lines.size() - 1) * lineHeight + pad * 2 + preparedPicRoom, iconInnerHeight(font));
+        // the whole box (with the HUDs beside this one in it): wider, and as tall as the tallest of them
+        final int frameLeft = boxLeft - boxGrowLeft, frameRight = boxRight + boxGrowRight;
+        final int frameInner = Math.max(innerHeight, boxInnerMin);
 
         int opacity = look.opacity >= 0 ? look.opacity : opacityPercent();
         int bgAlpha = (Math.round(opacity / 100f * 255f) << 24) | (look.boxColor & 0xFFFFFF);
         boolean foeR = foeR();
         boolean border = !"OFF".equals(look.frameMode());
-        if (foeR && border) drawFoeRBox(guiGraphics, boxLeft, top, boxRight - boxLeft, innerHeight + PADDING * 3, bgAlpha, look.borderColor);
-        else guiGraphics.fill(boxLeft, top, boxRight, top + innerHeight + PADDING * 3, bgAlpha);
-        if (!look.imageInFront) drawImage(guiGraphics, look, boxLeft, top, boxRight - boxLeft, innerHeight + PADDING * 3);
-
         PanelTheme theme = theme(look);
-        if (!foeR && border && theme != PanelTheme.OFF) {
-            int white = 0xFF000000 | (look.borderColor & 0xFFFFFF);
-            int bottomY = top + PADDING * 2 + innerHeight;
+        final int frameWhite = 0xFF000000 | (look.borderColor & 0xFFFFFF);
+        boolean sprites = !foeR && border && theme != PanelTheme.OFF;
+        // The frame is drawn on the screen's own pixels: at a size like 0.8 its one-pixel lines
+        // fell between screen pixels, so some edges came out twice as thick as others and the
+        // pieces didn't meet. Each frame pixel is now a whole number of screen pixels (the
+        // nearest to the panel's size), and every piece's position is rounded to that grid.
+        double gui = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
+        int pxPer = Math.max(1, Math.round((float) (drawScale * gui)));   // screen pixels per frame pixel
+        float unit = (float) (pxPer / gui);                               // GUI units per frame pixel
+        // below one screen pixel per frame pixel (a HUD made very small) it shrinks with the panel, unsnapped
+        final float frameF = drawScale * gui < 1.0 ? 1f : drawScale / unit;    // panel units -> frame pixels
+
+        if (!columnMode) {
+            // with HUDs beside it, the box goes round each column at its own height (no empty box under a shorter
+            // one): drawn once per column, each kept to its own part, then the taller one's side where they differ
+            List<int[]> parts = boxParts != null && boxParts.size() > 1 ? boxParts : List.of(new int[]{frameLeft, frameRight, frameInner});
+            boolean many = parts.size() > 1;
+            final int BIG = 100_000;
+            for (int i = 0; i < parts.size(); i++) {
+                int[] part = parts.get(i);
+                if (many) guiGraphics.enableScissor(i == 0 ? -BIG : part[0], -BIG, i == parts.size() - 1 ? BIG : part[1], BIG);
+                boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, frameRight, top, part[2], bgAlpha, true);
+                if (many) guiGraphics.disableScissor();
+            }
+            for (int i = 0; i + 1 < parts.size(); i++) {
+                int[] a = parts.get(i), b = parts.get(i + 1);
+                if (a[2] == b[2]) continue;
+                int x = a[1], from = top + Math.min(a[2], b[2]) + PADDING * 3;   // the shorter one's bottom
+                guiGraphics.enableScissor(x - PADDING, from, x + PADDING, BIG);
+                if (a[2] > b[2]) boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, x, top, a[2], 0, false);
+                else boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, x, frameRight, top, b[2], 0, false);
+                guiGraphics.disableScissor();
+            }
+        }
+
+        if (sprites) {
             Component title = shownTitle();
             net.minecraft.world.item.ItemStack pic = picture();
             int picW = pic.isEmpty() ? 0 : 11;
             int titleWidth = font.width(title) + picW;
+            // over its own part of the box (a HUD beside another has its own title over its own column)
             int titleX = boxLeft + (boxRight - boxLeft - titleWidth) / 2;
-
-            // The frame is drawn on the screen's own pixels: at a size like 0.8 its one-pixel lines
-            // fell between screen pixels, so some edges came out twice as thick as others and the
-            // pieces didn't meet. Each frame pixel is now a whole number of screen pixels (the
-            // nearest to the panel's size), and every piece's position is rounded to that grid.
-            double gui = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
-            int px = Math.max(1, Math.round((float) (drawScale * gui)));      // screen pixels per frame pixel
-            float unit = (float) (px / gui);                                  // GUI units per frame pixel
-            // below one screen pixel per frame pixel (a HUD made very small) it shrinks with the panel, unsnapped
-            float f = drawScale * gui < 1.0 ? 1f : drawScale / unit;          // panel units -> frame pixels
-            // each piece placed so its middle (where FOE's frame lines run, PADDING in) lands on the
-            // box's edge, as it did unrounded
-            int l = Math.round(boxLeft * f) - PADDING, r = Math.round(boxRight * f) - PADDING;
-            int t = Math.round(top * f) - PADDING, b = Math.round((bottomY + PADDING) * f) - PADDING;
-            guiGraphics.pose().pushMatrix();
-            guiGraphics.pose().scale(1f / f, 1f / f);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "top_left"), l, t, 16, 16, white);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "top_right"), r, t, 16, 16, white);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "bottom_left"), l, b, 16, 16, white);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "bottom_right"), r, b, 16, 16, white);
-            if (b - t - 16 > 0) {
-                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "left"), l, t + 16, 16, b - t - 16, white);
-                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "right"), r, t + 16, 16, b - t - 16, white);
-            }
-            if (r - l - 16 > 0) {
-                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "top"), l + 16, t, r - l - 16, 16, white);
-                guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "bottom"), l + 16, b, r - l - 16, 16, white);
-            }
-            guiGraphics.pose().popMatrix();
             // the title's plate stays with its text, at the panel's own size (snapped, the two
             // could end up a pixel apart and the text ran off the plate); none with no title
             if (!look.noTitle) {
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_left"), titleX - 16, top - PADDING, 16, 16, white);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_middle"), titleX, top - PADDING, titleWidth, 16, white);
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_right"), titleX + titleWidth, top - PADDING, 16, 16, white);
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_left"), titleX - 16, top - PADDING, 16, 16, frameWhite);
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_middle"), titleX, top - PADDING, titleWidth, 16, frameWhite);
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_right"), titleX + titleWidth, top - PADDING, 16, 16, frameWhite);
             if (picW > 0) {
                 guiGraphics.pose().pushMatrix();
                 guiGraphics.pose().translate(titleX, top - font.lineHeight / 2f - 1.5f);
@@ -1131,12 +1301,6 @@ public abstract class PanelElement extends Element {
             }
             guiGraphics.drawString(font, title, titleX + picW, top - font.lineHeight / 2 - 1, 0xFFFFFFFF, false);
             }
-        }
-
-        // the decorations on its corners (the border's outer corners, PADDING round the box, as FOECollab's)
-        if (look.hasFlair()) {
-            HudFlair.draw(guiGraphics, look.flairTopLeft, look.flairTopRight, look.flairBottomLeft, look.flairBottomRight,
-                    boxLeft - PADDING, top - PADDING, boxRight + PADDING, top + PADDING * 3 + innerHeight + PADDING);
         }
 
         // Icon boxes on the anchored side, text beside them.
@@ -1314,9 +1478,9 @@ public abstract class PanelElement extends Element {
             if (pr.hover) HudHover.note(x, y, pr.width, lineHeight, drawScale, line);
             y += lineHeight + room - room / 2;
         }
-        if (look.imageInFront) {
+        if (!columnMode && look.imageInFront) {
             guiGraphics.nextStratum();
-            drawImage(guiGraphics, look, boxLeft, top, boxRight - boxLeft, innerHeight + PADDING * 3);
+            drawImage(guiGraphics, look, frameLeft, top, frameRight - frameLeft, frameInner + PADDING * 3);
         }
     }
 
@@ -1412,6 +1576,43 @@ public abstract class PanelElement extends Element {
     private static final Identifier FOE_R_BARS_TINT = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/sprites/elements/sidebar_atlas_tint.png");
 
     /// `border`: the HUD Editor's border colour (white, the start: FOE-R's own brown bars).
+    /// The box from `l` to `r` (panel units), `inner` high inside: its background (with `fill`), its picture, its
+    /// frame and its corner decorations. Drawn once per part of a box with HUDs beside it (each kept to its part).
+    private void boxShape(GuiGraphics g, dannypx.foe.handler.store.HudLooks.Look look, boolean foeR, boolean border, boolean sprites, PanelTheme theme,
+                          int white, float f, int l0, int r0, int top, int inner, int bgAlpha, boolean fill) {
+        int h = inner + PADDING * 3;
+        if (foeR && border) drawFoeRBox(g, l0, top, r0 - l0, h, fill ? bgAlpha : 0, look.borderColor);
+        else if (fill) g.fill(l0, top, r0, top + h, bgAlpha);
+        if (fill && !look.imageInFront) drawImage(g, look, l0, top, r0 - l0, h);
+        if (sprites) {
+            int bottomY = top + PADDING * 2 + inner;
+            // each piece placed so its middle (where FOE's frame lines run, PADDING in) lands on the
+            // box's edge, as it did unrounded
+            int l = Math.round(l0 * f) - PADDING, r = Math.round(r0 * f) - PADDING;
+            int t = Math.round(top * f) - PADDING, b = Math.round((bottomY + PADDING) * f) - PADDING;
+            g.pose().pushMatrix();
+            g.pose().scale(1f / f, 1f / f);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "top_left"), l, t, 16, 16, white);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "top_right"), r, t, 16, 16, white);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "bottom_left"), l, b, 16, 16, white);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "bottom_right"), r, b, 16, 16, white);
+            if (b - t - 16 > 0) {
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "left"), l, t + 16, 16, b - t - 16, white);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "right"), r, t + 16, 16, b - t - 16, white);
+            }
+            if (r - l - 16 > 0) {
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "top"), l + 16, t, r - l - 16, 16, white);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "bottom"), l + 16, b, r - l - 16, 16, white);
+            }
+            g.pose().popMatrix();
+        }
+        // the decorations on its corners (the border's outer corners, PADDING round the box, as FOECollab's)
+        if (fill && look.hasFlair()) {
+            HudFlair.draw(g, look.flairTopLeft, look.flairTopRight, look.flairBottomLeft, look.flairBottomRight,
+                    l0 - PADDING, top - PADDING, r0 + PADDING, top + PADDING * 3 + inner + PADDING);
+        }
+    }
+
     private static void drawFoeRBox(GuiGraphics g, int x, int y, int w, int h, int bgAlpha, int border) {
         final int TW = 17, TH = 11, CORNER = 8, BAR_W = 1, BAR_H = 5, NIB = 3, PAD = 5;
         g.fill(x + PAD, y + 1, x + w - PAD, y + h - 3, bgAlpha);

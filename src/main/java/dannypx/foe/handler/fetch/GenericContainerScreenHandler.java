@@ -130,6 +130,8 @@ public class GenericContainerScreenHandler extends Handler {
             if(Objects.equals(crewInfoStack.getHoverName().getString(), "Crew Info")) {
                 CrewScreenHandler.instance().checkCrewInfo(genericContainerScreenHandler);
             }
+            // /collections: the server's own counts for the All-Time stats
+            CollectionsSync.check(genericContainerScreenHandler);
         });
     }
     //endregion

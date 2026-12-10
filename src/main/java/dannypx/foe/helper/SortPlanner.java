@@ -183,7 +183,7 @@ public final class SortPlanner {
         List<Integer> slots = new ArrayList<>();
         for (Entry e : kept) slots.add(e.slot());
         slots.addAll(freed);
-        slots.sort(Comparator.naturalOrder());
+        slots.sort(slotOrder());
 
         // RARITY_ORDER lists the rarest first, so a lower index is rarer.
         Comparator<Entry> rarestFirst = Comparator.comparingInt((Entry e) -> RARITY_ORDER.indexOf(rarity(e)));
@@ -280,5 +280,18 @@ public final class SortPlanner {
             groups.add(List.of(Click.shift(en.getValue().getFirst().slot())));
         }
         return groups;
+    }
+
+    /// The order slots fill in: left to right along each row (the start), or down each column first when "Top to
+    /// bottom" is on in the Bait Sorter settings. Grids are 9 wide and start on a multiple of 9, so a slot's column is
+    /// its number mod 9.
+    public static Comparator<Integer> slotOrder() {
+        boolean down;
+        try {
+            down = dannypx.foe.config.Configs.keyBindConfig.baitSortTopToBottom.get();
+        } catch (Throwable e) {
+            down = false;   // tests: no config
+        }
+        return down ? Comparator.comparingInt((Integer i) -> i % 9).thenComparingInt(i -> i / 9) : Comparator.naturalOrder();
     }
 }

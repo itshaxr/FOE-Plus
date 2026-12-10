@@ -21,5 +21,19 @@ final class RewardPets {
         lastAt = now;
         dannypx.foe.helper.Safe.run("reward pet count", () -> dannypx.foe.handler.store.StatsDataHandler.instance().addRewardPet(pet));
         NotifierHandler.instance().notifyRewardPet(pet, source);
+        // kept in the all-time history with how you got it
+        dannypx.foe.helper.Safe.run("history reward pet", () -> {
+            String rarity = dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(pet);
+            String how = switch (source) {
+                case CONTEST -> "Contest";
+                case EVENT -> "Event";
+                case QUEST -> "Quest";
+                case DAILY -> "Daily";
+                default -> "Reward";
+            };
+            SessionStatsHandler.PetPull pull = SessionStatsHandler.pullOf(pet, rarity, how);
+            dannypx.foe.handler.store.History.addPet(pull);
+            SessionStatsHandler.instance().addRewardPull(pull);
+        });
     }
 }

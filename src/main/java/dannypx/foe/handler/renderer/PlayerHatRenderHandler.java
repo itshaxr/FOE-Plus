@@ -46,10 +46,12 @@ public class PlayerHatRenderHandler extends Handler {
     }
 
     public void putHeights(UUID uuid, Float f) {
+        if (HEIGHTS.size() > 5000) HEIGHTS.clear();   // other players' hats: sent again as they come near
         HEIGHTS.put(uuid, f);
     }
 
     public void putScale(UUID uuid, Float f) {
+        if (SCALES.size() > 5000) SCALES.clear();
         SCALES.put(uuid, f);
     }
     //endregion

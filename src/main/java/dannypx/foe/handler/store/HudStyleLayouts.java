@@ -37,6 +37,12 @@ public final class HudStyleLayouts {
     }
 
     /// Every tick: notices the HUD Style changing (in the O menu, the settings, anywhere) and swaps the layouts.
+    /// A setup was put in from a share code: its HUD Style is taken as it is, with the places that came with it (no
+    /// swapping in the places last kept for that style).
+    public static void adopt() {
+        last = Configs.hudConfig.hudStyle.get();
+    }
+
     public static void tick() {
         dannypx.foe.type.HudStyle now = Configs.hudConfig.hudStyle.get();
         if (last == null) { last = now; return; }
@@ -96,6 +102,65 @@ public final class HudStyleLayouts {
             } catch (RuntimeException e) {
                 // a value this version can't take: that HUD stays where it is
             }
+        }
+    }
+
+    /// For a share code: the places kept for the HUD Styles you're not using now, each only where it differs from
+    /// where your HUDs are now (`full`, a backup: all of them).
+    static JsonObject shareExport(boolean full) {
+        JsonObject out = new JsonObject();
+        try {
+            JsonObject now = snapshot(), all = read();
+            String current = Configs.hudConfig.hudStyle.get().name();
+            for (var e : all.entrySet()) {
+                if (e.getKey().equals(current) || !e.getValue().isJsonObject()) continue;
+                JsonObject diff = new JsonObject();
+                for (var f : e.getValue().getAsJsonObject().entrySet())
+                    if (full || !f.getValue().equals(now.get(f.getKey()))) diff.add(f.getKey(), f.getValue());
+                out.add(e.getKey(), diff);
+            }
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+        return out;
+    }
+
+    /// From a share code (after its places are put in): the places for the other HUD Styles, so switching style puts
+    /// the HUDs where they had them. A style the code has none for gets none (FOE-R then makes room, as at the start).
+    static void shareImport(JsonObject styles) {
+        try {
+            JsonObject now = snapshot(), all = new JsonObject();
+            String current = Configs.hudConfig.hudStyle.get().name();
+            if (styles != null) for (var e : styles.entrySet()) {
+                if (e.getKey().equals(current) || !e.getValue().isJsonObject()) continue;
+                JsonObject one = now.deepCopy();
+                for (var f : e.getValue().getAsJsonObject().entrySet()) if (one.has(f.getKey())) one.add(f.getKey(), f.getValue());
+                all.add(e.getKey(), one);
+            }
+            Files.createDirectories(file().getParent());
+            Files.writeString(file(), GSON.toJson(all));
+        } catch (Exception e) {
+            LoggerHandler.error(e);
+        }
+    }
+
+    /// The places kept for `style` (as you last had them in it), or null when there are none.
+    static JsonObject copyOf(dannypx.foe.type.HudStyle style) {
+        JsonObject all = read();
+        return all.has(style.name()) && all.get(style.name()).isJsonObject() ? all.getAsJsonObject(style.name()) : null;
+    }
+
+    /// Puts `places` in as the copy for `style` (the style you're not using now), so switching to it puts them there.
+    static void putCopy(dannypx.foe.type.HudStyle style, JsonObject places) {
+        try {
+            JsonObject all = read();
+            JsonObject one = all.has(style.name()) && all.get(style.name()).isJsonObject() ? all.getAsJsonObject(style.name()) : snapshot();
+            for (var e : places.entrySet()) one.add(e.getKey(), e.getValue());
+            all.add(style.name(), one);
+            Files.createDirectories(file().getParent());
+            Files.writeString(file(), GSON.toJson(all));
+        } catch (Exception e) {
+            LoggerHandler.error(e);
         }
     }
 }

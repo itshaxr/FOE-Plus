@@ -1,0 +1,11 @@
+{
+  "bubble_pop": {
+    "sounds": [
+      {
+        "name": "minecraft:block.bubble_column.bubble_pop",
+        "type": "event"
+      }
+    ],
+    "subtitle": "subtitles.block.bubble_column.bubble_pop"
+  }
+}

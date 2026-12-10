@@ -43,6 +43,7 @@ public class ScreenHander extends Handler {
         if (screen instanceof net.minecraft.client.gui.screens.ChatScreen chat) {
             ScreenMouseEvents.allowMouseScroll(chat).register((s, mx, my, h, v) -> {
                 try {
+                    if (dannypx.foe.screens.element.hud.HudHover.onScroll(mx, my, v)) return false;
                     return !dannypx.foe.screens.element.hud.CrewPanelElement.onScroll(mx, my, v);
                 } catch (Throwable t) {
                     return true;

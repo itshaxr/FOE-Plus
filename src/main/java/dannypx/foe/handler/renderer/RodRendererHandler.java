@@ -49,6 +49,7 @@ public class RodRendererHandler extends Handler {
     }
 
     public void putSettings(UUID sender, RodSettings rodSettings) {
+        if (OTHER_PLAYER_SETTINGS.size() > 5000) OTHER_PLAYER_SETTINGS.clear();   // sent again as they come near
         OTHER_PLAYER_SETTINGS.put(sender, rodSettings);
     }
 

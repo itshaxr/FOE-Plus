@@ -90,69 +90,33 @@ public class StatsScreenHandler extends Handler {
             List<Component> loreLines = stack.get(DataComponents.LORE).lines();
             this.statsLore = loreLines;
             if(loreLines.size() > 7) {
-                Map<String, Map<String, StatsDataHandler.Stat<Integer, Integer>>> newData = StatsDataHandler.instance().getStatsData().fishData;
-
                 int totalFish = this.extractTotal(loreLines.get(6));
-                // The server only knows counts, not dry streaks: keep every streak you had (fish,
-                // pets, shards, rare pulls) across the new fish total. After the shift each
-                // streak is already right for the new total, so keepStreak leaves it as it is.
-                StatsDataHandler.instance().setFishTotalKeepingStreaks(totalFish);
-                int oldTotal = totalFish;
+                // The server only knows counts, not dry streaks: every streak you had is kept (StatsOverride), and a
+                // number you typed in yourself is asked about rather than replaced.
+                Map<String, Map<String, Integer>> found = new HashMap<>();
 
-                // Rarity
-                for (int i = 8; i < 13; i++) {
-                    Component line = loreLines.get(i);
-                    Triplet<Boolean, String, Integer> data =
-                            this.extractStat(ConstantDataHandler.instance().getConstantData().fishData.getOrDefault(FishTagObject.RARITY, new HashMap<>()), line);
-
-                    if(data.value1()) {
-                        Map<String, StatsDataHandler.Stat<Integer, Integer>> newCategoryData = newData
-                                .getOrDefault(FishTagObject.RARITY, new HashMap<>());
-
-                        newCategoryData.put(data.value2(), new StatsDataHandler.Stat<>(data.value3(), keepStreak(newCategoryData.get(data.value2()), oldTotal, totalFish)));
-
-                        newData.put(FishTagObject.RARITY, newCategoryData);
-                    }
-                }
-
-                // Fish Size
-                for (int i = 14; i < 19; i++) {
-                    Component line = loreLines.get(i);
-                    Triplet<Boolean, String, Integer> data =
-                            this.extractStat(ConstantDataHandler.instance().getConstantData().fishData.getOrDefault(FishTagObject.FISH_SIZE, new HashMap<>()), line);
-
-                    if(data.value1()) {
-                        Map<String, StatsDataHandler.Stat<Integer, Integer>> newCategoryData = newData
-                                .getOrDefault(FishTagObject.FISH_SIZE, new HashMap<>());
-
-                        newCategoryData.put(data.value2(), new StatsDataHandler.Stat<>(data.value3(), keepStreak(newCategoryData.get(data.value2()), oldTotal, totalFish)));
-
-                        newData.put(FishTagObject.FISH_SIZE, newCategoryData);
-                    }
-                }
-
-                // Variant
+                // Each line is read by its name (Common, Large, Albino …), not by where it sits: the server's list
+                // isn't always the same length (a new variant, a line it adds), and reading by position put counts
+                // under the wrong rarity or variant, or missed them.
                 AtomicInteger normalCount = new AtomicInteger(totalFish);
-                for (int i = 20; i < 24; i++) {
+                String[] categories = {FishTagObject.RARITY, FishTagObject.FISH_SIZE, FishTagObject.VARIANT};
+                for (int i = 7; i < loreLines.size(); i++) {
                     Component line = loreLines.get(i);
-                    Triplet<Boolean, String, Integer> data =
-                            this.extractStat(ConstantDataHandler.instance().getConstantData().fishData.getOrDefault(FishTagObject.VARIANT, new HashMap<>()), line);
-
-                    if(data.value1()) {
-                        Map<String, StatsDataHandler.Stat<Integer, Integer>> newCategoryData = newData
-                                .getOrDefault(FishTagObject.VARIANT, new HashMap<>());
-
-                        normalCount.set(normalCount.get() - data.value3());
-                        newCategoryData.put(data.value2(), new StatsDataHandler.Stat<>(data.value3(), keepStreak(newCategoryData.get(data.value2()), oldTotal, totalFish)));
-
-                        newData.put(FishTagObject.VARIANT, newCategoryData);
+                    for (String category : categories) {
+                        Triplet<Boolean, String, Integer> data =
+                                this.extractStat(ConstantDataHandler.instance().getConstantData().fishData.getOrDefault(category, new HashMap<>()), line);
+                        if (!data.value1()) continue;
+                        if (category.equals(FishTagObject.VARIANT) && data.value2().equals("normal")) break;
+                        if (category.equals(FishTagObject.VARIANT)) normalCount.set(normalCount.get() - data.value3());
+                        found.computeIfAbsent(category, k -> new HashMap<>()).put(data.value2(), data.value3());
+                        break;
                     }
                 }
 
-                Map<String, StatsDataHandler.Stat<Integer, Integer>> variants = newData.getOrDefault(FishTagObject.VARIANT, new HashMap<>());
-                variants.put("normal", new StatsDataHandler.Stat<>(normalCount.get(), keepStreak(variants.get("normal"), oldTotal, totalFish)));
+                found.computeIfAbsent(FishTagObject.VARIANT, k -> new HashMap<>()).put("normal", Math.max(0, normalCount.get()));
+                dannypx.foe.handler.store.StatsOverride.offer("/stats", totalFish, found);
 
-                return Pair.ofTrue(newData);
+                return Pair.ofTrue(StatsDataHandler.instance().getStatsData().fishData);
             }
         }
         return Pair.ofFalse(new HashMap<>());

@@ -136,7 +136,7 @@ public abstract class GuiGraphicsMixin {
                 ItemRendererHandler.instance().drawMaxRodPart(g, stack, x, y);
                 ItemRendererHandler.instance().drawBaitStackerMarker(g, font, stack, x, y);
                 KeyBindHandler keys = KeyBindHandler.instance();
-                if(keys.isInspecting(dannypx.foe.type.InspectAlways.Kind.OTHER)) {
+                if(keys.isInspecting(dannypx.foe.type.InspectAlways.Kind.FISH)) {
                     ItemRendererHandler.instance().drawFishSize(g, font, stack, x, y);
                 }
                 if(keys.isInspecting(dannypx.foe.type.InspectAlways.Kind.PET)) {

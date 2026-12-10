@@ -65,8 +65,11 @@ public final class TrailTracker {
     /// As {@link #offer(Map, long)}, but the splash can't carry on or start a trail to bobber `not` (it's still
     /// counted as there, so its trails are kept).
     public int offer(Map<Integer, Double> distances, long tick, int not) {
-        trails.keySet().retainAll(distances.keySet());
+        // (only trails that ran out go: a splash far from a bobber says nothing about that bobber's fish. Dropping the
+        // trails of every bobber not near this splash wiped your fish's trail whenever any fish splashed 24+ blocks
+        // away, which in a busy spot was all the time: the accuracy log's misses, "the best trail to yours got 0 steps")
         for (List<Trail> list : trails.values()) list.removeIf(t -> tick - t.lastTick > (t.steps >= SURE ? SURE_GONE_TICKS : GONE_TICKS));
+        trails.values().removeIf(List::isEmpty);
         int bestHook = -1;
         Trail best = null;
         double bestErr = Double.MAX_VALUE;
@@ -100,6 +103,7 @@ public final class TrailTracker {
             if (d > MAX_START || d < 0.3) continue;
             List<Trail> list = trails.computeIfAbsent(e.getKey(), k -> new ArrayList<>());
             if (list.size() < 16) list.add(new Trail(d, tick));
+            else full.merge(e.getKey(), 1, Integer::sum);
         }
         return -1;
     }
@@ -127,5 +131,17 @@ public final class TrailTracker {
         if (list == null) return false;
         for (Trail t : list) if (tick - t.lastTick <= GONE_TICKS) return true;
         return false;
+    }
+
+    /// For the accuracy log: how often a bobber's list of maybe-trails was full, so a new one couldn't start.
+    final Map<Integer, Integer> full = new HashMap<>();
+
+    /// For the accuracy log: the most steps any trail to bobber `hook` has now, and how many it has.
+    int[] stats(int hook) {
+        List<Trail> list = trails.get(hook);
+        if (list == null) return new int[]{0, 0};
+        int best = 0;
+        for (Trail t : list) best = Math.max(best, t.steps);
+        return new int[]{best, list.size()};
     }
 }

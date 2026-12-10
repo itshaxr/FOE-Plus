@@ -39,6 +39,12 @@ public final class SessionSummary {
         public double perHour;
         public int pets;
         public int[] petRarities = new int[5];
+        /// Fishing contests that paid you: how many, your best place, and what they paid.
+        public int contests, contestBestRank, contestShards;
+        public double contestMoney, contestXp;
+        public java.util.Map<String, Integer> contestItems = new java.util.LinkedHashMap<>();
+        /// Every pet pulled, in order (for the Pets tab).
+        public List<SessionStatsHandler.PetPull> petPulls = new ArrayList<>();
         public int[] fishRarities = new int[5];
         public int shards;
         public int quests;
@@ -53,6 +59,8 @@ public final class SessionSummary {
         public JsonElement bestIcon;
         /// Fishing time at each place, most first: {name, ms}.
         public List<Place> places = new ArrayList<>();
+        /// The events you fished in (Fish Frenzies, mini events, Gold Rushes).
+        public List<EventLine> events = new ArrayList<>();
         /// Shown in chat when you're next in game (once).
         public boolean announce;
 
@@ -73,6 +81,18 @@ public final class SessionSummary {
 
     public record Place(String name, long ms) {}
 
+    /// An event you fished in this session: what it was, where, your counts in it, how long you fished it, when it
+    /// ended (or that it's still `on`), and whether it was your best Gold Rush.
+    public record EventLine(String what, String place, int fish, int shards, int pets, int variants, long ms, long at, boolean on, boolean best,
+                            EventDetail detail) {}
+
+    /// What you got in an event, in full (for its page in the Session Summary): what your fish were worth, your best
+    /// fish and pet, fish of each rarity, variants by name, gigantic fish, cryptid items, and each pet quality.
+    public record EventDetail(double value, String bestFish, String bestFishRarity, double bestFishValue,
+                              String bestPet, String bestPetRarity, String bestPetRating, int bestPetRatingColor, float bestPetPercent,
+                              int[] rarities, java.util.Map<String, Integer> variantNames, int gigantic, int cryptids,
+                              java.util.Map<String, Integer> petQualities) {}
+
     /// This session, now.
     public static Snapshot current() {
         SessionStatsHandler s = SessionStatsHandler.instance();
@@ -86,6 +106,13 @@ public final class SessionSummary {
         out.perHour = s.fishPerHour();
         out.pets = s.petsShown();
         out.petRarities = s.petRarities();
+        out.petPulls = new ArrayList<>(s.petPulls());
+        out.contests = ContestRewards.placed;
+        out.contestBestRank = ContestRewards.bestRank;
+        out.contestShards = ContestRewards.shards;
+        out.contestMoney = ContestRewards.money;
+        out.contestXp = ContestRewards.xp;
+        out.contestItems = new java.util.LinkedHashMap<>(ContestRewards.items);
         for (int i = 0; i < RARITIES.length; i++) out.fishRarities[i] = s.rarity(RARITIES[i]);
         out.shards = s.shardsShown();
         out.quests = s.quests();
@@ -106,6 +133,7 @@ public final class SessionSummary {
             out.bestIcon = b.iconJson();
         }
         for (var e : s.places()) out.places.add(new Place(e.getKey(), e.getValue()));
+        out.events = new ArrayList<>(EventStats.since(out.startedAt));
         return out;
     }
 
@@ -130,7 +158,9 @@ public final class SessionSummary {
             last = null;
         }
         if (last != null && last.places == null) last.places = new ArrayList<>();
+        if (last != null && last.events == null) last.events = new ArrayList<>();
         if (last != null && (last.petRarities == null || last.petRarities.length != 5)) last.petRarities = new int[5];
+        if (last != null && last.petPulls == null) last.petPulls = new ArrayList<>();
         if (last != null && (last.fishRarities == null || last.fishRarities.length != 5)) last.fishRarities = new int[5];
         if (last != null && (last.variantCounts == null || last.variantCounts.length != 4)) last.variantCounts = new int[4];
         return last;
@@ -206,6 +236,16 @@ public final class SessionSummary {
         if (s.earned() > 0) money.append(Component.literal(" (sold " + money(s.sold) + ", rewards " + money(s.rewards) + ")").withStyle(ChatFormatting.DARK_GRAY));
         money.append(FoeChat.sep()).append(FoeChat.text("Tipped ")).append(Component.literal(money(s.tipped)).withStyle(ChatFormatting.YELLOW));
         out.add(money);
+        if (s.events != null && !s.events.isEmpty()) {
+            MutableComponent ev = indent().append(FoeChat.text("Events "));
+            for (int i = 0; i < s.events.size(); i++) {
+                EventLine e = s.events.get(i);
+                if (i > 0) ev.append(FoeChat.sep());
+                ev.append(FoeChat.white(e.what())).append(Component.literal(" " + e.fish() + " fish"
+                        + (e.what().equals("Gold Rush") ? ", " + e.shards() + " shards" : "")).withStyle(ChatFormatting.GRAY));
+            }
+            out.add(ev);
+        }
         if (s.bestName != null) {
             out.add(indent().append(FoeChat.text("Best catch "))
                     .append(Component.literal(s.bestName).withColor(rarityColor(s.bestRarity)))

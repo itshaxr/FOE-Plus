@@ -157,6 +157,58 @@ public final class HudLooks {
         to.style = from.style; to.border = from.border; to.frame = from.frame; to.badges = from.badges;
     }
 
+    //region Share codes
+    /// The edited looks, for a share code. `full`: as they are (a backup); else without your own pictures (a picture
+    /// is a file on your computer, so the person you share with wouldn't have it).
+    public static com.google.gson.JsonObject shareExport(boolean full) {
+        com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+        com.google.gson.JsonObject start = GSON.toJsonTree(new Look()).getAsJsonObject();
+        java.util.Set<String> pictures = java.util.Set.of("image", "imageSize", "imageX", "imageY", "imageOpacity", "imageInFront", "imageFill");
+        all().forEach((k, v) -> {
+            if (v.isDefault()) return;
+            com.google.gson.JsonObject j = GSON.toJsonTree(v).getAsJsonObject();
+            if (!full) {
+                // only what differs from a panel's own look (shorter codes), and never your own pictures
+                for (String f : new java.util.ArrayList<>(j.keySet()))
+                    if (pictures.contains(f) || java.util.Objects.equals(j.get(f), start.get(f))) j.remove(f);
+                if (j.isEmpty()) return;
+            }
+            out.add(k, j);
+        });
+        return out;
+    }
+
+    /// Puts in the looks from a share code: every panel's look becomes the code's (a panel it doesn't have, its own
+    /// look). Your own pictures stay on your panels unless the code is a backup with its own (`full`).
+    public static void shareImport(com.google.gson.JsonObject in, boolean full) {
+        Map<String, Look> now = all();
+        java.util.Set<String> keys = new java.util.HashSet<>(now.keySet());
+        if (in != null) keys.addAll(in.keySet());
+        for (String k : keys) {
+            Look target = edit(k);
+            Look keep = new Look();
+            copyInto(target, keep);
+            Look from = new Look();
+            if (in != null && in.has(k)) {
+                try {
+                    Look read = GSON.fromJson(in.get(k), Look.class);
+                    if (read != null) { copyInto(read, from); if (from.hidden == null) from.hidden = new ArrayList<>(); }
+                } catch (RuntimeException ignored) {
+                    // that panel keeps its own look
+                }
+            }
+            if (!full) {
+                from.image = keep.image; from.imageSize = keep.imageSize; from.imageX = keep.imageX; from.imageY = keep.imageY;
+                from.imageOpacity = keep.imageOpacity; from.imageInFront = keep.imageInFront; from.imageFill = keep.imageFill;
+            }
+            copyInto(from, target);
+            target.flairTopLeft = from.flairTopLeft; target.flairTopRight = from.flairTopRight;
+            target.flairBottomLeft = from.flairBottomLeft; target.flairBottomRight = from.flairBottomRight;
+        }
+        save();
+    }
+    //endregion
+
     /// Writes the edited looks. Unedited ones are left out of the file but kept in memory: the HUD Editor holds on
     /// to the look it's changing, and dropping it here would leave its next changes (the name you're typing) going
     /// nowhere.

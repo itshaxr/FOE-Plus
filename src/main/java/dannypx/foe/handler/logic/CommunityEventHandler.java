@@ -211,15 +211,20 @@ public class CommunityEventHandler {
         return !total.isEmpty() || contribution >= 0 || parse(BossEventHandler.instance().getCommunityGoalCurrent().getString().trim()) >= 0;
     }
 
-    /// The event total: the boss bar's live number when shown, else the last /communityevent.
+    /// The event total: the boss bar's number while it's showing it, else the last /communityevent (or /events)
+    /// answer; the boss bar's old number only when there's nothing else. (Before, the boss bar's last number won
+    /// whenever there was one: while the bar showed a Fish Frenzy or a contest for a while, the panel stayed on it,
+    /// even through a new goal, until the bar came back round or you relogged.)
     public String total() {
         String boss = BossEventHandler.instance().getCommunityGoalCurrent().getString().trim();
-        return parse(boss) < 0 ? total : boss;
+        if (parse(boss) >= 0 && (BossEventHandler.instance().communityFresh() || total.isEmpty())) return boss;
+        return total.isEmpty() ? boss : total;
     }
 
     public String goal() {
         String boss = BossEventHandler.instance().getCommunityGoalMax().getString().trim();
-        return parse(boss) <= 0 ? goal : boss;
+        if (parse(boss) > 0 && (BossEventHandler.instance().communityFresh() || goal.isEmpty())) return boss;
+        return goal.isEmpty() ? boss : goal;
     }
 
     public long contribution() {

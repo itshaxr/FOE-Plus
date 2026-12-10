@@ -162,11 +162,15 @@ public final class BaitPictures {
     public static ItemStack pictureFor(String baitName) {
         load();
         String k = match(baitName, saved.keySet());
-        // A seen bait whose name is only part of this one ("roostertail" for "Roostertail (Fire Tiger)": a lure seen
-        // before its colour was kept) is another colour of it: the server's own picture of this one comes first.
-        if (k != null && !specific(baitName, k)) {
+        // Only a bait seen under this very name is surely this one. A seen bait whose name merely holds this one, or
+        // is held in it ("dead shrimp" for "Shrimp", "roostertail" for "Roostertail (Fire Tiger)"), can be another
+        // bait with another picture: the server's own picture of this one comes first, then a bait the wiki says is
+        // drawn the same, and only then the near name.
+        if (k != null && !k.equals(key(baitName))) {
             ItemStack model = fromModel(baitName);
             if (!model.isEmpty()) return model;
+            String twin = sameLookAs(baitName, saved.keySet());
+            if (twin != null) k = twin;
         }
         if (k == null) {
             ItemStack model = fromModel(baitName);

@@ -230,7 +230,7 @@ public class SoundsScreen extends Screen {
         Side(String label, int color) { this.label = label; this.color = color; }
     }
 
-    static boolean weather(String id) { return id.startsWith("weather_") || id.equals("thunderstorm"); }
+    static boolean weather(String id) { return id.startsWith("weather_") && !id.endsWith("_end"); }
     static boolean cryptid(String id) { return id.startsWith("cryptid_"); }
     static boolean pet(String id) {
         return id.startsWith("reward_pet") || id.equals("pet_pulled") || id.equals("perfect_pet") || id.equals("pet_level_100");
@@ -484,7 +484,7 @@ public class SoundsScreen extends Screen {
         addRenderableWidget(new Flat(bx, hy, doneW, hb, Component.literal("Done"), true, b -> onClose()));
         bx -= 4 + filesW;
         addRenderableWidget(new Flat(bx, hy, filesW, hb, Component.literal("Sound folder"), false, b -> openFolder(),
-                "Opens your sounds folder: put .ogg files in it and they show under Files, ready to pick for any sound"));
+                "Opens your sounds folder: put .ogg, .mp3, .mp4/.m4a or .wav files in it and they show under Files, ready to pick for any sound"));
         bx -= 4 + restoreW;
         addRenderableWidget(new Flat(bx, hy, restoreW, hb, Component.literal("Restore all"), false, b -> confirm(
                 "every one of FOE+'s sounds (your own triggers stay)", NotifySounds::restoreAll),
@@ -1139,6 +1139,28 @@ public class SoundsScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         if (dragging != 0) { dragging = 0; NotifySounds.save(); return true; }
         return super.mouseReleased(event);
+    }
+
+    /// Sound files dropped on the menu go into your sounds folder (.ogg, .mp3, .mp4/.m4a, .wav), ready to pick.
+    @Override
+    public void onFilesDrop(java.util.List<java.nio.file.Path> paths) {
+        int added = 0;
+        for (java.nio.file.Path p : paths) {
+            String name = p.getFileName().toString();
+            String low = name.toLowerCase(java.util.Locale.ROOT);
+            if (!(low.endsWith(".ogg") || low.endsWith(".mp3") || low.endsWith(".mp4") || low.endsWith(".m4a") || low.endsWith(".wav"))) continue;
+            try {
+                java.nio.file.Files.createDirectories(dannypx.foe.handler.store.FileSounds.folder());
+                java.nio.file.Files.copy(p, dannypx.foe.handler.store.FileSounds.folder().resolve(name), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                added++;
+            } catch (Exception e) {
+                dannypx.foe.handler.logic.LoggerHandler.error(e);
+            }
+        }
+        if (added > 0 && minecraft != null && minecraft.player != null)
+            minecraft.player.displayClientMessage(dannypx.foe.helper.FoeChat.line("SOUNDS", dannypx.foe.helper.FoeChat.AQUA)
+                    .append(Component.literal(added + " sound file" + (added == 1 ? "" : "s") + " added: they're under Files now").withStyle(ChatFormatting.GREEN)), false);
+        rebuildWidgets();
     }
 
     @Override

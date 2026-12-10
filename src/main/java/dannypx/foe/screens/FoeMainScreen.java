@@ -302,6 +302,7 @@ public class FoeMainScreen extends Screen {
                 out.add(new TileSpec("Pet Prices", null, Items.EMERALD,
                         PetPriceScreen.ENABLED ? "What pets sell for, and yours to edit (U)" : "Being reworked: back in a later update", PetPriceScreen.ENABLED,
                         b -> { if (PetPriceScreen.ENABLED) mc.setScreen(new PetPriceScreen(this)); }));
+                out.add(tile("Share Setup", Items.NAME_TAG, "Copy your HUDs, sounds and settings as a code, or use someone else's", b -> mc.setScreen(new ShareSetupScreen(this))));
                 out.add(tile("Trade History", Items.WRITABLE_BOOK, "Every trade you've finished, and whether it was fair", b -> mc.setScreen(new TradeHistoryScreen(this))));
                 out.add(tile("Bait & Item Prices", Items.WHEAT_SEEDS, "What your baits, shards, amulets and cryptid items are worth", b -> mc.setScreen(new BaitPricesScreen(this))));
                 out.add(tile("Bait Abuse", Items.COD, "The best baits at each place, best first: yours to edit", b -> mc.setScreen(new BaitAbuseScreen(this))));

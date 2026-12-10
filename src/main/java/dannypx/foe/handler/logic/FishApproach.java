@@ -45,8 +45,17 @@ public final class FishApproach {
         Double toMineNow = distances.get(myHook);
         // (your bobber stays in the list, so its trails are kept: the splash just can't go to them)
         int notMine = toMineNow != null && nearHook != myHook && nearHook >= 0
-                && (near < 0.6 || (toMineNow - near > CROWD_MARGIN && !tracker.sure(myHook, tick))) ? myHook : Integer.MIN_VALUE;
+                && ((near < 0.6 && toMineNow - near > 0.3) || (toMineNow - near > CROWD_MARGIN && !tracker.sure(myHook, tick))) ? myHook : Integer.MIN_VALUE;
         int owner = distances.isEmpty() ? -1 : tracker.offer(distances, tick, notMine);
+        if (toMineNow != null && toMineNow <= TrailTracker.MAX_START + 1) {
+            diag[0]++;                                         // splashes near yours
+            if (notMine == myHook) diag[1]++;                  // kept off yours: nearer someone else's
+            if (owner == myHook) diag[2]++;                    // on a sure trail to yours
+            else if (owner >= 0) diag[3]++;                    // on someone else's sure trail
+            if (near < 0.6 && nearHook != myHook) diag[4]++;   // right at someone else's bobber
+            diag[5] = Math.max(diag[5], tracker.stats(myHook)[0]);
+            lastNearMine = toMineNow;
+        }
         if (mine != null && owner == mine.getId()) dannypx.foe.handler.renderer.WaterRings.onWake(x, y, z);
         // other players' bobbers: their splashes (casts, bites, catches) hidden
         if (Configs.hudConfig.hideOtherBobberParticles.get() && nearHook >= 0 && nearHook != myHook && near < 1.5
@@ -70,6 +79,30 @@ public final class FishApproach {
             hiddenAt = (hiddenAt + 1) % hidden.length;
         }
         return hide;
+    }
+
+    /// For the accuracy log, this cast: splashes near your bobber, kept off it (crowd), on your sure trail, on someone
+    /// else's, right at someone else's bobber, the most steps a trail to yours got.
+    private static final int[] diag = new int[6];
+    private static double lastNearMine = -1;
+
+    public static void resetDiag() {
+        java.util.Arrays.fill(diag, 0);
+        lastNearMine = -1;
+        tracker.full.clear();
+    }
+
+    /// Why the ring might not have come on this cast, in words.
+    public static String diag() {
+        Minecraft mc = Minecraft.getInstance();
+        int hook = mc.player != null && mc.player.fishing != null ? mc.player.fishing.getId() : Integer.MIN_VALUE;
+        int fullN = tracker.full.getOrDefault(hook, 0);
+        return String.format(java.util.Locale.ROOT,
+                "%d splashes near your bobber this cast, %d kept off it as nearer someone else's, %d on a trail to yours, %d on someone else's trail, %d right at someone else's bobber; the best trail to yours got %d step%s (it needs %d)%s%s%s",
+                diag[0], diag[1], diag[2], diag[3], diag[4], diag[5], diag[5] == 1 ? "" : "s", TrailTracker.SURE,
+                lastNearMine >= 0 ? String.format(java.util.Locale.ROOT, ", last splash %.1f blocks from yours", lastNearMine) : "",
+                fullN > 0 ? ", no room for a new trail " + fullN + "x" : "",
+                Configs.hudConfig.catchRingApproach.get() ? "" : " (the blue part is off in settings)");
     }
 
     /// A bubble at (x, y, z); true when it belongs to a trail just hidden.
@@ -156,7 +189,24 @@ public final class FishApproach {
     /// so under cover the ring was full a second or two before the bite.
     public static float secondsLeft() {
         TrailTracker.Trail t = current();
-        return t == null ? -1f : (float) secondsLeft(t.last, t.speed());
+        return t == null ? -1f : (float) secondsLeft(t.last, steadySpeed(t.speed(), t.lastTick - t.startTick));
+    }
+
+    /// The speed to count on. The fish swims a tenth of a block for each tick of the server's wait; measured over the
+    /// few ticks a trail has when the ring comes on, the splashes' packets arriving a tick early or late made it look
+    /// like 0.08 or 0.133 (the accuracy log, ~4,800 casts: those rings were 0.45s off on average, the ones measured at
+    /// a tenth 0.02s). So a tenth, unless a long trail (a second or more) has really been coming at another speed.
+    static double steadySpeed(double measured, long ticks) {
+        if (measured <= 0 || ticks < 20) return 0.1;
+        if (Math.abs(measured - 0.1) <= 0.02) return 0.1;
+        return measured;
+    }
+
+    /// The trail coming to your bobber now, for the accuracy log: {where it started, where it is, its speed in blocks a
+    /// tick}, or null.
+    public static double[] trailInfo() {
+        TrailTracker.Trail t = current();
+        return t == null ? null : new double[]{t.start, t.last, steadySpeed(t.speed(), t.lastTick - t.startTick), t.speed()};
     }
 
     /// Package-private for tests: seconds to swim `distance` blocks at `speed` blocks a tick (a tenth when unknown).

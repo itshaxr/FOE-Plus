@@ -14,7 +14,7 @@ public enum InspectAlways {
     }
 
     /// What an item is, for inspect.
-    public enum Kind { PET, ARMOR, OTHER }
+    public enum Kind { PET, ARMOR, FISH, OTHER }
 
     /// True when this mode shows inspect info for {@code kind} without the key.
     public boolean covers(Kind kind) {

@@ -107,6 +107,7 @@ public class StatsDataHandler extends Handler {
         if (!fabled && !fabledEventOn()) skipFabled(statsData);
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onFish(fish.getRarity(), fish.getVariant(), fish.getFishSize());
         dannypx.foe.helper.Safe.run("session best catch", () -> dannypx.foe.handler.logic.SessionStatsHandler.instance().onBest(fish));
+        dannypx.foe.helper.Safe.run("event stats catch", () -> dannypx.foe.handler.logic.EventStats.onCatch(fish));
 
         Pair<String, Integer> rarityDrystreak = this.updateFishData(statsData, FishTagObject.RARITY, fish.getRarity(), 1);
         ConstantDataHandler.instance().updateFishData(FishTagObject.RARITY, fish.getRarity(), fish.getRarityComponent());
@@ -150,7 +151,9 @@ public class StatsDataHandler extends Handler {
         statsData.petTotal++;
         statsData.petCaughtOn = statsData.fishTotal;
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onPet();
-        dannypx.foe.handler.logic.SessionStatsHandler.instance().onPetRarity(dannypx.foe.helper.Safe.get("pet rarity", () -> dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(pet), pet.getRarity()));
+        String sessionRarity = dannypx.foe.helper.Safe.get("pet rarity", () -> dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(pet), pet.getRarity());
+        dannypx.foe.handler.logic.SessionStatsHandler.instance().onPetRarity(sessionRarity);
+        dannypx.foe.helper.Safe.run("session pet", () -> dannypx.foe.handler.logic.SessionStatsHandler.instance().onPetPulled(pet, sessionRarity));
         markStreakKnown("pet:any");
 
         Pair<String, Integer> rarityDrystreak = this.updatePetData(statsData, PetTagObject.RARITY, pet.getRarity());
@@ -638,7 +641,10 @@ public class StatsDataHandler extends Handler {
     public void setTotalManually(String what, int value) {
         int v = Math.max(0, value);
         switch (what) {
-            case "fish" -> setFishTotalKeepingStreaks(v);
+            case "fish" -> {
+                setFishTotalKeepingStreaks(v);
+                StatsOverride.setByHand(statsData, StatsOverride.TOTAL);
+            }
             case "pets" -> statsData.petTotal = v;
             case "quests" -> statsData.questsCompleted = v;
             case "shards" -> setShardTotal(statsData, v);
@@ -676,6 +682,7 @@ public class StatsDataHandler extends Handler {
 
     /// From Edit All-Time Stats: how many of a rarity / variant / size you've caught, keeping its streak.
     public void setFishCountManually(String category, String field, int value) {
+        StatsOverride.setByHand(statsData, StatsOverride.fishKey(category, field));
         Map<String, Stat<Integer, Integer>> fields = statsData.fishData.computeIfAbsent(category, k -> new HashMap<>());
         Stat<Integer, Integer> stat = fields.get(field);
         fields.put(field, Stat.of(Math.max(0, value), stat == null || stat.caughtOn() == null ? statsData.fishTotal : stat.caughtOn()));
@@ -800,6 +807,11 @@ public class StatsDataHandler extends Handler {
          */
         public Map<String, Map<String, Stat<Integer, Integer>>> fishData = new HashMap<>();
         public int fishTotal = 0;
+        /// Numbers typed in by hand (Edit All-Time Stats), key → when: the server's counts don't replace them without
+        /// asking ("fish:total", "fish:<category>:<field>").
+        public Map<String, Long> setByHand = new HashMap<>();
+        /// Numbers you kept over the server's: key → the server's number you turned down (asked again if it changes).
+        public Map<String, Integer> keptOverServer = new HashMap<>();
 
         /**
          * Pet

@@ -57,14 +57,55 @@ public final class HudHover {
         return null;
     }
 
+    /// A long tooltip shows this many lines under its title at a time; the mouse wheel scrolls the rest.
+    static final int WINDOW = 10;
+    /// Which tooltip is scrolled (its first line), and how far.
+    private static String scrolledFor = "";
+    private static int scroll = 0;
+
+    /// Package-private for tests: the lines shown for a tooltip: its title, a window of the rest from `from`, and a
+    /// footer saying where in the list it is, when there's more than fits.
+    static List<net.minecraft.util.FormattedCharSequence> window(List<net.minecraft.util.FormattedCharSequence> all, int from) {
+        if (all.size() <= WINDOW + 1) return all;
+        int body = all.size() - 1;
+        int top = Math.max(0, Math.min(from, body - WINDOW));
+        List<net.minecraft.util.FormattedCharSequence> out = new ArrayList<>(all.subList(0, 1));
+        out.addAll(all.subList(1 + top, 1 + top + WINDOW));
+        String arrows = (top > 0 ? "▲" : "  ") + (top + WINDOW < body ? "▼" : "  ");
+        out.add(Component.literal(arrows + " " + (top + 1) + "–" + (top + WINDOW) + " of " + body + " · scroll for more")
+                .withStyle(net.minecraft.ChatFormatting.DARK_GRAY).getVisualOrderText());
+        return out;
+    }
+
+    private static Component under(double mouseX, double mouseY) {
+        if (spots.isEmpty() || System.nanoTime() - frameNs > FRESH_NS) return null;
+        return textAt(spots, mouseX, mouseY, Minecraft.getInstance().font);
+    }
+
+    private static int scrollOf(Component text) {
+        String key = text.getString().split("[\\n:]", 2)[0];   // the title, not its count
+        if (!key.equals(scrolledFor)) { scrolledFor = key; scroll = 0; }
+        return scroll;
+    }
+
+    /// The mouse wheel over a long tooltip scrolls it; true when it did (so chat doesn't scroll too).
+    public static boolean onScroll(double mouseX, double mouseY, double amount) {
+        Component text = under(mouseX, mouseY);
+        if (text == null || amount == 0) return false;
+        int lines = Minecraft.getInstance().font.split(text, 220).size() - 1;
+        if (lines <= WINDOW) return false;
+        int at = scrollOf(text);
+        scroll = Math.max(0, Math.min(lines - WINDOW, at + (amount > 0 ? -1 : 1)));
+        return true;
+    }
+
     /// Draws the tooltip of the line under the mouse, if any. Hooked after every screen's own drawing.
     public static void render(GuiGraphics g, int mouseX, int mouseY) {
-        if (spots.isEmpty() || System.nanoTime() - frameNs > FRESH_NS) return;
-        Font font = Minecraft.getInstance().font;
-        Component text = textAt(spots, mouseX, mouseY, font);
+        Component text = under(mouseX, mouseY);
         if (text == null) return;
+        Font font = Minecraft.getInstance().font;
         List<ClientTooltipComponent> parts = new ArrayList<>();
-        for (var line : font.split(text, 220)) parts.add(ClientTooltipComponent.create(line));
+        for (var line : window(font.split(text, 220), scrollOf(text))) parts.add(ClientTooltipComponent.create(line));
         g.nextStratum();
         g.renderTooltip(font, parts, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, null);
     }

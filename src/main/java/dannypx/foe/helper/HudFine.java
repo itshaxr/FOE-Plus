@@ -79,6 +79,26 @@ public final class HudFine {
         return whole / 100f;
     }
 
+    /// The exact places, for a share code.
+    public static com.google.gson.JsonElement shareExport() {
+        return GSON.toJsonTree(saved());
+    }
+
+    /// Puts in the exact places from a share code (all of them: none it doesn't have).
+    public static void shareImport(com.google.gson.JsonElement in) {
+        saved().clear();
+        try {
+            if (in != null && in.isJsonObject()) {
+                Map<String, Float> m = GSON.fromJson(in, new TypeToken<TreeMap<String, Float>>() {}.getType());
+                if (m != null) m.forEach((k, v) -> { if (k != null && v != null && v >= 0f && v <= 1f) saved().put(k, v); });
+            }
+            Files.createDirectories(file().getParent());
+            Files.writeString(file(), GSON.toJson(saved()));
+        } catch (Exception e) {
+            dannypx.foe.handler.logic.LoggerHandler.error(e);
+        }
+    }
+
     /// Puts a HUD at `fraction` (0-1 of the screen): the setting gets its whole percent, and the exact place is kept.
     public static void set(ValidatedInt setting, float fraction) {
         float f = Math.max(0f, Math.min(1f, fraction));

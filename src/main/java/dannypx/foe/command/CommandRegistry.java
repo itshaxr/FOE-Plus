@@ -56,6 +56,10 @@ public class CommandRegistry {
                                 .then(command("import").executes(Command.Stats::importStats))
                                 .then(command("cancel").executes(Command.Stats::cancelStats))
                                 .then(command("reset").executes(Command.Stats::resetStats))
+                                // the answer to "you typed these in yourself, but the server says otherwise"
+                                .then(command("override")
+                                        .then(command("use").executes(c -> { Minecraft.getInstance().execute(() -> dannypx.foe.handler.store.StatsOverride.answer(true)); return 1; }))
+                                        .then(command("keep").executes(c -> { Minecraft.getInstance().execute(() -> dannypx.foe.handler.store.StatsOverride.answer(false)); return 1; })))
                         )
                         // the Session Summary card: this session, or your last one (its chat lines' [Open card])
                         .then(command("session").executes(context -> {
@@ -66,6 +70,10 @@ public class CommandRegistry {
                                     Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, true)));
                                     return 1;
                                 })))
+                        .then(command("setup").executes(context -> {
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.ShareSetupScreen(null)));
+                            return 1;
+                        }))
                         .then(command("trades").executes(context -> {
                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.TradeHistoryScreen(null)));
                             return 1;

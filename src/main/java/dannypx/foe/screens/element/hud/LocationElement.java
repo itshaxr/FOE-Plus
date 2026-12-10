@@ -91,7 +91,7 @@ public class LocationElement extends Element {
         MutableComponent top = Component.empty();
         top.append(place.isEmpty() ? Component.literal(isCopy ? "Location" : "").withStyle(ChatFormatting.GRAY)
                 : dannypx.foe.helper.FoeLocations.styledName(place));
-        Component spot = TopBarElement.spot();
+        Component spot = dannypx.foe.config.Configs.hudConfig.locationElementShowSpot.get() ? TopBarElement.spot() : null;
         if (spot != null) top.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY)).append(spot);
         Component topLine = TextHelper.smallCaps(top);
 

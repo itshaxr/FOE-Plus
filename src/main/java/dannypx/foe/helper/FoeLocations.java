@@ -204,7 +204,7 @@ public final class FoeLocations {
     /// Everything in FOE+ that colours a rarity uses these, so they always match the game.
     public static int rarityColor(String rarity) {
         return switch (rarity == null ? "" : rarity.toLowerCase(Locale.ROOT)) {
-            case "common" -> 0xFFFFFF;
+            case "common" -> 0xE8EEF5;  // off-white: pure white doesn't show as Common on light marks and bars
             case "rare" -> 0x2B85C4;
             case "epic" -> 0x1CD832;
             case "legendary" -> 0xD98103;

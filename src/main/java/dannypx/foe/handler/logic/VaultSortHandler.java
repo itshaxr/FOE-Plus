@@ -158,7 +158,7 @@ public final class VaultSortHandler {
             items.add(new Item(slot.index, stack.getHoverName().getString(), amount, rarityRank(rarity),
                     movable, percent, luck, scale, climate, rolls));
         }
-        slots.sort(Comparator.naturalOrder());
+        slots.sort(dannypx.foe.helper.SortPlanner.slotOrder());
         return items;
     }
 

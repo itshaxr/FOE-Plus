@@ -50,6 +50,7 @@ Put HUDs inside each other so they share one box (Timers with the Community Catc
 - **Each part keeps its own look:** pick a HUD that's inside another in the HUD Editor and give it its own box colour and opacity, border colour (its title plate), title colour and text alignment; the preview shows it inside the HUD it's in. Parts left alone follow the HUD they're in.
 - **Grow up or down:** in **Move HUDs**, right-click a HUD to make it grow upward (new lines push it up, like the Events list over your hotbar) or back down; it stays just where it is.
 - **Widen left or right:** **Shift + right-click** a HUD to choose which way it widens when a longer line comes in: to the right, to the left, or both ways from its middle (so a HUD beside your hotbar never grows over it). It stays just where it is.
+- **Side by side:** combine HUDs left and right as well as top and bottom (in **Move HUDs**). Each side keeps its own title and height, in one box drawn around both.
 - **Two columns:** a HUD of many short lines (the quests) can lay them out side by side, so a combined box isn't left half empty.
 - **Pictures beside:** a Pet (or Bait) box with HUDs inside it puts its pictures in a row under its title; its **beside** button in Move HUD Elements puts them beside its text instead, as when it's on its own (wide).
 
@@ -89,8 +90,8 @@ The Alerts panel and chat tell you when a rare catch is possible and how long th
 | **Witching Hour** (Bigfoot) | Cypress Lake | 1–3 AM in game | 1 in 300 |
 | **Titanoboa** (Titan's Fang) | Amazon River | 2–4 AM in game | 1 in 1,500 |
 | **Bessie** (Silver Scale) | Great Lakes | 4–6 AM in game | 1 in 1,000 |
-| **Bessie**, moon | Great Lakes | During a moon | 1 in 500 |
-| **Rougarou** (Blood / Claw) | Toledo Bend | During a moon | 1 in 300 |
+| **Bessie**, Blue Moon | Great Lakes | During a Blue Moon | 1 in 500 |
+| **Rougarou** (Blood / Claw) | Toledo Bend | 10 PM–12 AM in game, and during a Full Moon | 1 in 300 |
 | **Garaboncias** (Concoction / Essence) | Danube River | During a rainbow | 1 in 250 |
 | **Fabled event** | Announced in chat | Until someone catches it | — |
 
@@ -196,6 +197,11 @@ Press **`U`** (or **O → Tools → Pet Prices**) for a price sheet of what a pe
 - **Import from old installs:** FOE+ finds previous FOE and FOE-R installs (Prism, Modrinth, CurseForge, `.minecraft` and other profiles) and imports your stats on first launch.
 - **Import Dry Streaks:** pulls streaks (including pets, shards, Infusion Capsules and Lightning Bottles) from your newest old FOE or FOE-R install, plus your pet, shard, capsule and bottle totals where they're higher there. A streak you've reset since then is never overwritten by an older, higher one.
 - **Session Summary (O → Stats, its key, or `/foe session`):** this session on one card: fish and fish/hour, variants, pets, shards, cryptid items, money earned (fish sold and rewards from quests, missions, contests and collections), money tipped, quests, your most valuable catch with its picture, your fish by rarity and by variant with their badges, and where you fished. **Copy** puts it on your clipboard, **Screenshot** saves just the card to your screenshots folder. When you log out it's kept as your last session, shown in chat (with a button for its card) the next time you join (can be turned off under Chat Lines).
+  - **Pets:** your best pet, how many of each quality (every quality, Perfect first) and rarity, and every pet in a table: the pet in its rarity's colour, how you got it (pulled, contest, event, quest, daily), its quality, %, when and where (in the place's own colour).
+  - **Events:** every Fish Frenzy, mini event and Gold Rush you fished in; click one for its page: money made, fish per hour, best fish, best pet, rarities, variants, Gigantic, cryptid items and pet qualities. A chat line sums each one up when it ends.
+  - **Contests:** what the contests paid you (money, shards, XP and items) and your best place.
+  - **All time:** every pet with how you got it, every event and every contest that paid you, kept for good. The first time you start this version, FOE+ reads your own old game logs once (in the background) and fills it in from before: pets FOE+ told you the % of, contests that paid you and events it summed up. Only lines about you are read, never anything a player said, and nothing leaves your computer.
+  - **Pet search:** type a pet (a small typo is fine), a % ("90%", "90+", "<50", "50-60"), a quality ("amazing", "below average"), a rarity ("epic"), how you got it ("contest", "daily") or a place; every word has to match. It predicts as you type (the rest of the word shows greyed: **Tab** fills it in).
 - **Edit Stats:** every count and dry streak on one page, laid out like the fishing stats (fish, pets, pet quality, shards, Infusion Capsules, Lightning Bottles, quests). Click a number to change it; Undo puts back what you changed. Manual edits count as newest, so an import won't undo them. Also from ✎ Edit under the fishing stats beside your inventory.
 - **Import FOE-R stats:** finds your FOE-R install on its own (Modrinth, CurseForge, Prism, PolyMC, MultiMC, ATLauncher, GDLauncher, the official launcher and TLauncher, on Windows, macOS and Linux, including a Prism instance folder you moved) and uses its stats if it has more fish, after backing yours up. Not found? It opens a folder window to pick the install yourself (Shift-click the button to go straight there).
 - **Asks first:** Import Dry Streaks and Import All Stats ask before they write over anything.
@@ -211,6 +217,7 @@ Press **`U`** (or **O → Tools → Pet Prices**) for a price sheet of what a pe
 - The top 3 always show, plus your own rank and best catch.
 - The fish the contest wants is shown in brackets next to the contest type.
 - Levels are coloured like the game's own level brackets.
+- **Who's in your bracket:** open chat and hover the **LVL** line for the players online in the contest's level bracket, highest first. Levels come from what you've seen in chat (and your old logs, read once), kept between games; a long list scrolls with the mouse wheel.
 - The panel updates as soon as the server posts a new personal best (`CONTESTS » 26.85lb → 27.45lb`).
 - It also refreshes when you change area, and tells you when you're outside the contest area.
 
@@ -329,6 +336,8 @@ The server's Presets menu on one screen, without paging.
 <p align="center"><img src="docs/images/foe-plus-sounds.png" alt="FOE+ Sounds screen" width="640"></p>
 
 **O → Tools → Sounds** lists every sound FOE+ plays: event alerts, server events, catches (including **Fish bite**, when BITE! pops up), the daily quest warning ("About to complete daily quest") and more. Turn each one on or off, pick any game or resource-pack sound, and set its volume and pitch.
+- **Server's own bubble:** a sound set to the server's bubble plays FOE+'s own copy of it, and the server's bubble itself is never played, so it can't turn up anywhere else (like after claiming a quest).
+- **Weather:** each kind of weather has one start sound and one end sound.
 - **Fish bite** plays the server's own bite sound to start (**Server's own**). Pick a sound and it replaces the server's: the server's never plays, even though it comes before the BITE! title, and yours plays the moment it would have (FOE+ learns which one it is over your first few bites and remembers it).
 - **Shard caught:** your sound plays the moment a shard's chat line comes (only for a shard), and the server's own shard sound is muted while yours is on (FOE+ picks it out from your shards, never taking a sound that plays with ordinary fish).
 - **Infusion Capsule, Lightning Bottle and Prospecting Amulet** each have their own sound.

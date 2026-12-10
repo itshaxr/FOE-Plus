@@ -261,26 +261,38 @@ public final class CatchSound {
 
     /// A sound is about to play: true to stop it.
     public static boolean onPlay(SoundInstance sound, String id) {
+        if (NotifySounds.SERVER_BUBBLE.equals(id)) return true;   // never (the mixin stops it first; this is a second guard)
         if (own || id == null) return false;
         loadBite();
         long now = System.currentTimeMillis();
         heard.addLast(new Heard(id, now, sound));
         while (!heard.isEmpty() && now - heard.peekFirst().at() > 6000L) heard.pollFirst();
+        // the server's bubble: never heard (it went off for menu clicks and quest claims too). Where it's the sound
+        // you've picked, or the server's own catch sound, FOE+ plays its own copy instead (NotifySounds.OWN_BUBBLE)
+        if (id.equals(NotifySounds.SERVER_BUBBLE)) return true;
         // the server's bite sound: never heard while yours is on. It can come before the BITE! title, so it's stopped
         // whenever your line is out and waiting for a bite, and just after a BITE! (yours plays with the title)
         if (BITE.all.contains(id) && replacingBite()) {
-            if (waitingForBite() || now - biteAt <= BITE.after) {
+            // just after BITE!, or with the bobber's bite flag up: it's the bite's
+            if (now - biteAt <= BITE.after || hookBiting()) {
                 if (now - loggedAt > 2000L) {
                     loggedAt = now;
                     LoggerHandler.info("Bite sound: the server's " + id + " muted (yours plays instead)");
                 }
                 return true;
             }
+            // before any bite: the same note block also rings for a private message or a roll, so it's only held a
+            // moment; when no bite comes it plays after all (a burst of the same sound, a roll, goes straight through)
+            if (waitingForBite() && !burst(id, now)) {
+                holding.add(new Held(sound, now, true));
+                return true;
+            }
         }
         if (!fishing(now)) return false;
-        // the server's faint achievement sound ("challenge complete") on some catches: always muted while you fish,
-        // whatever you've picked for catches (FOE+'s own sounds that use it are never stopped here)
-        if (id.equals(CHALLENGE)) {
+        // the server's achievement sound ("challenge complete") after a catch: muted only while you've picked your
+        // own sound (or None) for Fish caught. With "Server's own" it's the server's catch sound, so it plays (it was
+        // always muted before, so "Server's own" played nothing)
+        if (id.equals(CHALLENGE) && replacingCatch()) {
             if (now - loggedAt > 2000L) {
                 loggedAt = now;
                 LoggerHandler.info("Catch sound: the server's " + id + " muted");
@@ -301,13 +313,66 @@ public final class CatchSound {
         // straight after one, let the achievement sound through)
         boolean biteToo = id.equals(PLING) || id.equals(CATCH.learned);
         if (replacingCatch() && isCatchSound(id) && (!biteToo || !waitingForBite() && now - biteAt > 1500L)) {
-            if (now - loggedAt > 2000L) {
-                loggedAt = now;
-                LoggerHandler.info("Catch sound: the server's " + id + " muted (Fish caught: yours)");
+            // a catch just now: its sound
+            if (now - caughtAt <= 1500L) {
+                if (now - loggedAt > 2000L) {
+                    loggedAt = now;
+                    LoggerHandler.info("Catch sound: the server's " + id + " muted (Fish caught: yours)");
+                }
+                return true;
             }
-            return true;
+            // not fishing (no line out lately) or in a menu (claiming a quest, the bubble of a menu click): no fish is
+            // coming, so it plays now, as the server meant (held, it played a second and a half late)
+            Minecraft mcNow = Minecraft.getInstance();
+            if (!fishing(now) || mcNow.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
+            // else held a moment: a fish landing in the next second and a half makes it the catch's; none, and it
+            // plays after all (a private message's ding, a roll, while you were reeling)
+            if (!burst(id, now)) {
+                holding.add(new Held(sound, now, false));
+                return true;
+            }
         }
         return false;
+    }
+
+    /// A server sound held back for a moment: `bite` the bite's kind (dropped if BITE! comes), else the catch's
+    /// (dropped if a fish lands).
+    private record Held(SoundInstance sound, long at, boolean bite) {}
+    private static final List<Held> holding = new ArrayList<>();
+    static final long HOLD_BITE_MS = 600L, HOLD_CATCH_MS = 1500L;
+
+    /// The same sound three times or more in the last second: a roll or a tune, never one bite or catch.
+    private static boolean burst(String id, long now) {
+        int n = 0;
+        for (Heard h : heard) if (h.id().equals(id) && now - h.at() <= 1000L) n++;
+        return n >= 3;
+    }
+
+    /// Your bobber's bite flag (the server sets it the moment a fish bites).
+    private static boolean hookBiting() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            var hook = mc.player == null ? null : mc.player.fishing;
+            return hook != null && hook.getEntityData().get(dannypx.foe.mixin.accessor.FishingHookAccessor.foe$dataBiting());
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /// Held sounds whose moment has passed: the ones no bite or catch claimed play now.
+    private static void releaseHolding(long now) {
+        if (holding.isEmpty()) return;
+        var sm = Minecraft.getInstance().getSoundManager();
+        for (var it = holding.iterator(); it.hasNext(); ) {
+            Held h = it.next();
+            boolean claimed = h.bite() ? biteAt >= h.at() - 100L && biteAt - h.at() <= HOLD_BITE_MS
+                    : caughtAt >= h.at() - 1500L && caughtAt - h.at() <= HOLD_CATCH_MS;
+            if (claimed) { it.remove(); continue; }
+            if (now - h.at() < (h.bite() ? HOLD_BITE_MS : HOLD_CATCH_MS)) continue;
+            it.remove();
+            own = true;
+            try { sm.play(h.sound()); } catch (Throwable ignored) {} finally { own = false; }
+        }
     }
 
     //region Fish caught (Common, Rare, Epic)
@@ -359,8 +424,21 @@ public final class CatchSound {
         caughtAt = now;
         caughtCre = commonRareEpic(rarity);
         held.clear();
-        if (!replacingCatch() || !caughtCre) return;
         NotifySounds.Setting s = NotifySounds.get(ID);
+        if (!replacingCatch()) {
+            // "Server's own": its bubble is always muted now, so FOE+'s copy of it plays for every catch, as the
+            // server's did
+            if (!s.muted) {
+                NotifySounds.Setting bubble = new NotifySounds.Setting();
+                bubble.sound = NotifySounds.SERVER_BUBBLE;
+                bubble.on = true;
+                bubble.volume = s.volume > 0 ? s.volume : 1f;
+                bubble.pitch = 1f;
+                NotifySounds.play(bubble, false);
+            }
+            return;
+        }
+        if (!caughtCre) return;
         if (s.on && !s.muted && s.sound != null && !s.sound.isBlank()) NotifySounds.play(s, false);
     }
 
@@ -428,6 +506,7 @@ public final class CatchSound {
         long now = System.currentTimeMillis();
         // held back and no fish came (a shard, a junk item...): the server's sound plays after all
         if (!held.isEmpty() && now - heldAt > 2000L) releaseHeld();
+        releaseHolding(now);
         fishing(now);
         CATCH.tick(now);
         BITE.tick(now);

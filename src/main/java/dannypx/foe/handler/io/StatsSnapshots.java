@@ -30,7 +30,7 @@ public final class StatsSnapshots {
     private StatsSnapshots() {}
 
     public static final String AUTO = "auto", BEFORE_DRY_IMPORT = "before-dry-streak-import",
-            BEFORE_STATS_IMPORT = "before-stats-import", BEFORE_RESTORE = "before-restore", BEFORE_UNDO = "before-undo";
+            BEFORE_STATS_IMPORT = "before-stats-import", BEFORE_COLLECTIONS = "before-collections", BEFORE_RESTORE = "before-restore", BEFORE_UNDO = "before-undo";
     static final long EVERY_MS = 30L * 60_000L, FIRST_AFTER_MS = 2L * 60_000L;
     static final int KEEP_RECENT = 12, KEEP_DAYS = 14, KEEP_BEFORE = 5;
     private static final Pattern NAME = Pattern.compile("stats-(\\d+)-([a-z-]+)\\.json");
@@ -39,7 +39,7 @@ public final class StatsSnapshots {
     /// One copy: where it is, when it was taken, why, and its fish and pet totals (-1 when unreadable).
     public record Snapshot(Path file, long at, String why, int fish, int pets) {
         public boolean beforeImport() {
-            return why.equals(BEFORE_DRY_IMPORT) || why.equals(BEFORE_STATS_IMPORT);
+            return why.equals(BEFORE_DRY_IMPORT) || why.equals(BEFORE_STATS_IMPORT) || why.equals(BEFORE_COLLECTIONS);
         }
 
         public String label() {
@@ -47,6 +47,7 @@ public final class StatsSnapshots {
                 case AUTO -> "Saved while playing";
                 case BEFORE_DRY_IMPORT -> "Before a dry streak import";
                 case BEFORE_STATS_IMPORT -> "Before a FOE-R stats import";
+                case BEFORE_COLLECTIONS -> "Before an update from /collections";
                 case BEFORE_RESTORE -> "Before a restore";
                 case BEFORE_UNDO -> "Before an undo";
                 case "backup" -> "Older backup";

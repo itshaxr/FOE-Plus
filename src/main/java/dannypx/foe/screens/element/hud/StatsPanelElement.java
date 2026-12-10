@@ -101,6 +101,8 @@ public class StatsPanelElement extends PanelElement {
                         share(amount, petsTotal, true),
                         Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY)));
             }
+            // pets and their rarities are a section of their own: shards, capsules and bottles start a new one
+            lines.add(Component.empty());
         }
         lines.add(namedLine("Shards", SHARD_COLOR, SHARD, handler.shardsShown(), handler.shardDryStreak()));
         if (Configs.hudConfig.statsPanelShowCapsules.get()) {

@@ -83,7 +83,7 @@ public class FoeSettingsScreen extends Screen {
         return t;
     }
 
-    static boolean devName(String raw) {
+    public static boolean devName(String raw) {
         return raw != null && clean(raw.replaceAll("§.", "")).length() != raw.replaceAll("§.", "").trim().length();
     }
 
@@ -123,7 +123,7 @@ public class FoeSettingsScreen extends Screen {
     }
 
     /// Options no longer used (kept in the file so old settings load).
-    static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub",
+    public static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub",
             // circles or squares: picked with the rarity mark itself (one option, "Rarity marks behind items")
             "rarityCircleShape", "rarityCircleGradient",
             // moved to O → Customize → Sounds (only set what the sound started as)

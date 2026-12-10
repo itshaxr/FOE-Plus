@@ -156,6 +156,9 @@ public class HudRenderHandler extends Handler {
                 // the game's own then
             }
             if (ours) dannypx.foe.helper.Safe.draw("hud foe-r bottom bar", guiGraphics, () -> dannypx.foe.screens.element.hud.FoeRHotbar.render(guiGraphics));
+            // the foe+ style: the game's hotbar, moved and sized when you've done that
+            else if (Configs.mainConfig.enableMod.get() && dannypx.foe.screens.element.hud.GameHotbar.changed())
+                dannypx.foe.screens.element.hud.GameHotbar.around(guiGraphics, () -> vanilla.render(guiGraphics, deltaTracker));
             else vanilla.render(guiGraphics, deltaTracker);
         });
 

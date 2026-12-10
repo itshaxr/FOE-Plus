@@ -1014,7 +1014,7 @@ public final class TravelMapHandler {
         if (crewShown()) {
             int cx = spotX(CREW), cy = spotY(CREW);
             if (onMap(cx, cy)) {
-                crewStarHot = !viewMenuOpen && crewStar() && onStar(cx, cy, BOX + 1, PLACE_STAR, mx, my);
+                crewStarHot = !viewMenuOpen && crewStar() && onStar(cx, cy, BOX + 1, PLACE_STAR + 2f, mx, my);
                 crewHot = !viewMenuOpen && !crewStarHot && Math.abs(mx - cx) <= BOX + 1 && Math.abs(my - cy) <= BOX + 1;
                 drawCrew(g, font, cx, cy, crewHot, crewStarHot);
             }
@@ -2163,7 +2163,9 @@ public final class TravelMapHandler {
         if (button == 0 && mc.player != null && crewShown()) {
             int cx = spotX(CREW), cy = spotY(CREW);
             if (onMap(cx, cy)) {
-                boolean star = crewStar() && onStar(cx, cy, BOX + 1, PLACE_STAR, mx, my);
+                // the star sits on the marker's corner: a little more room round it, so a click on its edge isn't
+                // taken for the marker (just /crew home)
+                boolean star = crewStar() && onStar(cx, cy, BOX + 1, PLACE_STAR + 2f, mx, my);
                 if (star || Math.abs(mx - cx) <= BOX + 1 && Math.abs(my - cy) <= BOX + 1) {
                     click(mc);
                     goToCrew(mc, star);
@@ -2301,7 +2303,10 @@ public final class TravelMapHandler {
     /// this many times in all.
     static final long CREW_RETRY_MS = 3_000L;
     static final int CREW_TRIES = 6;
-    /// No move seen this long after /crew home (already next to it, or the move was too small to tell): taken as there.
+    /// No move seen this long after /crew home, and the location bar shows the island ("Unincorporated Land"): taken
+    /// as there (already on it, or the move was too small to tell). Before, 6s with no move at all was taken as
+    /// there: a slow trip to the island then had /crew phome sent on the old server ("That crew command does not
+    /// exist!"), and it was never sent again.
     static final long CREW_LAND_GUESS_MS = 6_000L;
     private long crewPhomeAt = 0L;
     private int crewTries = 0;
@@ -2313,7 +2318,7 @@ public final class TravelMapHandler {
         if (mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) return;
         if (crewLandedAt == 0L) {
             boolean moved = mc.level != crewLevel || crewFrom == null || mc.player.position().distanceToSqr(crewFrom) > 16 * 16;
-            if (moved || now - crewSentAt > CREW_LAND_GUESS_MS) { crewLandedAt = now; crewTries = 0; crewPhomeAt = 0L; }
+            if (moved || onCrewIsland && now - crewSentAt > CREW_LAND_GUESS_MS) { crewLandedAt = now; crewTries = 0; crewPhomeAt = 0L; }
             return;
         }
         if (crewPhomeAt != 0L) {
@@ -2347,12 +2352,22 @@ public final class TravelMapHandler {
         String text = plain;
         if (text == null) return;
         String l = text.toLowerCase(Locale.ROOT);
-        if (!l.contains("you are not in a crew") && !l.contains("still loading") && !l.startsWith("wait ")) return;
+        // sent too soon: the island hadn't loaded your crew, the instance was busy, or you weren't on it yet (the
+        // fishing server has no /crew phome: "That crew command does not exist!")
+        if (!l.contains("you are not in a crew") && !l.contains("still loading") && !l.startsWith("wait ")
+                && !l.contains("crew command does not exist") && !l.contains("try again soon")) return;
         long now = System.currentTimeMillis();
         if (now - crewPhomeAt > CREW_RETRY_MS + 1_000L) return;
         if (crewTries >= CREW_TRIES) { crewSentAt = 0L; return; }
-        // tried again once this long has passed since landing
         crewPhomeAt = 0L;
+        if (l.contains("crew command does not exist") && !onCrewIsland) {
+            // not on the island yet after all: wait for the real landing, then the usual wait
+            crewLandedAt = 0L;
+            crewLevel = Minecraft.getInstance().level;
+            crewFrom = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.position();
+            return;
+        }
+        // tried again once this long has passed since landing
         crewLandedAt = now - CREW_PHOME_AFTER_MS + CREW_RETRY_MS;
     }
 

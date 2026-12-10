@@ -107,6 +107,9 @@ class SmallButtonColorWidget extends AbstractWidget {
                             getX() + (width / 2) - stringWidth / 2, getY() + (height / 2) - minecraft.font.lineHeight / 2,
                             StringStyle.SHADOW, StringStyle.MIDDLE, StringStyle.SMALL_CAPS
                     );
+                } else if (icon.getString().codePointCount(0, icon.getString().length()) == 1) {
+                    // one symbol or coloured emoji: exactly in the middle
+                    GuiGraphicsHelper.drawCentredIcon(guiGraphics, minecraft.font, icon, getX() + width / 2f, getY() + height / 2f, 0xFFFFFFFF);
                 } else {
                     GuiGraphicsHelper.drawString(guiGraphics,
                             minecraft.font,

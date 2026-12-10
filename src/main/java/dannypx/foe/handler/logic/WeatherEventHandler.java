@@ -169,10 +169,11 @@ public final class WeatherEventHandler {
     }
     //endregion
 
-    /// A rainbow came: it only comes after a thunderstorm or supercell, so that's over now.
+    /// A rainbow came: it comes after rain, a thunderstorm or a supercell (a 1 in 3 chance, since 6 Dec 2026), so
+    /// that's over now.
     public synchronized void rainbowCame(long now) {
         load();
-        for (Active a : new ArrayList<>(active)) if (a.kind != Kind.RAIN) end(a, now, true);
+        for (Active a : new ArrayList<>(active)) end(a, now, true);
     }
 
     //region Every tick
@@ -188,11 +189,11 @@ public final class WeatherEventHandler {
         // names the kind; the bar's icon is only a guess (a storm can show the rain's icon too), so it never adds
         // rain next to a storm chat told us about.
         boolean stormKnown = active.stream().anyMatch(a -> a.kind != Kind.RAIN);
-        // under a rainbow the storm is over, whatever the bar still shows
+        // under a rainbow the rain or storm is over, whatever the bar still shows
         boolean rainbow = AlertHandler.instance().isRainbowUp();
-        if (rainbow) for (Active a : new ArrayList<>(active)) if (a.kind != Kind.RAIN) end(a, now, false);
+        if (rainbow) for (Active a : new ArrayList<>(active)) end(a, now, false);
         if (stormIcon && !stormKnown && !rainbow) active.add(new Active(Kind.THUNDERSTORM, now, false));
-        if (rainIcon && !stormIcon && !stormKnown && active.stream().noneMatch(a -> a.kind == Kind.RAIN))
+        if (rainIcon && !stormIcon && !stormKnown && !rainbow && active.stream().noneMatch(a -> a.kind == Kind.RAIN))
             active.add(new Active(Kind.RAIN, now, false));
         for (Active a : new ArrayList<>(active)) {
             // one named by chat lasts while any weather icon shows (chat says when it ends); a guess, while its own does
@@ -207,12 +208,19 @@ public final class WeatherEventHandler {
             } else if (a.goneAt == 0L) a.goneAt = now;
             else if (now - a.goneAt >= GONE_MS) { end(a, a.goneAt, true); continue; }
             // never runs on past its longest (wiki), whatever the bar says (one already going when you came: from then)
-            if (now - a.startedAt > a.kind.maxMs + 15_000L) end(a, now, false);
+            if (now - a.startedAt > a.kind.maxMs + 15_000L) end(a, now, false, false);
         }
     }
 
     private void end(Active a, long endedAt, boolean sawItEnd) {
+        end(a, endedAt, sawItEnd, true);
+    }
+
+    private void end(Active a, long endedAt, boolean sawItEnd, boolean sound) {
+        if (!active.contains(a)) return;
         active.remove(a);
+        // its end sound, if picked (not when it only ran past its longest time: that's a guess)
+        if (sound) dannypx.foe.handler.store.NotifySounds.play("weather_" + a.kind.name().toLowerCase(java.util.Locale.ROOT) + "_end");
         if (!sawItEnd || !a.exactStart) return;
         long lasted = endedAt - a.startedAt;
         if (lasted < MIN_LEARN_MS || lasted > MAX_LEARN_MS) return;

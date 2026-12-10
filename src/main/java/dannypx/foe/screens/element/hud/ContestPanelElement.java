@@ -118,13 +118,18 @@ public class ContestPanelElement extends PanelElement {
         // levels, then the time
         List<Component> head = new ArrayList<>();
         if (levelLow > 0 && levelHigh > 0) {
-            head.add(label("ʟᴠʟ "));
-            // each end in its level's own colour, as the server shows levels
-            head.add(Component.literal(String.valueOf(levelLow)).withColor(dannypx.foe.helper.LevelColors.of(levelLow)));
-            head.add(Component.literal("-").withStyle(ChatFormatting.GRAY));
-            head.add(Component.literal(String.valueOf(levelHigh)).withColor(dannypx.foe.helper.LevelColors.of(levelHigh)));
-            // a little further from the levels (two spaces and two pixels)
+            // each end in its level's own colour, as the server shows levels; hovering it (chat open) lists who's
+            // online in this bracket
+            Component hover = bracketHover(levelLow, levelHigh);
+            java.util.function.UnaryOperator<net.minecraft.network.chat.Style> tip = st -> hover == null ? st
+                    : st.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hover));
+            head.add(label("ʟᴠʟ ").copy().withStyle(tip));
+            head.add(Component.literal(String.valueOf(levelLow)).withColor(dannypx.foe.helper.LevelColors.of(levelLow)).withStyle(tip));
+            head.add(Component.literal("-").withStyle(ChatFormatting.GRAY).withStyle(tip));
+            head.add(Component.literal(String.valueOf(levelHigh)).withColor(dannypx.foe.helper.LevelColors.of(levelHigh)).withStyle(tip));
+            // a little further from the levels (two spaces and four pixels)
             head.add(label("  "));
+            head.add(dannypx.foe.helper.NameTagMarker.GAP_WIDE);
             head.add(dannypx.foe.helper.NameTagMarker.GAP_WIDE);
             head.add(label("⌚ "));
         } else head.add(label("⌚ "));
@@ -169,7 +174,8 @@ public class ContestPanelElement extends PanelElement {
             } else {
                 you.add(label("ᴜɴʀᴀɴᴋᴇᴅ"));
             }
-            if (participants > 0) you.add(Component.literal(" /" + participants).withStyle(ChatFormatting.DARK_GRAY));
+            // how many are in the contest ("of 3"): "/3" read like part of the weight
+            if (participants > 0) you.add(Component.literal(" of " + participants).withStyle(ChatFormatting.DARK_GRAY));
             lines.add(join(you.toArray(new Component[0])));
         }
 
@@ -220,6 +226,37 @@ public class ContestPanelElement extends PanelElement {
         }
         out.add(join(line.toArray(new Component[0])));
         return out;
+    }
+
+    /// The bracket list as last made: it's asked for every frame, but only made again every two seconds.
+    private static Component bracketCache;
+    private static int bracketLow, bracketHigh;
+    private static long bracketAt;
+
+    /// Who's online in the contest's level bracket, highest level first, in their levels' colours (null in tests).
+    static Component bracketHover(int low, int high) {
+        long now = System.currentTimeMillis();
+        if (bracketCache != null && low == bracketLow && high == bracketHigh && now - bracketAt < 2_000L) return bracketCache;
+        Component made = makeBracketHover(low, high);
+        bracketCache = made; bracketLow = low; bracketHigh = high; bracketAt = now;
+        return made;
+    }
+
+    private static Component makeBracketHover(int low, int high) {
+        try {
+            var b = dannypx.foe.helper.PlayerLevels.online(low, high);
+            net.minecraft.network.chat.MutableComponent t = Component.empty()
+                    .append(Component.literal("Online in bracket (" + low + "-" + high + "): " + b.players().size()).withStyle(ChatFormatting.GOLD));
+            int shown = 0;
+            for (var e : b.players()) {
+                if (shown++ >= 200) break;
+                t.append(Component.literal("\n[" + e.getValue() + "] ").withColor(dannypx.foe.helper.LevelColors.of(e.getValue())))
+                        .append(Component.literal(e.getKey()).withStyle(ChatFormatting.WHITE));
+            }
+            return t;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     /// The best baits on one line: by name in their rarity's colours ("ʙᴀɪᴛ: Cut Shad › French Fries"), or as their

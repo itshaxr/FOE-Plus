@@ -17,7 +17,7 @@ public final class BaitValueBox {
     private BaitValueBox() {}
 
     static final String[] NAMES = {"Common", "Rare", "Epic", "Legendary", "Mythical"};
-    static final int[] COLORS = {0xFFFFFF, 0x2B85C4, 0x1CD832, 0xD98103, 0xC93832}; // the game's own rarity colours (see FoeLocations.rarityColor)
+    static final int[] COLORS = {0xE8EEF5, 0x2B85C4, 0x1CD832, 0xD98103, 0xC93832}; // the game's own rarity colours (see FoeLocations.rarityColor)
 
     /// Package-private for tests: the rows {rarity index} that have bait, and the box's height for them.
     static List<Integer> rows(long[] got) {

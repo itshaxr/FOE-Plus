@@ -60,15 +60,22 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         // the Session Summary's last-session lines once you're in game, and the trade being made (for Trade History)
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.SessionSummary::tick));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.TradeLog::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.CatchRingLog::tick));
         // each HUD Style keeps where your HUDs are
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.store.HudStyleLayouts.tick()));
         // water rings at your bobber (from tacklebox)
         dannypx.foe.handler.renderer.WaterRings.register();
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.renderer.WaterRings::tick));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.SpotHandler.instance().tick(mc)));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.EventStats.tick()));
         // FOE+'s data files: changes written together every half minute, and when you leave or close the game
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.io.DataFileHandler.instance().flushIfDue()));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.io.DataFileHandler.instance().flush(true));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.store.History.save());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.helper.PlayerLevels.save());
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.store.History.tick()));
+        // your All time history from before you had it: your old logs, read once in the background
+        dannypx.foe.helper.Safe.run("history from logs", dannypx.foe.handler.store.LogBackfill::startOnce);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dannypx.foe.helper.Safe.run("tick MapScan", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.MapScanHandler.instance().tick(mc); dannypx.foe.handler.logic.FoeProfiler.end("tick MapScan", _p); }));
         // "[item]" in chat: Tab completes it.
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.logic.ChatCompletionsHandler::tick));
@@ -93,6 +100,8 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
             dannypx.foe.helper.Safe.run("chat rainbow", () -> dannypx.foe.handler.logic.AlertHandler.instance().onRainbowLine(message));
             dannypx.foe.helper.Safe.run("chat event teleport", () -> dannypx.foe.handler.logic.EventTeleport.onGameMessage(message));
             dannypx.foe.helper.Safe.run("chat reward shards", () -> dannypx.foe.handler.logic.RewardShards.onGameMessage(message.getString()));
+            dannypx.foe.helper.Safe.run("chat contest rewards", () -> dannypx.foe.handler.logic.ContestRewards.onGameMessage(message.getString()));
+            dannypx.foe.helper.Safe.run("chat player levels", () -> dannypx.foe.helper.PlayerLevels.onChat(message.getString()));
             dannypx.foe.helper.Safe.run("chat trade log", () -> dannypx.foe.handler.logic.TradeLog.onGameMessage(message.getString()));
             return true;
         });
@@ -119,7 +128,9 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             if (overlay) return true;
             boolean hide = dannypx.foe.helper.Safe.get("chat rare pulls", () -> dannypx.foe.handler.logic.RareCatchHandler.onGameMessage(message), false)
-                    || dannypx.foe.helper.Safe.get("chat pet drop", () -> dannypx.foe.handler.logic.PetSourceHandler.hideDropLine(message.getString()), false);
+                    || dannypx.foe.helper.Safe.get("chat pet drop", () -> dannypx.foe.handler.logic.PetSourceHandler.hideDropLine(message.getString()), false)
+                    || dannypx.foe.helper.Safe.get("chat cryptid", () -> dannypx.foe.config.Configs.hudConfig.hideCryptidChat.get()
+                            && dannypx.foe.handler.store.NotifySounds.isCryptidLine(message.getString()), false);
             if (!hide) return true;
             this.receiveGameMessage(message, false);
             return false;

@@ -54,7 +54,8 @@ public class EventTimesHandler {
     /// Gold Rush lasts 900-960 s too (wiki): ⚠ on the boss bar, base shard chance 1/50 → 1/25.
     static final long GOLD_RUSH_MS = 15L * 60L * 1000L;
     private static final Pattern BRACKETS = Pattern.compile("\\(([^)]*)\\)");
-    private static final Pattern ENDED = Pattern.compile("\\b(ended|over|finished|expired)\\b", Pattern.CASE_INSENSITIVE);
+    /// An event's end line: "... has ended", "The Oasis has retracted.", "... has disappeared".
+    private static final Pattern ENDED = Pattern.compile("\\b(ended|over|finished|expired|retracted|disappeared|vanished)\\b", Pattern.CASE_INSENSITIVE);
     static final Pattern EVENT_LINE = Pattern.compile("^\\s*[A-Z][A-Z ]+\\s*»");
     /// Any "FABLED » ..." line: /events lists an active Fabled event as
     /// "FABLED » A Fabled Event is active at Danube River".
@@ -216,6 +217,8 @@ public class EventTimesHandler {
             if (place == null || name.equalsIgnoreCase(frenzyLocation) || frenzyLocation.isEmpty()) {
                 frenzyEndsAt = 0L;
                 frenzyLocation = "";
+                // the server said it's over: its stats line now, not after the wait for an event blinking off
+                try { EventStats.endedNow(EventStats.Kind.FRENZY); } catch (Throwable ignored) {}
             }
             return;
         }
@@ -241,6 +244,7 @@ public class EventTimesHandler {
     void onGoldRush(String body, long now) {
         if (ENDED.matcher(body).find()) {
             goldRush.ended();
+            try { EventStats.endedNow(EventStats.Kind.GOLD_RUSH); } catch (Throwable ignored) {}
             return;
         }
         long ms = -1;
@@ -361,15 +365,18 @@ public class EventTimesHandler {
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
+        // A Fabled event caught while you were away never says so in chat: /events not listing it is how we know
+        // it's over (and an Oasis or Gold Rush it no longer lists). Looked at wherever you are, spawn too: an /events
+        // you typed at spawn used to change nothing.
+        if (mc.player != null && mc.getConnection() != null) {
+            long answeredAt = answerAt;
+            if (answerHadNoFabled(now)) AlertHandler.instance().clearFabled(answeredAt);
+        }
         if (mc.player == null || mc.getConnection() == null || !TabOverlayHandler.instance().isInInstance()) {
             joinedAt = 0L;
-            answerAt = 0L;
+            if (mc.player == null || mc.getConnection() == null) answerAt = 0L;
             return;
         }
-        // A Fabled event caught while you were away never says so in chat: /events not listing it
-        // is how we know it's over.
-        long answeredAt = answerAt;
-        if (answerHadNoFabled(now)) AlertHandler.instance().clearFabled(answeredAt);
         if (joinedAt == 0L) joinedAt = now;
         try {
             String place = WeatherEventHandler.here();

@@ -380,7 +380,7 @@ public class TooltipHandler extends Handler {
 
         if(rightClickLine != -1
                 && armorNbtObject.isIdentified()
-                && !KeyBindHandler.inspectAlways().covers(dannypx.foe.type.InspectAlways.Kind.ARMOR)
+                && !KeyBindHandler.alwaysFor(dannypx.foe.type.InspectAlways.Kind.ARMOR)
         ) {
             Component inspectComponent = TextHelper.concat(
                     Component.literal(TextHelper.smallCaps("Hold ")),

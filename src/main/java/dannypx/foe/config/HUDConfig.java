@@ -83,6 +83,10 @@ public class HUDConfig extends Config {
     @Name("Show Location Element")
     public ValidatedBoolean showLocationElement = new ValidatedBoolean(true);
 
+    @Name("Show spot")
+    @Desc("§7The spot you're at within the place, after its name (Amazon River · Big Bear Dock). Off: just the place")
+    public ValidatedBoolean locationElementShowSpot = new ValidatedBoolean(true);
+
     @Name("X Position in %")
     public ValidatedInt locationElementXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
@@ -352,6 +356,10 @@ public class HUDConfig extends Config {
     @Desc("§7The server's \"RARE CATCH!\" line for a shard, capsule, bottle or amulet, and its \"PET DROP!\" line, are hidden while FOE+'s line for it is on. Everything is still counted")
     public ValidatedBoolean hideServerPullLines = new ValidatedBoolean(true);
 
+    @Name("Hide the CRYPTID SIGHTING lines")
+    @Desc("§7The server's \"CRYPTID SIGHTING » Your fish was swallowed whole.\" lines are hidden from chat. Their sounds still play and they're still counted")
+    public ValidatedBoolean hideCryptidChat = new ValidatedBoolean(false);
+
     @Name("Teleport button on event lines")
     @Desc("§7Under a chat line about an event at a place (a Fish Frenzy, the Fabled fish, a mini event), a [Teleport] button: it opens /travel and takes you to your favourite spot there (★ on the travel map), or its first spot")
     public ValidatedBoolean eventTeleportButton = new ValidatedBoolean(true);
@@ -363,6 +371,18 @@ public class HUDConfig extends Config {
     @Name("Chat line when a friend comes online / goes offline")
     @Desc("§7Friends you added with /foe friend add <name>")
     public ValidatedBoolean friendStatusChat = new ValidatedBoolean(true);
+
+    @Name("Your stats for each Fish Frenzy")
+    @Desc("§7When a Fish Frenzy ends: what you caught at its place while it was on. Only if you fished in it")
+    public ValidatedBoolean eventStatsFrenzyChat = new ValidatedBoolean(true);
+
+    @Name("Your stats for each mini event")
+    @Desc("§7When a mini event ends: what you caught at its place while it was on. Only if you fished in it")
+    public ValidatedBoolean eventStatsMiniChat = new ValidatedBoolean(true);
+
+    @Name("Your stats for each Gold Rush")
+    @Desc("§7When a Gold Rush ends: the shards you caught (and your best Gold Rush yet) and your fish, anywhere. Only if you fished in it")
+    public ValidatedBoolean eventStatsGoldRushChat = new ValidatedBoolean(true);
 
     @ConfigGroup.Pop
     @Name("Your last session in chat when you join")
@@ -484,6 +504,10 @@ public class HUDConfig extends Config {
 
     @Name("Show All-Time Stats Panel")
     public ValidatedBoolean showStatsPanel = new ValidatedBoolean(true);
+
+    @Name("Update from /collections")
+    @Desc("§7Opening /collections puts the server's own counts in: fish caught, each rarity, Gigantic and the variants (Albino, Melanistic, Trophy, Fabled). Dry streaks stay. A copy is kept first (O → Stats → Restore)")
+    public ValidatedBoolean statsFromCollections = new ValidatedBoolean(true);
 
     @Name("Text alignment")
     @Desc("§7Follow corner (right when the panel is on the right), or always left, centred or right")
@@ -708,13 +732,13 @@ public class HUDConfig extends Config {
     @Name("Titanoboa (Amazon, 2-4 AM)")
     public ValidatedBoolean alertTitanoboa = new ValidatedBoolean(true);
 
-    @Name("Rougarou (Toledo Bend, Moons)")
+    @Name("Rougarou (Toledo Bend, 10 PM-12 AM and Full Moons)")
     public ValidatedBoolean alertRougarou = new ValidatedBoolean(true);
 
     @Name("Garaboncias (Danube, Rainbows)")
     public ValidatedBoolean alertGaraboncias = new ValidatedBoolean(true);
 
-    @Name("Bessie (Great Lakes, 4-6 AM and Moons)")
+    @Name("Bessie (Great Lakes, 4-6 AM and Blue Moons)")
     public ValidatedBoolean alertBessie = new ValidatedBoolean(true);
 
     @Name("Fabled events (any location)")
@@ -733,6 +757,10 @@ public class HUDConfig extends Config {
     @Name("During a moon: hide Bessie at night")
     @Desc("§7Bessie's 4-6 AM window (Bessie in the moon still shows)")
     public ValidatedBoolean alertHideInMoonBessie = new ValidatedBoolean(false);
+
+    @Name("During a moon: hide the Rougarou at night")
+    @Desc("§7The Rougarou's 10 PM-12 AM window (the Rougarou in a Full Moon still shows)")
+    public ValidatedBoolean alertHideInMoonRougarou = new ValidatedBoolean(false);
 
     @Name("During a moon: hide Garaboncias")
     public ValidatedBoolean alertHideInMoonGaraboncias = new ValidatedBoolean(false);
@@ -753,11 +781,11 @@ public class HUDConfig extends Config {
     public ValidatedBoolean alertChatTitanoboa = new ValidatedBoolean(true);
 
     @Name("Chat message: Bessie")
-    @Desc("§7FOE+'s line (with its [Teleport] button) when Bessie comes out (night or moon). Off: no line for it")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when Bessie comes out (4-6 AM or a Blue Moon). Off: no line for it")
     public ValidatedBoolean alertChatBessie = new ValidatedBoolean(true);
 
     @Name("Chat message: Rougarou")
-    @Desc("§7FOE+'s line (with its [Teleport] button) when the Rougarou comes out. Off: no line for it")
+    @Desc("§7FOE+'s line (with its [Teleport] button) when the Rougarou comes out (10 PM-12 AM or a Full Moon). Off: no line for it")
     public ValidatedBoolean alertChatRougarou = new ValidatedBoolean(true);
 
     @Name("Chat message: Garaboncias")
@@ -857,7 +885,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean eventsShowCryptids = new ValidatedBoolean(true);
 
     @Name("Events: Moon and its cryptids on one line")
-    @Desc("§7The moon and the cryptids that come with it (Bessie, Rougarou) as one line: \"○ Full Moon 🌊 🌙 · 1:04\"")
+    @Desc("§7The moon and the cryptids that come with it (Bessie in a Blue Moon, the Rougarou in a Full Moon) as one line: \"○ Full Moon 🌙 · 1:04\"")
     public ValidatedBoolean eventsCombineMoon = new ValidatedBoolean(false);
 
     @Name("Events: Fabled Fish")
@@ -1243,6 +1271,18 @@ public class HUDConfig extends Config {
     @Name("Scale")
     public ValidatedFloat inventoryWarningPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
+    @Name("Hotbar (foe+ style)")
+    public ConfigGroup gameHotbarGroup = new ConfigGroup("game_hotbar_group");
+
+    @Name("Size")
+    @Desc("§7The game's hotbar in the foe+ HUD Style. Drag it in Move HUD Elements; scroll over it there to size it too")
+    public ValidatedFloat gameHotbarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
+
+    // where it's been dragged to (its top-left, % of the screen); -1 until it's moved: the middle of the bottom
+    @ConfigGroup.Pop
+    public ValidatedFloat gameHotbarX = new ValidatedFloat(-1f, 100f, -1f);
+    public ValidatedFloat gameHotbarY = new ValidatedFloat(-1f, 100f, -1f);
+
     @Name("FOE-R Bottom Bar")
     @Desc("§7Only with the FOE-R HUD Style: the hotbar in FOE-R's frame, with your rod parts and armour above it (in place of the game's hotbar and the equipment bar)")
     public ConfigGroup foeRHotbarGroup = new ConfigGroup("foer_hotbar_group");
@@ -1401,6 +1441,10 @@ public class HUDConfig extends Config {
     /// (1.1.11: the ring became on for everyone, with only its blue part: set once, then yours to change.)
     public ValidatedBoolean catchRingDefaults2 = new ValidatedBoolean(false);
 
+    @Name("Centre it on the crosshair")
+    @Desc("§7The ring sits exactly around the crosshair, the same gap on every side (the X and Y below are then not used)")
+    public ValidatedBoolean catchRingOnCrosshair = new ValidatedBoolean(false);
+
     @Name("X Position in % (its centre)")
     public ValidatedFloat catchRingX = new ValidatedFloat(45f, 100f, 0f);
 
@@ -1430,6 +1474,10 @@ public class HUDConfig extends Config {
     @Name("Hide other players' bobber splashes")
     @Desc("§7The splashes and bubbles at other players' bobbers (their casts, bites and catches) aren't drawn, and never count as a fish coming to yours")
     public ValidatedBoolean hideOtherBobberParticles = new ValidatedBoolean(true);
+
+    @Name("Accuracy log (for testing)")
+    @Desc("§7Writes each cast to your game log (logs/latest.log): when the ring saw your fish coming, what it expected, when BITE! really came, rings with no bite and bites with no ring, with totals every 10 casts. Nothing shows in game")
+    public ValidatedBoolean catchRingAccuracyLog = new ValidatedBoolean(false);
 
     @ConfigGroup.Pop
     @Name("Size")

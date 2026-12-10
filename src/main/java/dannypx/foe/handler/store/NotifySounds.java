@@ -50,13 +50,11 @@ public final class NotifySounds {
             new Kind("rougarou", "Rougarou", Group.EVENTS, 0xB7A2EC, true),
             new Kind("garaboncias", "Garaboncias", Group.EVENTS, 0xD6A2EC, true),
             new Kind("fabled_event", "Fabled Fish event", Group.EVENTS, 0xFC3E35, true),
-            new Kind("fabled_caught", "Fabled Fish caught", Group.EVENTS, 0xFC3E35, false),
 
             new Kind("moon_rise", "A moon rises", Group.SERVER, 0x60C2E9, false),
             new Kind("blooming_oasis", "Blooming Oasis", Group.SERVER, 0xE87BD9, false),
             new Kind("gold_rush", "Gold Rush", Group.SERVER, 0xFFC93C, false),
             new Kind("fish_frenzy", "Fish Frenzy", Group.SERVER, 0x55FFFF, false),
-            new Kind("thunderstorm", "Thunderstorm", Group.SERVER, 0xC8C8FF, false),
             new Kind("booster", "Global booster", Group.SERVER, 0x55FF55, false),
 
             // when each one ends (all off to start; each has a sound ready)
@@ -65,12 +63,14 @@ public final class NotifySounds {
             new Kind("bessie_end", "Bessie ends", Group.ENDS, 0x7FC4F0, false),
             new Kind("rougarou_end", "Rougarou ends", Group.ENDS, 0xB7A2EC, false),
             new Kind("garaboncias_end", "Garaboncias ends", Group.ENDS, 0xD6A2EC, false),
-            new Kind("fabled_event_end", "Fabled Fish event ends", Group.ENDS, 0xFC3E35, false),
+            new Kind("fabled_event_end", "Fabled Fish event ends (caught or over)", Group.ENDS, 0xFC3E35, false),
             new Kind("moon_set", "The moon sets", Group.ENDS, 0x60C2E9, false),
             new Kind("blooming_oasis_end", "Blooming Oasis ends", Group.ENDS, 0xE87BD9, false),
             new Kind("gold_rush_end", "Gold Rush ends", Group.ENDS, 0xFFC93C, false),
             new Kind("fish_frenzy_end", "Fish Frenzy ends", Group.ENDS, 0x55FFFF, false),
-            new Kind("thunderstorm_end", "Thunderstorm ends", Group.ENDS, 0xC8C8FF, false),
+            new Kind("weather_rain_end", "Rain shower ends", Group.ENDS, 0x63B6EC, false),
+            new Kind("weather_thunderstorm_end", "Thunderstorm ends", Group.ENDS, 0xFFFF55, false),
+            new Kind("weather_supercell_end", "Supercell ends", Group.ENDS, 0xFCE211, false),
             new Kind("booster_end", "Global booster ends", Group.ENDS, 0x55FF55, false),
 
             new Kind("fish_bite", "Fish bite (BITE!)", Group.CATCHES, 0x55FFFF, true),
@@ -128,6 +128,15 @@ public final class NotifySounds {
             {"your fish was swallowed whole", "cryptid_swallowed"},
             {"your fish was conjured away", "cryptid_conjured"},
             {"your fish has mysteriously disappeared", "cryptid_disappeared"}};
+
+    /// Whether the line is the server's "CRYPTID SIGHTING »" line (not a player's chat with it pasted in).
+    public static boolean isCryptidLine(String raw) {
+        if (raw == null) return false;
+        String text = net.minecraft.ChatFormatting.stripFormatting(raw);
+        if (text == null) return false;
+        String lower = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim().toLowerCase(java.util.Locale.ROOT);
+        return lower.startsWith("cryptid sighting");
+    }
 
     /// Every chat line: a cryptid taking your fish plays that line's sound.
     public static void onChatLine(String raw) {
@@ -374,7 +383,7 @@ public final class NotifySounds {
         try {
             switch (kind == null ? Group.CUSTOM : kind.group()) {
                 case EVENTS -> {
-                    if (!id.equals("fabled_caught")) {
+                    {
                         s.on = Configs.hudConfig.alertSound.get();
                         s.sound = soundId(Configs.hudConfig.alertSoundType.get());
                         s.echoPitch = 1.2f;
@@ -420,6 +429,58 @@ public final class NotifySounds {
         return sound.sound.value().location().getPath();
     }
 
+    //region Share codes
+    /// A sound of your own file ("foeplus:file/..."): only on your computer.
+    public static boolean ownFile(String sound) {
+        return sound != null && sound.startsWith("foeplus:file/");
+    }
+
+    /// FOE+'s sounds as a share code has them: each one changed from FOE+'s own start. `full` (a backup): every one, your
+    /// own sound files too; else a sound set to a file of yours is left out and named in `skipped`.
+    public static com.google.gson.JsonObject shareExport(boolean full, java.util.List<String> skipped) {
+        load();
+        com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+        for (Kind k : KINDS) {
+            Setting s = get(k.id());
+            if (!full && ownFile(s.sound)) { if (skipped != null) skipped.add(k.id()); continue; }
+            com.google.gson.JsonElement now = GSON.toJsonTree(s), start = GSON.toJsonTree(defaults(k.id()));
+            if (full || !now.equals(start)) out.add(k.id(), now);
+        }
+        return out;
+    }
+
+    /// Puts in the sounds from a share code: each sound becomes the code's, or FOE+'s own start when it hasn't got it.
+    /// The ones in `keep` (the sharer's own files) stay as you have them, and so does any sound the code sets to a file
+    /// you haven't got.
+    public static void shareImport(com.google.gson.JsonObject in, java.util.Collection<String> keep) {
+        load();
+        for (Kind k : KINDS) {
+            if (keep != null && keep.contains(k.id())) continue;
+            Setting next = defaults(k.id());
+            if (in != null && in.has(k.id())) {
+                try {
+                    Setting read = GSON.fromJson(in.get(k.id()), Setting.class);
+                    if (read != null) next = read.copy();
+                } catch (RuntimeException ignored) {
+                    // FOE+'s own start then
+                }
+            }
+            if (next.sound == null) next.sound = "";
+            if (ownFile(next.sound) && FileSounds.byId(next.sound) == null) continue;
+            next.volume = Math.max(0f, Math.min(2f, next.volume));
+            next.pitch = Math.max(0.5f, Math.min(2f, next.pitch));
+            saved.sounds.put(k.id(), next);
+        }
+        save();
+    }
+
+    /// A sound's name as the Sounds screen shows it ("Fish bite (BITE!)").
+    public static String kindName(String id) {
+        for (Kind k : KINDS) if (k.id().equals(id)) return k.label();
+        return id;
+    }
+    //endregion
+
     public static void save() {
         load();
         try {
@@ -451,6 +512,11 @@ public final class NotifySounds {
                     for (Setting t : s.sounds.values()) renamed |= rename(t);
                     for (Custom c : s.custom) renamed |= rename(c);
                     saved = s;
+                    // sounds that were two of the same (1.1.13): "Thunderstorm" (from the boss bar) is "Thunderstorm
+                    // starts", its end is "Thunderstorm ends", and "Fabled Fish caught" is "Fabled Fish event ends"
+                    renamed |= moveSetting(s, "thunderstorm", "weather_thunderstorm");
+                    renamed |= moveSetting(s, "thunderstorm_end", "weather_thunderstorm_end");
+                    renamed |= moveSetting(s, "fabled_caught", "fabled_event_end");
                     if (renamed) save();
                     if (!Boolean.TRUE.equals(s.bigCatchSounds)) {
                         // these had no sound before 1.1.3: they get the big catch sounds once (one you picked stays)
@@ -479,6 +545,15 @@ public final class NotifySounds {
         } catch (Throwable ignored) {
             // a broken file: FOE+'s defaults
         }
+    }
+
+    /// An old sound's setting under its new id (unless the new one is set already, or the old one was never turned on).
+    private static boolean moveSetting(Saved s, String from, String to) {
+        Setting old = s.sounds.remove(from);
+        if (old == null) return false;
+        Setting now = s.sounds.get(to);
+        if (old.on && (now == null || !now.on)) s.sounds.put(to, old);
+        return true;
     }
 
     private static boolean rename(Setting t) {
@@ -570,7 +645,10 @@ public final class NotifySounds {
         boolean was = dannypx.foe.handler.logic.CatchSound.own;
         dannypx.foe.handler.logic.CatchSound.own = true;     // FOE+'s own: never taken for the server's catch sound
         try {
-            mc.getSoundManager().play(last);
+            var result = mc.getSoundManager().play(last);
+            if (result != net.minecraft.client.sounds.SoundEngine.PlayResult.STARTED)
+                dannypx.foe.handler.logic.LoggerHandler.info("Sound " + id + " didn't play (" + result + ", volume " + s.volume + ", "
+                        + source + " slider " + Math.round(mc.options.getSoundSourceVolume(source) * 100) + "%)");
             if (s.echoVolume > 0f && s.echoPitch > 0f) {
                 mc.getSoundManager().play(instance(id, source, s.volume * s.echoVolume, s.pitch * s.echoPitch));
             }
@@ -582,7 +660,14 @@ public final class NotifySounds {
         }
     }
 
+    /// The server's bubble ("minecraft:block.bubble_column.bubble_pop"): it plays for catches, menu clicks and quest
+    /// claims, so it's always muted, and FOE+ plays its own copy of it (the same sound under FOE+'s own name) wherever
+    /// you've picked it, so yours is never caught up in muting the server's.
+    public static final String SERVER_BUBBLE = "minecraft:block.bubble_column.bubble_pop";
+    public static final Identifier OWN_BUBBLE = Identifier.fromNamespaceAndPath("fishonmcextras", "bubble_pop");
+
     private static SoundInstance instance(Identifier id, SoundSource source, float volume, float pitch) {
+        if (id.toString().equals(SERVER_BUBBLE)) id = OWN_BUBBLE;
         // one of your own sound files
         FileSounds.Entry file = FileSounds.byId(id.toString());
         if (file != null) return FileSounds.instance(file, source, Math.max(0f, Math.min(1f, volume)), Math.max(0.5f, Math.min(2f, pitch)));
@@ -766,8 +851,6 @@ public final class NotifySounds {
             started("blooming_oasis", events.oasisActive());
             started("gold_rush", events.goldRushActive());
             started("fish_frenzy", events.frenzyActive());
-            started("thunderstorm", dannypx.foe.handler.logic.RareCatchHandler.isThunderstorm(
-                    dannypx.foe.handler.fetch.BossEventHandler.instance().weatherIcons()));
             var boosters = dannypx.foe.handler.logic.StoreTimerHandler.instance();
             for (String kind : List.of("money", "xp", "luck", "scale")) {
                 started("booster:" + kind, boosters.boosterRemainingMs(kind) > 0);

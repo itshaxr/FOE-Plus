@@ -43,7 +43,7 @@ public class FishSessionHandler {
         }
         lastFishTotal = fishTotal; // an import or reset can move it backwards; just follow it
 
-        boolean fishing = mc.player != null && mc.player.fishing != null;
+        boolean fishing = lineOut(mc);
         if (lastTickMs != 0L && (fishing || now - lastCatchMs < IDLE_GRACE_MS)) {
             pendingMs += Math.min(now - lastTickMs, 1000L);
         }
@@ -55,6 +55,17 @@ public class FishSessionHandler {
             pendingFish = 0;
             lastFlushMs = now;
         }
+    }
+
+    /// Whether you really have a line out: a hook that's still in this world, near you. After a teleport (to spawn,
+    /// say) the client can keep its old hook on you until you relog, so a bare "has a hook" kept the fish time
+    /// counting at spawn.
+    public static boolean lineOut(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return false;
+        var hook = mc.player.fishing;
+        if (hook == null || hook.isRemoved() || hook.level() != mc.level) return false;
+        if (mc.level.getEntity(hook.getId()) != hook) return false;
+        return hook.distanceToSqr(mc.player) < 64.0 * 64.0;
     }
 
     public long getActiveTimeMs() {

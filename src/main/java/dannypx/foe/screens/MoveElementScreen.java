@@ -38,6 +38,21 @@ public class MoveElementScreen extends DefaultModScreen {
     private final Map<MovableBoxWidget, ValidatedFloat> scales = new HashMap<>();
     /// Done before a box is sized with the scroll wheel (the FOE-R small bars: fixed where they are first).
     private final Map<MovableBoxWidget, Runnable> beforeResize = new HashMap<>();
+    /// HUDs set beside another: drawn next to it here, moving with it.
+    private final List<Element> docked = new ArrayList<>();
+
+    /// The box being dragged with Ctrl held (to set it beside another), or null.
+    private MovableBoxWidget ctrlDragging() {
+        if (!minecraft.hasControlDown() || minecraft.hasShiftDown()) return null;
+        return dragging != null && hudIds.containsKey(dragging) ? dragging : null;
+    }
+
+    /// Whether the mouse is on the left half of `target` (the dragged HUD then goes on its left).
+    private boolean leftHalf(MovableBoxWidget target) {
+        var window = minecraft.getWindow();
+        double mx = minecraft.mouseHandler.getScaledXPos(window);
+        return mx < target.getX() + target.getWidth() / 2.0;
+    }
     /// The HUD each drag box is (the ones that can be combined).
     private final Map<MovableBoxWidget, String> hudIds = new HashMap<>();
 
@@ -156,6 +171,11 @@ public class MoveElementScreen extends DefaultModScreen {
             }
             if (!top) row.add(new PartButton(0, 0, "split", 0xFFFF6B6B, false, "Split " + name + " off (back to its own place)",
                     () -> dannypx.foe.screens.element.hud.HudCombine.split(id)));
+            if (top) for (String side : dannypx.foe.screens.element.hud.HudCombine.besideOf(id)) {
+                String sideName = dannypx.foe.screens.element.hud.HudCombine.name(side);
+                row.add(new PartButton(0, 0, "split", 0xFFFFB45A, false, "Split " + sideName + " off " + name + " (back to its own place)",
+                        () -> dannypx.foe.screens.element.hud.HudCombine.unsetBeside(side)));
+            }
             // right-aligned on the part's line, inside the box
             int x = s.x() + s.w() - row.size() * (PartButton.SIZE + 1) + 1;
             int y = s.y() + (s.h() - PartButton.SIZE) / 2;
@@ -298,7 +318,12 @@ public class MoveElementScreen extends DefaultModScreen {
         beforeResize.clear();
         hudIds.clear();
         this.assembleCustomHudElements();
+        this.clearDocked();
         this.addWidgets();
+    }
+
+    private void clearDocked() {
+        docked.clear();
     }
 
     private void assembleCustomHudElements() {
@@ -316,6 +341,9 @@ public class MoveElementScreen extends DefaultModScreen {
         // a HUD inside another (that's showing) moves with that one
         String id = element instanceof dannypx.foe.screens.element.hud.PanelElement p ? p.lookId() : null;
         if (id != null && dannypx.foe.screens.element.hud.HudCombine.movesWithHost(id)) return;
+        // beside another HUD that's showing: a column of that one's box (it moves with it), no box of its own
+        String dockHost = id == null ? null : dannypx.foe.screens.element.hud.HudCombine.besideHost(id);
+        if (dockHost != null && dannypx.foe.screens.element.hud.HudCombine.on(dockHost)) return;
         MovableBoxWidget[] self = new MovableBoxWidget[1];
         MovableBoxWidget widget = new MovableBoxWidget(this.minecraft, element, anchors, new MovableBoxWidget.Callback() {
             /// The exact place of the last release (kept with the setting's whole percent).
@@ -340,6 +368,23 @@ public class MoveElementScreen extends DefaultModScreen {
             @Override
             public void onRelease(int xPercent, int yPercent, Alignment newAlignment) {
                 // held Shift and dropped onto another HUD: put it inside that one (it keeps its own place for later)
+                // held Ctrl and dropped onto another HUD: beside it (on the side the mouse is on), side by side
+                MovableBoxWidget besideOnto = id != null && minecraft.hasControlDown() && !minecraft.hasShiftDown() ? boxUnderMouse(self[0]) : null;
+                if (besideOnto != null) {
+                    String target = hudIds.get(besideOnto);
+                    boolean left = leftHalf(besideOnto);
+                    if (target != null && dannypx.foe.screens.element.hud.HudCombine.canSetBeside(target, id)) {
+                        dannypx.foe.screens.element.hud.HudCombine.setBeside(target, id, left);
+                        dropNote = Component.literal(dannypx.foe.screens.element.hud.HudCombine.name(id) + " is now combined into "
+                                + dannypx.foe.screens.element.hud.HudCombine.name(target) + ", on its " + (left ? "left" : "right")).withStyle(ChatFormatting.GREEN);
+                    } else {
+                        dropNote = Component.literal(target == null ? "That HUD can't have one beside it"
+                                : dannypx.foe.screens.element.hud.HudCombine.name(id) + " can't go beside " + dannypx.foe.screens.element.hud.HudCombine.name(target)).withStyle(ChatFormatting.RED);
+                    }
+                    dropNoteAt = net.minecraft.util.Util.getMillis();
+                    minecraft.execute(() -> rebuildWidgets());
+                    return;
+                }
                 MovableBoxWidget onto = id != null && minecraft.hasShiftDown() ? boxUnderMouse(self[0]) : null;
                 if (onto != null) {
                     String[] why = new String[1];
@@ -428,6 +473,8 @@ public class MoveElementScreen extends DefaultModScreen {
                 hud.lastCaughtPanelAlignment, hud.lastCaughtPanelScale, Alignment.getCornersAndCenters());
         // the FOE+ style's equipment bar (the FOE-R style's bottom bar shows these itself)
         if (hud.showEquipmentBar.get() && !(dannypx.foe.screens.element.hud.FoeRBoxes.on() && hud.showFoeRHotbar.get())) addEquipmentBar();
+        // the game's hotbar (foe+ style; FOE-R has its bottom bar)
+        if (!dannypx.foe.screens.element.hud.FoeRBoxes.on() || !hud.showFoeRHotbar.get()) addGameHotbar();
         // the FOE-R HUD Style's boxes: only there (and so only here) with that style
         if (dannypx.foe.screens.element.hud.FoeRBoxes.on()) {
             addPanel(new dannypx.foe.screens.element.hud.ProfileElement(true), hud.showProfileElement, hud.profileElementXPosition, hud.profileElementYPosition,
@@ -533,6 +580,15 @@ public class MoveElementScreen extends DefaultModScreen {
             MovableBoxWidget.deferred = false;
         }
         for (MovableBoxWidget w : boxesBottomToTop()) if (w.visible) w.drawNow(guiGraphics, mouseX, mouseY, delta);
+        // HUDs beside another: next to it, faintly outlined so you can see they're there
+        for (Element e : docked) {
+            guiGraphics.nextStratum();
+            e.render(guiGraphics);
+            if (e instanceof dannypx.foe.screens.element.hud.PanelElement p) {
+                int[] r = dannypx.foe.screens.element.hud.PanelElement.COPY_DRAWN.get(p.lookId());
+                if (r != null) guiGraphics.renderOutline(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, 0x6655FF55);
+            }
+        }
         guiGraphics.nextStratum();
 
         // The top bar isn't movable; show its strip so you know the space is taken.
@@ -548,7 +604,7 @@ public class MoveElementScreen extends DefaultModScreen {
 
         Component help = Component.literal("Drag to move • Click to change anchor • Scroll to resize • Middle-click for settings")
                 .withStyle(ChatFormatting.GRAY);
-        Component combine = Component.literal("Shift + drop a HUD onto another to put it inside • Point at a HUD for its order, columns and split buttons")
+        Component combine = Component.literal("Shift + drop onto another HUD: combine stacked • Ctrl + drop: combine side by side • Point at a HUD for its buttons")
                 .withStyle(ChatFormatting.DARK_GRAY);
         guiGraphics.drawString(this.font, help, this.width / 2 - this.font.width(help) / 2, this.height - this.font.lineHeight - 4, 0xFFFFFFFF, true);
         guiGraphics.drawString(this.font, combine, this.width / 2 - this.font.width(combine) / 2, this.height - this.font.lineHeight * 2 - 6, 0xFFFFFFFF, true);
@@ -562,8 +618,34 @@ public class MoveElementScreen extends DefaultModScreen {
     private void renderCombine(GuiGraphics g) {
         Component text = null;
         int tx = this.width / 2, ty = this.height / 2;
-        MovableBoxWidget dragged = shiftDragging();
-        if (dragged != null) {
+        MovableBoxWidget sideDrag = ctrlDragging();
+        if (sideDrag != null) {
+            MovableBoxWidget target = boxUnderMouse(sideDrag);
+            String id = hudIds.get(sideDrag);
+            if (target != null) {
+                String tid = hudIds.get(target);
+                boolean ok = tid != null && dannypx.foe.screens.element.hud.HudCombine.canSetBeside(tid, id);
+                boolean left = leftHalf(target);
+                int colour = ok ? 0xFF55FF55 : 0xFFFF5555;
+                int edge = left ? target.getX() - 3 : target.getX() + target.getWidth() + 1;
+                g.fill(edge, target.getY() - 2, edge + 2, target.getY() + target.getHeight() + 2, colour);
+                g.renderOutline(target.getX() - 2, target.getY() - 2, target.getWidth() + 4, target.getHeight() + 4, colour);
+                text = ok ? Component.literal("Let go to combine " + dannypx.foe.screens.element.hud.HudCombine.name(id) + " into "
+                        + dannypx.foe.screens.element.hud.HudCombine.name(tid) + ", on its " + (left ? "left" : "right")).withStyle(ChatFormatting.GREEN)
+                        : Component.literal(tid == null ? "That HUD can't have one beside it" : dannypx.foe.screens.element.hud.HudCombine.name(id) + " can't go beside "
+                        + dannypx.foe.screens.element.hud.HudCombine.name(tid)).withStyle(ChatFormatting.RED);
+                tx = target.getX() + target.getWidth() / 2;
+                ty = target.getY() - 16 >= 2 ? target.getY() - 16 : target.getY() + target.getHeight() + 5;
+            } else {
+                text = Component.literal("Drop onto another HUD to combine them side by side").withStyle(ChatFormatting.YELLOW);
+                tx = sideDrag.getX() + sideDrag.getWidth() / 2;
+                ty = sideDrag.getY() - 16 >= 2 ? sideDrag.getY() - 16 : sideDrag.getY() + sideDrag.getHeight() + 5;
+            }
+        }
+        MovableBoxWidget dragged = sideDrag != null ? null : shiftDragging();
+        if (sideDrag != null) {
+            // shown above
+        } else if (dragged != null) {
             MovableBoxWidget target = boxUnderMouse(dragged);
             if (target != null) {
                 String[] why = new String[1];
@@ -609,6 +691,24 @@ public class MoveElementScreen extends DefaultModScreen {
             }
         });
         scales.put(w, Configs.hudConfig.equipmentBarScale);
+        this.addRenderableWidget(w);
+    }
+
+    /// The game's hotbar (foe+ style), to drag and size.
+    private void addGameHotbar() {
+        var el = new dannypx.foe.screens.element.hud.GameHotbarElement();
+        MovableBoxWidget w = new MovableBoxWidget(this.minecraft, el, List.of(Alignment.TOP_LEFT), new MovableBoxWidget.Callback() {
+            @Override
+            public void onRelease(int xPercent, int yPercent, Alignment newAlignment) {
+                el.save();
+            }
+
+            @Override
+            public void onConfig() {
+                FoeSettingsScreen.open(Configs.hudConfig.gameHotbarScale);
+            }
+        });
+        scales.put(w, Configs.hudConfig.gameHotbarScale);
         this.addRenderableWidget(w);
     }
 

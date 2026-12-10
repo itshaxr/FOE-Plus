@@ -99,7 +99,7 @@ public class ChummerHandler extends Handler {
 
     /// The rarities' colours for a chummer's circle: Common white, Rare blue, Epic light green, Legendary gold,
     /// Mythical red.
-    private static final Map<String, Integer> CIRCLE = Map.of("common", 0xFFFFFF, "rare", 0x4A9BFF, "epic", 0x7CFF6B,
+    private static final Map<String, Integer> CIRCLE = Map.of("common", 0xE8EEF5, "rare", 0x4A9BFF, "epic", 0x7CFF6B,
             "legendary", 0xFFC21F, "mythical", 0xFF3B3B);
 
     /// The colour for a sparkle at (x, y, z) when it's part of a chummer's circle (within its range around it, near its

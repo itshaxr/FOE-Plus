@@ -76,6 +76,8 @@ public class AlertPanelElement extends PanelElement {
             for (AlertHandler.Upcoming next : soon) {
                 lines.add(join(label("ɴᴇxᴛ: "), Component.literal(next.what()).withStyle(ChatFormatting.WHITE),
                         label(" ɪɴ "), Component.literal(AlertHandler.clock(next.msUntil())).withStyle(ChatFormatting.YELLOW)));
+                for (String note : next.notes())
+                    lines.add(join(Component.literal(" ┗ ").withStyle(ChatFormatting.DARK_GRAY), Component.literal(note).withStyle(ChatFormatting.GRAY)));
             }
         }
         return lines;

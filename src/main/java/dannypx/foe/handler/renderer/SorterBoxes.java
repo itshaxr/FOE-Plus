@@ -67,6 +67,19 @@ public final class SorterBoxes {
                 "Sort " + these + " armor by climate, A to Z\n(same climate: highest quality first).\nShift-click: Z to A.\nEverything else stays put.", 0, 0));
         sets[2].add(armor("⇅ Rolls", VaultSortHandler.Mode.ROLLS,
                 "Sort " + these + " armor by its rolled bonuses,\nadded up (+8% and +9.5% count 17.5),\nbest first.\nShift-click: lowest first.\nEverything else stays put.", 0, 0));
+        // which way sorted items fill the page: along each row, or down each column (one switch for all three)
+        List<Button> flows = new java.util.ArrayList<>();
+        for (List<Button> set : sets) {
+            var flow = new dannypx.foe.screens.widget.FlatButton(0, 0, BTN_W, BTN_H, flowLabel(), dannypx.foe.screens.widget.FlatButton.Look.SORT, b -> {
+                var cfg = dannypx.foe.config.Configs.keyBindConfig;
+                cfg.baitSortTopToBottom.accept(!cfg.baitSortTopToBottom.get());
+                cfg.save();
+                for (Button f : flows) f.setMessage(flowLabel());
+            });
+            flow.setTooltip(Tooltip.create(Component.literal("Which way sorted items fill the page:\n→ Rows: along each row, left to right\n↓ Columns: down each column, top to bottom\nClick to switch. Used by the sort buttons and the bait sorter (B).")));
+            flows.add(flow);
+            set.add(flow);
+        }
         for (List<Button> set : sets) {
             for (int i = 0; i < set.size(); i++) {
                 set.get(i).setRectangle(BTN_W, BTN_H, x + PAD + (i % 2) * (BTN_W + 2), by + (i / 2) * STEP);
@@ -112,6 +125,10 @@ public final class SorterBoxes {
         if (save != null) { save.setY(y + 1); y += BTN_H + 5; }
         int hintTop = y + 2 - top;
         panel.layout(hintTop, hintTop + dannypx.foe.screens.widget.SortPanelWidget.hintHeight(hint, W));
+    }
+
+    private static Component flowLabel() {
+        return Component.literal(dannypx.foe.config.Configs.keyBindConfig.baitSortTopToBottom.get() ? "↓ Columns" : "→ Rows");
     }
 
     private static Button armor(String label, VaultSortHandler.Mode mode, String tooltip, int x, int y) {
