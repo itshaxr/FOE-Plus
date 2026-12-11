@@ -52,7 +52,7 @@ Put HUDs inside each other so they share one box (Timers with the Community Catc
 - **Each part keeps its own look:** pick a HUD that's inside another in the HUD Editor and give it its own box colour and opacity, border colour (its title plate), title colour and text alignment; the preview shows it inside the HUD it's in. Parts left alone follow the HUD they're in.
 - **Grow up or down:** in **Move HUDs**, right-click a HUD to make it grow upward (new lines push it up, like the Events list over your hotbar) or back down; it stays just where it is.
 - **Widen left or right:** **Shift + right-click** a HUD to choose which way it widens when a longer line comes in: to the right, to the left, or both ways from its middle (so a HUD beside your hotbar never grows over it). It stays just where it is.
-- **Side by side:** combine HUDs left and right as well as top and bottom (in **Move HUDs**). Each side keeps its own title and height, in one box drawn around both.
+- **Side by side:** combine HUDs left and right as well as top and bottom (in **Move HUDs**). Each side keeps its own title and height, in one box drawn around both A shorter HUD beside a taller one sits at its top, middle or bottom, wherever you drop it.
 - **Two columns:** a HUD of many short lines (the quests) can lay them out side by side, so a combined box isn't left half empty.
 - **Pictures beside:** a Pet (or Bait) box with HUDs inside it puts its pictures in a row under its title; its **beside** button in Move HUD Elements puts them beside its text instead, as when it's on its own (wide).
 
@@ -64,7 +64,7 @@ The default FOE-R HUDs start hidden so the screen isn't cluttered. Turn any of t
 
 **O → All Settings** opens FOE+'s settings: a sidebar with General, HUD, Inventory, Visuals, Controls and Auto Tip (the developer pages behind a link at the bottom).
 - **HUD:** every HUD in a list (a green dot when it's on); pick one to see its settings, with its position as one line and a **Move…** button.
-- Each option has the control that fits it: a switch, a ‹ › picker (right-click goes back), a slider with its value, a text box, a key.
+- Each option has the control that fits it: a switch, a ‹ › picker (right-click goes back), a slider with its value, a text box, a key (click it and press the key: Esc to cancel, Backspace or right-click for no key).
 - **Search** (Ctrl+F) finds any option, shown under where it lives.
 - **Reset** puts the page (or the HUD) you're looking at back to its starting values; **Classic view** opens the old settings screen.
 - **Colours** open a colour wheel: pick the hue and strength on the wheel and the brightness beside it, type a hex code, or use one of the ready colours. It shows on the HUD as you pick. Each HUD with an XP bar has its own XP bar colour, and so do the catch ring and the catch popup's border.
@@ -198,11 +198,13 @@ Press **`U`** (or **O → Tools → Pet Prices**) for a price sheet of what a pe
 - **Import All Stats:** one button in **O → Stats** (FOE if it's found, otherwise FOE-R; Shift-click to pick the folder).
 - **Import from old installs:** FOE+ finds previous FOE and FOE-R installs (Prism, Modrinth, CurseForge, `.minecraft` and other profiles) and imports your stats on first launch.
 - **Import Dry Streaks:** pulls streaks (including pets, shards, Infusion Capsules and Lightning Bottles) from your newest old FOE or FOE-R install, plus your pet, shard, capsule and bottle totals where they're higher there. A streak you've reset since then is never overwritten by an older, higher one.
-- **Session Summary (O → Stats, its key, or `/foe session`):** this session on one card: fish and fish/hour, variants, pets, shards, cryptid items, money earned (fish sold and rewards from quests, missions, contests and collections), money tipped, quests, your most valuable catch with its picture, your fish by rarity and by variant with their badges, and where you fished. **Copy** puts it on your clipboard, **Screenshot** saves just the card to your screenshots folder. When you log out it's kept as your last session, shown in chat (with a button for its card) the next time you join (can be turned off under Chat Lines).
+- **Session Summary (O → Stats, its key, or `/foe session`):** this session on one card: fish and fish/hour, variants, pets, shards, cryptid items, money earned (fish sold and rewards from quests, missions, contests and collections), money tipped, quests, your most valuable catch with its picture, the last variant you caught (Albino, Melanistic, Trophy or Fabled, with its picture, badge and when), your fish by rarity and by variant with their badges and bars, and where you fished. The card shrinks to fit small windows and big GUI scales. **Copy** puts it on your clipboard, **Screenshot** saves just the card to your screenshots folder. When you log out it's kept as your last session, shown in chat (with a button for its card) the next time you join (can be turned off under Chat Lines).
   - **Pets:** your best pet, how many of each quality (every quality, Perfect first) and rarity, and every pet in a table: the pet in its rarity's colour, how you got it (pulled, contest, event, quest, daily), its quality, %, when and where (in the place's own colour).
   - **Events:** every Fish Frenzy, mini event and Gold Rush you fished in; click one for its page: money made, fish per hour, best fish, best pet, rarities, variants, Gigantic, cryptid items and pet qualities. A chat line sums each one up when it ends.
-  - **Contests:** what the contests paid you (money, shards, XP and items) and your best place.
+  - **Contests:** what the contests paid you (money, shards, XP and items, with their real pictures; pets with their head, quality and %) and your best place.
   - **All time:** every pet with how you got it, every event and every contest that paid you, kept for good. The first time you start this version, FOE+ reads your own old game logs once (in the background) and fills it in from before: pets FOE+ told you the % of, contests that paid you and events it summed up. Only lines about you are read, never anything a player said, and nothing leaves your computer.
+  - **Last 24h:** a rolling count of your last 24 hours, with its own Summary, Pets, Events and Contests. The first time, FOE+ fills in the day before from your own logs when they have your catches; from then on it counts itself as you play.
+  - **Mini event weekend:** everything you do at the mini event's place, all weekend and across sessions: fish, money, pets, rarities, variants (true variants only), pet qualities, and the event's shards from quests, missions and contests (never strongboxes). Its page shows your best fish, last variant, best pulled pet, best event pet and best quest pet. While it's on it's at the top of All time's Events; when it ends (Monday 1 PM ET) a summary comes up in chat with an [Open card] button.
   - **Pet search:** type a pet (a small typo is fine), a % ("90%", "90+", "<50", "50-60"), a quality ("amazing", "below average"), a rarity ("epic"), how you got it ("contest", "daily") or a place; every word has to match. It predicts as you type (the rest of the word shows greyed: **Tab** fills it in).
 - **Update from /collections:** open `/collections` and your All-Time stats take the server's own counts (fish caught, each rarity, Gigantic and each variant), keeping every dry streak. A snapshot is kept first. Can be turned off.
 - **Stats you set yourself are kept:** when /collections or /stats says otherwise for a number you typed in, FOE+ asks in chat: **[Use the server's]** or **[Keep mine]**.
@@ -272,6 +274,8 @@ The server's Presets menu on one screen, without paging.
 ## Tools
 
 - **Share Setup (O menu, or `/foe setup`):** copy your whole setup as a code (HUD places for each HUD Style, looks, exact positions, sounds and settings) or put in someone else's. **What they'll see** previews it with the real box, border and title colours, combined HUDs and their parts. Your own pictures and private things (like your price sheet link) never go in a code, and a backup of yours is kept before you put one in.
+- **HUD Presets (O menu):** save where your HUDs are, which are on, their sizes and which are combined under a name, and switch between them. The **Next HUD preset** key (not set until you pick one) goes to the next.
+- **`/cryptids` (or `/cryptid`):** every cryptid, where and when.
 - **Quests:** right-click a finished quest to claim it and start the next one, or an empty quest slot to start a quest of the same kind as the last one you started there ("Hard Epic"): FOE+ picks the difficulty and kind in the server's menus for you. Its tooltip says what it starts.
 - **Quest Restart panel:** beside the Quests menu, pick the difficulty and rarity a right-click starts at each location (Default keeps your last quest there), with a tab to show or hide it.
 
@@ -296,6 +300,8 @@ The server's Presets menu on one screen, without paging.
 - **Dismiss warnings (`-`):** hides the warning box at the location you're in (it still shows everywhere else) until you press it there again; the box's last line says which key does it. The place in its lines shows in its own colour.
 - **Hide it by itself after a while (off to start):** the warning box goes away on its own after the seconds you pick, until something new is wrong (other gear, another place).
 - **Bobber timer:** how long your bobber has been out ("12.4s") floating over your own bobber; it hides once a fish is on. On by default (from FOE's bobber tracker).
+- **Custom bobber (O → Bobber):** your own colours in a 3D editor (turn it to see every side), or recolour any preset in the same editor. **Share** gives your bobber as a code for friends, and puts in theirs. Very bright neon colours are toned down, so no bobber (yours or anyone's) is blinding. With shaders like Photon, the bobber timer has no black box behind it.
+- **Hide your own nameplate (off to start):** hides everything over your own head in third person (name, level, badges). Other players still see it.
 - **Bobber presets:** 88 looks for the 3D bobber: colour sets (Classic, Cherry, Ocean, Ice, Lime, Emerald, Mint, Gold, Bee, Pumpkin, Lava, Candy, Royal, Galaxy, Midnight, Snow, Diamond, Ruby, stripes, polka dots, Galaxy Swirl, Gradient, Sunset, Toxic, Checkered, Pixel, Wave, Forest and Snowflake) and pictures on every side (animals like the Panda, Fox, Frog and Hippo, fruit, the seasons, sky and weather, blocks and ores), on pages, with sharp textures and a real preview, picked in **O → Bobber**. Other FOE+ users near you see your preset, and you see theirs. Players without FOE+ stay Classic.
 - **Short rarity badges (O → HUD → HUD Settings):** the rarity badges in the HUDs (Quests, All-Time Stats, Session Stats and the rest) as short ones, the first letter on the badge's colour: C, R, E, L, M, G for gigantic, and A, M, T, F for Albino, Melanistic, Trophy and Fabled. Each HUD with badges can choose its own in the **HUD Editor → Badges** (Short, Full, or Default to follow this setting), so you can have them short on Daily Quests and full on All-Time Stats. **Short badges in chat** does the same for every line in chat, players' rank badges (ANGLER, STAFF...) included.
 
@@ -328,7 +334,7 @@ The server's Presets menu on one screen, without paging.
 <p align="center"><img src="docs/images/foe-plus-amulet-stars.png" alt="FOE+ Amulet Stars" width="420"></p>
 
 - **Event teleport:** under a chat line about an event starting at a place (a Fish Frenzy, the Fabled fish, a mini event), and on FOE+'s own line when a cryptid comes out (Garaboncias with the rainbow, Bigfoot, Titanoboa, Bessie, Rougarou), a **[Teleport]** button takes you there: to your favourite spot (★ on the travel map), or its first spot. The travel menus it goes through are never shown, so nothing flashes up.
-- **Teleporting from your crew island:** the server lands you at spawn whatever you picked; FOE+ remembers where you were going (from the travel map or a [Teleport] button) and takes you on there.
+- **Teleporting from your crew island:** off since the server's 10 Dec 2026 update, which takes you straight to where you picked (FOE+ used to take you on from spawn).
 - **Each HUD Style keeps its layout:** switching between FOE+ and FOE-R puts your HUDs back where you had them in that style.
 - **Fishing line colour:** your own fishing line in any colour, picked in **O → Line** next to the bobbers.
 - **Pet equip star:** the star on your equipped pet in any colour (the Bigfoot amulet's is pink).
@@ -369,6 +375,7 @@ The server's Presets menu on one screen, without paging.
 | `B` | Sort baits |
 | `-` | Hide or show the warning box |
 | *(not set)* | Session Summary |
+| *(not set)* | Next HUD preset |
 | *(not set)* | Open Bait Abuse, Bait & Item Prices, Trade History, Sounds, Social or Move HUD Elements (each its own key) |
 | *(not set)* | Always show fish, pet or armor details (each its own switch) |
 | *(not set)* | Open the Presets menu |
