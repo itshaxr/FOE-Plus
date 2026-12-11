@@ -117,7 +117,7 @@ public final class History {
                 // the same pet, now known to be a reward (an event, daily or contest pet once told as pulled)
                 boolean better = (q.source().equals("Pulled") || q.source().equals("Quest"))
                         && (p.source().equals("Event") || p.source().equals("Daily") || p.source().equals("Contest"));
-                if (better) { d.pets.set(i, new SessionStatsHandler.PetPull(q.name(), q.rarity(), q.rating(), q.ratingColor(), q.percent(), q.at(), q.place(), p.source())); n++; }
+                if (better) { d.pets.set(i, new SessionStatsHandler.PetPull(q.name(), q.rarity(), q.rating(), q.ratingColor(), q.percent(), q.at(), q.place(), p.source(), q.nameColor() != 0 ? q.nameColor() : p.nameColor(), q.maxLuck() || p.maxLuck(), q.maxScale() || p.maxScale())); n++; }
                 break;
             }
             if (dup) continue;
@@ -178,6 +178,76 @@ public final class History {
         }
     }
 
+    /// A pet you have (in your inventory or a menu) is at Max Luck / Max Scale: the saved pets it is (same name,
+    /// rating and %) get it too, so pets from before FOE+ kept it show their clover and scale.
+    public static synchronized void noteMax(String name, String rating, float percent, boolean maxLuck, boolean maxScale) {
+        noteMax(name, rating, percent, maxLuck, maxScale, null);
+    }
+
+    /// Which saved pet each pet you have was matched to (this session), and the saved pets already matched: each pet
+    /// you have marks one saved pet at most, so two of the same kind, quality and % are never both marked for one.
+    private static final java.util.Map<String, String> maxMatched = new java.util.HashMap<>();
+    private static final java.util.Set<String> maxTaken = new java.util.HashSet<>();
+    private static final java.util.Set<String> maxSeen = new java.util.HashSet<>();
+
+    /// `id`: the pet item's own id (null when it has none).
+    public static synchronized void noteMax(String name, String rating, float percent, boolean maxLuck, boolean maxScale, String id) {
+        if ((!maxLuck && !maxScale) || name == null) return;
+        String who = id != null ? id : name + "|" + rating + "|" + Math.round(percent * 10f);
+        // each pet once a session (it's seen every second while a menu is open), again only if it's maxed more since
+        if (!maxSeen.add(who + "|" + maxLuck + maxScale)) return;
+        if (maxSeen.size() > 4000) { maxSeen.clear(); maxMatched.clear(); maxTaken.clear(); }
+        Data d = data();
+        String already = maxMatched.get(who);
+        if (already != null) {
+            // matched before: the same saved pet gets what's new (never another one)
+            for (int i = 0; i < d.pets.size(); i++) {
+                var q = d.pets.get(i);
+                if (q == null || !already.equals(entryKey(q))) continue;
+                if ((!maxLuck || q.maxLuck()) && (!maxScale || q.maxScale())) return;
+                d.pets.set(i, new SessionStatsHandler.PetPull(q.name(), q.rarity(), q.rating(), q.ratingColor(), q.percent(), q.at(), q.place(), q.source(), q.nameColor(),
+                        q.maxLuck() || maxLuck, q.maxScale() || maxScale));
+                changed();
+                return;
+            }
+            return;
+        }
+        // the closest saved pet that isn't another pet's; one already marked first (it's this pet, seen before)
+        int best = -1;
+        float bestGap = Float.MAX_VALUE;
+        boolean bestMarked = false;
+        for (int i = 0; i < d.pets.size(); i++) {
+            var q = d.pets.get(i);
+            if (q == null || !name.equals(q.name())) continue;
+            float gap = Math.abs(q.percent() - percent);
+            if (gap > 0.6f) continue;
+            if (rating != null && !rating.isEmpty() && q.rating() != null && !q.rating().isEmpty() && !rating.equals(q.rating())) continue;
+            if (maxTaken.contains(entryKey(q))) continue;
+            boolean marked = (!maxLuck || q.maxLuck()) && (!maxScale || q.maxScale());
+            float g = Math.round(gap * 20f) / 20f;
+            if (best < 0 || g < bestGap || (g == bestGap && marked && !bestMarked)) {
+                best = i;
+                bestGap = g;
+                bestMarked = marked;
+            }
+        }
+        if (best < 0) {
+            maxMatched.put(who, "");
+            return;
+        }
+        var q = d.pets.get(best);
+        maxMatched.put(who, entryKey(q));
+        maxTaken.add(entryKey(q));
+        if (bestMarked) return;
+        d.pets.set(best, new SessionStatsHandler.PetPull(q.name(), q.rarity(), q.rating(), q.ratingColor(), q.percent(), q.at(), q.place(), q.source(), q.nameColor(),
+                q.maxLuck() || maxLuck, q.maxScale() || maxScale));
+        changed();
+    }
+
+    private static String entryKey(SessionStatsHandler.PetPull q) {
+        return q.name() + "|" + q.at() + "|" + q.percent();
+    }
+
     public static synchronized void addPet(SessionStatsHandler.PetPull p) {
         if (p == null || !(p.percent() > 0f)) return;
         List<SessionStatsHandler.PetPull> l = data().pets;
@@ -207,7 +277,12 @@ public final class History {
 
     public static synchronized void contestChanged() { changed(); }
 
-    public static synchronized List<SessionStatsHandler.PetPull> pets() { return new ArrayList<>(data().pets); }
+    /// Every pet kept (skins left out: a skin put on a pet is never one you got).
+    public static synchronized List<SessionStatsHandler.PetPull> pets() {
+        List<SessionStatsHandler.PetPull> out = new ArrayList<>();
+        for (var p : data().pets) if (p != null && !PetNameColours.isSkinName(p.name())) out.add(p);
+        return out;
+    }
     public static synchronized List<SessionSummary.EventLine> events() { return new ArrayList<>(data().events); }
     public static synchronized List<Contest> contests() { return new ArrayList<>(data().contests); }
 }

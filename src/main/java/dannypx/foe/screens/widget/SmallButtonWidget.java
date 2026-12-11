@@ -102,7 +102,13 @@ class SmallButtonWidget extends AbstractWidget {
                 guiGraphics.pose().pushMatrix();
                 guiGraphics.pose().translate(0.0f, 0.0f);
 
-                if(smallCaps) {
+                String iconText = icon.getString();
+                boolean picture = iconText.codePointCount(0, iconText.length()) == 1 && iconText.codePointAt(0) >= 0x1F000;
+                if (picture) {
+                    // a coloured emoji (every button is small caps by default, which drew it a pixel high and by
+                    // its width rounded down): exactly in the middle of the button's face
+                    GuiGraphicsHelper.drawCentredIcon(guiGraphics, minecraft.font, icon, getX() + width / 2f, getY() + (height - 1) / 2f, 0xFFFFFFFF);
+                } else if(smallCaps) {
                     GuiGraphicsHelper.drawString(guiGraphics,
                             minecraft.font,
                             icon,
@@ -111,7 +117,8 @@ class SmallButtonWidget extends AbstractWidget {
                     );
                 } else if (icon.getString().codePointCount(0, icon.getString().length()) == 1) {
                     // one symbol or coloured emoji: exactly in the middle
-                    GuiGraphicsHelper.drawCentredIcon(guiGraphics, minecraft.font, icon, getX() + width / 2f, getY() + height / 2f, 0xFFFFFFFF);
+                    // the middle of the button's face (its bottom row is its shadow)
+                    GuiGraphicsHelper.drawCentredIcon(guiGraphics, minecraft.font, icon, getX() + width / 2f, getY() + (height - 1) / 2f, 0xFFFFFFFF);
                 } else {
                     GuiGraphicsHelper.drawString(guiGraphics,
                             minecraft.font,

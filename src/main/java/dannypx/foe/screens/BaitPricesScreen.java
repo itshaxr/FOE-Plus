@@ -100,6 +100,22 @@ public class BaitPricesScreen extends Screen {
         return null;
     }
 
+    /// A bait package's picture by the name it's given under ("Standard Bait Package", "Advanced Bait Package",
+    /// "Kenai River Bait Package"), or null when it isn't one.
+    public static ItemStack packageNamed(String name) {
+        if (name == null) return null;
+        String n = name.toLowerCase(java.util.Locale.ROOT);
+        if (!n.contains("package") && !n.endsWith(" pack")) return null;
+        for (Pack p : PACKS) {
+            if (p.model() < 3) continue;
+            String place = p.name().substring(0, p.name().length() - p.rarity().length() - " Pack".length() - 1).toLowerCase(java.util.Locale.ROOT);
+            if (n.contains(place)) return packPicture(p);
+        }
+        if (n.contains("advanced")) return packPicture(new Pack("", "", 2));
+        if (n.contains("standard") || n.contains("bait")) return packPicture(new Pack("", "", 1));
+        return null;
+    }
+
     /// A pack's picture: the server pack draws it from the model number (a plain baked potato without the pack).
     private static ItemStack packPicture(Pack p) {
         ItemStack s = new ItemStack(net.minecraft.world.item.Items.BAKED_POTATO);

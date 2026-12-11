@@ -48,6 +48,20 @@ public class MoveElementScreen extends DefaultModScreen {
     }
 
     /// Whether the mouse is on the left half of `target` (the dragged HUD then goes on its left).
+    /// How far down `target` the dragged box sits (0 its top, 1 its bottom), snapped to the top, middle or bottom
+    /// when it's near one of them: where a HUD set beside it goes.
+    private static float downOn(MovableBoxWidget target, MovableBoxWidget dragged) {
+        int room = target.getHeight() - dragged.getHeight();
+        if (room <= 0) return 0f;
+        float f = Math.max(0f, Math.min(1f, (dragged.getY() - target.getY()) / (float) room));
+        for (float snap : new float[]{0f, 0.5f, 1f}) if (Math.abs(f - snap) < 0.12f) return snap;
+        return f;
+    }
+
+    private static String downWords(float f) {
+        return f <= 0f ? "" : f >= 1f ? ", at the bottom" : Math.abs(f - 0.5f) < 0.01f ? ", in the middle" : ", part way down";
+    }
+
     private boolean leftHalf(MovableBoxWidget target) {
         var window = minecraft.getWindow();
         double mx = minecraft.mouseHandler.getScaledXPos(window);
@@ -373,10 +387,11 @@ public class MoveElementScreen extends DefaultModScreen {
                 if (besideOnto != null) {
                     String target = hudIds.get(besideOnto);
                     boolean left = leftHalf(besideOnto);
+                    float down = downOn(besideOnto, self[0]);
                     if (target != null && dannypx.foe.screens.element.hud.HudCombine.canSetBeside(target, id)) {
-                        dannypx.foe.screens.element.hud.HudCombine.setBeside(target, id, left);
+                        dannypx.foe.screens.element.hud.HudCombine.setBeside(target, id, left, down);
                         dropNote = Component.literal(dannypx.foe.screens.element.hud.HudCombine.name(id) + " is now combined into "
-                                + dannypx.foe.screens.element.hud.HudCombine.name(target) + ", on its " + (left ? "left" : "right")).withStyle(ChatFormatting.GREEN);
+                                + dannypx.foe.screens.element.hud.HudCombine.name(target) + ", on its " + (left ? "left" : "right") + downWords(down)).withStyle(ChatFormatting.GREEN);
                     } else {
                         dropNote = Component.literal(target == null ? "That HUD can't have one beside it"
                                 : dannypx.foe.screens.element.hud.HudCombine.name(id) + " can't go beside " + dannypx.foe.screens.element.hud.HudCombine.name(target)).withStyle(ChatFormatting.RED);
@@ -626,12 +641,16 @@ public class MoveElementScreen extends DefaultModScreen {
                 String tid = hudIds.get(target);
                 boolean ok = tid != null && dannypx.foe.screens.element.hud.HudCombine.canSetBeside(tid, id);
                 boolean left = leftHalf(target);
+                float down = downOn(target, sideDrag);
                 int colour = ok ? 0xFF55FF55 : 0xFFFF5555;
                 int edge = left ? target.getX() - 3 : target.getX() + target.getWidth() + 1;
-                g.fill(edge, target.getY() - 2, edge + 2, target.getY() + target.getHeight() + 2, colour);
+                // the bar shows where it will sit: as tall as it is, as far down as you hold it
+                int barH = Math.min(target.getHeight(), sideDrag.getHeight());
+                int barY = target.getY() + Math.round((target.getHeight() - barH) * down);
+                g.fill(edge, barY - 2, edge + 2, barY + barH + 2, colour);
                 g.renderOutline(target.getX() - 2, target.getY() - 2, target.getWidth() + 4, target.getHeight() + 4, colour);
                 text = ok ? Component.literal("Let go to combine " + dannypx.foe.screens.element.hud.HudCombine.name(id) + " into "
-                        + dannypx.foe.screens.element.hud.HudCombine.name(tid) + ", on its " + (left ? "left" : "right")).withStyle(ChatFormatting.GREEN)
+                        + dannypx.foe.screens.element.hud.HudCombine.name(tid) + ", on its " + (left ? "left" : "right") + downWords(down)).withStyle(ChatFormatting.GREEN)
                         : Component.literal(tid == null ? "That HUD can't have one beside it" : dannypx.foe.screens.element.hud.HudCombine.name(id) + " can't go beside "
                         + dannypx.foe.screens.element.hud.HudCombine.name(tid)).withStyle(ChatFormatting.RED);
                 tx = target.getX() + target.getWidth() / 2;

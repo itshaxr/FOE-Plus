@@ -39,8 +39,12 @@ public final class EventStats {
         /// What the fish you caught in it were worth, your best one, and your best pet.
         double value;
         String bestFish, bestFishRarity;
+        /// The best fish's picture and its name's colour (as the server shows it).
+        com.google.gson.JsonElement bestFishIcon;
+        int bestFishColor;
         double bestFishValue = -1;
         SessionStatsHandler.PetPull bestPet;
+        SessionSummary.LastVariant lastVariant;
         final Map<String, Integer> variantNames = new LinkedHashMap<>();
         final Map<String, Integer> petQualities = new LinkedHashMap<>();
 
@@ -49,7 +53,8 @@ public final class EventStats {
                     bestPet == null ? null : bestPet.name(), bestPet == null ? null : bestPet.rarity(),
                     bestPet == null ? null : bestPet.rating(), bestPet == null ? 0 : bestPet.ratingColor(),
                     bestPet == null ? 0f : bestPet.percent(), rarities.clone(), new LinkedHashMap<>(variantNames), gigantic, cryptids,
-                    new LinkedHashMap<>(petQualities));
+                    new LinkedHashMap<>(petQualities), bestPet == null ? null : bestPet.source(), bestFishIcon, bestFishColor,
+                    null, null, null, 0, 0, lastVariant);
         }
 
         Bucket(Kind kind, String label, FoeLocations.Location place, long now) {
@@ -91,6 +96,7 @@ public final class EventStats {
     }
     /// An event's "on" can blink off for a moment (a teleport, an instance change): it has to stay off this long.
     static final long END_AFTER_MS = 30_000L;
+    static final long SERVER_ENDS_MS = 5L * 60_000L;
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
@@ -109,15 +115,27 @@ public final class EventStats {
             String where = ev.frenzyLocation();
             return new Bucket(Kind.FRENZY, where == null || where.isBlank() ? "" : where, FoeLocations.fromName(where), now);
         }, now);
-        check(Kind.MINI, mini.active() && mini.location() != null, () -> {
-            FoeLocations.Location l = mini.location();
-            return new Bucket(Kind.MINI, FoeLocations.displayName(l), l, now);
-        }, now);
+        // (the mini event runs all weekend: MiniWeekend counts it, across sessions, and sums it up when it's over)
         check(Kind.GOLD_RUSH, ev.goldRushActive(), () -> new Bucket(Kind.GOLD_RUSH, "", null, now), now);
+    }
+
+    /// When the server said each kind ended: it isn't counted again until it has gone off (the boss bar can keep
+    /// its sign up after "The event has ended"), a new one starts, or ten minutes have passed.
+    private static final java.util.EnumMap<Kind, Long> endedAt = new java.util.EnumMap<>(Kind.class);
+    static final long ENDED_HOLD_MS = 10L * 60_000L;
+
+    /// A new one of this kind was announced: it can be counted straight away, even if the last one's sign never went.
+    public static void startedNow(Kind kind) {
+        endedAt.remove(kind);
     }
 
     private static void check(Kind kind, boolean on, java.util.function.Supplier<Bucket> start, long now) {
         Bucket b = open.get(kind);
+        Long ended = endedAt.get(kind);
+        if (ended != null) {
+            if (!on || now - ended > ENDED_HOLD_MS) endedAt.remove(kind);
+            else if (b == null) return;   // still showing after the server said it ended: not a new one
+        }
         if (on) {
             if (b == null) open.put(kind, start.get());
             else b.offSince = 0L;
@@ -125,19 +143,25 @@ public final class EventStats {
         }
         if (b == null) return;
         if (b.offSince == 0L) { b.offSince = now; return; }
-        if (now - b.offSince < END_AFTER_MS) return;
+        // a Gold Rush or Fish Frenzy ends when the server says so ("The event has ended", finished at once): one only
+        // seeming to stop (its guessed time ran out, the boss bar's sign went on a teleport) waits five minutes, so
+        // it isn't summed up early and then counted again as a new one when /events says it's still on
+        long wait = kind == Kind.GOLD_RUSH || kind == Kind.FRENZY ? SERVER_ENDS_MS : END_AFTER_MS;
+        if (now - b.offSince < wait) return;
         open.remove(kind);
         finish(b);
     }
 
     /// The server said this event is over ("The Fish Frenzy has ended at Key West"): finished straight away.
     public static void endedNow(Kind kind) {
+        endedAt.put(kind, System.currentTimeMillis());
         Bucket b = open.remove(kind);
         if (b != null) finish(b);
     }
 
     //region Counting
     public static void onFish(String rarity, String variant, String size) {
+        dannypx.foe.helper.Safe.run("mini weekend fish", () -> MiniWeekend.onFish(rarity, variant, size));
         if (open.isEmpty()) return;
         long now = System.currentTimeMillis();
         String r = rarity == null ? "" : rarity.toLowerCase(java.util.Locale.ROOT).trim();
@@ -158,18 +182,38 @@ public final class EventStats {
 
     /// A fish caught (its worth and name): what your fish were worth, and your best one, in each event you're in.
     public static void onCatch(dannypx.foe.item.FishTagObject fish) {
-        if (open.isEmpty() || fish == null) return;
+        dannypx.foe.helper.Safe.run("mini weekend catch", () -> MiniWeekend.onCatch(fish));
+        if (fish == null) return;
+        SessionSummary.LastVariant lv = dannypx.foe.helper.Safe.get("last variant", () -> SessionSummary.LastVariant.of(fish), null);
+        SessionSummary.noteVariant(lv);
+        if (open.isEmpty()) return;
         double v = fish.getSellValue();
         String name = SessionStatsHandler.catchName(fish), rarity = fish.getRarity() == null ? "" : fish.getRarity().toLowerCase(java.util.Locale.ROOT);
         for (Bucket b : open.values()) {
             if (!b.here()) continue;
+            if (lv != null) b.lastVariant = lv;
             if (v > 0) b.value += v;
-            if (v > b.bestFishValue) { b.bestFishValue = v; b.bestFish = name; b.bestFishRarity = rarity; }
+            if (v > b.bestFishValue) {
+                b.bestFishValue = v; b.bestFish = name; b.bestFishRarity = rarity;
+                b.bestFishIcon = dannypx.foe.helper.Safe.get("event fish icon", () -> dannypx.foe.helper.ItemIcons.encode(dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack())), null);
+                b.bestFishColor = dannypx.foe.helper.Safe.get("event fish colour", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
+            }
+        }
+    }
+
+    /// A pet from a quest, an event, a contest or your dailies while an event is on here: it can be the event's
+    /// best pet (shown with how you got it), though only pulled pets count in its numbers.
+    public static void onRewardPet(SessionStatsHandler.PetPull p) {
+        dannypx.foe.helper.Safe.run("mini weekend reward pet", () -> MiniWeekend.onRewardPet(p));
+        for (Bucket b : open.values()) {
+            if (!b.here()) continue;
+            if (b.bestPet == null || p.percent() > b.bestPet.percent()) b.bestPet = p;
         }
     }
 
     /// A pet pulled: each event's best pet (the highest %) and how many of each quality.
     public static void onPetPulled(SessionStatsHandler.PetPull p) {
+        dannypx.foe.helper.Safe.run("mini weekend pet", () -> MiniWeekend.onPetPulled(p));
         for (Bucket b : open.values()) {
             if (!b.here()) continue;
             if (b.bestPet == null || p.percent() > b.bestPet.percent()) b.bestPet = p;
@@ -182,10 +226,12 @@ public final class EventStats {
     }
 
     public static void onShards(int count) {
+        dannypx.foe.helper.Safe.run("mini weekend shards", () -> MiniWeekend.onShards(count));
         for (Bucket b : open.values()) if (b.here()) b.shards += Math.max(1, count);
     }
 
     public static void onCryptid(int count) {
+        dannypx.foe.helper.Safe.run("mini weekend cryptid", () -> MiniWeekend.onCryptid(count));
         for (Bucket b : open.values()) if (b.here()) b.cryptids += Math.max(1, count);
     }
     //endregion
@@ -214,6 +260,9 @@ public final class EventStats {
         if (done.size() > 40) done.removeFirst();
         LoggerHandler.info("Event stats: " + b.kind + " " + b.label + ": " + b.fish + " fish, " + b.shards + " shards");
         if (!Configs.mainConfig.enableMod.get() || !chatOn(b.kind)) return;
+        // the mini event runs all weekend with no real end, so it gets no summary in chat (it's still kept, on the
+        // card's Events tab)
+        if (b.kind == Kind.MINI) return;
         for (Component line : lines(b, best, before)) FoeChat.send(line);
     }
 
@@ -248,14 +297,37 @@ public final class EventStats {
             if (b.bestPet != null) {
                 if (b.value > 0) worth.append(FoeChat.sep());
                 worth.append(FoeChat.text("Best pet ")).append(Component.literal(b.bestPet.name()).withColor(SessionSummary.rarityColor(b.bestPet.rarity())));
+                if (b.bestPet.source() != null && !b.bestPet.source().equals("Pulled"))
+                    worth.append(Component.literal(" (" + b.bestPet.source() + ")").withStyle(ChatFormatting.GRAY));
                 if (!b.bestPet.rating().isEmpty()) worth.append(Component.literal(" " + b.bestPet.rating()).withColor(b.bestPet.ratingColor()));
                 worth.append(Component.literal(String.format(java.util.Locale.ROOT, " %.0f%%", b.bestPet.percent())).withStyle(ChatFormatting.GRAY));
             }
             out.add(worth);
         }
+        // the variants you got, each with the server's own badge (Gigantic, Albino, Melanistic, Trophy, Fabled), in
+        // every event (a Fish Frenzy also its cryptid items)
+        {
+            MutableComponent vs = Component.literal("  ");
+            boolean got = false;
+            if (b.gigantic > 0) { vs.append(sizeBadge("gigantic")).append(Component.literal(" ")).append(FoeChat.number(b.gigantic)); got = true; }
+            for (String v : new String[]{"albino", "melanistic", "trophy", "fabled"}) {
+                int n = b.variantNames.getOrDefault(SessionSummary.rarityName(v), 0);
+                if (n <= 0) continue;
+                if (got) vs.append(FoeChat.sep());
+                vs.append(variantBadge(v)).append(Component.literal(" ")).append(FoeChat.number(n));
+                got = true;
+            }
+            if (b.kind == Kind.FRENZY && b.cryptids > 0) {
+                if (got) vs.append(FoeChat.sep());
+                vs.append(FoeChat.text("Cryptid items ")).append(FoeChat.number(b.cryptids));
+                got = true;
+            }
+            if (got) out.add(vs);
+        }
         // the rarer fish, only those you got
         MutableComponent rare = Component.literal("  ");
         boolean any = false;
+        if (false) {   // (the rarer rarities: no longer shown, the variants above instead)
         String[] names = {"Legendary", "Mythical"};
         int[] counts2 = {b.rarities[3], b.rarities[4]};
         for (int i = 0; i < names.length; i++) {
@@ -266,6 +338,7 @@ public final class EventStats {
         }
         if (b.gigantic > 0) { if (any) rare.append(FoeChat.sep()); rare.append(FoeChat.text("Gigantic ")).append(FoeChat.number(b.gigantic)); any = true; }
         if (b.cryptids > 0) { if (any) rare.append(FoeChat.sep()); rare.append(FoeChat.text("Cryptid items ")).append(FoeChat.number(b.cryptids)); any = true; }
+        }
         if (any) out.add(rare);
         if (b.kind == Kind.GOLD_RUSH) {
             MutableComponent shards = Component.literal("  ").append(FoeChat.text("Shards ")).append(Component.literal(String.valueOf(b.shards)).withStyle(ChatFormatting.GOLD));
@@ -277,6 +350,43 @@ public final class EventStats {
         return out;
     }
     //endregion
+
+    /// The server's badge for a rarity (COMMON ... MYTHICAL), as on fish.
+    public static Component rarityBadge(String rarity) {
+        if (rarity == null || rarity.isEmpty()) return Component.empty();
+        try {
+            Component c = dannypx.foe.handler.store.ConstantDataHandler.instance().getConstantFishComponent(rarity.toLowerCase(java.util.Locale.ROOT));
+            return c == null ? Component.literal(SessionSummary.rarityName(rarity)) : c;
+        } catch (RuntimeException e) {
+            return Component.literal(SessionSummary.rarityName(rarity));
+        }
+    }
+
+    /// The server's badge for a variant (ALBINO, MELANISTIC, TROPHY, FABLED: its own glyphs, as on fish and in chat).
+    public static Component variantBadge(String variant) {
+        String glyph = switch (variant) {
+            case "albino" -> "\uF041";
+            case "melanistic" -> "\uF042";
+            case "trophy" -> "\uF043";
+            case "fabled" -> "\uF044";
+            default -> null;
+        };
+        return glyph != null ? Component.literal(glyph).withStyle(ChatFormatting.WHITE) : Component.literal(SessionSummary.rarityName(variant));
+    }
+
+    /// The server's look for a size (GIGANTIC: as it last showed it on a fish), else its name in its colour.
+    public static Component sizeBadge(String size) {
+        // Gigantic: FOE+'s own badge (as on the stats HUDs and catch lines); it reads "GIGANTIC" when copied
+        if ("gigantic".equalsIgnoreCase(size)) return dannypx.foe.helper.FoeChat.GIGANTIC_WORD;
+        try {
+            var data = dannypx.foe.handler.store.ConstantDataHandler.instance().getConstantData();
+            var sizes = data == null || data.fishData == null ? null : data.fishData.get("size");
+            Component c = sizes == null ? null : sizes.get(size);
+            if (c != null) return c;
+        } catch (RuntimeException ignored) {
+        }
+        return Component.literal("ɢɪɢᴀɴᴛɪᴄ").withColor(0xAF3333);
+    }
 
     //region Your best Gold Rush
     private static final Gson GSON = new Gson();

@@ -18,11 +18,16 @@ public class GuiGraphicsHelper {
     /// is measured with the gap after it, and half pixels count, so it doesn't sit a pixel off to one side.
     public static void drawCentredIcon(GuiGraphics g, Font font, Component icon, float cx, float cy, int colour) {
         float w = Math.max(1, font.width(icon) - 1);
-        float x = cx - w / 2f, y = cy - 3.5f;   // a glyph's ink is about 7 high from its top (emoji: 9 from one above)
+        String text = icon.getString();
+        boolean picture = !text.isEmpty() && text.codePointAt(0) >= 0x1F000;
+        // a letter's ink is 7 high from its top; a coloured emoji is drawn a pixel higher than that (measured on
+        // the buttons: it came out a pixel above the middle), so it goes a pixel lower
+        float x = cx - w / 2f, y = cy - (picture ? 2.5f : 3.5f);
         int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
         g.pose().pushMatrix();
         g.pose().translate(x - ix, y - iy);
-        g.drawString(font, icon, ix, iy, colour, true);
+        // a coloured emoji gets no shadow: a darkened copy of the picture one pixel down and right only smudges it
+        g.drawString(font, icon, ix, iy, colour, !picture);
         g.pose().popMatrix();
     }
 

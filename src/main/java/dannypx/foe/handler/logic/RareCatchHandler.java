@@ -168,6 +168,29 @@ public final class RareCatchHandler {
 
     static final int SHARD_GREEN = 0x55FF55, AMULET_GOLD = 0xFFAA00;
 
+    /// Whether some of it has a colour other than white (the server's line can give the name plain).
+    static boolean coloured(Component c) {
+        return c.visit((style, text) -> {
+            var col = style.getColor();
+            return col != null && (col.getValue() & 0xFFFFFF) != 0xFFFFFF && !text.isBlank()
+                    ? java.util.Optional.of(Boolean.TRUE) : java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY).isPresent();
+    }
+
+    /// `text` shading from one colour to another, letter by letter (as the game draws the item's name).
+    static MutableComponent gradient(String text, int from, int to) {
+        MutableComponent out = Component.empty();
+        int n = Math.max(1, text.length() - 1);
+        for (int i = 0; i < text.length(); i++) {
+            float t = i / (float) n;
+            int r = Math.round(((from >> 16) & 255) + (((to >> 16) & 255) - ((from >> 16) & 255)) * t);
+            int g = Math.round(((from >> 8) & 255) + (((to >> 8) & 255) - ((from >> 8) & 255)) * t);
+            int b = Math.round((from & 255) + ((to & 255) - (from & 255)) * t);
+            out.append(Component.literal(String.valueOf(text.charAt(i))).withColor((r << 16) | (g << 8) | b));
+        }
+        return out;
+    }
+
     static MutableComponent foeLine(Pull pull, int streak) {
         // shards in green, Prospecting Amulets in gold, capsules and bottles in FOE+'s purple
         int colour = switch (pull.key()) {
@@ -177,8 +200,10 @@ public final class RareCatchHandler {
         };
         MutableComponent line = FoeChat.line("RARE CATCH!", colour);
         if (pull.count() > 1) line.append(FoeChat.white(pull.count() + "x "));
-        // a shard in its own colours, as the server gives them; the others in FOE+'s aqua
-        if (SHARD.equals(pull.key()) && pull.styled() != null) line.append(pull.styled());
+        // the item in its own colours, as the server gives them (a shard's, the amulet's gradient); else as the item's
+        // name is in the game (the Prospecting Amulet: yellow into lime); else FOE+'s aqua
+        if (pull.styled() != null && coloured(pull.styled())) line.append(pull.styled());
+        else if (PROSPECTING_AMULET.equals(pull.key())) line.append(gradient(pull.name(), 0xE1CA2A, 0xD6EF52));
         else line.append(Component.literal(pull.name()).withColor(FoeChat.AQUA));
         if (streak >= 0) line.append(FoeChat.dryStreak(streak));
         else line.append(FoeChat.sep()).append(FoeChat.text("First one tracked"));

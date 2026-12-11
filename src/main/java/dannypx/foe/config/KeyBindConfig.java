@@ -46,6 +46,10 @@ public class KeyBindConfig extends Config {
     @Desc("§7What your baits, shards, amulets and cryptid items are worth. Not set by default: pick a key")
     public ValidatedKeybind openBaitPricesKeybind = new ValidatedKeybind();
 
+    @Name("Next HUD preset")
+    @Desc("§7Switch to your next HUD preset (O → HUD Presets). Not set by default: pick a key")
+    public ValidatedKeybind nextHudPresetKeybind = new ValidatedKeybind();
+
     @Name("Open Trade History")
     @Desc("§7Every trade you've finished. Not set by default: pick a key")
     public ValidatedKeybind openTradeHistoryKeybind = new ValidatedKeybind();

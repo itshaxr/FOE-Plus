@@ -37,6 +37,14 @@ import java.util.OptionalInt;
 public class CommandRegistry {
     public static void init() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> registerCommands(dispatcher));
+        // /cryptids and /cryptid: every cryptid, where and when
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            for (String name : new String[]{"cryptids", "cryptid"})
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal(name).executes(c -> {
+                    Minecraft.getInstance().execute(dannypx.foe.handler.logic.CryptidsCommand::show);
+                    return 1;
+                }));
+        });
     }
 
     public static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
@@ -69,7 +77,20 @@ public class CommandRegistry {
                                 .then(command("last").executes(context -> {
                                     Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, true)));
                                     return 1;
-                                })))
+                                })
+                                        // the mini event weekend's own page (its summary's [Open card])
+                                        .then(command("mini").executes(context -> {
+                                            var e = dannypx.foe.handler.logic.MiniWeekend.lastEnded();
+                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(e == null
+                                                    ? new dannypx.foe.screens.SessionSummaryScreen(null, false).onEvents()
+                                                    : new dannypx.foe.screens.SessionSummaryScreen(null, false).onEventPage(e)));
+                                            return 1;
+                                        }))
+                                        // its Events tab (the chat line's events)
+                                        .then(command("events").executes(context -> {
+                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, true).onEvents()));
+                                            return 1;
+                                        }))))
                         .then(command("setup").executes(context -> {
                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.ShareSetupScreen(null)));
                             return 1;

@@ -64,6 +64,10 @@ public final class PetSourceHandler {
     static final long REWARD_MS = 60_000L;
 
     private long dropAt = -1, contestAt = -1, eventAt = -1, questAt = -1, dailyAt = -1;
+    /// The last "PETS » ..." line (a pet equipped, unequipped or merged) or pet menu seen open: a pet turning up
+    /// around then was moved or merged by you, never a reward.
+    private long petsLineAt = -1, petMenuAt = -1;
+    static final long YOURS_MS = 10_000L;
 
     /// The server's "PET DROP!" line can be hidden: FOE+ shows its own PET PULLED! line for the pet.
     public static boolean hideDropLine(String raw) {
@@ -88,6 +92,7 @@ public final class PetSourceHandler {
         if (text == null || text.isBlank()) return;
         text = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim();
         if (ownDrop(text, myName())) { dropAt = now; lookSoon(); return; }
+        if (text.startsWith("PETS »") || text.startsWith("PETS >>")) { petsLineAt = now; return; }
         java.util.regex.Matcher buy = PURCHASED.matcher(text);
         if (buy.find()) {
             String name = buy.group(1).trim().toLowerCase(Locale.ROOT);
@@ -101,6 +106,9 @@ public final class PetSourceHandler {
         // a player's chat ("[Rank] Name: I won a contest...") never counts as the server's words; the server's own
         // contest and event lines have no "Name: " in them
         if (text.contains(": ")) return;
+        // nor does their chat with a "»" ("! [302] Name » got my contest rewards", "[CREW CHAT] Name » quest completed"):
+        // that used to make the next pet you moved or merged a contest or quest pet
+        if (saidByPlayer(text)) return;
         String lower = text.toLowerCase(Locale.ROOT);
         if (CONTEST.matcher(lower).find()) { contestAt = now; lookSoon(); }
         else if (EVENT.matcher(lower).find()) { eventAt = now; lookSoon(); }
@@ -108,6 +116,14 @@ public final class PetSourceHandler {
             // "DAILY MISSIONS » You have completed all base daily missions!": a daily missions pet, not a quest's
             if (lower.contains("daily")) dailyAt = now; else questAt = now;
             lookSoon();
+        }
+    }
+
+    static boolean saidByPlayer(String text) {
+        try {
+            return dannypx.foe.handler.store.LogBackfill.playerSaid(text);
+        } catch (RuntimeException | NoClassDefFoundError e) {
+            return text.startsWith("!") || text.startsWith("[");
         }
     }
 
@@ -143,6 +159,33 @@ public final class PetSourceHandler {
         }
         return best;
     }
+
+    /// Whether a pet turning up now was one you moved, equipped, unequipped or merged (a "PETS »" line, or a pet
+    /// menu open, within ten seconds either side): never a reward.
+    public boolean petYouMoved() {
+        notePetMenu();
+        return petYouMovedAt(System.currentTimeMillis());
+    }
+
+    /// Package-private for tests.
+    boolean petYouMovedAt(long now) {
+        return (petsLineAt >= 0 && Math.abs(now - petsLineAt) <= YOURS_MS) || (petMenuAt >= 0 && Math.abs(now - petMenuAt) <= YOURS_MS);
+    }
+
+    /// A pet menu (pets, merging, the pet shop...) open right now.
+    public void notePetMenu() {
+        try {
+            var screen = net.minecraft.client.Minecraft.getInstance().screen;
+            if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
+                String title = ChatFormatting.stripFormatting(screen.getTitle().getString());
+                if (title != null && title.toLowerCase(Locale.ROOT).contains("pet")) petMenuAt = System.currentTimeMillis();
+            }
+        } catch (RuntimeException | NoClassDefFoundError ignored) {
+        }
+    }
+
+    /// Package-private for tests.
+    void petsLine(long at) { petsLineAt = at; }
 
     /// A contest or event reward line came in recently (so a pet turning up now, outside a catch, is a reward).
     public boolean rewardRecently() {

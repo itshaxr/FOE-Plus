@@ -23,7 +23,9 @@ public final class CommunityRateHandler {
     record Sample(long at, long value) {}
 
     private final Deque<Sample> samples = new ArrayDeque<>();
-    static final long WINDOW_MS = 60L * 60_000L, MIN_SPAN_MS = 90_000L;
+    /// The pace is told once there's five minutes of counting: before that, a few catches either way (and
+    /// /communityevent's rounding, "54.39K") make it jump about.
+    static final long WINDOW_MS = 60L * 60_000L, MIN_SPAN_MS = 5L * 60_000L;
 
     /// The last good readings, kept through a moment where neither the boss bar nor /communityevent says (the boss
     /// bar showing something else for a while), so the panel doesn't come and go.
@@ -59,20 +61,34 @@ public final class CommunityRateHandler {
     }
 
     public void tick() {
-        long v = current();
-        // last session's saved number is only for showing until the fresh one comes: counting the
-        // pace from it would make the first "per hour" wildly off
-        boolean bossSays = BossEventHandler.instance().communityFresh()
-                && CommunityEventHandler.parse(BossEventHandler.instance().getCommunityGoalCurrent().getString()) >= 0;
-        if (!bossSays && CommunityEventHandler.instance().fromLastSession()) return;
-        note(v, System.currentTimeMillis());
+        current();          // keeps the shown number current
+        long now = System.currentTimeMillis();
+        // The pace is counted only from numbers read just now, each at the time it was read. (It used to count the
+        // last number it had, however old, as read now: a /communityevent answer from 20 minutes before, then the
+        // boss bar's number two minutes later, made 20 minutes of catches look like two: "8K an hour".)
+        if (BossEventHandler.instance().communityFresh()) {
+            long v = CommunityEventHandler.parse(BossEventHandler.instance().getCommunityGoalCurrent().getString());
+            if (v >= 0) { note(v, now); return; }
+        }
+        CommunityEventHandler e = CommunityEventHandler.instance();
+        if (e.fromLastSession() || !e.hasData()) return;
+        long at = e.totalReadAt();
+        if (at <= 0 || now - at > 60_000L) return;
+        Sample last = samples.peekLast();
+        if (last != null && at <= last.at()) return;          // already counted
+        note(CommunityEventHandler.parse(e.total()), at);
     }
 
     /// Package-private for tests: a reading of the count at `now`.
     void note(long value, long now) {
         if (value < 0) return;
         Sample last = samples.peekLast();
-        if (last != null && value < last.value()) samples.clear();     // the goal was reached: a new one
+        if (last != null && value < last.value()) {
+            // a big drop: the goal was reached and a new one started. A small one is just a rounded number
+            // ("54.39K") next to an exact one: not counted, and the count doesn't start over.
+            if (last.value() - value > Math.max(500L, last.value() / 50)) samples.clear();
+            else return;
+        }
         if (last == null || value != last.value()) samples.addLast(new Sample(now, value));
         while (samples.size() > 2 && now - samples.peekFirst().at() > WINDOW_MS) samples.removeFirst();
     }

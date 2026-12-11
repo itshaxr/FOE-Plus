@@ -12,6 +12,9 @@ import net.minecraft.resources.Identifier;
 /// {@code outer} is the top and bottom of the bobber, {@code band} the stripe round its middle and
 /// {@code dot} the spot on its top and bottom faces. The textures are made from these colours.
 public enum BobberStyle {
+    /// Your own two colours (O → Bobber → Custom), drawn by CustomBobber; first in the list. (Any other preset can be
+    /// recoloured too: O → Bobber → Recolour.)
+    CUSTOM("Custom", 88, 0xFFFFFF, 0x2F6FE0, 0x2C2D35),
     CLASSIC("Classic", 0, 0xFFFFFF, 0xFF0000, 0x2C2D35),
     CHERRY("Cherry", 1, 0xE02020, 0xFFFFFF, 0x2C2D35),
     OCEAN("Ocean", 2, 0xFFFFFF, 0x2F6FE0, 0x2C2D35),
@@ -122,7 +125,18 @@ public enum BobberStyle {
                 : "textures/entity/fishing_hook/" + name().toLowerCase(java.util.Locale.ROOT) + ".png";
     }
 
+    /// The texture to draw (Custom: your own colours).
+    public Identifier texture() {
+        return CustomBobber.texture(this, CustomBobber.own(this));
+    }
+
+    /// As you see it on your own bobber (Custom, or your recolour of it).
     public RenderType renderType() {
+        return CustomBobber.renderType(this, CustomBobber.own(this));
+    }
+
+    /// As it comes.
+    public RenderType baseRenderType() {
         if (renderType == null) {
             renderType = RenderTypes.entityTranslucent(Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, texturePath()));
         }
@@ -134,11 +148,11 @@ public enum BobberStyle {
     }
 
     public int outer() {
-        return outer;
+        return this == CUSTOM ? CustomBobber.ownBody() : outer;
     }
 
     public int band() {
-        return band;
+        return this == CUSTOM ? CustomBobber.ownStripe() : band;
     }
 
     public int dot() {

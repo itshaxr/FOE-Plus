@@ -622,10 +622,15 @@ public class AlertHandler {
     //region What's active
     /// Alerts going on right now, with how long they have left.
     public List<Active> active() {
+        return active(false);
+    }
+
+    /// The same, `all`: whether you've turned each one's alert on or not (for /cryptids).
+    public List<Active> active(boolean all) {
         List<Active> out = new ArrayList<>();
         int minute = gameMinute();
         for (Alert alert : Alert.values()) {
-            if (!enabled(alert)) continue;
+            if (!all && !enabled(alert)) continue;
             switch (alert.kind) {
                 case CLOCK -> {
                     if (minute < 0) continue;

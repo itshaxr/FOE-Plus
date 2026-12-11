@@ -298,7 +298,9 @@ public final class HudCombine {
     }
 
     //region Side by side
-    /// HUDs set beside another (their own boxes, side by side, moving together): member → {host, "right"|"left"}.
+    /// HUDs set beside another (their own boxes, side by side, moving together): member → {host, "right"|"left"},
+    /// and where it sits top to bottom when it's shorter than the host ("0" its top, "0.5" the middle, "1" the bottom;
+    /// none: its top).
     /// Saved in config/fishonmcextras/hud_beside.json.
     private static Map<String, String[]> beside;
     static java.util.function.Supplier<Path> BESIDE_FILE = () -> net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
@@ -312,7 +314,7 @@ public final class HudCombine {
             if (f != null && Files.exists(f)) {
                 Map<String, String[]> read = GSON.fromJson(Files.readString(f), new TypeToken<LinkedHashMap<String, String[]>>() {}.getType());
                 if (read != null) read.forEach((m, v) -> {
-                    if (v != null && v.length == 2 && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) beside.put(m, v);
+                    if (v != null && (v.length == 2 || v.length == 3) && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) beside.put(m, v);
                 });
             }
         } catch (Throwable ignored) {
@@ -343,6 +345,18 @@ public final class HudCombine {
         return v != null && "left".equals(v[1]);
     }
 
+    /// Where `member` sits top to bottom beside its host, when it's shorter: 0 its top, 1 its bottom.
+    public static float besideDown(String member) {
+        String[] v = beside().get(member);
+        if (v == null || v.length < 3) return 0f;
+        try {
+            float f = Float.parseFloat(v[2]);
+            return Float.isFinite(f) ? Math.max(0f, Math.min(1f, f)) : 0f;
+        } catch (NumberFormatException e) {
+            return 0f;
+        }
+    }
+
     /// The HUDs beside `host`.
     public static List<String> besideOf(String host) {
         List<String> out = new ArrayList<>();
@@ -360,10 +374,16 @@ public final class HudCombine {
 
     /// Puts `member` beside `host`, on its `left` or right (replacing whatever was on that side).
     public static void setBeside(String host, String member, boolean left) {
+        setBeside(host, member, left, 0f);
+    }
+
+    /// The same, `down` of the way down the host (0 its top, 0.5 the middle, 1 its bottom) when it's shorter.
+    public static void setBeside(String host, String member, boolean left, float down) {
         if (!canSetBeside(host, member)) return;
         String side = left ? "left" : "right";
         beside().entrySet().removeIf(e -> e.getValue()[0].equals(host) && e.getValue()[1].equals(side));
-        beside().put(member, new String[]{host, side});
+        float d = Float.isFinite(down) ? Math.max(0f, Math.min(1f, down)) : 0f;
+        beside().put(member, d <= 0f ? new String[]{host, side} : new String[]{host, side, String.valueOf(Math.round(d * 1000f) / 1000f)});
         saveBeside();
     }
 
@@ -383,7 +403,7 @@ public final class HudCombine {
             if (in != null && in.isJsonObject()) {
                 Map<String, String[]> read = GSON.fromJson(in, new TypeToken<LinkedHashMap<String, String[]>>() {}.getType());
                 if (read != null) read.forEach((m, v) -> {
-                    if (v != null && v.length == 2 && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) next.put(m, v);
+                    if (v != null && (v.length == 2 || v.length == 3) && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) next.put(m, v);
                 });
             }
         } catch (RuntimeException ignored) {

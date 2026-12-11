@@ -731,6 +731,11 @@ public final class TravelMapHandler {
     //endregion
 
     //region Trips from the crew island: the server lands you at spawn instead, so FOE+ goes on to where you were going
+    /// Off since the server's 10 Dec 2026 update: a /travel from your crew island now takes you straight there, so
+    /// this only ever got in the way (going to spawn yourself just after a trip took you back to where you'd picked).
+    /// Kept, whole, in case the server goes back to landing you at spawn: set true to bring it back.
+    static final boolean GO_ON_FROM_SPAWN = false;
+
     private dannypx.foe.helper.FoeLocations.Location tripPlace, tripFrom;
     private String tripSpot;
     private long tripAt, tripLandedAt;
@@ -738,6 +743,7 @@ public final class TravelMapHandler {
 
     /// A spot was picked to teleport to.
     private void noteTrip(Spot place, String spot) {
+        if (!GO_ON_FROM_SPAWN) return;
         Minecraft mc = Minecraft.getInstance();
         tripPlace = place == null ? null : dannypx.foe.helper.FoeLocations.fromName(place.label());
         tripSpot = spot;

@@ -71,6 +71,7 @@
     "inject.PlayerTabOverlayMixin",
     "inject.RecipeBookWidgetMixin",
     "inject.TextDisplayRendererMixin",
+    "inject.NameTagFeatureRendererMixin",
     "inject.TooltipRenderUtilMixin"
   ]
 }

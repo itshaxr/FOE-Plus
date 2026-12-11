@@ -248,11 +248,14 @@ public class CatchingHandler extends Handler {
     private void resolvePet(ItemStack copy, PetTagObject pet, int ticks) {
         CodeExecuterHandler.runLater(2, () -> safely("new pet", () -> {
             int t = ticks + 2;
+            PetSourceHandler.instance().notePetMenu();
             PetSourceHandler.Source s = PetSourceHandler.instance().sourceOfNewPet();
             if (s == PetSourceHandler.Source.FISHED) { fished(pet); return; }
             if ((s != PetSourceHandler.Source.UNKNOWN && t >= 10) || t >= 40) {
                 // a pet bought on the auction house just as a reward line came is the purchase, not the reward
-                if (!PetSourceHandler.instance().wasBought(pet.getName().getString())) RewardPets.notify(copy, pet, s);
+                // and one you just merged, moved, equipped or unequipped (a "PETS »" line or a pet menu) is yours already
+                if (!PetSourceHandler.instance().wasBought(pet.getName().getString()) && !PetSourceHandler.instance().petYouMoved())
+                    RewardPets.notify(copy, pet, s);
                 return;
             }
             resolvePet(copy, pet, t);

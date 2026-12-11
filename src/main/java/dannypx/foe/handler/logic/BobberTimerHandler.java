@@ -43,7 +43,17 @@ public final class BobberTimerHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.fishing != hook) return null;
         if (overlayTime(mc) > staleOverlayTicks) return null; // a fish is on
-        return text((hook.tickCount + partialTick) / 20f, Configs.rendererConfig.bobberTimerSecondsSuffix.get());
+        Component t = text((hook.tickCount + partialTick) / 20f, Configs.rendererConfig.bobberTimerSecondsSuffix.get());
+        // marked, so the name tag drawing can leave out its box with a shader pack (NameTagFeatureRendererMixin)
+        return Component.empty().withStyle(s -> s.withInsertion(MARK)).append(t);
+    }
+
+    /// The bobber timer's mark (on its outer style).
+    public static final String MARK = "foe:bobber_timer";
+
+    /// Whether this name tag is the bobber timer.
+    public static boolean isTimer(Component c) {
+        return c != null && MARK.equals(c.getStyle().getInsertion());
     }
 
     /// "12.4s": bold white seconds, a grey "s". Package-private for tests.

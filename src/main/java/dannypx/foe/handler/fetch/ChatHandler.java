@@ -62,6 +62,13 @@ public class ChatHandler extends Handler {
         // Auto Tip needs REACTIONS lines, which the blacklist below skips.
         dannypx.foe.handler.logic.AutotipHandler.instance().onReceiveMessage(component);
         if(this.inBlackList(component)) return;
+        // a player's line: their name's level style is read, nothing else (it's never your pet, quest or event)
+        if (dannypx.foe.FishOnMCExtrasClient.said(component)) {
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            if (player != null) dannypx.foe.handler.logic.LevelStyleHandler.instance().onChat(component, player.getGameProfile().name());
+            this.checkChatTrigger(component);
+            return;
+        }
         
         this.checkPet(component);
         this.checkQuest(component);

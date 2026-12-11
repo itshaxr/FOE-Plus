@@ -308,7 +308,7 @@ public class FoeSettingsScreen extends Screen {
         if (entry == rc.amuletFlaskColor) return 0x00A8A8;
         if (entry == rc.amuletPetLuckColor) return 0xFA93F3;
         if (entry == rc.amuletProspectColor) return 0xF3B64A;
-        if (entry == rc.amuletWaitColor) return 0xFCFC54;
+        if (entry == rc.amuletWaitColor || entry == rc.amuletTitanColor) return 0xFCFC54;
         if (entry == c.petElementBorderColor) return 0x55FFFF;
         if (entry == c.locationElementBorderColor) return 0x55AAFF;
         if (entry == c.foeRHotbarBorderColor) return 0x6B4A2B;
@@ -856,8 +856,13 @@ public class FoeSettingsScreen extends Screen {
             case KEY -> {
                 Component key = v instanceof me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybind kb ? kb.keybind() : Component.literal("?");
                 boolean kh = mouseX >= controlX && mouseX < controlX + 128 && mouseY >= y + 4 && mouseY < y + 18;
-                box(g, controlX, y + 4, 128, 14, kh ? ACCENT : TILE_EDGE, WELL);
-                g.drawCenteredString(font, key, controlX + 64, y + 7, TITLE);
+                boolean waiting = listening == n;
+                box(g, controlX, y + 4, 128, 14, waiting || kh ? ACCENT : TILE_EDGE, WELL);
+                if (waiting) {
+                    // blinking while it waits for the key
+                    boolean on = (net.minecraft.util.Util.getMillis() / 400) % 2 == 0;
+                    g.drawCenteredString(font, Component.literal(on ? "> Press a key <" : "  Press a key  ").withStyle(net.minecraft.ChatFormatting.YELLOW), controlX + 64, y + 7, TITLE);
+                } else g.drawCenteredString(font, key, controlX + 64, y + 7, TITLE);
             }
             case OPEN -> smallButton(g, cr - 70, y + 3, 64, "Open…", mouseX, mouseY);
             case COLOR -> {
@@ -939,6 +944,17 @@ public class FoeSettingsScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         int button = event.button();
+        // waiting for a key: a mouse side button is the key; any other click puts it down
+        if (listening != null) {
+            Node n = listening;
+            if (button >= 2) {
+                listening = null;
+                set(n, new me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindSimple(button, me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.MOUSE,
+                        false, false, false));
+                return true;
+            }
+            listening = null;
+        }
         // the text boxes and the search first
         if (super.mouseClicked(event, doubleClick)) {
             resetArmed = false;
@@ -1034,7 +1050,11 @@ public class FoeSettingsScreen extends Screen {
                 }
             }
             case KEY -> {
-                if (mx >= controlX) ConfigApiJava.INSTANCE.openScreen(n.config.translationKey());
+                // set right here: click, then press the key (Esc: never mind, Backspace: no key); right-click: no key
+                if (mx >= controlX) {
+                    if (button == 1) { set(n, me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound.INSTANCE); listening = null; }
+                    else listening = listening == n ? null : n;
+                }
             }
             case OPEN -> {
                 if (mx >= cr - 70) ConfigApiJava.INSTANCE.openScreen(n.config.translationKey());
@@ -1107,8 +1127,32 @@ public class FoeSettingsScreen extends Screen {
         return true;
     }
 
+    /// The key setting waiting for you to press its key (clicked), or null.
+    private Node listening;
+
+    private static boolean modifier(int key) {
+        return key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT
+                || key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL
+                || key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT;
+    }
+
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (listening != null) {
+            Node n = listening;
+            listening = null;
+            int key = event.key();
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) return true;
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE || key == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) {
+                set(n, me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound.INSTANCE);
+                return true;
+            }
+            // a key with Ctrl / Shift / Alt held needs them too; Shift on its own (the Inspect key) is a key itself
+            boolean alone = modifier(key);
+            set(n, new me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindSimple(key, me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.KEYBOARD,
+                    !alone && event.hasControlDown(), !alone && event.hasShiftDown(), !alone && event.hasAltDown()));
+            return true;
+        }
         if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_F && event.hasControlDown()) {
             setFocused(find);
             find.setFocused(true);

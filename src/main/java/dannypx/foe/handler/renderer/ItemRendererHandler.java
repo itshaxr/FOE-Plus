@@ -219,7 +219,8 @@ public class ItemRendererHandler extends Handler {
                 : k.contains("bigfoot") && k.contains("necklace") ? "amulet_flask"
                 : k.contains("bigfoot") ? "amulet_petluck"
                 : k.contains("prospect") ? "amulet_prospect"
-                : k.contains("wade") || k.contains("titan") ? "amulet_wait"
+                : k.contains("titan") ? "amulet_titan"
+                : k.contains("wade") ? "amulet_wait"
                 : null;
         return icon == null ? null : Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/" + icon);
     }
@@ -233,6 +234,7 @@ public class ItemRendererHandler extends Handler {
             case "icons/amulet_petluck" -> r.amuletPetLuckColor.get();
             case "icons/amulet_prospect" -> r.amuletProspectColor.get();
             case "icons/amulet_wait" -> r.amuletWaitColor.get();
+            case "icons/amulet_titan" -> r.amuletTitanColor.get();
             default -> "";
         };
     }

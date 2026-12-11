@@ -1124,6 +1124,51 @@ public final class SetupShare {
         }
     }
 
+    //region HUD presets: just where your HUDs are, which are on, their sizes, and which are combined
+    /// Whether a setting is part of a HUD's layout: its place (corner, across, down), its size, or whether the HUD
+    /// shows at all (never what's on it or how it looks).
+    static boolean layoutOpt(Opt o) {
+        if (!o.key().startsWith("hud.")) return false;
+        String n = o.key().substring(4);
+        if (o.part() == Part.LAYOUT) return true;
+        if (n.endsWith("Scale")) return true;
+        return n.matches("show\\w*(Element|Panel|Bar|Hotbar|Popup|Armor|Parts|Bait|Lock)") && o.field().get() instanceof Boolean;
+    }
+
+    /// Your HUD layout as it is now (for a HUD preset).
+    public static JsonObject layoutSnapshot() {
+        JsonObject root = new JsonObject();
+        JsonObject cfg = new JsonObject();
+        for (Opt o : options()) if (layoutOpt(o)) cfg.add(o.key(), json(o.field().get()));
+        root.add("cfg", cfg);
+        root.add("combine", dannypx.foe.screens.element.hud.HudCombine.shareExport());
+        root.add("beside", dannypx.foe.screens.element.hud.HudCombine.shareExportBeside());
+        root.add("places", dannypx.foe.helper.HudFine.shareExport());
+        return root;
+    }
+
+    /// Puts a HUD preset's layout in. A HUD the preset doesn't know (one added since) is left as it is.
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void putLayout(JsonObject root) {
+        if (root == null) return;
+        JsonObject cfg = root.has("cfg") && root.get("cfg").isJsonObject() ? root.getAsJsonObject("cfg") : new JsonObject();
+        for (Opt o : options()) {
+            if (!layoutOpt(o) || !cfg.has(o.key())) continue;
+            Object v = read(o.field(), cfg.get(o.key()));
+            if (v == null) continue;
+            try {
+                ((ValidatedField) o.field()).validateAndSet(v);
+            } catch (RuntimeException e) {
+                LoggerHandler.error(e);
+            }
+        }
+        if (root.has("combine")) dannypx.foe.screens.element.hud.HudCombine.shareImport(root.get("combine"));
+        if (root.has("beside")) dannypx.foe.screens.element.hud.HudCombine.shareImportBeside(root.get("beside"));
+        if (root.has("places")) dannypx.foe.helper.HudFine.shareImport(root.get("places"));
+        Configs.hudConfig.save();
+    }
+    //endregion
+
     /// A HUD's place setting (kept for each HUD Style).
     private static boolean placeOpt(Opt o) {
         return o.key().startsWith("hud.") && HudStyleLayouts.isPlace(o.key().substring(4));

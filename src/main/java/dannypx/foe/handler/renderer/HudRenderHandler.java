@@ -117,6 +117,7 @@ public class HudRenderHandler extends Handler {
         LoggerHandler.info("Register Elements");
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "foer_hud_foreground"), (guiGraphics, deltaTracker) -> {
             dannypx.foe.handler.logic.FoeProfiler.frame();
+            dannypx.foe.screens.element.hud.HudHover.newFrame();
             // each HUD on its own layer (no part of one under another and part over), the last one clicked in the
             // mover on top
             List<Pair<String, Element>> order = new ArrayList<>(elements);

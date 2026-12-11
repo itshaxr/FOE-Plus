@@ -29,6 +29,8 @@ public final class RewardShards {
     static final long AFTER_MS = 2_000L;
 
     private static long headingAt = -1L;
+    /// What the last heading was: a quest's, or a mini event mission's.
+    private static boolean headingQuest, headingMission, headingBox;
     /// When the last "Rewards:" line came (-1: none yet).
     private static long rewardsAt = -1L;
     static final Pattern REWARDS = Pattern.compile("^rewards:?$", Pattern.CASE_INSENSITIVE);
@@ -43,7 +45,14 @@ public final class RewardShards {
         long now = System.currentTimeMillis();
         boolean after = now - headingAt <= AFTER_MS;
         int n = shardsIn(text, after);
-        if (n == -1) { headingAt = now; return; }
+        if (n == -1) {
+            headingAt = now;
+            String l = text.toLowerCase(Locale.ROOT);
+            headingQuest = l.startsWith("quest complete");
+            headingMission = l.contains("mission complete");
+            headingBox = l.startsWith("you opened");
+            return;
+        }
         // money, for the Session Summary: fish sold, and a reward's money line (under a quest, mission or contest
         // heading, or under the "Rewards:" of a collection or power tier going up)
         if (REWARDS.matcher(text).matches()) { rewardsAt = now; return; }
@@ -56,6 +65,12 @@ public final class RewardShards {
             recent.addLast(new Object[]{name, n, now});
             while (recent.size() > 32) recent.pollFirst();
             dannypx.foe.handler.store.StatsDataHandler.instance().addRewardShards(n);
+            // the mini event weekend counts the shards you get at its place from quests, missions (the mini event's and
+            // your dailies) and contests (not strongboxes)
+            if (!headingBox || !after) {
+                int kind = headingQuest ? 0 : headingMission ? 1 : 2;
+                dannypx.foe.helper.Safe.run("mini weekend reward shards", () -> MiniWeekend.onRewardShards(kind, name, n));
+            }
         }
     }
 
@@ -66,7 +81,7 @@ public final class RewardShards {
     static final Pattern MONEY_LINE = Pattern.compile("^\\+?\\s*\\$\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kmbt])?$", Pattern.CASE_INSENSITIVE);
 
     /// Package-private for tests: the money a "SELL » You just earned..." line says, else 0.
-    static double soldIn(String text) {
+    public static double soldIn(String text) {
         if (text.startsWith("!")) return 0;
         Matcher m = SOLD.matcher(text);
         return m.matches() ? amount(m.group(1), m.group(2)) : 0;

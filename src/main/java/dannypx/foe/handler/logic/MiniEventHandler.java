@@ -90,7 +90,9 @@ public class MiniEventHandler {
         public String key() {
             String plain = ChatFormatting.stripFormatting(name.getString());
             if (plain == null) return "";
-            return plain.replaceFirst("^[^\\p{L}]+", "").trim().replaceAll("\\s+", " ");
+            // (and without the ✓ the server puts after a finished one's name in its "MISSION COMPLETE" message, so
+            // that message finds the mission on the panel: it used to miss it, leaving it at 32/33 until /minievent)
+            return plain.replaceFirst("^[^\\p{L}]+", "").replaceAll("[\\s✓✔✅✗✘]+$", "").trim().replaceAll("\\s+", " ");
         }
     }
 
@@ -171,6 +173,9 @@ public class MiniEventHandler {
         String whole = ChatFormatting.stripFormatting(message.getString());
         if (whole != null && whole.isBlank() && now < hideUntil + EventTimesHandler.BLANK_GRACE_MS) return true;
         boolean hide = false, announcement = false;
+        // the mission line that follows "MISSION COMPLETE" (its own message, ending in a blank line) is the server's
+        // news too: never hidden, even when it comes just after FOE+ asked for /minievent
+        if (updating && !capturing && now <= updateUntil) announcement = true;
         for (MutableComponent line : splitLines(message)) {
             String text = ChatFormatting.stripFormatting(line.getString());
             // the server's own news ("MURRAY MINI EVENT » MISSION COMPLETE" and its rewards, a pet drop) is never

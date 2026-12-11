@@ -15,6 +15,7 @@ final class RewardPets {
 
     static void notify(ItemStack stack, PetTagObject pet, PetSourceHandler.Source source) {
         if (source == PetSourceHandler.Source.FISHED || source == PetSourceHandler.Source.UNKNOWN) return;
+        if (dannypx.foe.handler.store.PetNameColours.isSkin(pet)) return;      // a skin put on a pet: not a new pet
         long now = System.currentTimeMillis();
         if (now - lastAt < 15_000L && ItemStack.isSameItemSameComponents(last, stack)) return;
         last = stack.copy();

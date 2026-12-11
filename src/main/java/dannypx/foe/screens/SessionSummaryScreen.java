@@ -21,7 +21,7 @@ import java.util.List;
  * logged out of. Copy puts it on the clipboard as text; Screenshot saves just the card to your screenshots folder.
  */
 public class SessionSummaryScreen extends Screen {
-    static final int CW = 440, CH = 330;
+    static final int CW = 524, CH = 362;
     /// The card's own colour: solid, so a screenshot of it has nothing behind.
     private static final int CARD_BG = 0xFF0B0F15;
     private static final String[] SHORT = {"Com", "Rare", "Epic", "Leg", "Myth"};
@@ -39,11 +39,55 @@ public class SessionSummaryScreen extends Screen {
     private List<dannypx.foe.handler.logic.SessionStatsHandler.PetPull> filtered, filteredFrom;
     private String filteredFor;
     /// Where the Pets tab's list starts (its "ALL N PETS" line), below the best pet, qualities and rarities.
-    private int petListY() { return y + 134; }
+    private int petListY() { return y + 187; }
     /// The event whose page is open on the Events tab (null: the list).
     private SessionSummary.EventLine openEvent;
+    /// The contest whose page is open on the Contests tab (null: the list).
+    private dannypx.foe.handler.store.History.Contest openContest;
     /// Showing everything you've got, kept for good (pets, events and contests), instead of one session.
     private boolean allTime;
+    /// The last 24 hours: everything on All time from the last day, and the Summary from the rolling 24-hour count.
+    private boolean day;
+    private SessionSummary.Snapshot dayShot;
+    private long dayAt;
+
+    /// All time or the last 24 hours: dates on the rows, the history's pets, events and contests.
+    private boolean history() {
+        return allTime || day;
+    }
+
+    /// The contests shown: all of them, or the last 24 hours'.
+    private static List<dannypx.foe.handler.store.History.Contest> contestsShown(boolean day) {
+        List<dannypx.foe.handler.store.History.Contest> all = dannypx.foe.handler.store.History.contests();
+        if (!day) return all;
+        long cut = System.currentTimeMillis() - 24L * 3_600_000L;
+        List<dannypx.foe.handler.store.History.Contest> out = new ArrayList<>();
+        for (var c : all) if (c.at >= cut) out.add(c);
+        return out;
+    }
+
+    /// The last 24 hours, as a card: its fishing from the rolling count, its pets, events and contests from the history.
+    private static SessionSummary.Snapshot daySnapshot() {
+        SessionSummary.Snapshot s = new SessionSummary.Snapshot();
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        s.player = mc.player != null ? mc.player.getGameProfile().name() : mc.getUser().getName();
+        long now = System.currentTimeMillis(), cut = now - 24L * 3_600_000L;
+        dannypx.foe.helper.Safe.run("last 24h", () -> dannypx.foe.handler.logic.Last24h.fill(s));
+        for (var p : dannypx.foe.handler.store.History.pets()) {
+            if (p.at() < cut) continue;
+            s.petPulls.add(p);
+            int i = dannypx.foe.handler.store.PetPrices.rarityIndex(p.rarity());
+            if (i >= 0 && i < s.petRarities.length) s.petRarities[i]++;
+        }
+        s.pets = s.petPulls.size();
+        s.events = new ArrayList<>();
+        for (var e : dannypx.foe.handler.store.History.events()) if (e.at() >= cut) s.events.add(e);
+        SessionSummary.EventLine weekend = dannypx.foe.helper.Safe.get("mini weekend now", dannypx.foe.handler.logic.MiniWeekend::current, null);
+        if (weekend != null) s.events.add(weekend);
+        s.startedAt = Math.max(cut, dannypx.foe.handler.logic.Last24h.since());
+        s.endedAt = now;
+        return s;
+    }
     private int contestScroll;
     private SessionSummary.Snapshot allTimeShot;
     private long allTimeAt;
@@ -54,6 +98,20 @@ public class SessionSummaryScreen extends Screen {
     /// Taking a screenshot: the buttons are hidden, and after a couple of frames the card is saved.
     private boolean shooting;
     private int shotFrames;
+
+    /// Opens on All time's Events tab, at this event's own page (the mini event weekend's [Open card]).
+    public SessionSummaryScreen onEventPage(SessionSummary.EventLine e) {
+        allTime = true;
+        view = 2;
+        openEvent = e;
+        return this;
+    }
+
+    /// Opens on the Events tab.
+    public SessionSummaryScreen onEvents() {
+        view = 2;
+        return this;
+    }
 
     public SessionSummaryScreen(Screen parent, boolean last) {
         super(Component.literal("Session Summary"));
@@ -66,6 +124,11 @@ public class SessionSummaryScreen extends Screen {
     private long nowAt;
 
     private SessionSummary.Snapshot snapshot() {
+        if (day) {
+            long t = System.currentTimeMillis();
+            if (dayShot == null || t - dayAt > 1000L) { dayShot = daySnapshot(); dayAt = t; }
+            return dayShot;
+        }
         if (allTime) {
             long t = System.currentTimeMillis();
             if (allTimeShot == null || t - allTimeAt > 1000L) { allTimeShot = allTimeSnapshot(); allTimeAt = t; }
@@ -91,6 +154,12 @@ public class SessionSummaryScreen extends Screen {
         s.player = mc.player != null ? mc.player.getGameProfile().name() : mc.getUser().getName();
         s.petPulls = dannypx.foe.handler.store.History.pets();
         s.events = dannypx.foe.handler.store.History.events();
+        // the mini event weekend, while it's on: at the top (the list shows the last one first)
+        SessionSummary.EventLine weekend = dannypx.foe.helper.Safe.get("mini weekend now", dannypx.foe.handler.logic.MiniWeekend::current, null);
+        if (weekend != null) {
+            s.events = new ArrayList<>(s.events);
+            s.events.add(weekend);
+        }
         s.pets = s.petPulls.size();
         long first = System.currentTimeMillis();
         for (var p : s.petPulls) {
@@ -107,31 +176,43 @@ public class SessionSummaryScreen extends Screen {
     @Override
     protected void init() {
         buttons.clear();
-        x = (width - CW) / 2;
-        y = Math.max(22, (height - CH) / 2 + 8);
+        // a small window or a big GUI scale: the whole card (and its buttons) is drawn smaller so none of it is cut off
+        scale = Math.min(1f, Math.min((width - 8f) / CW, (height - 6f) / (CH + 24f)));
+        int vw = Math.round(width / scale), vh = Math.round(height / scale);
+        x = (vw - CW) / 2;
+        y = Math.max(22, (vh - CH) / 2 + 8);
 
         // which session, above the card (so it isn't in the screenshot)
         boolean hasLast = SessionSummary.last() != null;
         int tw1 = SoundsScreen.fit("This session"), tw2 = SoundsScreen.fit("Last session");
         addRenderableWidget(new SoundsScreen.Flat(x, y - 20, tw1, 16, Component.literal("This session"),
-                !showLast && !allTime ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { showLast = false; allTime = false; openEvent = null; if (view == 3) view = 0; rebuildWidgets(); }));
+                !showLast && !allTime && !day ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { showLast = false; allTime = false; day = false; openEvent = null; openContest = null; if (view == 3) view = 0; rebuildWidgets(); }));
         SoundsScreen.Flat last = new SoundsScreen.Flat(x + tw1 + 4, y - 20, tw2, 16, Component.literal("Last session"),
-                showLast && !allTime ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { if (SessionSummary.last() != null) { showLast = true; allTime = false; openEvent = null; if (view == 3) view = 0; rebuildWidgets(); } });
+                showLast && !allTime && !day ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { if (SessionSummary.last() != null) { showLast = true; allTime = false; day = false; openEvent = null; openContest = null; if (view == 3) view = 0; rebuildWidgets(); } });
         last.active = hasLast;
         last.tip(hasLast ? "The session you last logged out of" : "None yet: it's kept when you log out");
         addRenderableWidget(last);
         int tw3 = SoundsScreen.fit("All time");
         SoundsScreen.Flat all = new SoundsScreen.Flat(x + tw1 + tw2 + 8, y - 20, tw3, 16, Component.literal("All time"),
                 allTime ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> {
-            allTime = true; openEvent = null; allTimeShot = null; if (view == 0) view = 1; rebuildWidgets(); });
+            allTime = true; day = false; openEvent = null; openContest = null; allTimeShot = null; if (view == 0) view = 1; rebuildWidgets(); });
         all.tip("Every pet (and how you got it), event and contest, kept for good");
         addRenderableWidget(all);
+        int tw4 = SoundsScreen.fit("Last 24h");
+        SoundsScreen.Flat dayBtn = new SoundsScreen.Flat(x + tw1 + tw2 + tw3 + 12, y - 20, tw4, 16, Component.literal("Last 24h"),
+                day ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> {
+            day = true; allTime = false; showLast = false; openEvent = null; openContest = null; dayShot = null; rebuildWidgets(); });
+        dayBtn.tip("Everything from the last 24 hours: your fishing, pets, events and contests (it moves along as time does)");
+        addRenderableWidget(dayBtn);
 
         // Summary / Pets / Events tabs, on the right above the card
         eventsTab = view == 2;
-        String[] names = allTime ? new String[]{"Pets", "Events", "Contests"} : new String[]{"Summary", "Pets", "Events"};
-        int[] views = allTime ? new int[]{1, 2, 3} : new int[]{0, 1, 2};
-        String[] tips = allTime
+        String[] names = day ? new String[]{"Summary", "Pets", "Events", "Contests"}
+                : allTime ? new String[]{"Pets", "Events", "Contests"} : new String[]{"Summary", "Pets", "Events"};
+        int[] views = day ? new int[]{0, 1, 2, 3} : allTime ? new int[]{1, 2, 3} : new int[]{0, 1, 2};
+        String[] tips = day
+                ? new String[]{null, "Every pet you got in the last 24 hours", "Every event you fished in in the last 24 hours", "Every contest that paid you in the last 24 hours"}
+                : allTime
                 ? new String[]{"Every pet you've got, and how you got it", "Every event you fished in", "Every contest that paid you"}
                 : new String[]{null, "Every pet you got this session: the best one, their qualities and rarities",
                 "Every Fish Frenzy, mini event and Gold Rush you fished in"};
@@ -141,7 +222,7 @@ public class SessionSummaryScreen extends Screen {
             tx -= w;
             final int which = views[i];
             SoundsScreen.Flat t = new SoundsScreen.Flat(tx, y - 20, w, 16, Component.literal(names[i]),
-                    view == which ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { view = which; eventScroll = 0; petScroll = 0; contestScroll = 0; openEvent = null; rebuildWidgets(); });
+                    view == which ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { view = which; eventScroll = 0; petScroll = 0; contestScroll = 0; openEvent = null; openContest = null; rebuildWidgets(); });
             if (tips[i] != null) t.tip(tips[i]);
             addRenderableWidget(t);
             tx -= 4;
@@ -150,6 +231,7 @@ public class SessionSummaryScreen extends Screen {
         // the Pets tab's search, on its list's line
         boolean findFocused = petFind != null && petFind.isFocused();
         petFind = null;
+        dannypx.foe.helper.Safe.run("pet name colours", dannypx.foe.handler.store.PetNameColours::learnFromInventory);
         if (view == 1) {
             int fw = 176, fx = x + CW - 8 - fw, fy = petListY() - 3;
             petFind = new net.minecraft.client.gui.components.EditBox(font, fx + 14, fy + 3, fw - 20, 9, Component.literal("Search pets"));
@@ -167,10 +249,15 @@ public class SessionSummaryScreen extends Screen {
             addRenderableWidget(petFind);
             if (findFocused) { setFocused(petFind); petFind.setFocused(true); }
         }
+        if (view == 3 && openContest != null) {
+            int bw = SoundsScreen.fit("‹ All contests");
+            addRenderableWidget(new SoundsScreen.Flat(x + 8, y + CH - 22, bw, 16, Component.literal("‹ All contests"), false,
+                    b -> { openContest = null; rebuildWidgets(); }));
+        }
         if (view == 2 && openEvent != null) {
             int bw = SoundsScreen.fit("‹ All events");
             addRenderableWidget(new SoundsScreen.Flat(x + 8, y + CH - 22, bw, 16, Component.literal("‹ All events"), false,
-                    b -> { openEvent = null; rebuildWidgets(); }));
+                    b -> { openEvent = null; openContest = null; rebuildWidgets(); }));
         }
         int closeW = SoundsScreen.fit("Close"), shotW = SoundsScreen.fit("Screenshot"), copyW = SoundsScreen.fit("Copy");
         int by = y + CH - 22, bx = x + CW - 8 - closeW;
@@ -200,7 +287,7 @@ public class SessionSummaryScreen extends Screen {
         super.tick();
         if (!shooting || shotFrames < 2) return;
         shooting = false;
-        int sx = x, sy = y, sw = CW, sh = CH, guiW = width;
+        int sx = Math.round(x * scale), sy = Math.round(y * scale), sw = Math.round(CW * scale), sh = Math.round(CH * scale), guiW = width;
         net.minecraft.client.Screenshot.takeScreenshot(minecraft.getMainRenderTarget(), image -> {
             try {
                 double scale = image.getWidth() / (double) guiW;
@@ -247,28 +334,68 @@ public class SessionSummaryScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        boolean small = scale < 1f;
+        if (small) {
+            mouseX = (int) Math.floor(mouseX / scale);
+            mouseY = (int) Math.floor(mouseY / scale);
+            g.pose().pushMatrix();
+            g.pose().scale(scale, scale);
+        }
         this.mouseX = mouseX;
         this.mouseY = mouseY;
         if (shooting) shotFrames++;
         // the card, then its buttons over it
         drawCard(g, snapshot());
         super.render(g, mouseX, mouseY, delta);
+        if (small) {
+            g.renderDeferredElements();   // the tooltips too, so they sit by the cursor
+            g.pose().popMatrix();
+        }
+    }
+
+    /// How much smaller the card is drawn (1 when it fits).
+    private float scale = 1f;
+
+    private net.minecraft.client.input.MouseButtonEvent scaled(net.minecraft.client.input.MouseButtonEvent e) {
+        return scale < 1f ? new net.minecraft.client.input.MouseButtonEvent(e.x() / scale, e.y() / scale, e.buttonInfo()) : e;
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return super.mouseReleased(scaled(event));
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        return super.mouseDragged(scaled(event), dx / scale, dy / scale);
+    }
+
+    @Override
+    public void mouseMoved(double mx, double my) {
+        super.mouseMoved(mx / scale, my / scale);
     }
 
     private void drawCard(GuiGraphics g, SessionSummary.Snapshot s) {
         SoundsScreen.card(g, x, y, CW, CH, CARD_BG);
         SoundsScreen.outline(g, x, y, CW, CH, SoundsScreen.LINE);
         g.fill(x + 10, y + 9, x + 13, y + 25, SoundsScreen.GOLD);
-        g.drawString(font, Component.literal(allTime ? "All Time" : showLast ? "Last Session" : "Session Summary").withStyle(ChatFormatting.BOLD), x + 18, y + 9, SoundsScreen.TXT, false);
+        g.drawString(font, Component.literal(day ? "Last 24 Hours" : allTime ? "All Time" : showLast ? "Last Session" : "Session Summary").withStyle(ChatFormatting.BOLD), x + 18, y + 9, SoundsScreen.TXT, false);
         String when = showLast && s.endedAt > 0 ? SessionSummary.date(s.endedAt) : SessionSummary.date(System.currentTimeMillis());
-        String sub = allTime
+        long cut = System.currentTimeMillis() - 24L * 3_600_000L;
+        java.text.SimpleDateFormat dayFmt = new java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.ENGLISH);
+        String sub = day
+                ? s.player + "  ·  " + (s.startedAt > cut + 60_000L ? "counting since " + dayFmt.format(new java.util.Date(s.startedAt))
+                        : "since " + dayFmt.format(new java.util.Date(cut)))
+                  + "  ·  " + SessionSummary.duration(s.fishMs) + " fished  ·  " + s.pets + " pets · " + s.events.size() + " events · " + contestsShown(true).size() + " contests"
+                : allTime
                 ? s.player + "  ·  since " + SessionSummary.date(s.startedAt) + "  ·  " + s.pets + " pets · " + s.events.size() + " events · "
                   + dannypx.foe.handler.store.History.contests().size() + " contests"
                 : s.player + "  ·  " + when + "  ·  " + SessionSummary.duration(s.fishMs) + " fished";
         g.drawString(font, font.plainSubstrByWidth(sub, CW - 28), x + 18, y + 20, SoundsScreen.DIM, false);
         g.fill(x + 8, y + 32, x + CW - 8, y + 33, SoundsScreen.LINE);
 
-        if (view == 3) drawContests(g);
+        if (view == 3 && openContest != null) drawContest(g, openContest);
+        else if (view == 3) drawContests(g);
         else if (view == 2 && openEvent != null) drawEvent(g, openEvent);
         else if (view == 2) drawEvents(g, s);
         else if (view == 1) drawPets(g, s);
@@ -318,7 +445,7 @@ public class SessionSummaryScreen extends Screen {
                 g.drawString(font, pl, lx, ry + 3, 0xFFFFFFFF, false);
             }
             String tag = e.on() ? "on now" : e.best() ? "best!" : "";
-            String when = (e.at() > 0 ? new java.text.SimpleDateFormat(allTime ? "MMM d, h:mm a" : "h:mm a").format(new java.util.Date(e.at())) : "")
+            String when = (e.at() > 0 ? new java.text.SimpleDateFormat(history() ? "MMM d, h:mm a" : "h:mm a").format(new java.util.Date(e.at())) : "")
                     + (e.ms() > 0 ? " · " + SessionSummary.duration(e.ms()) : "");
             int rx = x + CW - 13;
             g.drawString(font, when, rx - font.width(when), ry + 3, SoundsScreen.DIM, false);
@@ -341,7 +468,20 @@ public class SessionSummaryScreen extends Screen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        event = scaled(event);
         if (super.mouseClicked(event, doubleClick)) return true;
+        if (view == 3 && openContest == null) {
+            List<dannypx.foe.handler.store.History.Contest> all = contestsShown(day);
+            int top = y + 38, rows = eventRows();
+            for (int i = 0; i < rows && contestScroll + i < all.size(); i++) {
+                int ry = top + i * EVENT_ROW;
+                if (event.x() >= x + 8 && event.x() < x + CW - 8 && event.y() >= ry && event.y() < ry + EVENT_ROW - 3) {
+                    openContest = all.get(all.size() - 1 - contestScroll - i);
+                    rebuildWidgets();
+                    return true;
+                }
+            }
+        }
         if (view == 2 && openEvent == null) {
             SessionSummary.Snapshot s = snapshot();
             List<SessionSummary.EventLine> all = s == null || s.events == null ? List.of() : s.events;
@@ -388,30 +528,81 @@ public class SessionSummaryScreen extends Screen {
             return;
         }
         // best fish, best pet
-        ly = bestRow(g, ly, "BEST FISH", d.bestFish(), d.bestFishRarity(), null, 0, d.bestFishValue() > 0 ? SessionSummary.money(d.bestFishValue()) : "");
+        ItemStack fishPic = d.bestFishIcon() == null ? null : dannypx.foe.helper.Safe.get("event fish icon", () -> dannypx.foe.helper.ItemIcons.decode(d.bestFishIcon()), null);
+        ly = bestRow(g, ly, "BEST FISH", d.bestFish(), d.bestFishRarity(), null, 0, d.bestFishValue() > 0 ? SessionSummary.money(d.bestFishValue()) : "", null,
+                fishPic, d.bestFishColor());
+        // the last variant (or Gigantic) caught in it: its picture, name, variant badge, and when
+        if (SessionSummary.LastVariant.shown(d.lastVariant()) == null) ly = bestRow(g, ly, "LAST VARIANT", null, null, null, 0, "", null, null, 0);
+        else {
+            var lv = d.lastVariant();
+            ItemStack vPic = lv.icon() == null ? null : dannypx.foe.helper.Safe.get("variant icon", () -> dannypx.foe.helper.ItemIcons.decode(lv.icon()), null);
+            String vWhen = new java.text.SimpleDateFormat(e.on() ? "EEE h:mm a" : "h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date(lv.at()));
+            Component vb = "gigantic".equals(lv.kind()) ? dannypx.foe.handler.logic.EventStats.sizeBadge("gigantic")
+                    : dannypx.foe.handler.logic.EventStats.variantBadge(lv.kind());
+            ly = bestRow(g, ly, "LAST VARIANT", lv.fish(), lv.rarity(), null, 0, vWhen, null, vPic, lv.color(), null, vb);
+        }
+        // the mini event weekend: its best pulled, event and quest pet, each in its own row
+        boolean weekend = d.bestPulled() != null || d.bestEventPet() != null || d.bestQuestPet() != null || d.questShards() > 0 || d.missionShards() > 0;
+        if (weekend) {
+            ly = petRow(g, ly, "BEST PULLED", d.bestPulled());
+            ly = petRow(g, ly, "EVENT PET", d.bestEventPet());
+            ly = petRow(g, ly, "QUEST PET", d.bestQuestPet());
+        } else
         ly = bestRow(g, ly, "BEST PET", d.bestPet(), d.bestPetRarity(), d.bestPetRating(), d.bestPetRatingColor(),
-                d.bestPet() == null ? "" : String.format(java.util.Locale.ROOT, "%.0f%%", petPct(d.bestPetPercent())));
+                d.bestPet() == null ? "" : String.format(java.util.Locale.ROOT, "%.0f%%", petPct(d.bestPetPercent())), d.bestPet() == null ? null : d.bestPetSource(),
+                d.bestPet() == null ? null : dannypx.foe.handler.store.PetNameColours.head(d.bestPet()),
+                d.bestPet() == null ? 0 : dannypx.foe.handler.store.PetNameColours.get(d.bestPet(), null));
         // fish by rarity
         g.drawString(font, "FISH BY RARITY", x + 8, ly + 2, SoundsScreen.FAINT, false);
-        if (d.rarities() != null) legend(g, ly + 13, SessionSummary.RARITIES, d.rarities());
-        ly += 28;
-        // variants by name, gigantic, cryptid items; pet qualities
-        List<Component> extras = new ArrayList<>();
+        int[] rar = d.rarities() != null ? d.rarities() : new int[SessionSummary.RARITIES.length];
+        int[] rarColours = new int[SessionSummary.RARITIES.length];
+        for (int i = 0; i < rarColours.length; i++) rarColours[i] = SessionSummary.rarityColor(SessionSummary.RARITIES[i]);
+        splitBar(g, ly + 13, rar, rarColours);
+        legend(g, ly + 22, SessionSummary.RARITIES, rar);
+        ly += 37;
+        // variants: every one's badge with how many (Gigantic first), over a bar of them; cryptid items beside
+        String[] vKeys = {"gigantic", "albino", "melanistic", "trophy", "fabled"};
+        int[] vCount = new int[vKeys.length];
+        vCount[0] = d.gigantic();
         if (d.variantNames() != null) for (var v : d.variantNames().entrySet())
-            extras.add(Component.literal(v.getKey() + " ").withColor(0xE8EEF5).append(Component.literal(String.valueOf(v.getValue())).withColor(0xFFD34F)));
-        if (d.gigantic() > 0) extras.add(Component.literal("Gigantic ").withColor(0xE8EEF5).append(Component.literal(String.valueOf(d.gigantic())).withColor(0xFFD34F)));
-        if (d.cryptids() > 0) extras.add(Component.literal("Cryptid items ").withColor(0xE8EEF5).append(Component.literal(String.valueOf(d.cryptids())).withColor(0xFFD34F)));
-        ly = chips(g, ly, "VARIANTS & MORE", extras, "None");
-        List<Component> q = new ArrayList<>();
-        if (d.petQualities() != null) for (var v : d.petQualities().entrySet())
-            q.add(Component.literal(v.getKey() + " ").withColor(0xE8EEF5).append(Component.literal(String.valueOf(v.getValue())).withColor(0xFFD34F)));
-        chips(g, ly, "PET QUALITIES", q, e.pets() > 0 ? "—" : "No pets in it");
+            for (int k = 1; k < vKeys.length; k++) if (vKeys[k].equalsIgnoreCase(v.getKey())) vCount[k] += v.getValue();
+        int[] vColours = {0xAF3333, VARIANT_COLOURS[0], VARIANT_COLOURS[1], VARIANT_COLOURS[2], VARIANT_COLOURS[3]};
+        // the mini event's: the four variants only (Gigantic is a size)
+        int vFrom = "Mini Event".equals(e.what()) ? 1 : 0;
+        if (vFrom > 0) {
+            vCount = java.util.Arrays.copyOfRange(vCount, 1, vCount.length);
+            vColours = java.util.Arrays.copyOfRange(vColours, 1, vColours.length);
+        }
+        g.drawString(font, "VARIANTS", x + 8, ly + 2, SoundsScreen.FAINT, false);
+        if (d.cryptids() > 0) {
+            String ci = "Cryptid items " + d.cryptids();
+            g.drawString(font, ci, x + CW - 8 - font.width(ci), ly + 2, 0xFFFFD34F, false);
+        }
+        splitBar(g, ly + 13, vCount, vColours);
+        int vx = x + 8;
+        for (int k = vFrom; k < vKeys.length; k++) {
+            Component b = k == 0 ? dannypx.foe.handler.logic.EventStats.sizeBadge("gigantic") : dannypx.foe.handler.logic.EventStats.variantBadge(vKeys[k]);
+            g.drawString(font, b, vx, ly + 22, 0xFFFFFFFF, true);
+            vx += font.width(b) + 3;
+            String n = num(vCount[k - vFrom]);
+            g.drawString(font, n, vx, ly + 23, SoundsScreen.TXT, false);
+            vx += font.width(n) + 10;
+        }
+        ly += 37;
+        // pet qualities: every one, as on the Pets tab
+        g.drawString(font, "PET QUALITIES", x + 8, ly + 2, SoundsScreen.FAINT, false);
+        int[] qc = new int[QUALITY_WORDS.length];
+        if (d.petQualities() != null) for (var v : d.petQualities().entrySet()) {
+            int r = qualityRank(v.getKey());
+            if (r >= 0 && r < qc.length) qc[r] += v.getValue();
+        }
+        qualityGrid(g, ly + 14, qc);
     }
 
     /// The colour for how a pet was got.
     /// FishOnMC's pet qualities, best first, in the server's words and colours.
     static final String[] QUALITY_WORDS = {"ᴘᴇʀꜰᴇᴄᴛ", "ᴀᴍᴀᴢɪɴɢ", "ᴇxᴄᴇʟʟᴇɴᴛ", "ɢʀᴇᴀᴛ", "ɢᴏᴏᴅ", "ᴀᴠᴇʀᴀɢᴇ", "ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", "ʙᴀᴅ", "sɪᴄᴋʟʏ"};
-    static final int[] QUALITY_COLOURS = {0xFFAA00, 0xFF55FF, 0x55FFFF, 0x00AA00, 0x55FF55, 0xFFAA00, 0xFFFF55, 0xFF5555, 0xAA0000};
+    static final int[] QUALITY_COLOURS = {0xAA00AA, 0xFF55FF, 0x55FFFF, 0x00AA00, 0x55FF55, 0xFFAA00, 0xFFFF55, 0xFF5555, 0x733F3A};
 
     /// A quality's place, best first (Perfect 0 ... Sickly 8; one not known last).
     static int qualityRank(String rating) {
@@ -441,7 +632,7 @@ public class SessionSummaryScreen extends Screen {
     /// The Contests tab (all time): every contest that paid you, the latest first: what and where, when, your place,
     /// and what it paid.
     private void drawContests(GuiGraphics g) {
-        List<dannypx.foe.handler.store.History.Contest> all = dannypx.foe.handler.store.History.contests();
+        List<dannypx.foe.handler.store.History.Contest> all = contestsShown(day);
         int top = y + 38;
         if (all.isEmpty()) {
             g.drawString(font, "No contests yet", x + 8, top + 2, SoundsScreen.FAINT, false);
@@ -454,7 +645,9 @@ public class SessionSummaryScreen extends Screen {
         for (int i = 0; i < rows && contestScroll + i < all.size(); i++) {
             var c = all.get(all.size() - 1 - contestScroll - i);
             int ry = top + i * EVENT_ROW;
-            SoundsScreen.card(g, x + 8, ry, CW - 16, EVENT_ROW - 3, SoundsScreen.CARD2);
+            boolean hot = mouseX >= x + 8 && mouseX < x + CW - 8 && mouseY >= ry && mouseY < ry + EVENT_ROW - 3;
+            SoundsScreen.card(g, x + 8, ry, CW - 16, EVENT_ROW - 3, hot ? SoundsScreen.mix(SoundsScreen.CARD2, 0xFFFFFFFF, 0.06f) : SoundsScreen.CARD2);
+            if (hot) g.drawString(font, "›", x + CW - 14, ry + 13, SoundsScreen.ACC, false);
             g.fill(x + 8, ry, x + 10, ry + EVENT_ROW - 3, 0xFFFFD34F);
             String when = df.format(new java.util.Date(c.at));
             int rx = x + CW - 13;
@@ -467,11 +660,109 @@ public class SessionSummaryScreen extends Screen {
             if (c.xp > 0) got.add(SessionSummary.money(c.xp).substring(1) + " lxp");
             if (c.shards > 0) got.add(c.shards + " shards");
             if (c.items != null) for (var e : c.items.entrySet()) got.add((e.getValue() > 1 ? e.getValue() + "x " : "") + e.getKey());
-            g.drawString(font, font.plainSubstrByWidth(String.join("  ·  ", got), CW - 28), x + 14, ry + 13, SoundsScreen.TXT, false);
+            String line = String.join("  ·  ", got);
+            if (font.width(line) > CW - 34) line = font.plainSubstrByWidth(line, CW - 34 - font.width("…")) + "…";   // the rest on its page
+            g.drawString(font, line, x + 14, ry + 13, SoundsScreen.TXT, false);
         }
         if (all.size() > rows) {
             String more = (contestScroll + 1) + "–" + Math.min(all.size(), contestScroll + rows) + " of " + all.size() + " · scroll";
             g.drawString(font, more, x + CW / 2 - font.width(more) / 2, y + CH - 40, SoundsScreen.FAINT, false);
+        }
+    }
+
+    /// One contest's page: what it was, where, when, your place, and every reward.
+    private void drawContest(GuiGraphics g, dannypx.foe.handler.store.History.Contest c) {
+        int top = y + 38;
+        String type = c.type == null || c.type.isEmpty() ? "Contest" : c.type;
+        g.fill(x + 8, top, x + 10, top + 10, 0xFFFFD34F);
+        Component head = Component.literal(type).withColor(0xFFD34F);
+        if (c.location != null && !c.location.isEmpty())
+            head = Component.empty().append(head).append(Component.literal("  ·  ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(dannypx.foe.helper.FoeLocations.styledName(c.location));
+        g.drawString(font, head, x + 14, top + 1, 0xFFFFFFFF, false);
+        String when = new java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date(c.at));
+        g.drawString(font, when, x + CW - 8 - font.width(when), top + 1, SoundsScreen.DIM, false);
+        // your place and the prizes, as tiles
+        int tw = (CW - 16 - 12) / 4, ty = top + 16;
+        String place = c.rank > 0 ? "#" + c.rank : "—";
+        int placeColour = c.rank == 1 ? 0xFFFFD34F : c.rank == 2 ? 0xFFD8D8E0 : c.rank == 3 ? 0xFFD9915A : SoundsScreen.TXT;
+        tileAt(g, x + 8, ty, tw, "PLACE", place, placeColour, c.outOf > 0 ? "of " + c.outOf : "");
+        tileAt(g, x + 8 + (tw + 4), ty, tw, "MONEY", c.money > 0 ? "+" + SessionSummary.money(c.money) : "—", SoundsScreen.GREEN, "");
+        tileAt(g, x + 8 + 2 * (tw + 4), ty, tw, "LEVEL XP", c.xp > 0 ? SessionSummary.money(c.xp).substring(1) : "—", 0xFF55FF55, "");
+        tileAt(g, x + 8 + 3 * (tw + 4), ty, tw, "SHARDS", c.shards > 0 ? String.valueOf(c.shards) : "—", 0xFF55FFFF, "");
+        // every other reward, one to a line
+        int ly = ty + 38;
+        g.drawString(font, "REWARDS", x + 8, ly, SoundsScreen.FAINT, false);
+        ly += 12;
+        if (c.items == null || c.items.isEmpty()) {
+            g.drawString(font, "No items, just the prizes above", x + 8, ly, SoundsScreen.FAINT, false);
+            return;
+        }
+        // every reward as a chip, two to a row, each with its picture: a pet you won shows its head, name, quality and %
+        // (and clover/scale), the rest their count and name
+        List<dannypx.foe.handler.logic.SessionStatsHandler.PetPull> pets = dannypx.foe.handler.store.History.pets();
+        java.util.Set<dannypx.foe.handler.logic.SessionStatsHandler.PetPull> used = new java.util.HashSet<>();
+        List<Object[]> chips = new ArrayList<>();   // {name, count, PetPull or null}
+        for (var e : c.items.entrySet()) {
+            if (!e.getKey().endsWith(" Pet")) continue;
+            for (int k = 0; k < Math.max(1, e.getValue()); k++) {
+                dannypx.foe.handler.logic.SessionStatsHandler.PetPull won = null;
+                long bestGap = 15L * 60_000L;
+                for (var p : pets) {
+                    if (used.contains(p) || !e.getKey().equals(p.name()) || !"Contest".equals(p.source())) continue;
+                    long gap = Math.abs(p.at() - c.at);
+                    if (gap < bestGap) { bestGap = gap; won = p; }
+                }
+                if (won != null) used.add(won);
+                chips.add(new Object[]{e.getKey(), 1, won});
+            }
+        }
+        for (var e : c.items.entrySet()) if (!e.getKey().endsWith(" Pet")) chips.add(new Object[]{e.getKey(), e.getValue(), null});
+        int colW = (CW - 16 - 6) / 2;
+        for (int i = 0; i < chips.size(); i++) {
+            int cx = x + 8 + (i % 2) * (colW + 6), cy = ly + (i / 2) * 18;
+            if (cy + 16 > y + CH - 28) break;
+            SoundsScreen.card(g, cx, cy, colW, 16, SoundsScreen.CARD2);
+            String name = (String) chips.get(i)[0];
+            int count = (int) chips.get(i)[1];
+            var won = (dannypx.foe.handler.logic.SessionStatsHandler.PetPull) chips.get(i)[2];
+            boolean pet = name.endsWith(" Pet");
+            int nx = cx + 4;
+            // its picture
+            if (pet) drawHead(g, name, nx, cy + 3, 10);
+            else {
+                ItemStack pic = dannypx.foe.handler.store.RewardIcons.picture(name);
+                if (pic != null) {
+                    g.pose().pushMatrix();
+                    g.pose().translate(nx - 1, cy + 1);
+                    g.pose().scale(14 / 16f, 14 / 16f);
+                    g.renderItem(pic, 0, 0);
+                    g.pose().popMatrix();
+                }
+            }
+            nx += 15;
+            int rx = cx + colW - 5;
+            if (pet && won != null) {
+                String pc = won.percent() > 0f ? String.format(java.util.Locale.ROOT, "%.0f%%", petPct(won.percent())) : "?%";
+                g.drawString(font, pc, rx - font.width(pc), cy + 4, SoundsScreen.GOLD, false);
+                rx -= font.width(pc) + 5;
+                if (!won.rating().isEmpty()) {
+                    g.drawString(font, won.rating(), rx - font.width(won.rating()), cy + 4, 0xFF000000 | won.ratingColor(), false);
+                    rx -= font.width(won.rating()) + 5;
+                }
+            }
+            if (count > 1) {
+                String n = count + "×";
+                g.drawString(font, n, nx, cy + 4, SoundsScreen.GOLD, false);
+                nx += font.width(n) + 4;
+            }
+            int colour = pet ? 0xFF000000 | (won != null ? won.shownColor()
+                    : (dannypx.foe.handler.store.PetNameColours.get(name, null) != 0 ? dannypx.foe.handler.store.PetNameColours.get(name, null) & 0xFFFFFF : 0xFFFFFF))
+                    : SoundsScreen.TXT;
+            int iw = won != null ? maxIconsWidth(won) : 0;
+            String shown = font.width(name) + iw > rx - nx ? font.plainSubstrByWidth(name, rx - nx - iw - font.width("…")) + "…" : name;
+            g.drawString(font, shown, nx, cy + 4, colour, false);
+            if (won != null) drawMaxIcons(g, won, nx + font.width(shown) + 2, cy + 4);
         }
     }
 
@@ -489,21 +780,71 @@ public class SessionSummaryScreen extends Screen {
     }
 
     /// A "best" row: its label, the name in its rarity's colour, its quality (pets), and its number on the right.
-    private int bestRow(GuiGraphics g, int ly, String label, String name, String rarity, String rating, int ratingColor, String right) {
-        SoundsScreen.card(g, x + 8, ly, CW - 16, 14, SoundsScreen.CARD2);
-        g.drawString(font, label, x + 13, ly + 3, SoundsScreen.FAINT, false);
-        int nx = x + 13 + 62, rx = x + CW - 13;
+    /// `how`: how a pet was got (Quest, Event, Contest, Daily), shown as a small tag; null or "Pulled" for none.
+    /// `icon`: its picture (the fish, the pet's head), null for none; `nameColour`: its name's own colour (0: its
+    /// rarity's). Its rarity badge sits on the right, before its quality and number.
+    private int bestRow(GuiGraphics g, int ly, String label, String name, String rarity, String rating, int ratingColor, String right, String how,
+                        ItemStack icon, int nameColour) {
+        return bestRow(g, ly, label, name, rarity, rating, ratingColor, right, how, icon, nameColour, null, null);
+    }
+
+    /// A pet's row: its head, name in its colour, badge, quality, % and clover/scale.
+    private int petRow(GuiGraphics g, int ly, String label, dannypx.foe.handler.logic.SessionStatsHandler.PetPull p) {
+        if (p == null) return bestRow(g, ly, label, null, null, null, 0, "", null, null, 0, null, null);
+        return bestRow(g, ly, label, p.name(), p.rarity(), p.rating(), p.ratingColor(),
+                p.percent() > 0f ? String.format(java.util.Locale.ROOT, "%.0f%%", petPct(p.percent())) : "?%", null,
+                dannypx.foe.handler.store.PetNameColours.head(p.name()), p.shownColor(), p, null);
+    }
+
+    private int bestRow(GuiGraphics g, int ly, String label, String name, String rarity, String rating, int ratingColor, String right, String how,
+                        ItemStack icon, int nameColour, dannypx.foe.handler.logic.SessionStatsHandler.PetPull pet, Component extraBadge) {
+        SoundsScreen.card(g, x + 8, ly, CW - 16, 18, SoundsScreen.CARD2);
+        g.drawString(font, label, x + 13, ly + 5, SoundsScreen.FAINT, false);
+        // the names start past the widest label ("BEST PULLED"), so a picture never runs into one
+        int nx = x + 13 + Math.max(font.width("LAST VARIANT"), Math.max(font.width("BEST PULLED"), font.width(label))) + 8, rx = x + CW - 13;
         if (!right.isEmpty()) {
-            g.drawString(font, right, rx - font.width(right), ly + 3, SoundsScreen.GOLD, false);
+            g.drawString(font, right, rx - font.width(right), ly + 5, SoundsScreen.GOLD, false);
             rx -= font.width(right) + 6;
         }
         if (rating != null && !rating.isEmpty()) {
-            g.drawString(font, rating, rx - font.width(rating), ly + 3, 0xFF000000 | ratingColor, false);
+            g.drawString(font, rating, rx - font.width(rating), ly + 5, 0xFF000000 | ratingColor, false);
             rx -= font.width(rating) + 6;
         }
-        if (name == null || name.isEmpty()) g.drawString(font, "—", nx, ly + 3, SoundsScreen.FAINT, false);
-        else g.drawString(font, font.plainSubstrByWidth(name, rx - nx), nx, ly + 3, 0xFF000000 | SessionSummary.rarityColor(rarity), false);
-        return ly + 17;
+        if (name != null && !name.isEmpty()) {
+            Component rb = badge(rarity);
+            if (!rb.getString().isEmpty()) {
+                g.drawString(font, rb, rx - font.width(rb), ly + 4, 0xFFFFFFFF, true);
+                rx -= font.width(rb) + 6;
+            }
+            if (extraBadge != null) {          // a variant's badge, left of its rarity's
+                g.drawString(font, extraBadge, rx - font.width(extraBadge), ly + 4, 0xFFFFFFFF, true);
+                rx -= font.width(extraBadge) + 6;
+            }
+        }
+        if (icon != null && !icon.isEmpty() && name != null && !name.isEmpty()) {
+            g.pose().pushMatrix();
+            g.pose().translate(nx, ly + 2);
+            g.pose().scale(14 / 16f, 14 / 16f);
+            g.renderItem(icon, 0, 0);
+            g.pose().popMatrix();
+            nx += 17;
+        }
+        if (how != null && !how.isEmpty() && !how.equals("Pulled")) {
+            String tag = how.toUpperCase(java.util.Locale.ROOT) + " PET";
+            int tc = sourceColour(how);
+            int tw = font.width(tag);
+            SoundsScreen.outline(g, rx - tw - 4, ly + 3, tw + 4, 11, tc);
+            g.drawString(font, tag, rx - tw - 2, ly + 5, tc, false);
+            rx -= tw + 10;
+        }
+        int nc = nameColour != 0 ? nameColour & 0xFFFFFF : SessionSummary.rarityColor(rarity);
+        if (name == null || name.isEmpty()) g.drawString(font, "—", nx, ly + 5, SoundsScreen.FAINT, false);
+        else {
+            String shown = font.plainSubstrByWidth(name, rx - nx - (pet == null ? 0 : maxIconsWidth(pet)));
+            g.drawString(font, shown, nx, ly + 5, 0xFF000000 | nc, false);
+            if (pet != null) drawMaxIcons(g, pet, nx + font.width(shown) + 2, ly + 5);
+        }
+        return ly + 21;
     }
 
     /// A label, then its items in a row (as many as fit), or `none`.
@@ -553,7 +894,7 @@ public class SessionSummaryScreen extends Screen {
             contestScroll += sy < 0 ? 1 : -1;
             return true;
         }
-        return super.mouseScrolled(mx, my, sx, sy);
+        return super.mouseScrolled(mx / scale, my / scale, sx, sy);
     }
 
     /// The Pets tab: your best pet, how many of each quality and rarity, then every pet, the latest first.
@@ -587,14 +928,20 @@ public class SessionSummaryScreen extends Screen {
             g.drawString(font, "Each pet you pull shows here, with its quality and %.", x + 8, top + 14, SoundsScreen.FAINT, false);
             return;
         }
-        // the best: the highest %
-        var best = all.getFirst();
-        for (var p : all) if (p.percent() > best.percent()) best = p;
+        // the best you pulled: the highest % (the others have their own boxes below)
+        dannypx.foe.handler.logic.SessionStatsHandler.PetPull best = null;
+        for (var p : all) if ("Pulled".equals(p.source()) && (best == null || p.percent() > best.percent())) best = p;
+        if (best == null) {
+            SoundsScreen.card(g, x + 8, top, CW - 16, 26, SoundsScreen.CARD2);
+            SoundsScreen.outline(g, x + 8, top, CW - 16, 26, SoundsScreen.LINE);
+            g.drawString(font, q.isEmpty() ? "BEST PET PULLED" : "BEST PULLED MATCH", x + 14, top + 4, SoundsScreen.FAINT, false);
+            g.drawString(font, "—", x + 14, top + 14, SoundsScreen.FAINT, false);
+        } else {
         boolean bestKnown = best.percent() > 0f;
         int rc = SessionSummary.rarityColor(best.rarity());
         SoundsScreen.card(g, x + 8, top, CW - 16, 26, SoundsScreen.CARD2);
         SoundsScreen.outline(g, x + 8, top, CW - 16, 26, SoundsScreen.mix(SoundsScreen.LINE, 0xFF000000 | rc, 0.45f));
-        g.drawString(font, q.isEmpty() ? "BEST PET" : "BEST MATCH", x + 14, top + 4, SoundsScreen.FAINT, false);
+        g.drawString(font, q.isEmpty() ? "BEST PET PULLED" : "BEST PULLED MATCH", x + 14, top + 4, SoundsScreen.FAINT, false);
         String pct = bestKnown ? String.format(java.util.Locale.ROOT, "%.0f%%", petPct(best.percent())) : "?%";
         int right = x + CW - 14;
         g.drawString(font, pct, right - font.width(pct), top + 14, SoundsScreen.GOLD, false);
@@ -603,10 +950,28 @@ public class SessionSummaryScreen extends Screen {
             g.drawString(font, best.rating(), right - font.width(best.rating()), top + 14, 0xFF000000 | best.ratingColor(), false);
             right -= font.width(best.rating()) + 6;
         }
-        g.drawString(font, font.plainSubstrByWidth(best.name(), right - x - 14), x + 14, top + 14, 0xFF000000 | rc, false);
+        Component bb = badge(best.rarity());
+        if (!bb.getString().isEmpty()) {
+            g.drawString(font, bb, right - font.width(bb), top + 13, 0xFFFFFFFF, true);
+            right -= font.width(bb) + 6;
+        }
+        String bn = font.plainSubstrByWidth(best.name(), right - x - 26 - maxIconsWidth(best));
+        drawHead(g, best.name(), x + 13, top + 13, 10);
+        g.drawString(font, bn, x + 26, top + 14, 0xFF000000 | best.shownColor(), false);
+        drawMaxIcons(g, best, x + 26 + font.width(bn) + 2, top + 14);
+        }
+
+        // the best of each way you get one: contest, quest, daily, event (two by two)
+        String[] ways = {"Contest", "Quest", "Daily", "Event"};
+        int gw = (CW - 16 - 4) / 2;
+        for (int i = 0; i < ways.length; i++) {
+            dannypx.foe.handler.logic.SessionStatsHandler.PetPull b = null;
+            for (var p : all) if (ways[i].equals(p.source()) && (b == null || p.percent() > b.percent())) b = p;
+            petBox(g, x + 8 + (i % 2) * (gw + 4), top + 29 + (i / 2) * 24, gw, "BEST " + ways[i].toUpperCase(java.util.Locale.ROOT) + " PET", sourceColour(ways[i]), b);
+        }
 
         // how many of each quality, in the order first seen (the server's own words and colours)
-        int qy = top + 32;
+        int qy = top + 79;
         g.drawString(font, "BY QUALITY", x + 8, qy, SoundsScreen.FAINT, false);
         // every quality, best first, with how many (none dimmed), so you can see you have no Perfect yet
         int[] qCount = new int[QUALITY_WORDS.length];
@@ -616,20 +981,9 @@ public class SessionSummaryScreen extends Screen {
         }
         java.util.List<java.util.Map.Entry<String, int[]>> qs = new java.util.ArrayList<>();
         for (int i = 0; i < QUALITY_WORDS.length; i++)
-            qs.add(java.util.Map.entry(QUALITY_WORDS[i], new int[]{qCount[i], qCount[i] > 0 ? QUALITY_COLOURS[i] : 0x5A5F6B}));
+            qs.add(java.util.Map.entry(QUALITY_WORDS[i], new int[]{qCount[i], QUALITY_COLOURS[i]}));
         // on up to two lines, so every quality shows
-        int lx = x + 8, qline = qy + 11;
-        for (var e : qs) {
-            String label = e.getKey(), count = " " + e.getValue()[0];
-            int w = font.width(label) + font.width(count);
-            if (lx + w > x + CW - 8) {
-                if (qline > qy + 11) break;
-                lx = x + 8; qline += 10;
-            }
-            g.drawString(font, label, lx, qline, 0xFF000000 | e.getValue()[1], false);
-            g.drawString(font, count, lx + font.width(label), qline, e.getValue()[0] > 0 ? SoundsScreen.TXT : SoundsScreen.FAINT, false);
-            lx += w + 12;
-        }
+        qualityGrid(g, qy + 12, qCount);
         int ry = qy + 36;
         g.drawString(font, "BY RARITY", x + 8, ry, SoundsScreen.FAINT, false);
         int[] rarities = s.petRarities;
@@ -640,21 +994,25 @@ public class SessionSummaryScreen extends Screen {
                 if (i >= 0 && i < rarities.length) rarities[i]++;
             }
         }
-        legend(g, ry + 11, SessionSummary.RARITIES, rarities);
+        splitBar(g, ry + 11, rarities, RARITY_COLOURS());
+        legend(g, ry + 20, SessionSummary.RARITIES, rarities);
 
         // every pet, the latest first
-        int ly = ry + 28;
+        int ly = ry + 34;
         g.drawString(font, (q.isEmpty() ? "ALL " : "") + all.size() + " PET" + (all.size() == 1 ? "" : "S") + (q.isEmpty() ? "" : " MATCH"), x + 8, ly, SoundsScreen.FAINT, false);
         // a table: every column lined up, under its heading
-        final int ROW = 11, GAP = 8;
-        java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat(allTime ? "MMM d  h:mma" : "h:mma", java.util.Locale.ENGLISH);
+        final int ROW = 11, GAP = 6;
+        java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat(history() ? "MMM d h:mma" : "h:mma", java.util.Locale.ENGLISH);
         int left = x + 8, tRight = x + CW - 8;
-        int srcW = font.width("Contest"), qualW = font.width("ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ"), pctW = font.width("100%");
-        int whenW = font.width(allTime ? "Dec 30  12:00pm" : "12:00pm"), placeW = font.width("Toledo Bend") + 2;
+        int srcW = font.width("Contest"), qualW = Math.max(font.width("ᴇxᴄᴇʟʟᴇɴᴛ"), font.width("ʙᴇʟᴏᴡ ᴀᴠɢ.")), pctW = font.width("100%");
+        int whenW = font.width(history() ? "Dec 30 12:00pm" : "12:00pm"), placeW = font.width("Toledo Bend") + 2;
+        int rarW = font.width("RARITY");
+        for (String k : SessionSummary.RARITIES) rarW = Math.max(rarW, font.width(badge(k)));
         int placeX = tRight - placeW, whenX = placeX - GAP - whenW, pctR = whenX - GAP, qualX = pctR - pctW - GAP - qualW,
-                srcX = qualX - GAP - srcW, nameW = srcX - GAP - left;
+                srcX = qualX - GAP - srcW, rarX = srcX - GAP - rarW, nameW = rarX - GAP - left;
         int hy = ly + 16;
         g.drawString(font, "PET", left, hy, SoundsScreen.FAINT, false);
+        g.drawString(font, "RARITY", rarX, hy, SoundsScreen.FAINT, false);
         g.drawString(font, "FROM", srcX, hy, SoundsScreen.FAINT, false);
         g.drawString(font, "QUALITY", qualX, hy, SoundsScreen.FAINT, false);
         g.drawString(font, "%", pctR - font.width("%"), hy, SoundsScreen.FAINT, false);
@@ -668,13 +1026,22 @@ public class SessionSummaryScreen extends Screen {
             var p = all.get(all.size() - 1 - petScroll - i);
             int ry2 = top0 + i * ROW, ty = ry2 + 2;
             if (i % 2 == 1) g.fill(left - 2, ry2, tRight + 2, ry2 + ROW, 0x14FFFFFF);
-            // the pet, in its rarity's colour ("Pet" left off: the column says it)
+            // the pet, in its own colour ("Pet" left off: the column says it), then its rarity's badge
             String nm = p.name() == null ? "" : p.name().replaceFirst("\\s+Pet$", "");
             if (font.width(nm) > nameW) nm = font.plainSubstrByWidth(nm, nameW - font.width("…")) + "…";
-            g.drawString(font, nm, left, ty, 0xFF000000 | SessionSummary.rarityColor(p.rarity()), false);
+            int iconW = maxIconsWidth(p) + 11;
+            if (font.width(nm) + iconW > nameW) nm = font.plainSubstrByWidth(nm, nameW - iconW - font.width("…")) + "…";
+            drawHead(g, p.name(), left, ry2 + 1, 9);
+            g.drawString(font, nm, left + 11, ty, 0xFF000000 | p.shownColor(), false);
+            drawMaxIcons(g, p, left + 11 + font.width(nm) + 2, ty);
+            Component rb = badge(p.rarity());
+            if (!rb.getString().isEmpty()) g.drawString(font, rb, rarX, ty - 1, 0xFFFFFFFF, true);
+            else if (p.rarity() != null && !p.rarity().isEmpty())
+                g.drawString(font, SessionSummary.rarityName(p.rarity()), rarX, ty, 0xFF000000 | SessionSummary.rarityColor(p.rarity()), false);
             if (p.source() != null && !p.source().isEmpty())
                 g.drawString(font, p.source(), srcX, ty, sourceColour(p.source()), false);
-            if (!p.rating().isEmpty()) g.drawString(font, p.rating(), qualX, ty, 0xFF000000 | p.ratingColor(), false);
+            // "ʙᴇʟᴏᴡ ᴀᴠɢ." in the table, so the pet's name has room
+            if (!p.rating().isEmpty()) g.drawString(font, p.rating().replace("ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", "ʙᴇʟᴏᴡ ᴀᴠɢ."), qualX, ty, 0xFF000000 | p.ratingColor(), false);
             else g.drawString(font, "—", qualX, ty, SoundsScreen.FAINT, false);
             String pc = p.percent() > 0f ? String.format(java.util.Locale.ROOT, "%.0f%%", petPct(p.percent())) : "?";
             g.drawString(font, pc, pctR - font.width(pc), ty, p.percent() > 0f ? SoundsScreen.TXT : SoundsScreen.FAINT, false);
@@ -689,6 +1056,68 @@ public class SessionSummaryScreen extends Screen {
             String more = (petScroll + 1) + "–" + Math.min(all.size(), petScroll + rows) + " of " + all.size() + " · scroll";
             g.drawString(font, more, x + CW / 2 - font.width(more) / 2, y + CH - 40, SoundsScreen.FAINT, false);
         }
+    }
+
+    private static final net.minecraft.resources.Identifier MAX_LUCK_ICON = net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "icons/max_luck");
+    private static final net.minecraft.resources.Identifier MAX_SCALE_ICON = net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "icons/max_scale");
+
+    /// The room the clover (Max Luck) and scale (Max Scale) after a pet's name take (a Perfect gets both).
+    private static int maxIconsWidth(dannypx.foe.handler.logic.SessionStatsHandler.PetPull p) {
+        int n = (p.luckMaxed() ? 1 : 0) + (p.scaleMaxed() ? 1 : 0);
+        return n == 0 ? 0 : 2 + n * 8;
+    }
+
+    /// A pet kind's head, `size` pixels (as seen on your pets; nothing until FOE+ has seen one of that kind).
+    private static void drawHead(GuiGraphics g, String petName, int hx, int hy, int size) {
+        ItemStack head = dannypx.foe.handler.store.PetNameColours.head(petName);
+        if (head == null) return;
+        g.pose().pushMatrix();
+        g.pose().translate(hx, hy);
+        g.pose().scale(size / 16f, size / 16f);
+        g.renderItem(head, 0, 0);
+        g.pose().popMatrix();
+    }
+
+    private static void drawMaxIcons(GuiGraphics g, dannypx.foe.handler.logic.SessionStatsHandler.PetPull p, int ix, int ty) {
+        if (p.luckMaxed()) {
+            g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, MAX_LUCK_ICON, ix, ty, 7, 7);
+            ix += 8;
+        }
+        if (p.scaleMaxed()) g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, MAX_SCALE_ICON, ix, ty, 7, 7);
+    }
+
+    /// One "BEST QUEST PET" box: its label, then the pet (its colour), rarity badge, quality and %, or "—".
+    private void petBox(GuiGraphics g, int bx, int by, int bw, String label, int labelColour,
+                        dannypx.foe.handler.logic.SessionStatsHandler.PetPull p) {
+        int line = p == null ? SoundsScreen.LINE : SoundsScreen.mix(SoundsScreen.LINE, 0xFF000000 | SessionSummary.rarityColor(p.rarity()), 0.45f);
+        SoundsScreen.card(g, bx, by, bw, 21, SoundsScreen.CARD2);
+        SoundsScreen.outline(g, bx, by, bw, 21, line);
+        g.drawString(font, label, bx + 5, by + 2, SoundsScreen.mix(SoundsScreen.FAINT, labelColour, 0.5f), false);
+        int ty = by + 11;
+        if (p == null) {
+            g.drawString(font, "—", bx + 5, ty, SoundsScreen.FAINT, false);
+            return;
+        }
+        int right = bx + bw - 5;
+        String pct = p.percent() > 0f ? String.format(java.util.Locale.ROOT, "%.0f%%", petPct(p.percent())) : "?%";
+        g.drawString(font, pct, right - font.width(pct), ty, SoundsScreen.GOLD, false);
+        right -= font.width(pct) + 5;
+        Component rb = badge(p.rarity());
+        if (!rb.getString().isEmpty()) {
+            g.drawString(font, rb, right - font.width(rb), ty - 1, 0xFFFFFFFF, true);
+            right -= font.width(rb) + 5;
+        }
+        String nm = p.name() == null ? "" : p.name().replaceFirst("\\s+Pet$", "");
+        // its quality when there's room for it and the name
+        if (!p.rating().isEmpty() && right - font.width(p.rating()) - 5 - (bx + 5) >= Math.min(font.width(nm), 50)) {
+            g.drawString(font, p.rating(), right - font.width(p.rating()), ty, 0xFF000000 | p.ratingColor(), false);
+            right -= font.width(p.rating()) + 5;
+        }
+        int iw = maxIconsWidth(p);
+        if (font.width(nm) + iw + 10 > right - bx - 5) nm = font.plainSubstrByWidth(nm, right - bx - 5 - iw - 10 - font.width("…")) + "…";
+        drawHead(g, p.name(), bx + 4, ty - 1, 9);
+        g.drawString(font, nm, bx + 15, ty, 0xFF000000 | p.shownColor(), false);
+        drawMaxIcons(g, p, bx + 15 + font.width(nm) + 2, ty);
     }
 
     private void drawSummary(GuiGraphics g, SessionSummary.Snapshot s) {
@@ -728,15 +1157,46 @@ public class SessionSummaryScreen extends Screen {
                 g.drawString(font, badge, right - font.width(badge), by + 13, 0xFFFFFFFF, true);
                 right -= font.width(badge) + 6;
             }
-            g.drawString(font, font.plainSubstrByWidth(s.bestName, right - tx), tx, by + 14, 0xFF000000 | rc, false);
+            // its variant and size as the server's badges (left of the rarity), the words off the name
+            String shown = s.bestName;
+            java.util.List<Component> extra = new java.util.ArrayList<>();
+            for (boolean again = true; again; ) {
+                again = false;
+                String lower = shown.toLowerCase(java.util.Locale.ROOT);
+                for (String v : new String[]{"gigantic", "albino", "melanistic", "trophy", "fabled"}) {
+                    if (!lower.startsWith(v + " ")) continue;
+                    extra.add(v.equals("gigantic") ? dannypx.foe.handler.logic.EventStats.sizeBadge(v) : dannypx.foe.handler.logic.EventStats.variantBadge(v));
+                    shown = shown.substring(v.length() + 1).trim();
+                    again = true;
+                    break;
+                }
+            }
+            for (int i = extra.size() - 1; i >= 0; i--) {
+                Component vb = extra.get(i);
+                g.drawString(font, vb, right - font.width(vb), by + 13, 0xFFFFFFFF, true);
+                right -= font.width(vb) + 4;
+            }
+            if (!extra.isEmpty()) right -= 2;
+            g.drawString(font, font.plainSubstrByWidth(shown, right - tx), tx, by + 14, 0xFF000000 | rc, false);
         } else {
             SoundsScreen.card(g, x + 8, by, CW - 16, 26, SoundsScreen.CARD);
             g.drawString(font, "BEST CATCH", x + 14, by + 4, SoundsScreen.FAINT, false);
             g.drawString(font, "No catches yet", x + 14, by + 14, SoundsScreen.FAINT, false);
         }
 
+        // the last true variant caught: its picture, name, badge and when
+        SessionSummary.LastVariant lv = SessionSummary.LastVariant.shown(s.lastVariant);
+        if (lv == null) bestRow(g, y + 141, "LAST VARIANT", null, null, null, 0, "", null, null, 0);
+        else {
+            ItemStack vPic = lv.icon() == null ? null : dannypx.foe.helper.Safe.get("variant icon", () -> dannypx.foe.helper.ItemIcons.decode(lv.icon()), null);
+            boolean today = !day && !showLast;
+            String vWhen = new java.text.SimpleDateFormat(today ? "h:mm a" : "EEE h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date(lv.at()));
+            bestRow(g, y + 141, "LAST VARIANT", lv.fish(), lv.rarity(), null, 0, vWhen, null, vPic, lv.color(), null,
+                    dannypx.foe.handler.logic.EventStats.variantBadge(lv.kind()));
+        }
+
         // fish by rarity: a bar, then each rarity's badge and count
-        int ry = y + 145;
+        int ry = y + 167;
         g.drawString(font, "BY RARITY", x + 8, ry, SoundsScreen.FAINT, false);
         int bx = x + 8, bl = CW - 16, total = 0;
         for (int n : s.fishRarities) total += n;
@@ -758,12 +1218,13 @@ public class SessionSummaryScreen extends Screen {
         legend(g, ry + 20, SessionSummary.RARITIES, s.fishRarities);
 
         // fish by variant: each variant's badge and count
-        int vy = y + 181;
+        int vy = y + 203;
         g.drawString(font, "VARIANTS", x + 8, vy, SoundsScreen.FAINT, false);
-        legend(g, vy + 11, SessionSummary.VARIANTS, s.variantCounts);
+        splitBar(g, vy + 11, s.variantCounts, VARIANT_COLOURS);
+        legend(g, vy + 20, SessionSummary.VARIANTS, s.variantCounts);
 
         // contests that paid you: how many, your best place, and what they paid
-        int cy = y + 233;
+        int cy = y + 263;
         g.drawString(font, "CONTESTS", x + 8, cy, SoundsScreen.FAINT, false);
         if (s.contests <= 0) g.drawString(font, "None placed yet", x + 8, cy + 11, SoundsScreen.FAINT, false);
         else {
@@ -785,7 +1246,7 @@ public class SessionSummaryScreen extends Screen {
         }
 
         // where
-        int wy = y + 207;
+        int wy = y + 237;
         g.drawString(font, "WHERE", x + 8, wy, SoundsScreen.FAINT, false);
         if (s.places == null || s.places.isEmpty()) g.drawString(font, "Nowhere yet", x + 8, wy + 11, SoundsScreen.FAINT, false);
         else {
@@ -802,6 +1263,50 @@ public class SessionSummaryScreen extends Screen {
             }
         }
 
+    }
+
+    /// Every quality, best first, five to a row: its name in its colour on the left of its cell, its count lined up on
+    /// the right, a faint dotted line between (the same however many: none is never dimmed). Two rows tall (22).
+    private void qualityGrid(GuiGraphics g, int top, int[] qCount) {
+        int cols = 5, cellGap = 10, cellW = (CW - 16 - (cols - 1) * cellGap) / cols;
+        for (int i = 0; i < QUALITY_WORDS.length; i++) {
+            String label = QUALITY_WORDS[i].replace("ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", "ʙᴇʟᴏᴡ ᴀᴠɢ."), count = String.valueOf(i < qCount.length ? qCount[i] : 0);
+            int colour = 0xFF000000 | QUALITY_COLOURS[i];
+            int cx = x + 8 + (i % cols) * (cellW + cellGap), cy = top + (i / cols) * 11;
+            g.drawString(font, label, cx, cy, colour, false);
+            int nx = cx + cellW - font.width(count);
+            g.drawString(font, count, nx, cy, SoundsScreen.TXT, false);
+            for (int dx = cx + font.width(label) + 3; dx < nx - 3; dx += 3) g.fill(dx, cy + 6, dx + 1, cy + 7, SoundsScreen.LINE);
+        }
+    }
+
+    /// Each rarity's colour (common ... mythical), for the bars.
+    private static int[] RARITY_COLOURS() {
+        int[] c = new int[SessionSummary.RARITIES.length];
+        for (int i = 0; i < c.length; i++) c[i] = SessionSummary.rarityColor(SessionSummary.RARITIES[i]);
+        return c;
+    }
+
+    /// Albino, Melanistic, Trophy, Fabled: their badges' colours, for the bars.
+    static final int[] VARIANT_COLOURS = {0xF2F2F2, 0x3A3A3A, 0xE8B23A, 0xC77DFF};
+
+    /// A bar split by how many of each (left to right, in order), each part in its colour; empty when there are none.
+    private void splitBar(GuiGraphics g, int by, int[] counts, int[] colours) {
+        int bx = x + 8, bl = CW - 16, total = 0;
+        for (int n : counts) total += n;
+        if (total == 0) { SoundsScreen.card(g, bx, by, bl, 5, SoundsScreen.LINE); return; }
+        int at = bx, used = 0, left = 0;
+        for (int n : counts) if (n > 0) left++;
+        for (int i = 0; i < counts.length; i++) {
+            if (counts[i] == 0) continue;
+            left--;
+            int w = left == 0 ? bl - used : Math.max(2, (int) Math.round(bl * (double) counts[i] / total));
+            w = Math.min(w, bl - used);
+            if (w <= 0) continue;
+            g.fill(at, by, at + w - (left == 0 ? 0 : 1), by + 5, 0xFF000000 | colours[i]);
+            at += w;
+            used += w;
+        }
     }
 
     /// The server's badge for each rarity or variant (as the stats panels show them), with its count beside it.

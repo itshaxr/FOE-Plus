@@ -1049,7 +1049,8 @@ public abstract class PanelElement extends Element {
     }
 
     /// A HUD beside this one, as a column of its box: its lines and its size (panel units).
-    private record Column(PanelElement part, List<Component> lines, int w, int h, boolean left) {}
+    /// `dy`: how far down it sits (when it's shorter than this HUD, where you dropped it).
+    private record Column(PanelElement part, List<Component> lines, int w, int h, boolean left, int dy) {}
 
     /// The HUDs set beside this one that have something to show, as columns.
     private List<Column> columns(Font font) {
@@ -1061,8 +1062,10 @@ public abstract class PanelElement extends Element {
             if (part == null || part == this || !part.enabled()) continue;
             List<Component> lines = part.columnLines(tiny);
             if (lines.isEmpty()) continue;
+            int h = part.cachedOuterHeight;
+            int room = Math.max(0, cachedOuterHeight - h);
             out.add(new Column(part, lines, part.steadyWidth(part.cachedOuterWidth, System.currentTimeMillis()),
-                    part.cachedOuterHeight, HudCombine.besideLeft(id)));
+                    h, HudCombine.besideLeft(id), Math.round(room * HudCombine.besideDown(id))));
         }
         return out;
     }
@@ -1119,7 +1122,8 @@ public abstract class PanelElement extends Element {
         return out;
     }
 
-    /// The box in parts, left to right, one for each column at its own height: {left, right, inside height}. The
+    /// The box in parts, left to right, one for each column at its own height: {left, right, inside height, how far
+    /// down its top is}. The
     /// ends are the whole box's ends; between them, the lines between the columns.
     private List<int[]> boxParts(List<Column> columns, int[][] places, int outerX, int outerWidth, int ownInner) {
         record Part(int divLeft, int divRight, int inner, int order) {}
@@ -1128,17 +1132,17 @@ public abstract class PanelElement extends Element {
         List<int[]> left = new ArrayList<>(), right = new ArrayList<>();   // {divider, inner}
         for (int i = 0; i < columns.size(); i++) {
             int inner = columns.get(i).h() - PADDING * 5;
-            (columns.get(i).left() ? left : right).add(new int[]{places[i][1], inner});
+            (columns.get(i).left() ? left : right).add(new int[]{places[i][1], inner, columns.get(i).dy()});
         }
         java.util.Collections.reverse(left);   // placed innermost first: now outermost first
         List<int[]> out = new ArrayList<>();
         int x = frameLeft;
-        for (int[] l : left) { out.add(new int[]{x, l[0], l[1]}); x = l[0]; }
+        for (int[] l : left) { out.add(new int[]{x, l[0], l[1], l[2]}); x = l[0]; }
         int hostRight = right.isEmpty() ? frameRight : right.getFirst()[0];
-        out.add(new int[]{x, hostRight, ownInner});
+        out.add(new int[]{x, hostRight, ownInner, 0});
         for (int i = 0; i < right.size(); i++) {
             int end = i + 1 < right.size() ? right.get(i + 1)[0] : frameRight;
-            out.add(new int[]{right.get(i)[0], end, right.get(i)[1]});
+            out.add(new int[]{right.get(i)[0], end, right.get(i)[1], right.get(i)[2]});
         }
         return out;
     }
@@ -1152,13 +1156,17 @@ public abstract class PanelElement extends Element {
             PanelElement p = c.part();
             int cx = places[i][0], divider = places[i][1];
             // the line between two columns runs as far down as the shorter of them
-            int inner = c.h() - PADDING * 5;
-            int neighbour = i > 0 && columns.get(i - 1).left() == c.left() ? columns.get(i - 1).h() - PADDING * 5 : ownInner;
-            g.fill(divider, innerTop, divider + 1, outerY + PADDING * 3 + Math.min(inner, neighbour) - 2, 0x66FFFFFF);
+            // (from the lower of their tops, for one that sits further down)
+            int inner = c.h() + c.dy() - PADDING * 5;
+            Column prev = i > 0 && columns.get(i - 1).left() == c.left() ? columns.get(i - 1) : null;
+            int neighbour = prev != null ? prev.h() + prev.dy() - PADDING * 5 : ownInner;
+            int lineTop = innerTop + Math.max(c.dy(), prev != null ? prev.dy() : 0);
+            int lineBottom = outerY + PADDING * 3 + Math.min(inner, neighbour) - 2;
+            if (lineBottom > lineTop) g.fill(divider, lineTop, divider + 1, lineBottom, 0x66FFFFFF);
             p.drawScale = scale;
             p.columnMode = true;
             try {
-                p.drawPanel(g, font, c.lines(), cx, outerY, c.w(), right);
+                p.drawPanel(g, font, c.lines(), cx, outerY + c.dy(), c.w(), right);
             } finally {
                 p.columnMode = false;
             }
@@ -1259,23 +1267,35 @@ public abstract class PanelElement extends Element {
         if (!columnMode) {
             // with HUDs beside it, the box goes round each column at its own height (no empty box under a shorter
             // one): drawn once per column, each kept to its own part, then the taller one's side where they differ
-            List<int[]> parts = boxParts != null && boxParts.size() > 1 ? boxParts : List.of(new int[]{frameLeft, frameRight, frameInner});
+            // (a HUD beside it can sit further down, where you dropped it: its part then starts lower)
+            List<int[]> parts = boxParts != null && boxParts.size() > 1 ? boxParts : List.of(new int[]{frameLeft, frameRight, frameInner, 0});
             boolean many = parts.size() > 1;
             final int BIG = 100_000;
             for (int i = 0; i < parts.size(); i++) {
                 int[] part = parts.get(i);
                 if (many) guiGraphics.enableScissor(i == 0 ? -BIG : part[0], -BIG, i == parts.size() - 1 ? BIG : part[1], BIG);
-                boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, frameRight, top, part[2], bgAlpha, true);
+                boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, frameRight, top + part[3], part[2], bgAlpha, true);
                 if (many) guiGraphics.disableScissor();
             }
             for (int i = 0; i + 1 < parts.size(); i++) {
                 int[] a = parts.get(i), b = parts.get(i + 1);
-                if (a[2] == b[2]) continue;
-                int x = a[1], from = top + Math.min(a[2], b[2]) + PADDING * 3;   // the shorter one's bottom
-                guiGraphics.enableScissor(x - PADDING, from, x + PADDING, BIG);
-                if (a[2] > b[2]) boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, x, top, a[2], 0, false);
-                else boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, x, frameRight, top, b[2], 0, false);
-                guiGraphics.disableScissor();
+                int x = a[1];
+                int aTop = top + a[3], bTop = top + b[3];
+                int aBottom = aTop + a[2] + PADDING * 3, bBottom = bTop + b[2] + PADDING * 3;
+                // below the shorter one's bottom: the side of the one that goes further down
+                if (aBottom != bBottom) {
+                    guiGraphics.enableScissor(x - PADDING, Math.min(aBottom, bBottom), x + PADDING, BIG);
+                    if (aBottom > bBottom) boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, x, aTop, a[2], 0, false);
+                    else boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, x, frameRight, bTop, b[2], 0, false);
+                    guiGraphics.disableScissor();
+                }
+                // above the lower one's top: the side of the one that starts higher
+                if (aTop != bTop) {
+                    guiGraphics.enableScissor(x - PADDING, -BIG, x + PADDING, Math.max(aTop, bTop));
+                    if (aTop < bTop) boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, x, aTop, a[2], 0, false);
+                    else boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, x, frameRight, bTop, b[2], 0, false);
+                    guiGraphics.disableScissor();
+                }
             }
         }
 

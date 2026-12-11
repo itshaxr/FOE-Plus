@@ -72,12 +72,12 @@ public final class LogBackfill {
     }
 
     //region Reading
-    static final Pattern FILE = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})-(\\d+)\\.log(\\.gz)?$");
-    static final Pattern LINE = Pattern.compile("^\\[(\\d\\d):(\\d\\d):(\\d\\d)] \\[[^\\]]*]: (.*)$");
-    static final String CHAT = "[System] [CHAT] ";
+    public static final Pattern FILE = Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})-(\\d+)\\.log(\\.gz)?$");
+    public static final Pattern LINE = Pattern.compile("^\\[(\\d\\d):(\\d\\d):(\\d\\d)] \\[[^\\]]*]: (.*)$");
+    public static final String CHAT = "[System] [CHAT] ";
     static final Pattern FOE_PET = Pattern.compile("^\\[FOE\\+] (PET PULLED|QUEST PET|EVENT PET|CONTEST PET|DAILY PET|REWARD PET)!\\s*([\\uF033-\\uF037])?\\s*(.+?) \\(([\\d.]+)%");
     static final Pattern YOU = Pattern.compile("^You\\s*(?:→|->)\\s*#(\\d+)\\b.*\\(out of (\\d+)\\)");
-    static final Pattern TP = Pattern.compile("^TP » You teleported to (.+?)\\s*$");
+    public static final Pattern TP = Pattern.compile("^TP » You teleported to (.+?)\\s*$");
     static final Pattern RING = Pattern.compile("\\[FOE\\+] Catch ring log: cast #\\d+ at (.+?) reeled in");
     static final Pattern MONEY = Pattern.compile("^\\+?\\s*\\$\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kmbt])?$", Pattern.CASE_INSENSITIVE);
     static final Pattern XP = Pattern.compile("^\\+?\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kmbt])?lxp$", Pattern.CASE_INSENSITIVE);
@@ -88,9 +88,18 @@ public final class LogBackfill {
     static final String[] RARITIES = {"common", "rare", "epic", "legendary", "mythical"};
     static final Pattern SERVER_HEAD = Pattern.compile("^[A-Z][A-Z0-9 '\\-]*$");
 
+    /// Whether a chat line is something a player said (public "! [302] name » hi", staff, crew, party, a message):
+    /// the server's own lines have only its capitalised heading before the "»" ("DAILY MISSIONS » ...").
+    public static boolean playerSaid(String plain) {
+        if (plain == null) return false;
+        String t = plain.trim();
+        if (t.startsWith("!") || t.startsWith("✉")) return true;
+        return Reader.said(t);
+    }
+
     /// FishOnMC's quality for a pet's % (as the wiki gives it), in the server's own words and colours.
     static String[] quality(float pct) {
-        if (pct >= 99.95f) return new String[]{"ᴘᴇʀꜰᴇᴄᴛ", "FFAA00"};
+        if (pct >= 99.95f) return new String[]{"ᴘᴇʀꜰᴇᴄᴛ", "AA00AA"};
         if (pct >= 90f) return new String[]{"ᴀᴍᴀᴢɪɴɢ", "FF55FF"};
         if (pct >= 80f) return new String[]{"ᴇxᴄᴇʟʟᴇɴᴛ", "55FFFF"};
         if (pct >= 60f) return new String[]{"ɢʀᴇᴀᴛ", "00AA00"};
@@ -98,7 +107,7 @@ public final class LogBackfill {
         if (pct >= 40f) return new String[]{"ᴀᴠᴇʀᴀɢᴇ", "FFAA00"};
         if (pct >= 30f) return new String[]{"ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", "FFFF55"};
         if (pct >= 21f) return new String[]{"ʙᴀᴅ", "FF5555"};
-        return new String[]{"sɪᴄᴋʟʏ", "AA0000"};
+        return new String[]{"sɪᴄᴋʟʏ", "733F3A"};
     }
 
     static double amount(String n, String unit) {
@@ -321,7 +330,7 @@ public final class LogBackfill {
             int fish = (int) e.getOrDefault("fish", 0);
             if (fish <= 0) return;
             SessionSummary.EventDetail d = new SessionSummary.EventDetail(0, null, null, 0, null, null, null, 0, 0f,
-                    (int[]) e.get("rarities"), new LinkedHashMap<>(), (int) e.getOrDefault("gigantic", 0), 0, new LinkedHashMap<>());
+                    (int[]) e.get("rarities"), new LinkedHashMap<>(), (int) e.getOrDefault("gigantic", 0), 0, new LinkedHashMap<>(), null, null, 0, null, null, null, 0, 0, null);
             out.events.add(new SessionSummary.EventLine((String) e.get("what"), (String) e.get("place"), fish,
                     (int) e.getOrDefault("shards", 0), (int) e.getOrDefault("pets", 0), (int) e.getOrDefault("variants", 0),
                     (long) e.get("ms"), (long) e.get("at"), false, false, d));

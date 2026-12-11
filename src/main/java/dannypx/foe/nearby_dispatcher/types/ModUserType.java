@@ -30,6 +30,12 @@ public class ModUserType {
     /// preset ({@link #BOBBER_TYPE}), still see your colours (on the block).
     private static final int SHAPE_TYPE = 47;
     private static final Map<UUID, dannypx.foe.type.BobberShape> bobberShapes = new java.util.concurrent.ConcurrentHashMap<>();
+    /// Your Custom bobber's colours ({'K', body r g b, stripe r g b}). Versions before it see Classic.
+    private static final int CUSTOM_BOBBER_TYPE = 48;
+    private static final Map<UUID, int[]> bobberCustoms = new java.util.concurrent.ConcurrentHashMap<>();
+    /// Your recolour of the preset you have on ({'P', preset id, main r g b, second r g b}; id 255: none).
+    private static final int RECOLOUR_TYPE = 49;
+    private static final Map<UUID, int[]> bobberRecolours = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final double NEARBY_RANGE = 24.0;
     private static final int NEWCOMER_DELAY_TICKS = 10;
@@ -55,6 +61,8 @@ public class ModUserType {
         NearbyDispatcher.register(COLOR_TYPE, ModUserType::onReceiveColor);
         NearbyDispatcher.register(BOBBER_TYPE, ModUserType::onReceiveBobber);
         NearbyDispatcher.register(SHAPE_TYPE, ModUserType::onReceiveShape);
+        NearbyDispatcher.register(CUSTOM_BOBBER_TYPE, ModUserType::onReceiveCustomBobber);
+        NearbyDispatcher.register(RECOLOUR_TYPE, ModUserType::onReceiveRecolour);
         NearbyDispatcher.register(CUSTOM_COLOR_TYPE, ModUserType::onReceiveCustomColor);
         ClientTickEvents.END_CLIENT_TICK.register(ModUserType::tick);
     }
@@ -66,6 +74,8 @@ public class ModUserType {
             ticksInRange.clear();
             bobberStyles.clear();
             bobberShapes.clear();
+            bobberCustoms.clear();
+            bobberRecolours.clear();
             confirmed.clear();
             unansweredTicks.clear();
             answeredAt.clear();
@@ -115,6 +125,65 @@ public class ModUserType {
         NearbyDispatcher.queue(CUSTOM_COLOR_TYPE, customColorPayload());
         NearbyDispatcher.queue(BOBBER_TYPE, bobberPayload());
         NearbyDispatcher.queue(SHAPE_TYPE, shapePayload());
+        NearbyDispatcher.queue(CUSTOM_BOBBER_TYPE, customBobberPayload());
+        NearbyDispatcher.queue(RECOLOUR_TYPE, recolourPayload());
+    }
+
+    private static byte[] recolourPayload() {
+        var style = dannypx.foe.config.Configs.rendererConfig.bobberStyle.get();
+        int[] c = style == dannypx.foe.type.BobberStyle.CUSTOM ? null : dannypx.foe.type.CustomBobber.own(style);
+        int n = dannypx.foe.type.CustomBobber.MAX_PARTS;
+        byte[] out = new byte[2 + 3 * n];
+        out[0] = 'P';
+        if (c == null) { out[1] = (byte) 255; return out; }
+        out[1] = (byte) style.id();
+        for (int k = 0; k < n; k++) {
+            int v = k < c.length ? c[k] : 0;
+            out[2 + 3 * k] = (byte) (v >> 16); out[3 + 3 * k] = (byte) (v >> 8); out[4 + 3 * k] = (byte) v;
+        }
+        return out;
+    }
+
+    private static void onReceiveRecolour(UUID sender, byte[] payload) {
+        if (payload.length < 8 || (payload.length - 2) % 3 != 0 || payload[0] != 'P') return;
+        int id = payload[1] & 0xFF;
+        if (id == 255) { bobberRecolours.remove(sender); return; }
+        int n = Math.min(dannypx.foe.type.CustomBobber.MAX_PARTS, (payload.length - 2) / 3);
+        int[] r = new int[1 + n];
+        r[0] = id;
+        for (int k = 0; k < n; k++)
+            r[1 + k] = dannypx.foe.type.CustomBobber.tame((payload[2 + 3 * k] & 0xFF) << 16 | (payload[3 + 3 * k] & 0xFF) << 8 | (payload[4 + 3 * k] & 0xFF));
+        bobberRecolours.put(sender, r);
+    }
+
+    /// Another FOE+ user's colours for the bobber they have on: their Custom colours, or their recolour of this preset;
+    /// null for a preset as it comes.
+    public static int[] bobberColoursOf(UUID player, dannypx.foe.type.BobberStyle style) {
+        if (player == null || style == null) return null;
+        if (style == dannypx.foe.type.BobberStyle.CUSTOM) return bobberCustoms.get(player);
+        int[] r = bobberRecolours.get(player);
+        if (r == null || r[0] != style.id() || !dannypx.foe.type.CustomBobber.recolourable(style)) return null;
+        int[] out = dannypx.foe.type.CustomBobber.originals(style);
+        for (int k = 0; k < Math.min(out.length, r.length - 1); k++) out[k] = r[1 + k];
+        return out;
+    }
+
+    private static byte[] customBobberPayload() {
+        int b = dannypx.foe.type.CustomBobber.ownBody(), s = dannypx.foe.type.CustomBobber.ownStripe();
+        return new byte[]{'K', (byte) (b >> 16), (byte) (b >> 8), (byte) b, (byte) (s >> 16), (byte) (s >> 8), (byte) s};
+    }
+
+    private static void onReceiveCustomBobber(UUID sender, byte[] payload) {
+        if (payload.length != 7 || payload[0] != 'K') return;
+        int b = (payload[1] & 0xFF) << 16 | (payload[2] & 0xFF) << 8 | (payload[3] & 0xFF);
+        int s = (payload[4] & 0xFF) << 16 | (payload[5] & 0xFF) << 8 | (payload[6] & 0xFF);
+        // toned down here too: no neon bobbers on your screen, whatever their config says
+        bobberCustoms.put(sender, new int[]{dannypx.foe.type.CustomBobber.tame(b), dannypx.foe.type.CustomBobber.tame(s)});
+    }
+
+    /// Another FOE+ user's Custom bobber colours (body, stripe), or null if they haven't sent them.
+    public static int[] bobberCustomOf(UUID player) {
+        return player == null ? null : bobberCustoms.get(player);
     }
 
     private static byte[] customColorPayload() {
@@ -137,6 +206,8 @@ public class ModUserType {
         if (!ConnectionHandler.instance().isOnServer()) return;
         NearbyDispatcher.queue(BOBBER_TYPE, bobberPayload());
         NearbyDispatcher.queue(SHAPE_TYPE, shapePayload());
+        NearbyDispatcher.queue(CUSTOM_BOBBER_TYPE, customBobberPayload());
+        NearbyDispatcher.queue(RECOLOUR_TYPE, recolourPayload());
     }
 
     private static byte[] shapePayload() {

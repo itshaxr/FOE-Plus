@@ -2,6 +2,7 @@ package dannypx.foe.screens;
 
 import dannypx.foe.config.Configs;
 import dannypx.foe.type.BobberStyle;
+import dannypx.foe.type.CustomBobber;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -74,31 +75,78 @@ public class BobberScreen extends Screen {
                     Configs.rendererConfig.save();
                     dannypx.foe.nearby_dispatcher.types.ModUserType.announceBobber();
                     rebuildWidgets();
-                }).bounds(width / 2 - 104, gridBottom + previewH + 8, 100, BUTTON_H)
+                }).bounds(width / 2 - 154, gridBottom + previewH + 8, 100, BUTTON_H)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Classic: the block bobber. Round: a round float, like a real one. Your colours work on both"))).build());
+        // your bobber as a code for friends, and a friend's put in
+        this.addRenderableWidget(Button.builder(Component.literal("Copy code"), b -> {
+                    minecraft.keyboardHandler.setClipboard(CustomBobber.shareCode());
+                    shareNote = "Copied: paste it to a friend";
+                    shareNoteOk = true;
+                    shareNoteAt = System.currentTimeMillis();
+                }).bounds(width - 86, 6, 80, BUTTON_H)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Your bobber, its shape and colours, as a code to share"))).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Paste code"), b -> {
+                    String why = CustomBobber.useShareCode(minecraft.keyboardHandler.getClipboard());
+                    shareNote = why == null ? "Bobber put in from the code" : why;
+                    shareNoteOk = why == null;
+                    shareNoteAt = System.currentTimeMillis();
+                    if (why == null) rebuildWidgets();
+                }).bounds(width - 86, 6 + BUTTON_H + 4, 80, BUTTON_H)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Use a friend's bobber code (copy it first)"))).build());
+
+        // recolour the one you have on, in the same editor as Custom
+        BobberStyle on = Configs.rendererConfig.bobberStyle.get();
+        Button recolour = Button.builder(Component.literal("Recolour"), b -> minecraft.setScreen(new CustomBobberScreen(this, Configs.rendererConfig.bobberStyle.get())))
+                .bounds(width / 2 - 50, gridBottom + previewH + 8, 100, BUTTON_H)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(CustomBobber.recolourable(on)
+                        ? "Your " + on.displayName() + " in your own colours"
+                        : on.displayName() + " is made of blends, so it can't be recoloured"))).build();
+        recolour.active = on == BobberStyle.CUSTOM || CustomBobber.recolourable(on);
+        this.addRenderableWidget(recolour);
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose())
-                .bounds(width / 2 + 4, gridBottom + previewH + 8, 100, BUTTON_H).build());
+                .bounds(width / 2 + 54, gridBottom + previewH + 8, 100, BUTTON_H).build());
         // the pages, either side of those two
         if (pages > 1) {
             int last = pages - 1;
             this.addRenderableWidget(Button.builder(Component.literal("◀"), b -> { page = page == 0 ? last : page - 1; rebuildWidgets(); })
-                    .bounds(width / 2 - 104 - 4 - 24, gridBottom + previewH + 8, 24, BUTTON_H).build());
+                    .bounds(width / 2 - 154 - 4 - 24, gridBottom + previewH + 8, 24, BUTTON_H).build());
             this.addRenderableWidget(Button.builder(Component.literal("▶"), b -> { page = page == last ? 0 : page + 1; rebuildWidgets(); })
-                    .bounds(width / 2 + 104 + 4, gridBottom + previewH + 8, 24, BUTTON_H).build());
+                    .bounds(width / 2 + 154 + 4, gridBottom + previewH + 8, 24, BUTTON_H).build());
         }
     }
+
+    private static String shareNote = "";
+    private static boolean shareNoteOk;
+    private static long shareNoteAt;
 
     /// The page of designs shown (-1: the one with yours, worked out when the screen opens).
     private int page = -1;
     private String pageLabel = "";
 
     private void pick(BobberStyle style) {
+        if (style == BobberStyle.CUSTOM) { pickCustom(); return; }
+        choose(style);
+    }
+
+    /// Custom: its own editor (a 3D view and a colour picker side by side).
+    private void pickCustom() {
+        minecraft.setScreen(new CustomBobberScreen(this, BobberStyle.CUSTOM));
+    }
+
+    /// The colour as it will show (neon toned down), so what you pick is what you and everyone else see.
+    private static String tamed(String hex) {
+        int c = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
+        return c < 0 ? "" : String.format(java.util.Locale.ROOT, "#%06X", dannypx.foe.type.CustomBobber.tame(c));
+    }
+
+    private void choose(BobberStyle style) {
         var cfg = Configs.rendererConfig;
         cfg.bobberStyle.accept(style);
         // Picking a preset means you want the 3D bobber.
         if (!cfg.showNewFishingHook.get()) cfg.showNewFishingHook.accept(true);
         cfg.save();
         dannypx.foe.nearby_dispatcher.types.ModUserType.announceBobber();
+        rebuildWidgets();
     }
 
     @Override
@@ -109,8 +157,11 @@ public class BobberScreen extends Screen {
         guiGraphics.drawCenteredString(font, Component.literal("Your 3D bobber's colours, for everyone with FOE+").withStyle(ChatFormatting.GRAY),
                 width / 2, gridTop - 18, 0xFFFFFFFF);
         if (!pageLabel.isEmpty())
-            guiGraphics.drawString(font, Component.literal(pageLabel).withStyle(ChatFormatting.DARK_GRAY), width / 2 + 104 + 4 + 28, gridBottom + 10 + PREVIEW_PX * 6 + 18 + 8 + 6, 0xFFFFFFFF, false);
+            guiGraphics.drawString(font, Component.literal(pageLabel).withStyle(ChatFormatting.DARK_GRAY), width / 2 + 154 + 4 + 28, gridBottom + 10 + PREVIEW_PX * 6 + 18 + 8 + 6, 0xFFFFFFFF, false);
 
+        if (!shareNote.isEmpty() && System.currentTimeMillis() - shareNoteAt < 4000L)
+            guiGraphics.drawString(font, Component.literal(shareNote).withStyle(shareNoteOk ? ChatFormatting.GREEN : ChatFormatting.RED),
+                    width - 92 - font.width(shareNote), 12, 0xFFFFFFFF, true);
         BobberStyle current = Configs.rendererConfig.bobberStyle.get();
         boolean round = Configs.rendererConfig.bobberShape.get() == dannypx.foe.type.BobberShape.ROUND;
         for (Option option : options) {
@@ -157,15 +208,13 @@ public class BobberScreen extends Screen {
 
     /// The side of the bobber as it really looks in the water: its texture's front face, top row at the top.
     private static void drawBody(GuiGraphics g, BobberStyle style, int x, int y, int w, int h) {
-        net.minecraft.resources.Identifier texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(
-                dannypx.foe.FishOnMCExtras.MOD_ID, style.texturePath());
+        net.minecraft.resources.Identifier texture = style.texture();
         g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 12, 12, w, h, 12, 12, 64, 36);
     }
 
     /// The round bobber: the same face, row by row, as wide as a ball is at that height, with a dark rim.
     private static void drawRound(GuiGraphics g, BobberStyle style, int x, int y, int size) {
-        net.minecraft.resources.Identifier texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(
-                dannypx.foe.FishOnMCExtras.MOD_ID, style.texturePath());
+        net.minecraft.resources.Identifier texture = style.texture();
         float r = size / 2f, cx = x + r;
         for (int j = -1; j <= size; j++) {
             float dy = (j + 0.5f - r) / (r + 1f);

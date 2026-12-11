@@ -33,12 +33,17 @@ public final class HudHover {
                 ? java.util.Optional.of(Boolean.TRUE) : java.util.Optional.empty(), Style.EMPTY).isPresent();
     }
 
+    /// The HUD is about to be drawn again: last frame's lines are gone. (Guessing a new frame from the time between
+    /// lines, and emptying the list when it got long, sometimes emptied it part way through a frame, after the
+    /// Contest panel's line: its tooltip then went for a frame, about once a second.)
+    public static void newFrame() {
+        spots.clear();
+    }
+
     /// Called by a panel for each line it draws with a hover text: at (x, y) in the panel's own pixels, scaled.
     static void note(int x, int y, int w, int h, float scale, Component line) {
-        long now = System.nanoTime();
-        if (now - frameNs > 20_000_000L) spots.clear();     // a new frame: last frame's spots are gone
-        frameNs = now;
-        if (spots.size() > 64) spots.clear();
+        frameNs = System.nanoTime();
+        if (spots.size() >= 256) return;   // (never this many in one frame)
         spots.add(new Spot(x * scale, y * scale, w * scale, h * scale, scale, line));
     }
 

@@ -69,6 +69,7 @@ public class KeyBindHandler extends Handler {
     }
     //endregion
 
+    private boolean wasHudPresetKeyDown = false;
     private boolean wasPresetsKeyDown = false;
     private boolean wasQuestsKeyDown = false;
 
@@ -115,6 +116,11 @@ public class KeyBindHandler extends Handler {
             else if (KeyBindHelper.isPressed(k.openWikiKeybind)) open = () -> new dannypx.foe.screens.WikiScreen(null);
             if (open != null) minecraft.setScreen(open.get());
         }
+
+        // The next HUD preset: once per press
+        boolean hudPresetDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.nextHudPresetKeybind);
+        if (hudPresetDown && !wasHudPresetKeyDown) dannypx.foe.helper.Safe.run("next HUD preset", dannypx.foe.handler.store.HudPresets::next);
+        wasHudPresetKeyDown = hudPresetDown;
 
         // The presets menu: once per press (the menu takes a moment to arrive), only when nothing is open.
         boolean presetsDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.openPresetsKeybind);

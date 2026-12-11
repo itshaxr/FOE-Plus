@@ -43,6 +43,10 @@ public class CommunityEventHandler {
     private String goal = "";        // "100K"
     private long contribution = -1;  // 352, or -1 when unknown
     private long lastReadAt = 0L;
+    /// When the community total was last read from /communityevent (or /events).
+    private long totalReadAt = 0L;
+
+    public long totalReadAt() { return totalReadAt; }
     private long joinedAt = 0L;
     private long lastCheckAt = 0L;
     private long hideUntil = 0L;
@@ -60,9 +64,28 @@ public class CommunityEventHandler {
     public boolean onGameMessage(String raw) {
         String text = ChatFormatting.stripFormatting(raw);
         if (text == null) return false;
-        boolean ours = System.currentTimeMillis() < hideUntil;
-        // padding around our own answer (a few seconds past the window too, for a late answer)
-        if (text.isBlank() && System.currentTimeMillis() < hideUntil + EventTimesHandler.BLANK_GRACE_MS) return true;
+        int goals = text.indexOf(GOALS_MARK);
+        if (goals >= 0) text = text.substring(0, goals);
+        long now = System.currentTimeMillis();
+        // Each answer is someone's: the server answers in the order the commands went, so the oldest one still
+        // waiting gets the next answer. Ours is hidden; yours (typed) always shows, and only once.
+        waiting.removeIf(w -> now - w[1] > ANSWER_MS);
+        boolean isTotal = TOTAL.matcher(text).matches(), isYours = YOURS.matcher(text).matches();
+        if ((isTotal || (isYours && answering == 0)) && !waiting.isEmpty()) {
+            answering = waiting.getFirst()[0] == OURS ? OURS : YOURS_TYPED;
+        } else if (isTotal || (isYours && answering == 0)) {
+            answering = YOURS_TYPED;                 // nobody's waiting: a line the server sent by itself, shown
+        }
+        boolean ours = answering == OURS;
+        if (isYours) {                               // the last line of an answer
+            if (!waiting.isEmpty()) waiting.removeFirst();
+            lastAnswerWasOurs = ours;
+            lastAnswerAt = now;
+            answering = 0;
+        }
+        // the blank padding around our own answer
+        if (text.isBlank() && (ours || (lastAnswerWasOurs && now - lastAnswerAt < EventTimesHandler.BLANK_GRACE_MS)
+                || (!waiting.isEmpty() && waiting.getFirst()[0] == OURS))) return true;
         Matcher m = TOTAL.matcher(text);
         if (m.matches()) {
             String newKind = m.group(1).trim();
@@ -71,6 +94,7 @@ public class CommunityEventHandler {
             total = normalize(m.group(2));
             goal = normalize(m.group(3));
             lastReadAt = System.currentTimeMillis();
+            totalReadAt = lastReadAt;
             noteTotal(parse(total), lastReadAt);
             fromLastSession = false;
             saveLast();
@@ -84,9 +108,65 @@ public class CommunityEventHandler {
             saveLast();
             return ours;
         }
-        // Any other line about the community event in our own answer.
-        if (ours && text.toLowerCase(Locale.ROOT).contains("community")) return true;
+        // Any other line about the community event in our own answer (or an answer with only that line in it).
+        if (text.toLowerCase(Locale.ROOT).contains("community")) {
+            if (ours) return true;
+            if (answering == 0 && !waiting.isEmpty()) {
+                boolean theirs = waiting.removeFirst()[0] == OURS;
+                lastAnswerWasOurs = theirs;
+                lastAnswerAt = now;
+                return theirs;
+            }
+        }
         return false;
+    }
+
+    /// The /communityevent commands still waiting for their answer, oldest first: {who, when}.
+    private final java.util.ArrayDeque<long[]> waiting = new java.util.ArrayDeque<>();
+    private static final long OURS = 1, YOURS_TYPED = 2;
+    /// An answer this late is never coming.
+    private static final long ANSWER_MS = 8_000L;
+    /// Whose answer is coming in now (0: none).
+    private long answering = 0;
+    private boolean lastAnswerWasOurs = false;
+    private long lastAnswerAt = 0L;
+
+    /// You typed a command: your own /communityevent's answer always shows.
+    private boolean sending = false;
+
+    public void onCommandSent(String command) {
+        if (sending || command == null) return;
+        String c = command.trim().toLowerCase(Locale.ROOT);
+        if (c.equals("communityevent") || c.startsWith("communityevent ")) waiting.add(new long[]{YOURS_TYPED, System.currentTimeMillis()});
+    }
+
+    /// Your contribution towards a catches goal and the strongboxes it earns (Saeeni, 24 Oct 2026).
+    static final long[][] BOX_GOALS = {{100, 1}, {750, 2}, {1_500, 3}, {2_500, 5}};
+    static final String GOALS_MARK = "\n  Goals ";
+
+    /// "Your Catches Contribution: 1.01K" gets the goals on a line under it, a bold green ✔ by each one you've reached.
+    public net.minecraft.network.chat.Component withGoals(net.minecraft.network.chat.Component message) {
+        String text = ChatFormatting.stripFormatting(message.getString());
+        if (text == null || text.contains(GOALS_MARK)) return message;
+        Matcher m = YOURS.matcher(text);
+        if (!m.matches() || !m.group(1).toLowerCase(Locale.ROOT).contains("catch")) return message;
+        long value = parse(m.group(2));
+        if (value < 0) return message;
+        var tip = net.minecraft.network.chat.Component.literal("Strongboxes for your contribution").withColor(0xFFFFFF);
+        var out = message.copy().append(net.minecraft.network.chat.Component.literal(GOALS_MARK).withStyle(ChatFormatting.DARK_GRAY));
+        boolean first = true;
+        for (long[] g : BOX_GOALS) {
+            boolean hit = value >= g[0];
+            String n = String.format(Locale.ROOT, "%,d", g[0]);
+            if (!first) out.append(net.minecraft.network.chat.Component.literal("  "));
+            first = false;
+            if (hit) out.append(net.minecraft.network.chat.Component.literal("✔ ").withColor(0x55FF55).withStyle(ChatFormatting.BOLD));
+            out.append(net.minecraft.network.chat.Component.literal(n).withColor(hit ? 0x55FF55 : 0xAAAAAA));
+            tip.append(net.minecraft.network.chat.Component.literal("\n" + (hit ? "✔ " : "   ") + n + " catches: " + g[1] + (g[1] == 1 ? " strongbox" : " strongboxes"))
+                    .withColor(hit ? 0x55FF55 : 0xAAAAAA));
+        }
+        out.withStyle(st -> st.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(tip)));
+        return out;
     }
 
     /// A catch counts towards a catches event straight away.
@@ -120,7 +200,13 @@ public class CommunityEventHandler {
         lastCheckAt = now;
         hideUntil = now + HIDE_WINDOW_MS;
         SilentMenuHandler.instance().noteBackgroundCommand("communityevent");
-        mc.getConnection().sendCommand("communityevent");
+        waiting.add(new long[]{OURS, now});
+        sending = true;     // our own isn't yours (the send event fires for it too)
+        try {
+            mc.getConnection().sendCommand("communityevent");
+        } finally {
+            sending = false;
+        }
     }
 
     /// A new reading of the community total. It only ever goes up during a goal, so a big drop
@@ -202,6 +288,8 @@ public class CommunityEventHandler {
 
     /// The server said to wait: check again after that.
     public void retryIn(long ms) {
+        // ours got "wait" instead of an answer: it isn't waiting for one any more
+        for (var it = waiting.iterator(); it.hasNext(); ) if (it.next()[0] == OURS) { it.remove(); break; }
         lastCheckAt = System.currentTimeMillis() - REFRESH_MS + ms;
     }
     //endregion

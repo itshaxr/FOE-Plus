@@ -157,6 +157,7 @@ public class FoeMainScreen extends Screen {
             }
             case HUD -> {
                 out.add(tile("Move HUD Elements", Items.ITEM_FRAME, "Drag, anchor and resize your panels", b -> mc.setScreen(new MoveElementScreen(this))));
+                out.add(tile("HUD Presets", Items.ARMOR_STAND, "Save your HUD layout under a name, and switch between them", b -> mc.setScreen(new HudPresetsScreen(this))));
                 out.add(tile("Custom HUDs", Items.OAK_SIGN, "Make your own HUD text and icons", b -> mc.setScreen(new CustomHudMakerScreen(this))));
                 out.add(tile("HUD Settings", Items.COMPARATOR, "Which panels show, and what's on them", b -> openConfig("hud_config")));
                 out.add(tile("HUD Editor", Items.PAINTING, "Spacing, colours, pictures and lines of each HUD", b -> mc.setScreen(new HudEditorScreen(this))));

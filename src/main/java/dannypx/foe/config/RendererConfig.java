@@ -113,9 +113,13 @@ public class RendererConfig extends Config {
     @Desc("§7The Prospecting Amulet's + (Experimental: alternate amulet icons). Default is its own gold")
     public ValidatedString amuletProspectColor = new ValidatedString("");
 
-    @Name("Amulet icon colour: Wade's / Titan's")
-    @Desc("§7The hourglass for Wade's Amulet and Titan's Graceful Necklace (Experimental: alternate amulet icons). Default is its own yellow")
+    @Name("Amulet icon colour: Wade's Amulet")
+    @Desc("§7Wade's Amulet's hourglass (Experimental: alternate amulet icons). Default is its own yellow")
     public ValidatedString amuletWaitColor = new ValidatedString("");
+
+    @Name("Amulet icon colour: Titan's Graceful Necklace")
+    @Desc("§7Titan's Graceful Necklace's hourglass (Experimental: alternate amulet icons). Default is its own yellow")
+    public ValidatedString amuletTitanColor = new ValidatedString("");
 
     @Name("Equipped pet item star colour")
     @Desc("§7The star on a pet holding an item: Default is the held item's own colour (pink for a Bigfoot Amulet); pick one to use it for every pet")
@@ -199,6 +203,10 @@ public class RendererConfig extends Config {
     @Name("Show nameplate on players")
     public ValidatedBoolean showPlayerNamePlate = new ValidatedBoolean(true);
 
+    @Name("Hide your own nameplate")
+    @Desc("§7Hides everything above your own head (your name, level, badges and the rest) in third person. Other players still see it")
+    public ValidatedBoolean hideOwnNamePlate = new ValidatedBoolean(false);
+
     @Name("Floating text backgrounds")
     @Desc("§7The dark box behind server text like FISH MERCHANT. Some shaders (Photon) draw it solid black. AUTO hides it only while a shader pack is on")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.TextBackgroundMode> textDisplayBackground =
@@ -215,6 +223,18 @@ public class RendererConfig extends Config {
     @Desc("§7The colours of your 3D bobber. Also in O → Bobber")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BobberStyle> bobberStyle =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.BobberStyle.CLASSIC, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("Custom bobber colour")
+    @Desc("§7The Custom bobber's body colour (#RRGGBB). Neon colours are toned down. Also in O → Bobber → Custom")
+    public ValidatedString bobberCustomBody = new ValidatedString("");
+
+    @Name("Custom bobber stripe")
+    @Desc("§7The Custom bobber's stripe colour (#RRGGBB). Neon colours are toned down. Also in O → Bobber → Custom")
+    public ValidatedString bobberCustomStripe = new ValidatedString("");
+
+    @Name("Bobber recolours")
+    @Desc("§7Your recoloured presets (PRESET:RRGGBB:RRGGBB;...). Set in O → Bobber → Recolour")
+    public ValidatedString bobberRecolours = new ValidatedString("");
 
     @Name("3D bobber shape")
     @Desc("§7Classic (the block bobber) or Round (a round float, like a real one). Every colour preset works on both. Also in O → Bobber")

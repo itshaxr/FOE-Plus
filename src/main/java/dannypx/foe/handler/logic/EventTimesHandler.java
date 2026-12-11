@@ -82,13 +82,18 @@ public class EventTimesHandler {
         }
 
         /// From chat: {@code ms} left (exact), or -1 for "it's on" (our guess unless already known).
+        /// When chat last said it's on ("has begun", /events "is active").
+        long chatSaidAt = 0L;
+
         void started(long ms, long now) {
+            chatSaidAt = now;
             if (ms >= 0) { endsAt = now + ms; exact = true; }
             else if (endsAt <= now) { endsAt = now + guessMs; exact = false; }
         }
 
         void ended() {
             endsAt = 0L;
+            chatSaidAt = 0L;
             exact = false;
         }
 
@@ -104,7 +109,11 @@ public class EventTimesHandler {
             String here = place == null ? "" : place;
             if (on && !onBossBar && endsAt <= now) { endsAt = now + guessMs; exact = false; }
             if (on) barPlace = here;
-            if (!on && onBossBar && (here.isEmpty() || barPlace.isEmpty() || here.equalsIgnoreCase(barPlace))) endsAt = 0L;
+            // the sign going away ends it, unless chat said it's on within its usual length: the bar can drop the sign
+            // when the weather changes (a Thunderstorm ending took a Gold Rush's ⚠ with it, and the rush was summed up
+            // a minute after it began); chat's "has ended" still ends it at once
+            boolean chatSaysOn = chatSaidAt > 0 && now - chatSaidAt < guessMs && endsAt > now;
+            if (!on && onBossBar && !chatSaysOn && (here.isEmpty() || barPlace.isEmpty() || here.equalsIgnoreCase(barPlace))) endsAt = 0L;
             onBossBar = on;
         }
 
@@ -234,6 +243,7 @@ public class EventTimesHandler {
     void onFrenzy(String location, String left, long now) {
         long ms = left == null ? -1 : parseDuration(left);
         boolean same = location.equalsIgnoreCase(frenzyLocation) && frenzyEndsAt > now;
+        if (!same) try { EventStats.startedNow(EventStats.Kind.FRENZY); } catch (Throwable ignored) {}
         frenzyLocation = location;
         if (ms >= 0) frenzyEndsAt = now + ms;
         else if (!same) frenzyEndsAt = now + FRENZY_MS;
@@ -254,6 +264,7 @@ public class EventTimesHandler {
             if (t >= 0) ms = t;
         }
         goldRush.started(ms, now);
+        try { EventStats.startedNow(EventStats.Kind.GOLD_RUSH); } catch (Throwable ignored) {}
     }
 
     /// The boss bar shows ♣ during a Blooming Oasis and ⚠ during a Gold Rush. Package-private for tests.

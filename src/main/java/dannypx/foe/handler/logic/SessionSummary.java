@@ -57,6 +57,8 @@ public final class SessionSummary {
         public String bestName, bestRarity;
         public double bestValue;
         public JsonElement bestIcon;
+        /// The last true variant caught (null: none).
+        public LastVariant lastVariant;
         /// Fishing time at each place, most first: {name, ms}.
         public List<Place> places = new ArrayList<>();
         /// The events you fished in (Fish Frenzies, mini events, Gold Rushes).
@@ -91,7 +93,34 @@ public final class SessionSummary {
     public record EventDetail(double value, String bestFish, String bestFishRarity, double bestFishValue,
                               String bestPet, String bestPetRarity, String bestPetRating, int bestPetRatingColor, float bestPetPercent,
                               int[] rarities, java.util.Map<String, Integer> variantNames, int gigantic, int cryptids,
-                              java.util.Map<String, Integer> petQualities) {}
+                              java.util.Map<String, Integer> petQualities, String bestPetSource,
+                              com.google.gson.JsonElement bestFishIcon, int bestFishColor,
+                              /// the mini event weekend's: its best pulled, event and quest pet, and its quest and mission shards
+                              SessionStatsHandler.PetPull bestPulled, SessionStatsHandler.PetPull bestEventPet,
+                              SessionStatsHandler.PetPull bestQuestPet, int questShards, int missionShards,
+                              /// the last variant (or Gigantic) you caught in it
+                              LastVariant lastVariant) {}
+
+    /// A variant fish caught: its name, its variant ("albino", "gigantic"...), rarity, when, picture and name colour.
+    public record LastVariant(String fish, String kind, String rarity, long at, com.google.gson.JsonElement icon, int color) {
+        /// A true variant (one kept from before, when a Gigantic fish counted too, isn't).
+        public static LastVariant shown(LastVariant lv) {
+            return lv == null || lv.kind() == null || "gigantic".equalsIgnoreCase(lv.kind()) ? null : lv;
+        }
+
+        /// From a fish just caught, if it's a true variant (Albino, Melanistic, Trophy, Fabled; else null: Gigantic is
+        /// a size, not a variant).
+        public static LastVariant of(dannypx.foe.item.FishTagObject fish) {
+            if (fish == null) return null;
+            String v = fish.getVariant() == null ? "" : fish.getVariant().toLowerCase(java.util.Locale.ROOT).trim();
+            boolean variant = !v.isEmpty() && !v.equals("normal") && !v.equals("none");
+            if (!variant) return null;
+            return new LastVariant(SessionStatsHandler.catchName(fish), v,
+                    fish.getRarity() == null ? "" : fish.getRarity().toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis(),
+                    dannypx.foe.helper.Safe.get("variant icon", () -> dannypx.foe.helper.ItemIcons.encode(dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack())), null),
+                    dannypx.foe.helper.Safe.get("variant colour", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0));
+        }
+    }
 
     /// This session, now.
     public static Snapshot current() {
@@ -133,8 +162,18 @@ public final class SessionSummary {
             out.bestIcon = b.iconJson();
         }
         for (var e : s.places()) out.places.add(new Place(e.getKey(), e.getValue()));
+        LastVariant lv = latestVariant;
+        if (lv != null && lv.at() >= out.startedAt) out.lastVariant = lv;
         out.events = new ArrayList<>(EventStats.since(out.startedAt));
         return out;
+    }
+
+    /// The last true variant you caught (anywhere, this game).
+    static volatile LastVariant latestVariant;
+
+    /// A fish caught: the last variant, if it's one.
+    static void noteVariant(LastVariant lv) {
+        if (lv != null) latestVariant = lv;
     }
 
     //region Your last session
@@ -209,6 +248,8 @@ public final class SessionSummary {
         s.announce = false;
         saveLast();
         if (!Configs.mainConfig.enableMod.get() || !Configs.hudConfig.lastSessionChat.get()) return;
+        // a session you didn't fish in (no fish, under a minute fishing: only joined, claimed rewards): no lines
+        if (s.fish == 0 && s.fishMs < 60_000L) return;
         for (Component line : chatLines(s, true)) FoeChat.send(line);
     }
     //endregion
@@ -237,14 +278,40 @@ public final class SessionSummary {
         money.append(FoeChat.sep()).append(FoeChat.text("Tipped ")).append(Component.literal(money(s.tipped)).withStyle(ChatFormatting.YELLOW));
         out.add(money);
         if (s.events != null && !s.events.isEmpty()) {
-            MutableComponent ev = indent().append(FoeChat.text("Events "));
-            for (int i = 0; i < s.events.size(); i++) {
-                EventLine e = s.events.get(i);
-                if (i > 0) ev.append(FoeChat.sep());
-                ev.append(FoeChat.white(e.what())).append(Component.literal(" " + e.fish() + " fish"
-                        + (e.what().equals("Gold Rush") ? ", " + e.shards() + " shards" : "")).withStyle(ChatFormatting.GRAY));
+            // one entry for each kind (×2 when there were two), the totals added up; hovering it lists each one, and a
+            // click opens the card on its Events tab. Events you caught nothing in are left out.
+            java.util.LinkedHashMap<String, List<EventLine>> kinds = new java.util.LinkedHashMap<>();
+            for (EventLine e : s.events) if (e != null && e.what() != null && e.fish() > 0) kinds.computeIfAbsent(e.what(), k -> new ArrayList<>()).add(e);
+            if (!kinds.isEmpty()) {
+                MutableComponent ev = indent().append(FoeChat.text("Events "));
+                boolean first = true;
+                for (var k : kinds.entrySet()) {
+                    List<EventLine> list = k.getValue();
+                    int fish = 0, shards = 0;
+                    for (EventLine e : list) { fish += e.fish(); shards += e.shards(); }
+                    // each in the server's colour for it (Gold Rush gold, Fish Frenzy aqua), as on the card's Events tab
+                    int kc = switch (k.getKey()) {
+                        case "Gold Rush" -> 0xFFAA00;
+                        case "Fish Frenzy" -> 0x55FFFF;
+                        default -> 0xFF77FF;
+                    };
+                    MutableComponent hover = Component.literal(k.getKey() + (list.size() > 1 ? " ×" + list.size() : "")).withColor(kc);
+                    for (EventLine e : list) hover.append(Component.literal("\n" + eventDetail(e)).withStyle(ChatFormatting.GRAY));
+                    hover.append(Component.literal("\nClick to see them in the card").withStyle(ChatFormatting.DARK_GRAY));
+                    MutableComponent entry = Component.empty()
+                            .append(Component.literal(k.getKey() + (list.size() > 1 ? " ×" + list.size() : "")).withColor(kc))
+                            .append(Component.literal(" " + fish + " fish" + (shards > 0 ? ", " + shards + (shards == 1 ? " shard" : " shards") : ""))
+                                    .withStyle(ChatFormatting.GRAY));
+                    final MutableComponent tip = hover;
+                    if (lastSession) entry.withStyle(st -> st.withHoverEvent(new HoverEvent.ShowText(tip))
+                            .withClickEvent(new ClickEvent.RunCommand("foe session last events")));
+                    else entry.withStyle(st -> st.withHoverEvent(new HoverEvent.ShowText(tip)));
+                    if (!first) ev.append(FoeChat.sep());
+                    first = false;
+                    ev.append(entry);
+                }
+                out.add(ev);
             }
-            out.add(ev);
         }
         if (s.bestName != null) {
             out.add(indent().append(FoeChat.text("Best catch "))
@@ -257,6 +324,23 @@ public final class SessionSummary {
                     .withHoverEvent(new HoverEvent.ShowText(Component.literal("Open your last session's Session Summary card"))))));
         }
         return out;
+    }
+
+    /// One event, for the hover: "9:12 PM · Key West · 13m · 23 fish, 3 shards · best pet Fox (82%)".
+    static String eventDetail(EventLine e) {
+        StringBuilder b = new StringBuilder();
+        if (e.at() > 0) b.append(new java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date(e.at())));
+        if (e.place() != null && !e.place().isBlank()) b.append(b.length() > 0 ? " · " : "").append(e.place());
+        if (e.ms() > 0) b.append(b.length() > 0 ? " · " : "").append(duration(e.ms()));
+        b.append(b.length() > 0 ? " · " : "").append(e.fish()).append(" fish");
+        if (e.shards() > 0) b.append(", ").append(e.shards()).append(e.shards() == 1 ? " shard" : " shards");
+        var d = e.detail();
+        if (d != null && d.bestPet() != null && !d.bestPet().isBlank()) {
+            float pct = d.bestPetPercent() > 0 && d.bestPetPercent() <= 1 ? d.bestPetPercent() * 100 : d.bestPetPercent();
+            b.append(" · best pet ").append(d.bestPet().replaceFirst("\\s+Pet$", ""));
+            if (pct > 0) b.append(String.format(java.util.Locale.ROOT, " (%.0f%%)", pct));
+        }
+        return b.toString();
     }
 
     private static MutableComponent indent() {

@@ -264,21 +264,24 @@ public final class InventoryStatsTab {
     }
 
     /// The server's colour for each pet quality, for one FOE+ hasn't seen on a pet yet (imported stats).
-    private static final Map<String, net.minecraft.ChatFormatting> QUALITY_COLORS = Map.of(
-            "ᴀᴍᴀᴢɪɴɢ", net.minecraft.ChatFormatting.LIGHT_PURPLE,
-            "ᴇxᴄᴇʟʟᴇɴᴛ", net.minecraft.ChatFormatting.AQUA,
-            "ɢʀᴇᴀᴛ", net.minecraft.ChatFormatting.DARK_GREEN,
-            "ɢᴏᴏᴅ", net.minecraft.ChatFormatting.GREEN,
-            "ᴀᴠᴇʀᴀɢᴇ", net.minecraft.ChatFormatting.GOLD,
-            "ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", net.minecraft.ChatFormatting.YELLOW,
-            "ʙᴀᴅ", net.minecraft.ChatFormatting.RED);
+    /// (Perfect and Sickly measured off the server's own pet lines: a deep purple, and a dull brownish red.)
+    public static final Map<String, Integer> QUALITY_COLORS = Map.of(
+            "ᴘᴇʀꜰᴇᴄᴛ", 0xAA00AA,
+            "ᴀᴍᴀᴢɪɴɢ", 0xFF55FF,
+            "ᴇxᴄᴇʟʟᴇɴᴛ", 0x55FFFF,
+            "ɢʀᴇᴀᴛ", 0x00AA00,
+            "ɢᴏᴏᴅ", 0x55FF55,
+            "ᴀᴠᴇʀᴀɢᴇ", 0xFFAA00,
+            "ʙᴇʟᴏᴡ ᴀᴠᴇʀᴀɢᴇ", 0xFFFF55,
+            "ʙᴀᴅ", 0xFF5555,
+            "sɪᴄᴋʟʏ", 0x733F3A);
 
     /// A pet quality as the server writes it: the look seen on a pet, else its name in the server's colour.
     public static Component qualityLook(Map<String, Component> looks, String key) {
         Component look = looks == null ? null : looks.get(key);
         if (look != null && firstColor(look) >= 0) return look;
-        net.minecraft.ChatFormatting c = QUALITY_COLORS.get(key);
-        return c != null ? Component.literal(key).withStyle(c) : look != null ? look : Component.literal(key);
+        Integer c = QUALITY_COLORS.get(key);
+        return c != null ? Component.literal(key).withColor(c) : look != null ? look : Component.literal(key);
     }
 
     private static boolean in(double mx, double my, int[] r) {

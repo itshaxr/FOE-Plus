@@ -162,7 +162,31 @@ public final class SessionStatsHandler {
     /// Each pet you pulled this session: its name, rarity, quality ("ᴀᴍᴀᴢɪɴɢ") in its colour, its overall %, when and
     /// where. For the Session Summary's Pets tab.
     /// `source`: how you got it (Pulled, Contest, Event, Quest, Daily); null in sessions from before it was kept.
-    public record PetPull(String name, String rarity, String rating, int ratingColor, float percent, long at, String place, String source) {}
+    public record PetPull(String name, String rarity, String rating, int ratingColor, float percent, long at, String place, String source, int nameColor,
+                          boolean maxLuck, boolean maxScale) {
+        public PetPull(String name, String rarity, String rating, int ratingColor, float percent, long at, String place, String source) {
+            this(name, rarity, rating, ratingColor, percent, at, place, source, 0, false, false);
+        }
+
+        public PetPull(String name, String rarity, String rating, int ratingColor, float percent, long at, String place, String source, int nameColor) {
+            this(name, rarity, rating, ratingColor, percent, at, place, source, nameColor, false, false);
+        }
+
+        /// A Perfect pet is at Max Luck and Max Scale both (kept for each pet since 1.1.14; Perfects from before too).
+        public boolean perfect() {
+            return percent >= 99.95f || (rating != null && rating.equalsIgnoreCase("ᴘᴇʀꜰᴇᴄᴛ")) || (rating != null && rating.equalsIgnoreCase("perfect"));
+        }
+
+        public boolean luckMaxed() { return maxLuck || perfect(); }
+        public boolean scaleMaxed() { return maxScale || perfect(); }
+
+        /// The pet's name colour as the server shows it (kept since 1.1.14), else its rarity's colour.
+        public int shownColor() {
+            if (nameColor != 0) return nameColor & 0xFFFFFF;
+            int learnt = dannypx.foe.handler.store.PetNameColours.get(name, rarity);
+            return learnt != 0 ? learnt & 0xFFFFFF : SessionSummary.rarityColor(rarity);
+        }
+    }
 
     /// A pet as the Session Summary and the all-time history keep it.
     public static PetPull pullOf(dannypx.foe.item.PetTagObject pet, String rarity, String source) {
@@ -176,11 +200,18 @@ public final class SessionStatsHandler {
         float pct = dannypx.foe.helper.Safe.get("pet percent", pet::getTotalPercent, 0f) * 100f;
         var loc = PetLocationHandler.currentLocation();
         String place = loc == null ? "" : dannypx.foe.helper.FoeLocations.displayName(loc);
-        return new PetPull(name, rarity == null ? "" : rarity, rating.getString().trim(), colour, pct, System.currentTimeMillis(), place == null ? "" : place, source);
+        int nameColour = dannypx.foe.helper.Safe.get("pet name colour",
+                () -> dannypx.foe.handler.store.PetNameColours.colourOf(pet.getItemStack().getHoverName()), 0);
+        dannypx.foe.helper.Safe.run("pet name colour learn", () -> dannypx.foe.handler.store.PetNameColours.learn(pet.getItemStack(), rarity));
+        boolean maxLuck = dannypx.foe.helper.Safe.get("pet max luck", () -> pet.getClimatePercentMaxLuck() >= 1.0f && pet.getLocationPercentMaxLuck() >= 1.0f, false);
+        boolean maxScale = dannypx.foe.helper.Safe.get("pet max scale", () -> pet.getClimatePercentMaxScale() >= 1.0f && pet.getLocationPercentMaxScale() >= 1.0f, false);
+        return new PetPull(name, rarity == null ? "" : rarity, rating.getString().trim(), colour, pct, System.currentTimeMillis(), place == null ? "" : place, source, nameColour,
+                maxLuck, maxScale);
     }
     private final java.util.List<PetPull> petPulls = new java.util.ArrayList<>();
 
     public void onPetPulled(dannypx.foe.item.PetTagObject pet, String rarity) {
+        if (dannypx.foe.handler.store.PetNameColours.isSkin(pet)) return;
         PetPull pull = pullOf(pet, rarity, "Pulled");
         petPulls.add(pull);
         dannypx.foe.helper.Safe.run("history pet", () -> dannypx.foe.handler.store.History.addPet(pull));
@@ -188,13 +219,16 @@ public final class SessionStatsHandler {
         if (petPulls.size() > 500) petPulls.removeFirst();
     }
 
-    public java.util.List<PetPull> petPulls() { return java.util.List.copyOf(petPulls); }
+    public java.util.List<PetPull> petPulls() {
+        return petPulls.stream().filter(p -> !dannypx.foe.handler.store.PetNameColours.isSkinName(p.name())).toList();
+    }
 
     /// A pet from a contest, an event, a quest or your dailies: listed with this session's pets (with how you got
     /// it), though only pulled pets count in the session's numbers.
     public void addRewardPull(PetPull p) {
-        if (p == null) return;
+        if (p == null || dannypx.foe.handler.store.PetNameColours.isSkinName(p.name())) return;
         petPulls.add(p);
+        dannypx.foe.helper.Safe.run("event stats reward pet", () -> EventStats.onRewardPet(p));
         if (petPulls.size() > 500) petPulls.removeFirst();
     }
     public Best best() { return best; }

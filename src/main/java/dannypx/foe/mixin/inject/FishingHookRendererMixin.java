@@ -118,6 +118,10 @@ public abstract class FishingHookRendererMixin {
                     dannypx.foe.type.BobberStyle theirs = dannypx.foe.nearby_dispatcher.types.ModUserType.bobberStyleOf(hookState.foe$getOwner());
                     if (theirs != null) style = theirs;
                 }
+                // your colours on yours (Custom, or a recoloured preset), theirs on theirs
+                int[] foe$colours = hookState.foe$isOwn() ? dannypx.foe.type.CustomBobber.own(style)
+                        : dannypx.foe.nearby_dispatcher.types.ModUserType.bobberColoursOf(hookState.foe$getOwner(), style);
+                net.minecraft.client.renderer.rendertype.RenderType foe$rt = dannypx.foe.type.CustomBobber.renderType(style, foe$colours);
                 poseStack.pushPose();
                 poseStack.translate(0f, -0.0075f, 0f);
                 // your shape on your own bobber (Round: a ball in the same colours), other FOE+ users' shapes on theirs
@@ -129,10 +133,10 @@ public abstract class FishingHookRendererMixin {
                 }
                 boolean round = this.foe$roundModel != null && shape == dannypx.foe.type.BobberShape.ROUND;
                 if (round) {
-                    submitNodeCollector.submitModel(this.foe$roundModel, fishingHookRenderState, poseStack, style.renderType(), fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
-                    FishingHookEntityModel.submitRoundBody(poseStack, submitNodeCollector, style.renderType(), fishingHookRenderState.lightCoords);
+                    submitNodeCollector.submitModel(this.foe$roundModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
+                    FishingHookEntityModel.submitRoundBody(poseStack, submitNodeCollector, foe$rt, fishingHookRenderState.lightCoords);
                 } else {
-                    submitNodeCollector.submitModel(this.fishingHookModel, fishingHookRenderState, poseStack, style.renderType(), fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
+                    submitNodeCollector.submitModel(this.fishingHookModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
                 }
                 poseStack.popPose();
             }

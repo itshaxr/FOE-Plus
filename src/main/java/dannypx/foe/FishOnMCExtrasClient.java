@@ -68,6 +68,11 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.handler.renderer.WaterRings::tick));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.SpotHandler.instance().tick(mc)));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.EventStats.tick()));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.MiniWeekend.tick()));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.Last24h.tick()));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.Last24h.flush());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.MiniWeekend.flush());
+        ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> dannypx.foe.helper.Safe.run("mini weekend save", dannypx.foe.handler.logic.MiniWeekend::flush));
         // FOE+'s data files: changes written together every half minute, and when you leave or close the game
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.io.DataFileHandler.instance().flushIfDue()));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.io.DataFileHandler.instance().flush(true));
@@ -95,13 +100,15 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientReceiveMessageEvents.ALLOW_GAME.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         ClientReceiveMessageEvents.ALLOW_GAME.register(early, (message, overlay) -> {
             if (overlay) return true;
+            dannypx.foe.helper.Safe.run("chat player levels", () -> dannypx.foe.helper.PlayerLevels.onChat(message.getString()));
+            // what a player says is never yours: nothing below is counted, started or ended by it
+            if (said(message)) return true;
             dannypx.foe.helper.Safe.run("chat moon", () -> dannypx.foe.handler.logic.MoonTimerHandler.instance().onReceiveMessage(message));
             dannypx.foe.helper.Safe.run("chat weather", () -> dannypx.foe.handler.logic.WeatherEventHandler.instance().onChat(message.getString(), System.currentTimeMillis()));
             dannypx.foe.helper.Safe.run("chat rainbow", () -> dannypx.foe.handler.logic.AlertHandler.instance().onRainbowLine(message));
             dannypx.foe.helper.Safe.run("chat event teleport", () -> dannypx.foe.handler.logic.EventTeleport.onGameMessage(message));
             dannypx.foe.helper.Safe.run("chat reward shards", () -> dannypx.foe.handler.logic.RewardShards.onGameMessage(message.getString()));
             dannypx.foe.helper.Safe.run("chat contest rewards", () -> dannypx.foe.handler.logic.ContestRewards.onGameMessage(message.getString()));
-            dannypx.foe.helper.Safe.run("chat player levels", () -> dannypx.foe.helper.PlayerLevels.onChat(message.getString()));
             dannypx.foe.helper.Safe.run("chat trade log", () -> dannypx.foe.handler.logic.TradeLog.onGameMessage(message.getString()));
             return true;
         });
@@ -110,7 +117,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
             // a reader that fails shows the line rather than crashing (or hiding it)
-            boolean keep = overlay || dannypx.foe.helper.Safe.get("chat FOE+ readers", () -> (!dannypx.foe.handler.renderer.TravelMapHandler.instance().onGameMessage(message.getString())
+            boolean keep = overlay || said(message) || dannypx.foe.helper.Safe.get("chat FOE+ readers", () -> (!dannypx.foe.handler.renderer.TravelMapHandler.instance().onGameMessage(message.getString())
                         && !dannypx.foe.handler.logic.SilentMenuHandler.instance().hideCooldownReply(message.getString())
                         && !dannypx.foe.handler.logic.CommunityEventHandler.instance().onGameMessage(message.getString())
                         && !dannypx.foe.handler.logic.EventTimesHandler.instance().onGameMessage(message)
@@ -126,7 +133,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         // the rare pulls (counted here, before any line is hidden); the server's own line for a pull or a fished pet
         // is hidden when FOE+ shows its own: what the shown line would have done still happens
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
-            if (overlay) return true;
+            if (overlay || said(message)) return true;
             boolean hide = dannypx.foe.helper.Safe.get("chat rare pulls", () -> dannypx.foe.handler.logic.RareCatchHandler.onGameMessage(message), false)
                     || dannypx.foe.helper.Safe.get("chat pet drop", () -> dannypx.foe.handler.logic.PetSourceHandler.hideDropLine(message.getString()), false)
                     || dannypx.foe.helper.Safe.get("chat cryptid", () -> dannypx.foe.config.Configs.hudConfig.hideCryptidChat.get()
@@ -144,12 +151,18 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         // your sound triggers' "Colour the words in chat"
         ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message
                 : dannypx.foe.helper.Safe.get("chat sound trigger colours", () -> dannypx.foe.handler.store.NotifySounds.restyle(message), message));
+        // the community goals after "Your Catches Contribution"
+        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> overlay ? message
+                : dannypx.foe.helper.Safe.get("chat community goals", () -> dannypx.foe.handler.logic.CommunityEventHandler.instance().withGoals(message), message));
         // short badges in chat: ChatComponentMixin (every line, players' chat and FOE+'s own too)
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> dannypx.foe.helper.Safe.run("game message", () -> this.receiveGameMessage(message, overlay)));
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) dannypx.foe.helper.Safe.run("pet name colour chat", () -> dannypx.foe.handler.store.PetNameColours.learnFromChat(message)); });
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> dannypx.foe.helper.Safe.run("pet name colour tick", dannypx.foe.handler.store.PetNameColours::tick));
         ClientSendMessageEvents.MODIFY_CHAT.register(message -> dannypx.foe.helper.Safe.get("chat send", () -> this.modifyChatMessage(message), message));
         ClientSendMessageEvents.COMMAND.register(command -> {
             dannypx.foe.handler.logic.SilentMenuHandler.instance().onMessageSent();
             dannypx.foe.helper.Safe.run("find typed", () -> dannypx.foe.handler.logic.FindHandler.instance().onCommandSent(command));
+            dannypx.foe.helper.Safe.run("communityevent typed", () -> dannypx.foe.handler.logic.CommunityEventHandler.instance().onCommandSent(command));
         });
         ClientSendMessageEvents.CHAT.register(message -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onMessageSent());
         ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> dannypx.foe.helper.Safe.run("entity unload", () -> this.onEntityUnload(entity, level)));
@@ -192,12 +205,23 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         }
     }
 
+    /// Whether a chat line is something a player said (public chat, crew, party, staff, a message): it's never
+    /// counted or acted on as the server's (a pet, shards, a quest, an event, a contest...).
+    public static boolean said(Component message) {
+        try {
+            String plain = net.minecraft.ChatFormatting.stripFormatting(message.getString());
+            return plain != null && dannypx.foe.handler.store.LogBackfill.playerSaid(plain);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private void receiveGameMessage(Component message, boolean overlay) {
         long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
         ChatHandler.instance().onReceiveMessage(message);
-        if (!overlay) dannypx.foe.handler.logic.StoreTimerHandler.instance().onGameMessage(message.getString());
+        if (!overlay && !said(message)) dannypx.foe.handler.logic.StoreTimerHandler.instance().onGameMessage(message.getString());
         if (!overlay) dannypx.foe.handler.store.NotifySounds.onChatLine(message.getString());
-        if (!overlay) dannypx.foe.handler.renderer.TravelMapHandler.instance().onChat(message.getString());
+        if (!overlay && !said(message)) dannypx.foe.handler.renderer.TravelMapHandler.instance().onChat(message.getString());
         dannypx.foe.handler.logic.FoeProfiler.end("chat triggers", _p);
     }
 
@@ -314,6 +338,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
                 dannypx.foe.helper.Safe.run("tick ContestBaitSheetHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); ContestBaitSheetHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick ContestBaitSheetHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick AmuletStars", () -> dannypx.foe.handler.store.AmuletStars.tick(minecraft));
                 dannypx.foe.helper.Safe.run("tick ItemPrices", () -> dannypx.foe.handler.store.ItemPrices.tick(minecraft));
+                dannypx.foe.helper.Safe.run("tick RewardIcons", () -> dannypx.foe.handler.store.RewardIcons.tick(minecraft));
                 dannypx.foe.helper.Safe.run("tick BaitPictures", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.store.BaitPictures.tick(minecraft); dannypx.foe.handler.logic.FoeProfiler.end("tick BaitPictures", _p); });
                 dannypx.foe.helper.Safe.run("tick CatchSound", dannypx.foe.handler.logic.CatchSound::tick);
                 dannypx.foe.helper.Safe.run("tick AutotipHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); AutotipHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick AutotipHandler", _p); });
