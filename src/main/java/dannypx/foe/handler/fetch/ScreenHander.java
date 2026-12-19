@@ -74,6 +74,7 @@ public class ScreenHander extends Handler {
             ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:57", (s, g, mx, my, d) -> {
                 long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
                 MenuDumpHandler.instance().look(s);
+                dannypx.foe.helper.Safe.run("comp page", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().look(s));
                 dannypx.foe.handler.logic.FoeProfiler.end("screen menu dump", _p);
             }));
             // right-click an empty quest slot: start the same kind of quest

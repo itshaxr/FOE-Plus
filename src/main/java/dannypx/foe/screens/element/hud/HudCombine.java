@@ -38,6 +38,7 @@ public final class HudCombine {
         PARTS.put("SessionStatsPanelElement", SessionStatsPanelElement::new);
         PARTS.put("MiniEventPanelElement", MiniEventPanelElement::new);
         PARTS.put("LuckScalePanelElement", LuckScalePanelElement::new);
+        PARTS.put("PowerPanelElement", PowerPanelElement::new);
         PARTS.put("GearWarningPanelElement", GearWarningPanelElement::new);
         PARTS.put("InventoryWarningPanelElement", InventoryWarningPanelElement::new);
         PARTS.put("AlertPanelElement", AlertPanelElement::new);

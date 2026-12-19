@@ -35,7 +35,10 @@ public class AutotipHandler {
     private static final long PAY_COOLDOWN_MS = 3000L;
     private static final int MAX_QUEUE = 5;
 
-    public record Tip(String player, int amount, String reason, long time) {}
+    /// `tries`: how many times it's been tried again after "not online".
+    public record Tip(String player, int amount, String reason, long time, int tries) {
+        public Tip(String player, int amount, String reason, long time) { this(player, amount, reason, time, 0); }
+    }
 
     private final ArrayDeque<Tip> queue = new ArrayDeque<>();
     private final List<Tip> log = new ArrayList<>();
@@ -177,48 +180,65 @@ public class AutotipHandler {
             sessionTotal -= tip.amount();
             sessionCount = Math.max(0, sessionCount - 1);
             log.remove(tip);
+            boolean again = lower.contains("not online") && tip.tries() < RETRIES.length;
+            // The server sometimes answers the first /pay in a while with "not online" for someone who is (3% of
+            // reaction tips, always the first after 5+ minutes without one); the same /pay a moment later goes
+            // through. So the first time it's tried again quietly in 3 s, the server's line hidden too.
+            boolean quiet = again && tip.tries() == 0;
+            if (again) {
+                if (retrying.size() >= 20) retrying.clear();
+                retrying.add(new Retry(new Tip(tip.player(), tip.amount(), tip.reason(), tip.time(), tip.tries() + 1),
+                        System.currentTimeMillis() + RETRIES[tip.tries()]));
+            }
+            if (quiet) return true;
             if (Configs.autotipConfig.announceTips.get()) {
                 dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("AUTO TIP", dannypx.foe.helper.FoeChat.GOLD)
                         .append(dannypx.foe.helper.FoeChat.text("Couldn't tip "))
                         .append(dannypx.foe.helper.FoeChat.white(tip.player()))
                         .append(dannypx.foe.helper.FoeChat.sep())
-                        .append(dannypx.foe.helper.FoeChat.text("the server says they're not online")));
+                        .append(dannypx.foe.helper.FoeChat.text("the server says they're not online"))
+                        .append(dannypx.foe.helper.FoeChat.sep())
+                        .append(dannypx.foe.helper.FoeChat.text(again ? "trying again in " + RETRIES[tip.tries()] / 1000L + "s" : "gave up")));
             }
         }
         return false;
     }
 
-    /// The name to /pay: the player's own name from the player list (the name in chat can be a nickname, or
-    /// differ in case), or the name as it was in chat when they aren't in the list.
+    /// Tries again after "not online": quietly in 3 s, then 20 s, then 2 minutes.
+    static final long[] RETRIES = {3_000L, 20_000L, 120_000L};
+    private record Retry(Tip tip, long at) { }
+    private final java.util.List<Retry> retrying = new java.util.ArrayList<>();
+
+    /// Tips to try again whose time has come go back in the queue.
+    private void checkRetries(long now) {
+        if (retrying.isEmpty()) return;
+        for (var it = retrying.iterator(); it.hasNext(); ) {
+            Retry r = it.next();
+            if (now >= r.at()) { queue.add(r.tip()); it.remove(); }
+        }
+    }
+
+    /// The name to /pay: the player's own name from the player list (in its own case), or the name as it was in chat
+    /// when they aren't in the list.
     static String payName(String shown) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() == null) return shown;
         var online = mc.getConnection().getOnlinePlayers();
+        // the same name only (the server has no nicknames): never a different player whose name looks like it
         for (var info : online) if (info.getProfile().name().equalsIgnoreCase(shown)) return info.getProfile().name();
-        String want = shown.toLowerCase(Locale.ROOT);
-        String found = null;
-        for (var info : online) {
-            String name = info.getProfile().name();
-            String tab = info.getTabListDisplayName() == null ? "" : info.getTabListDisplayName().getString();
-            // the name in the list's own line (a nickname there), or a name with a prefix the server adds
-            // (".Steve" for a Bedrock player)
-            if (java.util.Arrays.asList(tab.toLowerCase(Locale.ROOT).split("[^a-z0-9_]+")).contains(want)
-                    || name.toLowerCase(Locale.ROOT).endsWith(want) && name.length() <= want.length() + 1) {
-                if (found != null && !found.equals(name)) return shown;   // two could be meant: as it was in chat
-                found = name;
-            }
-        }
-        return found != null ? found : shown;
+        return shown;
     }
 
     /// Sends queued tips, one per /pay cooldown.
     public void tick() {
-        if (queue.isEmpty()) return;
+        long now = System.currentTimeMillis();
         if (!Configs.autotipConfig.enabled.get()) {
             queue.clear();
+            retrying.clear();
             return;
         }
-        long now = System.currentTimeMillis();
+        checkRetries(now);
+        if (queue.isEmpty()) return;
         if (now - lastPayTime < PAY_COOLDOWN_MS) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -240,7 +260,7 @@ public class AutotipHandler {
             return;
         }
 
-        tip = new Tip(payName(tip.player()), tip.amount(), tip.reason(), tip.time());
+        tip = new Tip(payName(tip.player()), tip.amount(), tip.reason(), tip.time(), tip.tries());
         lastPayTime = now;
         sessionTotal += tip.amount();
         sessionCount++;

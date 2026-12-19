@@ -20,10 +20,22 @@ import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedNumber;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
-@Version(version = 3)
+@Version(version = 5)
 @Translatable.Name("HUD Configuration")
 @Translatable.Desc("§7Configure HUD elements")
 public class HUDConfig extends Config {
+    /// Version 4: the big catch glow got new defaults (45% strength, 2.5 length). Anyone still on the old
+    /// defaults (34%, 1) moves to the new ones; a value they changed themselves is left alone.
+    @Override
+    public void update(int deserializedVersion) {
+        if (deserializedVersion < 4) {
+            if (bigCatchGlowOpacity.get() == 34) bigCatchGlowOpacity.validateAndSet(45);
+            if (bigCatchGlowLength.get() == 1.0f) bigCatchGlowLength.validateAndSet(2.5f);
+        }
+        // Version 5: updating your stats from /collections is off unless you turn it on
+        if (deserializedVersion < 5) statsFromCollections.validateAndSet(false);
+    }
+
     public HUDConfig() {
         super(Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "hud_config"));
     }
@@ -506,8 +518,8 @@ public class HUDConfig extends Config {
     public ValidatedBoolean showStatsPanel = new ValidatedBoolean(true);
 
     @Name("Update from /collections")
-    @Desc("§7Opening /collections puts the server's own counts in: fish caught, each rarity, Gigantic and the variants (Albino, Melanistic, Trophy, Fabled). Dry streaks stay. A copy is kept first (O → Stats → Restore)")
-    public ValidatedBoolean statsFromCollections = new ValidatedBoolean(true);
+    @Desc("§7Off: opening /collections changes nothing. On: opening it puts the server's own counts in: fish caught, each rarity, Gigantic and the variants (Albino, Melanistic, Trophy, Fabled). Dry streaks stay. A copy is kept first (O → Stats → Restore)")
+    public ValidatedBoolean statsFromCollections = new ValidatedBoolean(false);
 
     @Name("Text alignment")
     @Desc("§7Follow corner (right when the panel is on the right), or always left, centred or right")
@@ -539,6 +551,10 @@ public class HUDConfig extends Config {
     @Name("Show Lightning Bottles")
     @Desc("§7How many you've pulled, and the dry streak (catches in a thunderstorm or supercell since the last one)")
     public ValidatedBoolean statsPanelShowBottles = new ValidatedBoolean(true);
+
+    @Name("Show fish value and XP")
+    @Desc("§7At the bottom: what your caught fish were worth and the XP they gave, in total and per hour of fish time")
+    public ValidatedBoolean statsPanelShowValueXp = new ValidatedBoolean(false);
 
     @Name("Show pet rarities")
     @Desc("§7Under Pets: how many pets of each rarity you've pulled, their share of your pets, and each one's dry streak")
@@ -942,6 +958,36 @@ public class HUDConfig extends Config {
     @Name("Scale")
     public ValidatedFloat miniEventPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
+    @Name("Event Panel")
+    @Desc("§7The server's seasonal event from /event (Christmas): your points, the reward tier you're on and every mission's progress")
+    public ConfigGroup seasonEventPanelGroup = new ConfigGroup("season_event_panel_group");
+
+    @Name("Show Event Panel")
+    public ValidatedBoolean showSeasonEventPanel = new ValidatedBoolean(true);
+
+    @Name("Check /event quietly now and then")
+    @Desc("§7A few minutes after catches (every 15 minutes otherwise), never while a menu is open; the menu stays hidden")
+    public ValidatedBoolean seasonEventAutoRefresh = new ValidatedBoolean(true);
+
+    @Name("Hide finished one-time missions")
+    public ValidatedBoolean seasonEventHideDone = new ValidatedBoolean(true);
+
+    @Name("X Position in %")
+    public ValidatedInt seasonEventPanelXPosition = new ValidatedInt(99, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt seasonEventPanelYPosition = new ValidatedInt(55, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> seasonEventPanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt seasonEventPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @ConfigGroup.Pop
+    @Name("Scale")
+    public ValidatedFloat seasonEventPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
+
     @Name("Timers Panel")
     @Desc("§7The Moon, Tackle Shop, Cosmetic Store and Vote timers (what it shows is set in the inventory settings). Your crew and friends have their own panel")
     public ConfigGroup timersPanelGroup = new ConfigGroup("timers_panel_group");
@@ -1156,6 +1202,34 @@ public class HUDConfig extends Config {
     @ConfigGroup.Pop
     @Name("Scale")
     public ValidatedFloat luckScalePanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
+
+    @Name("Power Panel")
+    @Desc("§7Your Power as shown on your profile in /menu, and what you've gained this session")
+    public ConfigGroup powerPanelGroup = new ConfigGroup("power_panel_group");
+
+    @Name("Show Power Panel")
+    @Desc("§7While it's on, FOE+ quietly reads /menu every few minutes (between casts) to keep it up to date")
+    public ValidatedBoolean showPowerPanel = new ValidatedBoolean(false);
+
+    @Name("Update every (minutes)")
+    @Desc("§7How often the quiet /menu read runs while the panel is on. Opening /menu yourself, or a tier-up, updates it at once too")
+    public ValidatedInt powerRefreshMinutes = new ValidatedInt(5, 30, 1, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("X Position in %")
+    public ValidatedInt powerPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt powerPanelYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> powerPanelAlignment = new ValidatedChoice<>(Alignment.BOTTOM_LEFT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt powerPanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @ConfigGroup.Pop
+    @Name("Scale")
+    public ValidatedFloat powerPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
     @Name("Equipment Bar")
     @Desc("§7FOE's armor and rod-part boxes above the hotbar, underlined in their rarity colour")
@@ -1485,7 +1559,7 @@ public class HUDConfig extends Config {
 
     // From tacklebox by landofif (MIT), with its permission.
     @Name("Big Catch Moment")
-    @Desc("§7When you catch a big one, a soft glow in its colour fades in and out at the edges of your screen Nothing moves or shakes. Its sounds are in Sounds → Catches")
+    @Desc("§7When you catch a big one, a soft glow in its colour fades in and out at the edges of your screen. Nothing moves or shakes. Its sounds are in Sounds → Catches. Albino, melanistic, trophy and fabled follow their Variant Pulse colours unless you pick their own here")
     public ConfigGroup bigCatchGroup = new ConfigGroup("big_catch_group");
 
     @Name("Big catch moment")
@@ -1494,34 +1568,66 @@ public class HUDConfig extends Config {
     @Name("Fabled")
     public ValidatedBoolean bigCatchFabled = new ValidatedBoolean(true);
 
+    @Name("Fabled colour")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's fabled colour")
+    public ValidatedString bigCatchFabledColor = new ValidatedString("");
+
+    @Name("Candy Cane")
+    @Desc("§7The Christmas event's variant: the same as its Variant Pulse (red and white)")
+    public ValidatedBoolean bigCatchCandyCane = new ValidatedBoolean(true);
+
     @Name("Trophy")
     public ValidatedBoolean bigCatchTrophy = new ValidatedBoolean(true);
+
+    @Name("Trophy colour")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's trophy colour")
+    public ValidatedString bigCatchTrophyColor = new ValidatedString("");
 
     @Name("Mythical")
     public ValidatedBoolean bigCatchMythical = new ValidatedBoolean(false);
 
+    @Name("Mythical colour")
+    @Desc("§7Click to pick one; Default is the server's mythical red")
+    public ValidatedString bigCatchMythicalColor = new ValidatedString("");
+
     @Name("Gigantic")
     public ValidatedBoolean bigCatchGigantic = new ValidatedBoolean(true);
+
+    @Name("Gigantic colour")
+    @Desc("§7Click to pick one; Default is the server's gigantic red")
+    public ValidatedString bigCatchGiganticColor = new ValidatedString("");
 
     @Name("Albino")
     public ValidatedBoolean bigCatchAlbino = new ValidatedBoolean(true);
 
+    @Name("Albino colour")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's albino colour")
+    public ValidatedString bigCatchAlbinoColor = new ValidatedString("");
+
     @Name("Melanistic")
     public ValidatedBoolean bigCatchMelanistic = new ValidatedBoolean(true);
 
+    @Name("Melanistic colour")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's melanistic colour")
+    public ValidatedString bigCatchMelanisticColor = new ValidatedString("");
+
     @Name("Legendary")
     public ValidatedBoolean bigCatchLegendary = new ValidatedBoolean(false);
+
+    @Name("Legendary colour")
+    @Desc("§7Click to pick one; Default is the server's legendary orange")
+    public ValidatedString bigCatchLegendaryColor = new ValidatedString("");
 
     @Name("Screen edge glow")
     public ValidatedBoolean bigCatchGlow = new ValidatedBoolean(true);
 
     @Name("Glow strength in %")
-    public ValidatedInt bigCatchGlowOpacity = new ValidatedInt(34, 100, 5, ValidatedNumber.WidgetType.SLIDER);
+    public ValidatedInt bigCatchGlowOpacity = new ValidatedInt(45, 100, 5, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Glow length")
     @Desc("§71 is the normal length (0.6 seconds); 3 lasts three times as long")
     @ConfigGroup.Pop
-    public ValidatedFloat bigCatchGlowLength = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 5.0f, 0.5f), 0.25f);
+    public ValidatedFloat bigCatchGlowLength = ValidatedNumber.withIncrement(new ValidatedFloat(2.5f, 5.0f, 0.5f), 0.25f);
 
     @Name("Variant Pulse")
     @Desc("§7The moment an albino, melanistic, trophy or fabled fish bites YOUR line (the server shows its badge at your bobber), the edges of your screen pulse in its colour while you reel it in. Other players' fish never set it off")
@@ -1530,17 +1636,37 @@ public class HUDConfig extends Config {
     @Name("Variant pulse")
     public ValidatedBoolean variantPulseOn = new ValidatedBoolean(true);
 
-    @Name("Albino (white)")
+    @Name("Albino")
     public ValidatedBoolean variantPulseAlbino = new ValidatedBoolean(true);
 
-    @Name("Melanistic (black)")
+    @Name("Albino colour")
+    @Desc("§7Click to pick one; Default is white (the variant pulse and the big catch moment both use it)")
+    public ValidatedString variantAlbinoColor = new ValidatedString("");
+
+    @Name("Melanistic")
     public ValidatedBoolean variantPulseMelanistic = new ValidatedBoolean(true);
 
-    @Name("Trophy (gold)")
+    @Name("Melanistic colour")
+    @Desc("§7Click to pick one; Default is violet (the variant pulse and the big catch moment both use it)")
+    public ValidatedString variantMelanisticColor = new ValidatedString("");
+
+    @Name("Trophy")
     public ValidatedBoolean variantPulseTrophy = new ValidatedBoolean(true);
 
-    @Name("Fabled (red)")
+    @Name("Trophy colour")
+    @Desc("§7Click to pick one; Default is gold (the variant pulse and the big catch moment both use it)")
+    public ValidatedString variantTrophyColor = new ValidatedString("");
+
+    @Name("Fabled")
     public ValidatedBoolean variantPulseFabled = new ValidatedBoolean(true);
+
+    @Name("Fabled colour")
+    @Desc("§7Click to pick one; Default is red (the variant pulse and the big catch moment both use it)")
+    public ValidatedString variantFabledColor = new ValidatedString("");
+
+    @Name("Candy Cane")
+    @Desc("§7The Christmas event's variant")
+    public ValidatedBoolean variantPulseCandyCane = new ValidatedBoolean(true);
 
     @Name("Pulse style")
     @Desc("§7Heartbeat: a glow from every edge beating like a heart, with a fine line at the very edge. Chasing light: two streaks of light racing round the edge, over a soft glow")

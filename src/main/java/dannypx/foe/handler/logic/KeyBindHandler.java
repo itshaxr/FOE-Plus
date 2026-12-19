@@ -110,6 +110,7 @@ public class KeyBindHandler extends Handler {
             else if (KeyBindHelper.isPressed(k.openTradeHistoryKeybind)) open = () -> new dannypx.foe.screens.TradeHistoryScreen(null);
             else if (KeyBindHelper.isPressed(k.openSoundsKeybind)) open = () -> new dannypx.foe.screens.SoundsScreen(null);
             else if (KeyBindHelper.isPressed(k.openSocialKeybind)) open = () -> new dannypx.foe.screens.FriendsScreen(null);
+            else if (KeyBindHelper.isPressed(k.openVariantTrackerKeybind)) open = () -> new dannypx.foe.screens.VariantTrackerScreen(null);
             else if (KeyBindHelper.isPressed(k.openMoveHudKeybind)) open = () -> new dannypx.foe.screens.MoveElementScreen(null);
             else if (KeyBindHelper.isPressed(k.openHudEditorKeybind)) open = () -> new dannypx.foe.screens.HudEditorScreen(null);
             else if (KeyBindHelper.isPressed(k.openShareSetupKeybind)) open = () -> new dannypx.foe.screens.ShareSetupScreen(null);

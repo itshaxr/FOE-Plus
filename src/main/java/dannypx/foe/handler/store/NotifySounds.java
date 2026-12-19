@@ -78,6 +78,7 @@ public final class NotifySounds {
             new Kind(dannypx.foe.handler.logic.CatchSound.SHARD_ID, "Shard caught", Group.CATCHES, 0x55FF55, true),
             // the big catch sounds, from tacklebox by landofif (MIT, used with permission)
             new Kind("fabled", "Fabled catch", Group.CATCHES, 0xFC3E35, true),
+            new Kind("candycane", "Candy Cane catch", Group.CATCHES, 0xE8202A, true),
             new Kind("trophy", "Trophy", Group.CATCHES, 0xFFC93C, true),
             new Kind("mythical", "Mythical fish", Group.CATCHES, 0xC93832, true),
             new Kind("gigantic", "Gigantic fish", Group.CATCHES, 0xFF5555, true),
@@ -89,6 +90,7 @@ public final class NotifySounds {
             new Kind("trophy_line", "Trophy on your line", Group.CATCHES, 0xFFC93C, true),
             new Kind("albino_line", "Albino on your line", Group.CATCHES, 0xF2F2F2, true),
             new Kind("melanistic_line", "Melanistic on your line", Group.CATCHES, 0x8A8AA0, true),
+            new Kind("candycane_line", "Candy Cane on your line", Group.CATCHES, 0xE8202A, true),
             new Kind("infusion_capsule", "Infusion Capsule", Group.CATCHES, 0xFF5555, false),
             new Kind("lightning_bottle", "Lightning Bottle", Group.CATCHES, 0xFFFF55, false),
             new Kind("prospecting_amulet", "Prospecting Amulet", Group.CATCHES, 0xB04CFF, false),
@@ -261,7 +263,9 @@ public final class NotifySounds {
             saved.sounds.put(id, s);
             save();
         }
-        if (s == null && id.endsWith("_line") && saved.sounds.get(id.substring(0, id.length() - "_line".length())) != null) {
+        // (not Candy Cane: its line and catch sounds were always two, the jingle and the fanfare)
+        if (s == null && id.endsWith("_line") && !id.equals("candycane_line")
+                && saved.sounds.get(id.substring(0, id.length() - "_line".length())) != null) {
             // a variant's sound used to play when it was on your line: that sound stays there, as you had it
             s = saved.sounds.get(id.substring(0, id.length() - "_line".length())).copy();
             saved.sounds.put(id, s);
@@ -315,7 +319,7 @@ public final class NotifySounds {
     static final List<String> RARE_SPLIT = List.of("infusion_capsule", "lightning_bottle", "prospecting_amulet");
 
     /// The catches with a big catch sound, in the order one is picked when a fish is several of them.
-    public static final List<String> BIG_CATCH = List.of("fabled", "trophy", "mythical", "gigantic", "albino", "melanistic");
+    public static final List<String> BIG_CATCH = List.of("fabled", "candycane", "trophy", "mythical", "gigantic", "albino", "melanistic");
 
     /// A fish was caught: the sound of the first of its big catch kinds whose sound is on (one sound, never a pile).
     public static void playCatch(String rarity, String variant, String size) {
@@ -326,6 +330,7 @@ public final class NotifySounds {
             boolean is = switch (id) {
                 case "mythical" -> r.equals("mythical") || r.equals("mythic");
                 case "gigantic" -> z.equals("gigantic");
+                case "candycane" -> v.replaceAll("[^a-z]", "").equals("candycane");
                 default -> !v.isEmpty() && v.equals(id);
             };
             if (!is) continue;
@@ -345,11 +350,14 @@ public final class NotifySounds {
     /// An albino, melanistic, trophy or fabled fish bit your line (its badge at your bobber): its sound, if it's on
     /// and has one. Only for a variant: nothing else plays these.
     public static void playVariant(String variant) {
-        if (variant == null || !List.of("albino", "melanistic", "trophy", "fabled").contains(variant)) return;
+        if (variant == null || !List.of("albino", "melanistic", "trophy", "fabled", "candycane").contains(variant)) return;
         try {
             if (!Configs.mainConfig.enableMod.get()) return;
             Setting s = get(variant + "_line");
-            if (s.on && !s.muted && s.sound != null && !s.sound.isBlank()) play(s, false);
+            if (s.on && !s.muted && s.sound != null && !s.sound.isBlank()) {
+                dannypx.foe.handler.logic.LoggerHandler.info("Sound played: " + labelOf(variant + "_line") + " (" + s.sound.trim() + ")");
+                play(s, false);
+            }
         } catch (Throwable ignored) {
             // not now
         }
@@ -413,6 +421,11 @@ public final class NotifySounds {
                         case "pet_level_100" -> { s.sound = "minecraft:ui.toast.challenge_complete"; s.volume = 0.8f; }
                         case "gigantic" -> { s.sound = "minecraft:block.amethyst_block.chime"; s.pitch = 0.8f; }
                         // Fish caught and Fish bite: no sound of FOE+'s, the server's own plays (until you pick one)
+                        // the Christmas event's: an 8-bit Jingle Bells of FOE+'s own
+                        // on your line: 8-bit Jingle Bells; caught: no sound until you pick one
+                        case "candycane" -> {
+                            if (id.endsWith("_line")) { s.sound = "foeplus:candy_cane_jingle"; s.volume = 0.8f; }
+                        }
                         case "albino", "melanistic" -> { s.sound = "minecraft:block.note_block.chime"; s.volume = 0.6f;
                             s.pitch = 1.2f; s.echoPitch = 1.25f; s.echoVolume = 1f; }
                         default -> {}
@@ -618,6 +631,12 @@ public final class NotifySounds {
     private static final java.util.Map<String, Long> lastPlayed = new java.util.HashMap<>();
     static final long ONCE_MS = 3_000L;
 
+    /// A sound's name as the Sounds screen shows it ("About to complete daily quest"), for the log.
+    static String labelOf(String id) {
+        for (Kind k : KINDS) if (k.id().equals(id)) return k.label() + " [" + id + "]";
+        return id;
+    }
+
     public static void play(String id) {
         try {
             if (!Configs.mainConfig.enableMod.get()) return;
@@ -627,6 +646,8 @@ public final class NotifySounds {
             Long last = lastPlayed.get(id);
             if (last != null && now - last < ONCE_MS) return;
             lastPlayed.put(id, now);
+            if (!s.muted && s.sound != null && !s.sound.isBlank() && !id.equals("fish_bite"))
+                dannypx.foe.handler.logic.LoggerHandler.info("Sound played: " + labelOf(id) + " (" + s.sound.trim() + ")");
             play(s, false);
         } catch (Throwable ignored) {
             // never let a sound break what called it

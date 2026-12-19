@@ -89,7 +89,7 @@ public class CommunityEventHandler {
         Matcher m = TOTAL.matcher(text);
         if (m.matches()) {
             String newKind = m.group(1).trim();
-            if (!kind.isEmpty() && !newKind.equalsIgnoreCase(kind)) lastTotal = -1L; // a different event
+            if (!kind.isEmpty() && !newKind.equalsIgnoreCase(kind)) { lastTotal = -1L; latest = -1L; mineSince = 0; } // a different event
             kind = newKind;
             total = normalize(m.group(2));
             goal = normalize(m.group(3));
@@ -171,7 +171,9 @@ public class CommunityEventHandler {
 
     /// A catch counts towards a catches event straight away.
     public void onFishCaught() {
-        if (contribution >= 0 && kind.toLowerCase(Locale.ROOT).contains("catch")) contribution++;
+        boolean catches = kind.isEmpty() || kind.toLowerCase(Locale.ROOT).contains("catch");
+        if (contribution >= 0 && catches) contribution++;
+        if (catches && latest >= 0) mineSince++;
     }
     //endregion
 
@@ -217,6 +219,7 @@ public class CommunityEventHandler {
     /// read by mistake) never wipes what you've helped with. Package-private for tests.
     void noteTotal(long value, long now) {
         if (value < 0) return;
+        noteLatest(value);
         if (lastTotal >= 0 && isReset(lastTotal, value)) {
             if (resetSeenAt == 0L) {
                 resetSeenAt = now;
@@ -232,6 +235,20 @@ public class CommunityEventHandler {
         }
         resetSeenAt = 0L; // back where it was: just a blip
         lastTotal = value;
+    }
+
+    /// The newest community total read (the boss bar's while it shows it, or /communityevent's), and your catches
+    /// since: between readings the total goes up with your own catches, so it doesn't sit still while your
+    /// contribution climbs, and it never goes back to an older /communityevent answer when the boss bar moves on.
+    private long latest = -1L;
+    private int mineSince = 0;
+
+    private void noteLatest(long value) {
+        // the same or higher (a rounded "88.91K" just under an exact 88,914 isn't newer), or a new goal
+        if (latest < 0 || value > latest || isReset(latest, value)) {
+            latest = value;
+            mineSince = 0;
+        }
     }
 
     /// True when the total fell to under half of what it was: the goal reset (to near nothing), not
@@ -306,6 +323,7 @@ public class CommunityEventHandler {
     public String total() {
         String boss = BossEventHandler.instance().getCommunityGoalCurrent().getString().trim();
         if (parse(boss) >= 0 && (BossEventHandler.instance().communityFresh() || total.isEmpty())) return boss;
+        if (latest >= 0 && !fromLastSession) return String.valueOf(latest + mineSince);
         return total.isEmpty() ? boss : total;
     }
 

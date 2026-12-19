@@ -207,6 +207,8 @@ public class FoeMainScreen extends Screen {
                         }));
             }
             case STATS -> {
+                out.add(tile("Variant Tracker", Items.TROPICAL_FISH, "Every variant you've caught, by location",
+                        b -> mc.setScreen(new VariantTrackerScreen(this))));
                 out.add(tile("Import Dry Streaks", Items.CLOCK, "From your newest FOE or FOE-R install", b -> {
                     // it writes over your dry streaks here: asked first, so a stray click changes nothing
                     Screen back = this;
@@ -371,7 +373,10 @@ public class FoeMainScreen extends Screen {
     private static Component lineLabel() {
         int c = dannypx.foe.screens.element.hud.GameXpBar.parse(Configs.rendererConfig.fishingLineColor.get());
         return Component.literal("Line: ").append(c < 0 ? Component.literal("Default").withStyle(ChatFormatting.GRAY)
-                : Component.literal("\u25A0 " + Configs.rendererConfig.fishingLineColor.get().toUpperCase(java.util.Locale.ROOT)).withColor(c));
+                // the square in the line's colour, its code in the tiles' own colour (a near-black code in its own
+                // colour, with its black shadow, couldn't be read)
+                : Component.literal("\u25A0").withColor(dannypx.foe.helper.NameTagMarker.textSafe(c))
+                        .append(Component.literal(" " + Configs.rendererConfig.fishingLineColor.get().toUpperCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.AQUA)));
     }
 
     private static Component bobberLabel() {

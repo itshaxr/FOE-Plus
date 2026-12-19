@@ -141,10 +141,10 @@ public class ColorPickerScreen extends Screen {
 
         // what it looks like, and its hex
         int sx = bx + BAR_W + 12;
-        g.fill(sx, wy, sx + 80, wy + 22, 0xFF000000 | rgb());
+        g.fill(sx, wy, sx + 80, wy + 22, dannypx.foe.helper.Swatch.solid(rgb()));
         g.renderOutline(sx - 1, wy - 1, 82, 24, 0xFF22405E);
         // as an XP bar: the filled part in the colour, the rest grey
-        g.fill(sx, wy + 30, sx + 50, wy + 32, 0xFF000000 | rgb());
+        g.fill(sx, wy + 30, sx + 50, wy + 32, dannypx.foe.helper.Swatch.solid(rgb()));
         g.fill(sx + 50, wy + 30, sx + 80, wy + 32, 0xFF555555);
         if (isDefault) g.drawString(font, "Default", sx + 4, wy + 7, 0xFF000000, false);
         g.drawString(font, "Hex", sx, wy + 37, 0xFF9FB3C8, false);
@@ -155,7 +155,7 @@ public class ColorPickerScreen extends Screen {
             int x = wx + i * 18;
             boolean hot = mouseX >= x && mouseX < x + 14 && mouseY >= ry && mouseY < ry + 14;
             g.fill(x - 1, ry - 1, x + 15, ry + 15, hot ? 0xFFFFFFFF : 0xFF22405E);
-            g.fill(x, ry, x + 14, ry + 14, 0xFF000000 | PRESETS[i]);
+            g.fill(x, ry, x + 14, ry + 14, dannypx.foe.helper.Swatch.solid(PRESETS[i]));
         }
 
         // Default and Done

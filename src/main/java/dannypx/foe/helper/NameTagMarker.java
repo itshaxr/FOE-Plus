@@ -42,7 +42,38 @@ public final class NameTagMarker {
     }
 
     private static Component plus(int rgb) {
-        return Component.literal(PLUS_GLYPH).withStyle(style -> style.withFont(PLUS_FONT).withColor(rgb));
+        return plus(rgb, dark(rgb));
+    }
+
+    /// A + in this colour. A dark + has no shadow: its shadow is as dark as it is, so the two ran together
+    /// into a blob. Whether it has one is decided for the whole +, never part of the way through a gradient
+    /// (that looked like it was jumping in size).
+    private static Component plus(int rgb, boolean noShadow) {
+        int c = textSafe(rgb);
+        return Component.literal(PLUS_GLYPH).withStyle(style -> {
+            var st = style.withFont(PLUS_FONT).withColor(c);
+            return noShadow ? st.withoutShadow() : st;
+        });
+    }
+
+    /// Too dark for a shadow to show against it.
+    static boolean dark(int rgb) {
+        int c = rgb & 0xFFFFFF;
+        return Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) < 0x30;
+    }
+
+    /// Every one of these colours is dark (a gradient only loses its shadow if it's dark the whole way).
+    static boolean allDark(int... stops) {
+        for (int c : stops) if (!dark(c)) return false;
+        return stops.length > 0;
+    }
+
+    /// A colour for text that the server's resource pack won't move: its text shader reads near-black colours
+    /// (#000000, #000002...) as codes to place text elsewhere, so a black + or swatch came out lower than the name.
+    /// Black (or within a hair of it) is drawn as #101010, which looks the same.
+    public static int textSafe(int rgb) {
+        int c = rgb & 0xFFFFFF;
+        return Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255)) < 0x10 ? 0x101010 : c;
     }
 
     private static final Component FOE_PLUS_MARKER = plus(0xFFAA00);
@@ -148,7 +179,7 @@ public final class NameTagMarker {
     /// The same through any number of colours (there and back, a full turn every 3 seconds).
     public static Component gradientMarker(int[] stops, long nowMs) {
         float t = (float) (0.5 - 0.5 * Math.cos((nowMs % 3000L) / 3000.0 * 2 * Math.PI));
-        return plus(colourAt(stops, t));
+        return plus(colourAt(stops, t), allDark(stops));
     }
 
     /// The colour a fraction `t` (0 to 1) along these colours, evenly spaced.
@@ -169,7 +200,7 @@ public final class NameTagMarker {
         int r = Math.round((from >> 16 & 255) + ((to >> 16 & 255) - (from >> 16 & 255)) * t);
         int g = Math.round((from >> 8 & 255) + ((to >> 8 & 255) - (from >> 8 & 255)) * t);
         int b = Math.round((from & 255) + ((to & 255) - (from & 255)) * t);
-        return plus(r << 16 | g << 8 | b);
+        return plus(r << 16 | g << 8 | b, allDark(from, to));
     }
 
     /// Puts the developer's rainbow + right after their name (a whole-word match), or returns the

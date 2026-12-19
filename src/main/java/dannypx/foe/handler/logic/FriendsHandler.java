@@ -29,9 +29,25 @@ public class FriendsHandler {
     }
 
     private LinkedHashMap<UUID, String> friends;
-    /// Leaves wait a second: switching servers on the proxy is a leave and a join.
+    /// Leaves wait 10 seconds: someone switching instance (or going to their crew island) leaves the list and comes
+    /// back on it a few seconds later, which is neither a leave nor a join.
     private final Map<UUID, Long> pendingLeaves = new HashMap<>();
-    private static final long LEAVE_DELAY_MS = 1_500L;
+    private static final long LEAVE_DELAY_MS = 10_000L;
+
+    /// While you switch instance or go to your crew island yourself, everyone drops off the player list and comes
+    /// back on it: no online or offline lines for anyone until this long after your own join.
+    private static final long QUIET_AFTER_OWN_JOIN_MS = 10_000L;
+    private static long quietUntil = 0L;
+
+    /// You joined (the server, another instance, your crew island).
+    public static void onOwnJoin() {
+        quietUntil = System.currentTimeMillis() + QUIET_AFTER_OWN_JOIN_MS;
+    }
+
+    /// True while your own instance switch is still settling: joins and leaves seen now aren't told.
+    public static boolean ownSwitchSettling() {
+        return System.currentTimeMillis() < quietUntil;
+    }
 
     java.util.function.Supplier<Path> fileLocation =
             () -> FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("friends.json");
@@ -180,6 +196,7 @@ public class FriendsHandler {
     public void onPlayerJoin(UUID uuid) {
         if (!isFriend(uuid) || !ConnectionHandler.instance().isOnServer() || !LoadingHandler.instance().isLoadingDone()) return;
         if (pendingLeaves.remove(uuid) != null) return; // a server switch, not a real leave
+        if (ownSwitchSettling()) return;                 // back on the list after your own switch, not a join
         // Keep the name up to date (name changes).
         PlayerInfo info = Minecraft.getInstance().getConnection() == null ? null : Minecraft.getInstance().getConnection().getPlayerInfo(uuid);
         if (info != null && !info.getProfile().name().equals(friends().get(uuid))) {
@@ -216,6 +233,7 @@ public class FriendsHandler {
 
     public void onPlayerLeave(UUID uuid) {
         if (!isFriend(uuid) || !LoadingHandler.instance().isLoadingDone()) return;
+        if (ownSwitchSettling()) return;
         pendingLeaves.put(uuid, System.currentTimeMillis());
     }
 

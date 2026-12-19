@@ -128,6 +128,7 @@ public class CatchPopupElement extends Element {
         if (b == null) return;
         serverBonus = b;
         serverBonusAt = System.currentTimeMillis();
+        dannypx.foe.helper.SizeBonus.serverSaid(b);
         if (redrawFish != null && fishWantsBonus && !shownIsPet && System.currentTimeMillis() - shownAt < 8_000L) redrawFish.run();
     }
 
@@ -145,8 +146,11 @@ public class CatchPopupElement extends Element {
             if (System.currentTimeMillis() - serverBonusAt < 3_000L) {
                 bonus = serverBonus;   // the server's summary for this catch came first
             } else {
+                // no summary (Retro Titles): what the server last said for this same gear and place, else FOE+'s
+                // own count from your gear
                 try {
-                    bonus = dannypx.foe.helper.SizeBonus.current();
+                    bonus = dannypx.foe.helper.SizeBonus.remembered();
+                    if (bonus == null) bonus = dannypx.foe.helper.SizeBonus.current();
                 } catch (RuntimeException e) {
                     bonus = null;
                 }

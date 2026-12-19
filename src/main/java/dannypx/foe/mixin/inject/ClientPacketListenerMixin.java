@@ -120,6 +120,7 @@ public abstract class ClientPacketListenerMixin {
     private void foe$silentMenuOpen(net.minecraft.network.protocol.game.ClientboundOpenScreenPacket packet, CallbackInfo ci) {
         if (!Minecraft.getInstance().isSameThread()) return;
         if (dannypx.foe.helper.Safe.get("menu open (friend info)", () -> dannypx.foe.handler.logic.FriendInfoHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) { ci.cancel(); return; }
+        if (dannypx.foe.helper.Safe.get("menu open (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) { ci.cancel(); return; }
         if (dannypx.foe.helper.Safe.get("menu open (silent)", () -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) ci.cancel();
     }
 
@@ -127,7 +128,36 @@ public abstract class ClientPacketListenerMixin {
     private void foe$silentMenuContent(net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
         if (!Minecraft.getInstance().isSameThread()) return;
         dannypx.foe.helper.Safe.run("menu content (friend info)", () -> dannypx.foe.handler.logic.FriendInfoHandler.instance().onContainerContent(packet.containerId(), packet.items()));
-        dannypx.foe.helper.Safe.run("menu content (silent)", () -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onContainerContent(packet.containerId(), packet.items()));
+        dannypx.foe.helper.Safe.run("menu content (silent)", () -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onContainerContent(packet.containerId(), packet.stateId(), packet.items()));
+        dannypx.foe.helper.Safe.run("menu content (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().onContent(packet.containerId(), packet.stateId(), packet.items()));
+        dannypx.foe.helper.Safe.run("menu content (event)", () -> dannypx.foe.handler.logic.SeasonEventHandler.instance().onContent(packet.containerId(), packet.items()));
+    }
+
+    /// One slot of the /comp read changing (the Variant Tracker reads /comp in the background).
+    @Inject(method = "handleContainerSetSlot", at = @At("HEAD"))
+    private void foe$compSlot(net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
+        if (!Minecraft.getInstance().isSameThread()) return;
+        dannypx.foe.helper.Safe.run("menu slot (silent)", () -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onContainerSlot(packet.getContainerId(), packet.getSlot(), packet.getItem()));
+        dannypx.foe.helper.Safe.run("menu slot (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().onSlot(packet.getContainerId(), packet.getStateId(), packet.getSlot(), packet.getItem()));
+    }
+
+    /// The server's click and page sounds for the /comp the Variant Tracker reads hidden: not played.
+    @Inject(method = "handleSoundEvent", at = @At("HEAD"), cancellable = true)
+    private void foe$compSound(net.minecraft.network.protocol.game.ClientboundSoundPacket packet, CallbackInfo ci) {
+        if (!Minecraft.getInstance().isSameThread()) return;
+        if (dannypx.foe.helper.Safe.get("sound (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().muteSound(), false)) ci.cancel();
+    }
+
+    @Inject(method = "handleSoundEntityEvent", at = @At("HEAD"), cancellable = true)
+    private void foe$compEntitySound(net.minecraft.network.protocol.game.ClientboundSoundEntityPacket packet, CallbackInfo ci) {
+        if (!Minecraft.getInstance().isSameThread()) return;
+        if (dannypx.foe.helper.Safe.get("sound (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().muteSound(), false)) ci.cancel();
+    }
+
+    @Inject(method = "handleContainerClose", at = @At("HEAD"))
+    private void foe$compClose(net.minecraft.network.protocol.game.ClientboundContainerClosePacket packet, CallbackInfo ci) {
+        if (!Minecraft.getInstance().isSameThread()) return;
+        dannypx.foe.helper.Safe.run("menu close (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().onClose(packet.getContainerId()));
     }
 
     /// The trails fish leave coming to the bobbers: whose each is (for the catch ring), and other players' hidden when

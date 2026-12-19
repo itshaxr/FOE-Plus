@@ -43,7 +43,7 @@ public class BobberScreen extends Screen {
         // as many columns as fit (up to six), and as many rows as fit: the rest on further pages
         int COLUMNS = Math.max(2, Math.min(MAX_COLUMNS, (width - 20 + GAP) / (BUTTON_W + GAP)));
         int previewH = PREVIEW_PX * 6 + 18;
-        int rowsFit = Math.max(2, (height - 60 - previewH - 36 + GAP) / (BUTTON_H + GAP));
+        int rowsFit = Math.max(2, (height - 60 - previewH - 60 + GAP) / (BUTTON_H + GAP));
         int perPage = COLUMNS * rowsFit;
         int pages = (all.length + perPage - 1) / perPage;
         if (page < 0) page = Math.max(0, java.util.Arrays.asList(all).indexOf(Configs.rendererConfig.bobberStyle.get())) / perPage;
@@ -54,7 +54,7 @@ public class BobberScreen extends Screen {
         int gap = GAP;
         int gridH = rows * BUTTON_H + (rows - 1) * gap;
         int left = (width - gridW) / 2;
-        gridTop = Math.max(40, (height - gridH - previewH - 36) / 2 + 20);
+        gridTop = Math.max(40, (height - gridH - previewH - 60) / 2 + 20);
         gridBottom = gridTop + gridH;
         pageLabel = pages > 1 ? "Page " + (page + 1) + " of " + pages : "";
 
@@ -105,6 +105,25 @@ public class BobberScreen extends Screen {
         this.addRenderableWidget(recolour);
         this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose())
                 .bounds(width / 2 + 54, gridBottom + previewH + 8, 100, BUTTON_H).build());
+        // how big your own bobber is drawn (only you see it), under those three
+        var scale = Configs.rendererConfig.bobberScale;
+        this.addRenderableWidget(new net.minecraft.client.gui.components.AbstractSliderButton(width / 2 - 154, gridBottom + previewH + 8 + BUTTON_H + 4, 308, BUTTON_H,
+                Component.empty(), (Math.max(SIZE_MIN, Math.min(SIZE_MAX, scale.get())) - SIZE_MIN) / (SIZE_MAX - SIZE_MIN)) {
+            { updateMessage(); }
+            private float size() {
+                return SIZE_MIN + Math.round(value * (SIZE_MAX - SIZE_MIN) * 2) / 2f;
+            }
+            @Override
+            protected void updateMessage() {
+                float v = size();
+                setMessage(Component.literal("Bobber size: ").append(Component.literal((v == (int) v ? String.valueOf((int) v) : String.valueOf(v)) + "×").withStyle(ChatFormatting.AQUA)));
+            }
+            @Override
+            protected void applyValue() {
+                scale.validateAndSet(size());
+                sizeChanged = true;
+            }
+        }).setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("How big your own bobber is drawn. Only you see it; other bobbers stay their size")));
         // the pages, either side of those two
         if (pages > 1) {
             int last = pages - 1;
@@ -114,6 +133,9 @@ public class BobberScreen extends Screen {
                     .bounds(width / 2 + 154 + 4, gridBottom + previewH + 8, 24, BUTTON_H).build());
         }
     }
+
+    private static final float SIZE_MIN = 1f, SIZE_MAX = 50f;
+    private boolean sizeChanged;
 
     private static String shareNote = "";
     private static boolean shareNoteOk;
@@ -231,6 +253,13 @@ public class BobberScreen extends Screen {
             g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, Math.round(cx) - half, y + j, 12, row,
                     half * 2, 1, 12, 1, 64, 36);
         }
+    }
+
+    @Override
+    public void removed() {
+        if (sizeChanged) Configs.rendererConfig.save();
+        sizeChanged = false;
+        super.removed();
     }
 
     @Override

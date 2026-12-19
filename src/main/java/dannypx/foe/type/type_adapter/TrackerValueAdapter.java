@@ -14,6 +14,8 @@ public class TrackerValueAdapter extends TypeAdapter<TrackerValue> {
     @Override
     public void write(JsonWriter writer, TrackerValue value) throws IOException {
         if(value == null) {
+            // a null, never nothing: a map entry with nothing after its name broke the whole save ("Dangling name")
+            writer.nullValue();
             return;
         }
         switch (value) {

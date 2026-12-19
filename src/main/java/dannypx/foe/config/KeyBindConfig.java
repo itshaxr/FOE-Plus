@@ -58,6 +58,10 @@ public class KeyBindConfig extends Config {
     @Desc("§7Every FOE+ sound, and your own. Not set by default: pick a key")
     public ValidatedKeybind openSoundsKeybind = new ValidatedKeybind();
 
+    @Name("Open Variant Tracker")
+    @Desc("§7Each variant you've caught (Albino, Melanistic, Trophy, Frozen, Spooky, Candy Cane), species by species, at every location. Not set by default: pick a key")
+    public ValidatedKeybind openVariantTrackerKeybind = new ValidatedKeybind();
+
     @Name("Open Social")
     @Desc("§7Your friends and crew. Not set by default: pick a key")
     public ValidatedKeybind openSocialKeybind = new ValidatedKeybind();

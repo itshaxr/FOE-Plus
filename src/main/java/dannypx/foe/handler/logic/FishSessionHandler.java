@@ -5,18 +5,19 @@ import net.minecraft.client.Minecraft;
 
 /**
  * FOE-style fish timer for the All-Time Stats panel's "fish time" and "fish/hour" lines.
- * Time only counts while you have a line out, or caught something in the last two minutes, so AFK
- * time in town doesn't drag fish/hour down. Saved with your stats (written every 30 seconds), so
+ * Time only counts while you have a line out (and the few seconds between reeling in and casting again), so
+ * time walking about, in menus or AFK in town doesn't count or drag fish/hour down. Saved with your stats (written every 30 seconds), so
  * it carries across restarts; it can be seeded from a previous FOE install.
  */
 public class FishSessionHandler {
     private static FishSessionHandler INSTANCE = new FishSessionHandler();
 
-    private static final long IDLE_GRACE_MS = 2L * 60L * 1000L;
+    /// After your line comes in, time keeps counting this long (for casting again); after that it stops.
+    private static final long RECAST_GRACE_MS = 8_000L;
     private static final long FLUSH_MS = 30_000L;
 
     private long lastTickMs = 0L;
-    private long lastCatchMs = 0L;
+    private long lastLineOutMs = 0L;
     private long lastFlushMs = 0L;
     private int lastFishTotal = -1;
     /// Not yet written to the stats file.
@@ -39,12 +40,12 @@ public class FishSessionHandler {
         // Big jumps are a stats load or import, not catches.
         if (fishTotal > lastFishTotal && fishTotal - lastFishTotal <= 20) {
             pendingFish += fishTotal - lastFishTotal;
-            lastCatchMs = now;
         }
         lastFishTotal = fishTotal; // an import or reset can move it backwards; just follow it
 
         boolean fishing = lineOut(mc);
-        if (lastTickMs != 0L && (fishing || now - lastCatchMs < IDLE_GRACE_MS)) {
+        if (fishing) lastLineOutMs = now;
+        if (lastTickMs != 0L && (fishing || now - lastLineOutMs < RECAST_GRACE_MS)) {
             pendingMs += Math.min(now - lastTickMs, 1000L);
         }
         lastTickMs = now;
@@ -94,6 +95,12 @@ public class FishSessionHandler {
         StatsDataHandler.instance().markChanged();
     }
 
+    /// Fish value ($) or XP per hour of fish time, like Fish/Hour.
+    public double perHour(double amount) {
+        double hours = getActiveTimeMs() / 3_600_000.0;
+        return hours <= 0 ? 0 : amount / hours;
+    }
+
     public int getTimedFish() {
         return StatsDataHandler.instance().getStatsData().fishTimeFish + pendingFish;
     }
@@ -113,6 +120,8 @@ public class FishSessionHandler {
         }
         stats.fishTimeMs = 0L;
         stats.fishTimeFish = 0;
+        stats.fishTimeValue = 0;
+        stats.fishTimeXp = 0;
         pendingMs = 0L;
         pendingFish = 0;
         StatsDataHandler.instance().markChanged();

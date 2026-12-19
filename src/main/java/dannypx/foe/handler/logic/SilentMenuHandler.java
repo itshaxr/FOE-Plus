@@ -23,7 +23,11 @@ public class SilentMenuHandler {
     /// What can be read: the command and the title of the menu it opens.
     public enum Target {
         MENU("menu", DailyQuestHandler.MAIN_MENU_SCREEN_CONTAINER),
-        QUESTS("quests", GenericContainerScreenHandler.QUEST_SCREEN_CONTAINER);
+        QUESTS("quests", GenericContainerScreenHandler.QUEST_SCREEN_CONTAINER),
+        /// once, on your first join on this version (CollectionsSync)
+        COLLECTIONS("collections", GenericContainerScreenHandler.GENERIC_SCREEN_CONTAINER),
+        /// the seasonal event's menu (SeasonEventHandler)
+        EVENT("event", SeasonEventHandler.TITLE);
 
         final String command;
         final String title;
@@ -79,6 +83,7 @@ public class SilentMenuHandler {
     /// Called for every command or chat message sent; ours are ignored.
     public void onMessageSent() {
         if (sendingOwn) return;
+        CompSyncHandler.instance().onUserActivity();
         lastUserActivity = System.currentTimeMillis();
         if (lastUserActivity <= expectMenuUntil) userCommandDuringWait = true;
     }
@@ -159,8 +164,15 @@ public class SilentMenuHandler {
         if (mc.player == null || mc.getConnection() == null || mc.screen != null) return false;
         if (now - lastScreenSeen < QUIET_AFTER_SCREEN_MS || now - lastUserActivity < QUIET_AFTER_ACTIVITY_MS) return false;
         if (now - lastBackgroundCommandAt < BACKGROUND_COMMAND_GAP_MS) return false;
-        return containerId == -1 && now > expectMenuUntil;
+        return containerId == -1 && now > expectMenuUntil && !CompSyncHandler.instance().running();
     }
+
+    /// For CompSyncHandler, which reads /comp behind FOE+'s own screens too: ms since you last typed a command or
+    /// chat, since the last background command, since your bobber was last out; and whether a read is under way.
+    public long sinceUserActivity() { return System.currentTimeMillis() - lastUserActivity; }
+    public long sinceBackgroundCommand() { return System.currentTimeMillis() - lastBackgroundCommandAt; }
+    public long sinceFishing() { return System.currentTimeMillis() - lastFishingSeen; }
+    public boolean readBusy() { return containerId != -1 || System.currentTimeMillis() <= expectMenuUntil; }
 
     /// For a background command that opens no menu and isn't held up by one (/find): not while our own
     /// silent menu is on its way, nor just after you typed something or after another background command.
@@ -169,7 +181,20 @@ public class SilentMenuHandler {
         long now = System.currentTimeMillis();
         if (mc.player == null || mc.getConnection() == null) return false;
         if (now - lastUserActivity < 2_500L || now - lastBackgroundCommandAt < gapMs) return false;
-        return containerId == -1 && now > expectMenuUntil;
+        return containerId == -1 && now > expectMenuUntil && !CompSyncHandler.instance().running();
+    }
+
+    /// Sends a background command of FOE+'s own (not counted as yours).
+    public void sendOwnCommand(String command) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() == null) return;
+        noteBackgroundCommand(command);
+        sendingOwn = true;
+        try {
+            mc.getConnection().sendCommand(command);
+        } finally {
+            sendingOwn = false;
+        }
     }
 
     /// Called just before a background command is sent.
@@ -211,6 +236,8 @@ public class SilentMenuHandler {
             EventTimesHandler.instance().retryIn(retryMs);
         } else if (lastBackgroundCommand.equals("minievent")) {
             MiniEventHandler.instance().retryIn(retryMs);
+        } else if (lastBackgroundCommand.equals("comp")) {
+            CompSyncHandler.instance().retryIn(retryMs);
         } else if (lastBackgroundCommand.equals("active")) {
             ActiveBoostersHandler.instance().retryIn(retryMs);
         } else if (lastBackgroundCommand.startsWith("find ")) {
@@ -218,6 +245,16 @@ public class SilentMenuHandler {
         }
         lastBackgroundCommandAt = 0L;
         return true;
+    }
+
+    /// The one read of /collections (CollectionsSync): waits like an ordinary read (not while you're fishing).
+    public void requestCollections() {
+        schedule(Target.COLLECTIONS, 0L, false);
+    }
+
+    /// A read of /event (SeasonEventHandler); {@code soon}: between casts, not only once you've stopped fishing.
+    public void requestEvent(long delayMs, boolean soon) {
+        schedule(Target.EVENT, delayMs, soon);
     }
 
     /// An ordinary /menu read {@code delayMs} from now (after catches, on joining).
@@ -296,7 +333,7 @@ public class SilentMenuHandler {
         if (lastArmor != null && !armor.equals(lastArmor)) requestForPetChange();
         lastArmor = armor;
         // The server never sent the contents: close the menu anyway.
-        if (containerId != -1 && now - openedAt > ANSWER_MS) close(mc);
+        if (containerId != -1 && now - openedAt > (current == Target.COLLECTIONS ? COLLECTIONS_ANSWER_MS : ANSWER_MS)) close(mc);
         // Asked, but the menu never came (e.g. the command doesn't exist here): stop waiting.
         if (current != null && containerId == -1 && now > expectMenuUntil) current = null;
         if (mc.screen != null) lastScreenSeen = now;
@@ -327,7 +364,9 @@ public class SilentMenuHandler {
         bobberWait.remove(target);
         lastRead.put(target, now);
         current = target;
-        expectMenuUntil = now + ANSWER_MS;
+        clickedChooser = false;
+        if (target == Target.COLLECTIONS) CompSyncHandler.instance().noteOwnAction();
+        expectMenuUntil = now + (target == Target.COLLECTIONS ? COLLECTIONS_ANSWER_MS : ANSWER_MS);
         userCommandDuringWait = false;
         sendingOwn = true;
         noteBackgroundCommand(target.command);
@@ -343,32 +382,88 @@ public class SilentMenuHandler {
     /// (the Auction House from an NPC, /s, a crate) always opens: hiding it left the server
     /// thinking it was open, so clicks, casting and NPCs stopped working until another opened.
     public boolean onOpenScreen(int id, String title) {
+        boolean held = shouldHold(title);
+        // a menu shown while ours was still held (the loading screen) replaced it on the server: nothing to close now
+        if (!held && containerId != -1) {
+            containerId = -1;
+            current = null;
+        }
+        if (held) {
+            expectMenuUntil = 0L;
+            containerId = id;
+            openedAt = System.currentTimeMillis();
+        }
+        return held;
+    }
+
+    private boolean shouldHold(String title) {
         Minecraft mc = Minecraft.getInstance();
         // a screen of FOE+'s (the O menu), chat or the pause menu opened while our read was on its way: the read stays
         // quiet behind it (the server's /menu used to pop up over it). A server menu open (a chest, the Auction House):
         // what comes next is shown, as it may be yours.
         if (current == null || System.currentTimeMillis() > expectMenuUntil
                 || mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
-        if (!current.title.equals(title)) return false;
-        if (userCommandDuringWait) return false; // you asked for it yourself: show it
-        expectMenuUntil = 0L;
-        containerId = id;
-        openedAt = System.currentTimeMillis();
-        return true;
+        // /collections opens a chooser first (Fish Collections / Species Collections, "핐"): FOE+ clicks Fish
+        // Collections in it, hidden, and the counts menu ("핒") opens. Both are held back.
+        if (current == Target.COLLECTIONS ? !(COLLECTIONS_CHOOSER.equals(title) || current.title.equals(title))
+                : !current.title.equals(title)) return false;
+        return !userCommandDuringWait; // you asked for it yourself: show it
     }
 
     /// From the packet listener: the silent menu's items arrived; hand them out and close it.
     public void onContainerContent(int id, List<ItemStack> items) {
+        onContainerContent(id, 0, items);
+    }
+
+    public void onContainerContent(int id, int stateId, List<ItemStack> items) {
         if (containerId == -1 || id != containerId) return;
         // The packet lists the menu's own slots first, then your inventory (36 slots).
         List<ItemStack> menuItems = items.size() > 36 ? items.subList(0, items.size() - 36) : items;
-        if (current == Target.QUESTS) {
+        if (current == Target.COLLECTIONS) {
+            collectionSlots = new java.util.ArrayList<>(menuItems);
+            if (!dannypx.foe.handler.fetch.CollectionsSync.readSilently(menuItems)) {
+                // the chooser: click Fish Collections (hidden) and wait for the counts menu
+                int slot = -1;
+                for (int i = 0; i < menuItems.size(); i++)
+                    if (menuItems.get(i).getHoverName().getString().trim().equalsIgnoreCase("Fish Collections")) slot = i;
+                if (slot >= 0 && !clickedChooser) {
+                    clickedChooser = true;
+                    Minecraft mc = Minecraft.getInstance();
+                    CompSyncHandler.instance().noteOwnAction();
+                    if (mc.getConnection() != null)
+                        mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(id, stateId,
+                                (short) slot, (byte) 0, net.minecraft.world.inventory.ClickType.PICKUP,
+                                new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), net.minecraft.network.HashedStack.EMPTY));
+                }
+                openedAt = System.currentTimeMillis();
+                expectMenuUntil = openedAt + COLLECTIONS_ANSWER_MS;
+                return;
+            }
+        } else if (current == Target.EVENT) {
+            SeasonEventHandler.instance().readMenu(menuItems);
+        } else if (current == Target.QUESTS) {
             QuestScreenHandler.instance().readItems(menuItems);
         } else {
             ProfileStatsHandler.instance().readMenu(menuItems);
             DailyQuestHandler.instance().readMenu(menuItems);
         }
         close(Minecraft.getInstance());
+    }
+
+    /// /collections' slots as they come in (its real menu can fill the loading screen slot by slot).
+    private java.util.List<ItemStack> collectionSlots = new java.util.ArrayList<>();
+    /// /collections can take a while to load: its read waits this long for the real menu.
+    private static final long COLLECTIONS_ANSWER_MS = 10_000L;
+    /// The menu /collections opens first: Fish Collections or Species Collections.
+    private static final String COLLECTIONS_CHOOSER = "\uEEE4\uD550";
+    private boolean clickedChooser = false;
+
+    /// From the packet listener: one slot of the silent menu changed.
+    public void onContainerSlot(int id, int slot, ItemStack item) {
+        if (containerId == -1 || id != containerId || current != Target.COLLECTIONS) return;
+        if (slot < 0 || slot >= collectionSlots.size()) return;
+        collectionSlots.set(slot, item);
+        if (dannypx.foe.handler.fetch.CollectionsSync.readSilently(collectionSlots)) close(Minecraft.getInstance());
     }
 
     private void close(Minecraft mc) {

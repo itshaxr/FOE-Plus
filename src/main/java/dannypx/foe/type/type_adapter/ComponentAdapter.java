@@ -12,6 +12,8 @@ public class ComponentAdapter extends TypeAdapter<Component> {
     @Override
     public void write(JsonWriter writer, Component value) throws IOException {
         if(value == null || value.equals(Component.empty())) {
+            // a null, never nothing: a map entry with nothing after its name broke the whole save ("Dangling name")
+            writer.nullValue();
             return;
         }
         writer.value(TextHelper.componentToJsonPretty(value));

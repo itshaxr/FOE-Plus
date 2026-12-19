@@ -765,7 +765,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// The characters from..to of a line, keeping their colours.
-    static Component slice(Component line, int from, int to) {
+    public static Component slice(Component line, int from, int to) {
         net.minecraft.network.chat.MutableComponent out = Component.empty();
         int[] at = {0};
         line.visit((style, str) -> {
@@ -1273,9 +1273,21 @@ public abstract class PanelElement extends Element {
             final int BIG = 100_000;
             for (int i = 0; i < parts.size(); i++) {
                 int[] part = parts.get(i);
-                if (many) guiGraphics.enableScissor(i == 0 ? -BIG : part[0], -BIG, i == parts.size() - 1 ? BIG : part[1], BIG);
-                boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, frameRight, top + part[3], part[2], bgAlpha, true);
-                if (many) guiGraphics.disableScissor();
+                if (!many) {
+                    boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, frameRight, top + part[3], part[2], bgAlpha, true);
+                    continue;
+                }
+                boolean first = i == 0, last = i == parts.size() - 1;
+                // the background exactly to the line between the parts (a scissor's edge is rounded to whole screen
+                // pixels: two meeting at a line that isn't on one left a see-through gap between the parts)
+                int h = part[2] + PADDING * 3, y0 = top + part[3];
+                boolean foeFill = foeR && border;
+                int fl = first ? frameLeft + (foeFill ? 5 : 0) : part[0], fr = last ? frameRight - (foeFill ? 5 : 0) : part[1];
+                guiGraphics.fill(fl, y0 + (foeFill ? 1 : 0), fr, y0 + h - (foeFill ? 3 : 0), bgAlpha);
+                // the border: each part's own stretch of it, reaching a little past the line so they always meet
+                guiGraphics.enableScissor(first ? -BIG : part[0] - 1, -BIG, last ? BIG : part[1] + 1, BIG);
+                boxShape(guiGraphics, look, foeR, border, sprites, theme, frameWhite, frameF, frameLeft, frameRight, y0, part[2], 0, true);
+                guiGraphics.disableScissor();
             }
             for (int i = 0; i + 1 < parts.size(); i++) {
                 int[] a = parts.get(i), b = parts.get(i + 1);

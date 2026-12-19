@@ -38,7 +38,9 @@ public class CrewHandler extends Handler {
 
     boolean isCrewNearby = false;
 
-    int leaveDelay = 20;
+    /// Leaves wait 10 seconds (in ticks): a member switching instance or going to the crew island drops off the
+    /// player list and comes back a few seconds later.
+    int leaveDelay = 200;
     private int idCheckTicks = 0;
 
     public List<Pair<UUID, String>> getCrewListOrdered() {
@@ -145,8 +147,9 @@ public class CrewHandler extends Handler {
             LoggerHandler._debug("player " + crewMember.value1() + " left");
 
             offlineMembers.add(updatedMember.get());
-            // never for staff (their joins and leaves come again and again while they vanish or test)
-            if (!dannypx.foe.helper.StaffBadge.isStaff(uuid) && !FriendsHandler.instance().isMuted(uuid)) {
+            // never for staff (their joins and leaves come again and again while they vanish or test), nor while your
+            // own instance switch settles
+            if (!dannypx.foe.helper.StaffBadge.isStaff(uuid) && !FriendsHandler.instance().isMuted(uuid) && !FriendsHandler.ownSwitchSettling()) {
                 NotifierHandler.instance().notifyPlayerStatus(false, crewMember);
                 crewChat(crewMember.value1(), false);
             }
@@ -171,7 +174,7 @@ public class CrewHandler extends Handler {
             LoggerHandler._debug("player " + crewMember.value1() + " joined");
 
             onlineMembers.add(updatedMember.get());
-            if (!dannypx.foe.helper.StaffBadge.isStaff(uuid) && !FriendsHandler.instance().isMuted(uuid)) {
+            if (!dannypx.foe.helper.StaffBadge.isStaff(uuid) && !FriendsHandler.instance().isMuted(uuid) && !FriendsHandler.ownSwitchSettling()) {
                 NotifierHandler.instance().notifyPlayerStatus(true, crewMember);
                 crewChat(crewMember.value1(), true);
             }

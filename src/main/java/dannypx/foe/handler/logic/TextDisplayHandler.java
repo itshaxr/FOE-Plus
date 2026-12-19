@@ -62,15 +62,18 @@ public class TextDisplayHandler extends Handler {
             UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"), new int[]{0x3D7CE0, 0xF15BB5},
             // Admin red, Lead Designer magenta, Designer pink, as their ADMIN badge
             UUID.fromString("f0ad633e-c54c-4af6-8ade-bd49286116b1"), new int[]{0xD04D44, 0xBB3999, 0xFF5BE9},
-            // evergreen to darker evergreen (Aidan's own pick)
-            UUID.fromString("29e5272a-543f-4ba9-a3cb-cd5ec8d3dde1"), new int[]{0x05472A, 0x032A19});
+            // his evergreen pulsing into a bright green (Aidan: evergreen to darker evergreen was too dark)
+            UUID.fromString("29e5272a-543f-4ba9-a3cb-cd5ec8d3dde1"), new int[]{0x05472A, 0x3DDC84},
+            // aqua to pastel pink (just the +)
+            UUID.fromString("4bb09b56-b73a-4dfe-b0ad-0bb4fe9621ed"), new int[]{0x55FFFF, 0xFFB3D9});
 
     /// The name of each one's moving +.
     static final java.util.Map<UUID, String> GRADIENT_NAMES = java.util.Map.of(
             UUID.fromString("b1232dd4-845e-45d0-bb86-b3bfdca0c543"), "Manager → Admiral",
             UUID.fromString("c118efff-de7d-42ac-bc8b-4012f8871770"), "Staff → Designer",
             UUID.fromString("f0ad633e-c54c-4af6-8ade-bd49286116b1"), "Admin → Lead Designer → Designer",
-            UUID.fromString("29e5272a-543f-4ba9-a3cb-cd5ec8d3dde1"), "Evergreen → Dark Evergreen");
+            UUID.fromString("29e5272a-543f-4ba9-a3cb-cd5ec8d3dde1"), "Evergreen → Bright Green",
+            UUID.fromString("4bb09b56-b73a-4dfe-b0ad-0bb4fe9621ed"), "Aqua → Pastel Pink");
 
     /// The developer, or a player given the rainbow + (or a moving + of their own).
     public static boolean rainbow(UUID uuid) {

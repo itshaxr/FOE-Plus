@@ -24,13 +24,42 @@ public final class VariantPulse {
     private VariantPulse() {}
 
     public enum Variant {
-        ALBINO(0xFFFFFF, 0xFFFFFF), MELANISTIC(0x000000, 0x9A86C8), TROPHY(0xFFC93C, 0xFFD866), FABLED(0xFC3E35, 0xFF6A5E);
+        ALBINO(0xFFFFFF, 0xFFFFFF), MELANISTIC(0x7B3FC4, 0xD7C2FF), TROPHY(0xFFC93C, 0xFFD866), FABLED(0xFC3E35, 0xFF6A5E),
+        /// the Christmas event's: candy red, with a white line at the edge
+        CANDY_CANE(0xE8202A, 0xFFFFFF);
 
-        /// Its glow, and the fine line at the very edge in the heartbeat (melanistic's pale violet: black would
-        /// vanish there).
+        /// Its glow, and the fine line at the very edge in the heartbeat (melanistic's in violet: its own black
+        /// hardly showed on the screen's edges).
         public final int rgb, rim;
 
         Variant(int rgb, int rim) { this.rgb = rgb; this.rim = rim; }
+
+        /// The colour picked for it in Variant Pulse (-1: Default).
+        public int picked() {
+            var c = dannypx.foe.config.Configs.hudConfig;
+            String hex = switch (this) {
+                case ALBINO -> c.variantAlbinoColor.get();
+                case MELANISTIC -> c.variantMelanisticColor.get();
+                case TROPHY -> c.variantTrophyColor.get();
+                case FABLED -> c.variantFabledColor.get();
+                case CANDY_CANE -> "";   // always candy red and white
+            };
+            return dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
+        }
+
+        /// Its glow: the colour picked, or its own.
+        public int glow() {
+            int p = picked();
+            return p >= 0 ? p : rgb;
+        }
+
+        /// The fine line at the edge: a lighter shade of the colour picked, or its own.
+        public int edge() {
+            int p = picked();
+            if (p < 0) return rim;
+            int r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;
+            return (r + (255 - r) * 3 / 5) << 16 | (g + (255 - g) * 3 / 5) << 8 | (b + (255 - b) * 3 / 5);
+        }
     }
 
     /// How far (blocks, sideways) a badge may be from your bobber, and how long a pulse is.
@@ -49,6 +78,7 @@ public final class VariantPulse {
         if (text.indexOf('') >= 0) return Variant.MELANISTIC;
         if (text.indexOf('') >= 0) return Variant.TROPHY;
         if (text.indexOf('') >= 0) return Variant.FABLED;
+        if (text.indexOf('\uF225') >= 0) return Variant.CANDY_CANE;
         String plain = ChatFormatting.stripFormatting(text);
         if (plain == null) return null;
         plain = plain.trim().toLowerCase(Locale.ROOT);
@@ -58,6 +88,7 @@ public final class VariantPulse {
         if (plain.equals("melanistic") || plain.equals("ᴍᴇʟᴀɴɪѕᴛɪᴄ") || plain.equals("ᴍᴇʟᴀɴɪꜱᴛɪᴄ")) return Variant.MELANISTIC;
         if (plain.equals("trophy") || plain.equals("ᴛʀᴏᴘʜʏ")) return Variant.TROPHY;
         if (plain.equals("fabled") || plain.equals("ꜰᴀʙʟᴇᴅ")) return Variant.FABLED;
+        if (plain.equals("candy cane") || plain.equals("candycane") || plain.equals("ᴄᴀɴᴅʏ ᴄᴀɴᴇ")) return Variant.CANDY_CANE;
         return null;
     }
 
@@ -68,6 +99,7 @@ public final class VariantPulse {
             case MELANISTIC -> c.variantPulseMelanistic.get();
             case TROPHY -> c.variantPulseTrophy.get();
             case FABLED -> c.variantPulseFabled.get();
+            case CANDY_CANE -> c.variantPulseCandyCane.get();
         };
     }
 
@@ -86,7 +118,7 @@ public final class VariantPulse {
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof FishingHook other && other != mine && flat(display, other) < mineD) return;
         }
-        String kind = v.name().toLowerCase(Locale.ROOT);
+        String kind = v.name().toLowerCase(Locale.ROOT).replace("_", "");
         LoggerHandler.info("Variant pulse: " + kind + " on your line");
         // its sound (Sounds → Catches: Albino, Melanistic, Trophy, Fabled catch), once for this fish
         if (soundedHook != mine.getId()) {
@@ -160,6 +192,38 @@ public final class VariantPulse {
         else heartbeat(g, x, peak * fade, on);
     }
 
+    /// The Candy Cane pulse `t` ms in, `strength` strong (for the Big Catch moment), in the Variant Pulse's style.
+    static void candy(GuiGraphics g, long t, float strength) {
+        boolean chase = Configs.hudConfig.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE;
+        long period = chase ? CHASE_MS : BEAT_MS;
+        float x = (t % period) / (float) period;
+        if (chase) chase(g, x, strength, Variant.CANDY_CANE);
+        else heartbeat(g, x, strength, Variant.CANDY_CANE);
+    }
+
+    /// A preview of `v`'s pulse in a box (the settings' ⓘ): a little stand-in screen with the pulse drawn on it,
+    /// in the style and intensity set, looping.
+    public static void preview(GuiGraphics g, Variant v, int x, int y, int w, int h) {
+        // the stand-in screen: sky over water
+        g.fill(x, y, x + w, y + h * 11 / 20, 0xFF6F93C0);
+        g.fill(x, y + h * 11 / 20, x + w, y + h, 0xFF2D5C8C);
+        g.fill(x, y + h * 11 / 20, x + w, y + h * 11 / 20 + 1, 0xFF8FB4DA);
+        var c = Configs.hudConfig;
+        float peak = c.variantPulseOpacity.get() / 100f;
+        boolean chase = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE;
+        long period = chase ? CHASE_MS : BEAT_MS;
+        float t = (System.currentTimeMillis() % period) / (float) period;
+        int sw = g.guiWidth(), sh = g.guiHeight();
+        g.enableScissor(x, y, x + w, y + h);
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(w / (float) sw, h / (float) sh);
+        if (chase) chase(g, t, peak, v);
+        else heartbeat(g, t, peak, v);
+        g.pose().popMatrix();
+        g.disableScissor();
+    }
+
     /// One heartbeat: a quick double beat, then a rest.
     static final long BEAT_MS = 1250;
     /// Once round the edge.
@@ -183,11 +247,59 @@ public final class VariantPulse {
     }
 
     private static void heartbeat(GuiGraphics g, float x, float strength, Variant v) {
-        BigCatchMoment.edgeGlow(g, Math.round(curve(BEAT_AT, GLOW, x) * strength * 255), v.rgb);
+        int glowA = Math.round(curve(BEAT_AT, GLOW, x) * strength * 255);
         int a = Math.round(curve(BEAT_AT, RIM, x) * Math.min(1f, strength * 1.6f) * 255);
         int w = g.guiWidth(), h = g.guiHeight();
-        frame(g, 0, w, h, 2, argb(a, v.rim));
-        frame(g, 2, w, h, 2, argb(a / 3, v.rim));
+        if (v == Variant.CANDY_CANE) { candyBeat(g, glowA, a, v.glow()); return; }
+        BigCatchMoment.edgeGlow(g, glowA, v.glow());
+        int edge = v.edge();
+        frame(g, 0, w, h, 2, argb(a, edge));
+        frame(g, 2, w, h, 2, argb(a / 3, edge));
+    }
+
+    /// Candy Cane's beat: exactly the others' (glow and rim, same beat), but the glow goes red, then white, then red,
+    /// then white along each side (Fabled's red and Albino's white, blended softly into each other, red at the
+    /// corners). The glow picture is the others' with those colours in it.
+    static final net.minecraft.resources.Identifier CANDY_GLOW = net.minecraft.resources.Identifier.fromNamespaceAndPath(
+            dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/edge_glow_candy.png");
+    /// Red-to-white rounds along each side.
+    static final int CANDY_ROUNDS = 2;
+    static final int CANDY_WHITE = 0xFFFFFF;
+
+    private static void candyBeat(GuiGraphics g, int glowA, int rimA, int red) {
+        int w = g.guiWidth(), h = g.guiHeight();
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CANDY_GLOW, 0, 0, 0f, 0f, w, h,
+                256, 256, 256, 256, Math.max(0, Math.min(255, glowA)) << 24 | 0xFFFFFF);
+        // the rim in the same colours as the glow beside it, in short pieces
+        final int piece = 4;
+        for (int x = 0; x < w; x += piece) {
+            int c = candyAt((x + piece / 2f) / w, red), x1 = Math.min(w, x + piece);
+            g.fill(x, 0, x1, 2, argb(rimA, c));
+            g.fill(x, 2, x1, 4, argb(rimA / 3, c));
+            g.fill(x, h - 2, x1, h, argb(rimA, c));
+            g.fill(x, h - 4, x1, h - 2, argb(rimA / 3, c));
+        }
+        for (int y = 4; y < h - 4; y += piece) {
+            int c = candyAt((y + piece / 2f) / h, red), y1 = Math.min(h - 4, y + piece);
+            g.fill(0, y, 2, y1, argb(rimA, c));
+            g.fill(2, y, 4, y1, argb(rimA / 3, c));
+            g.fill(w - 2, y, w, y1, argb(rimA, c));
+            g.fill(w - 4, y, w - 2, y1, argb(rimA / 3, c));
+        }
+    }
+
+    /// The colour `p` (0 to 1) of the way along a side.
+    static int candyAt(float p, int red) {
+        float white = (float) (0.5 - 0.5 * Math.cos(2 * Math.PI * CANDY_ROUNDS * p));
+        return blend(red, CANDY_WHITE, white);
+    }
+
+    /// `a` to `b` by `f` (0 to 1).
+    static int blend(int a, int b, float f) {
+        int r = Math.round(((a >> 16) & 0xFF) * (1 - f) + ((b >> 16) & 0xFF) * f);
+        int gr = Math.round(((a >> 8) & 0xFF) * (1 - f) + ((b >> 8) & 0xFF) * f);
+        int bl = Math.round((a & 0xFF) * (1 - f) + (b & 0xFF) * f);
+        return r << 16 | gr << 8 | bl;
     }
 
     /// A ring `t` thick, `in` in from the screen's edge.
@@ -200,19 +312,21 @@ public final class VariantPulse {
     }
 
     /// Two streaks of light, opposite each other, racing round the edge with a fading tail, over a soft glow that
-    /// breathes. In the variant's own colour (melanistic's black).
+    /// breathes. In the variant's own colour (melanistic's violet).
     private static void chase(GuiGraphics g, float x, float strength, Variant v) {
         float breathe = 0.5f + 0.5f * (float) Math.sin(2 * Math.PI * x);
-        BigCatchMoment.edgeGlow(g, Math.round((0.35f + 0.3f * breathe) * strength * 255), v.rgb);
+        int glow = v.glow();
+        BigCatchMoment.edgeGlow(g, Math.round((0.35f + 0.3f * breathe) * strength * 255), glow);
+        if (v == Variant.CANDY_CANE) { candyBand(g, Math.round(Math.min(1f, strength * 1.6f) * (0.7f + 0.3f * breathe) * 255), v); return; }
         int w = g.guiWidth(), h = g.guiHeight();
         int perim = 2 * (w + h);
         float bright = Math.min(1f, strength * 2.2f);
         for (int k = 0; k < 2; k++) {
             float head = (x + k * 0.5f) * perim;
             // a soft halo in two widths, then the bright line
-            streak(g, head, perim, w, h, Math.max(50, perim / 5), 18, bright * 0.18f, v.rgb);
-            streak(g, head, perim, w, h, Math.max(45, perim / 5), 10, bright * 0.32f, v.rgb);
-            streak(g, head, perim, w, h, Math.max(40, perim / 6), 4, bright, v.rgb);
+            streak(g, head, perim, w, h, Math.max(50, perim / 5), 18, bright * 0.18f, glow);
+            streak(g, head, perim, w, h, Math.max(45, perim / 5), 10, bright * 0.32f, glow);
+            streak(g, head, perim, w, h, Math.max(40, perim / 6), 4, bright, glow);
         }
     }
 
@@ -226,6 +340,41 @@ public final class VariantPulse {
             if (a <= 0) continue;
             int s = Math.floorMod(Math.round(head - d), perim);
             edgeDot(g, s, w, h, step, thick, argb(a, rgb));
+        }
+    }
+
+    /// Candy Cane: a candy-striped band round the screen's edge, its stripes (the colour, then white) marching
+    /// clockwise.
+    static final int CANDY_THICK = 5, CANDY_STRIPE = 8;
+    static final long CANDY_MARCH_MS = 2400;
+
+    private static void candyBand(GuiGraphics g, int alpha, Variant v) {
+        if (alpha <= 0) return;
+        int w = g.guiWidth(), h = g.guiHeight(), t = CANDY_THICK;
+        int red = argb(alpha, v.glow()), white = argb(alpha, 0xFFFFFF);
+        // each corner one solid square, the stripes running between them (they never overlap or split at a corner)
+        g.fill(0, 0, t, t, red);
+        g.fill(w - t, 0, w, t, red);
+        g.fill(w - t, h - t, w, h, red);
+        g.fill(0, h - t, t, h, red);
+        int top = w - 2 * t, side = h - 2 * t, run = 2 * (top + side);
+        if (top <= 0 || side <= 0) return;
+        int shift = (int) ((System.currentTimeMillis() % CANDY_MARCH_MS) * (2L * CANDY_STRIPE) / CANDY_MARCH_MS);
+        // along the band clockwise from the top left (corners left out): top, right, bottom, left
+        for (int s = -2 * CANDY_STRIPE; s < run; s += CANDY_STRIPE) {
+            int at = s + shift;
+            boolean isWhite = Math.floorMod(Math.floorDiv(at, CANDY_STRIPE), 2) == 1;
+            int color = isWhite ? white : red;
+            for (int d = 0; d < CANDY_STRIPE; ) {
+                int p = Math.floorMod(at + d, run);
+                int left = p < top ? top - p : p < top + side ? top + side - p : p < 2 * top + side ? 2 * top + side - p : run - p;
+                int len = Math.min(CANDY_STRIPE - d, left);
+                if (p < top) g.fill(t + p, 0, t + p + len, t, color);
+                else if ((p -= top) < side) g.fill(w - t, t + p, w, t + p + len, color);
+                else if ((p -= side) < top) g.fill(w - t - p - len, h - t, w - t - p, h, color);
+                else { p -= top; g.fill(0, h - t - p - len, t, h - t - p, color); }
+                d += len;
+            }
         }
     }
 

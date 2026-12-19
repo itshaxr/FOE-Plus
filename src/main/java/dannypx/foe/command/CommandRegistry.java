@@ -37,6 +37,21 @@ import java.util.OptionalInt;
 public class CommandRegistry {
     public static void init() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> registerCommands(dispatcher));
+        // /fl (/friendlist) and /cl (/crewlist): your friends or crew in chat, a page at a time, online first
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            for (String name : new String[]{"fl", "friendlist", "cl", "crewlist"}) {
+                boolean crew = name.startsWith("c");
+                java.util.function.IntConsumer show = page -> Minecraft.getInstance().execute(() -> {
+                    if (crew) dannypx.foe.handler.logic.PeopleListCommand.crew(page);
+                    else dannypx.foe.handler.logic.PeopleListCommand.friends(page);
+                });
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal(name)
+                        .executes(c -> { show.accept(1); return 1; })
+                        .then(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager
+                                .argument("page", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
+                                .executes(c -> { show.accept(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "page")); return 1; })));
+            }
+        });
         // /cryptids and /cryptid: every cryptid, where and when
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             for (String name : new String[]{"cryptids", "cryptid"})

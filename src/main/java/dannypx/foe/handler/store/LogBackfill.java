@@ -87,6 +87,8 @@ public final class LogBackfill {
     static final Pattern RARITY_COUNTS = Pattern.compile("(Common|Rare|Epic|Legendary|Mythical|Gigantic) (\\d+)");
     static final String[] RARITIES = {"common", "rare", "epic", "legendary", "mythical"};
     static final Pattern SERVER_HEAD = Pattern.compile("^[A-Z][A-Z0-9 '\\-]*$");
+    /// Server headings that aren't all capitals (anything else not in capitals is a player's).
+    static final Pattern SERVER_MIXED = Pattern.compile("^(?:|Global (?:Luck|Scale|XP|Money|Event) Booster|Balance of [A-Za-z0-9_]{3,16}|PURCHASE!)$");
 
     /// Whether a chat line is something a player said (public "! [302] name » hi", staff, crew, party, a message):
     /// the server's own lines have only its capitalised heading before the "»" ("DAILY MISSIONS » ...").
@@ -288,7 +290,10 @@ public final class LogBackfill {
             int i = t.indexOf('»');
             if (i < 0) return false;
             String head = t.substring(0, i).replace("\\n", "").trim();
-            return !SERVER_HEAD.matcher(head).matches();
+            if (SERVER_HEAD.matcher(head).matches()) return false;
+            // the server's few headings not in capitals: "Global Luck Booster » 2x activated by Name with 59m 43s
+            // remaining", "Balance of Name » $2,021,582.84", "PURCHASE! »", "» All links on our website"
+            return !SERVER_MIXED.matcher(head).matches();
         }
 
         private void pet(Matcher fp, int secs, long at) {

@@ -124,6 +124,11 @@ public abstract class FishingHookRendererMixin {
                 net.minecraft.client.renderer.rendertype.RenderType foe$rt = dannypx.foe.type.CustomBobber.renderType(style, foe$colours);
                 poseStack.pushPose();
                 poseStack.translate(0f, -0.0075f, 0f);
+                // your own bobber at your size (only you see it)
+                if (hookState.foe$isOwn()) {
+                    float foe$size = Configs.rendererConfig.bobberScale.get();
+                    if (foe$size > 0f && foe$size != 1f) poseStack.scale(foe$size, foe$size, foe$size);
+                }
                 // your shape on your own bobber (Round: a ball in the same colours), other FOE+ users' shapes on theirs
                 dannypx.foe.type.BobberShape shape = dannypx.foe.type.BobberShape.CLASSIC;
                 if (hookState.foe$isOwn()) shape = Configs.rendererConfig.bobberShape.get();

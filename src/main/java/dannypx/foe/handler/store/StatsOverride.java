@@ -55,6 +55,24 @@ public final class StatsOverride {
         return "fish:" + category + ":" + field;
     }
 
+    /// What would change if the server's numbers were put in, changing nothing: "Rare 35,293 → 35,295" (FOE+'s,
+    /// then the server's), Caught first.
+    public static List<String> differences(int total, Map<String, Map<String, Integer>> counts) {
+        var data = StatsDataHandler.instance().getStatsData();
+        List<String> out = new ArrayList<>();
+        NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
+        if (total >= 0 && data.fishTotal != total) out.add("Caught " + nf.format(data.fishTotal) + " → " + nf.format(total));
+        for (var cat : counts.entrySet()) {
+            for (var f : cat.getValue().entrySet()) {
+                Map<String, Stat<Integer, Integer>> m = data.fishData == null ? null : data.fishData.get(cat.getKey());
+                Stat<Integer, Integer> old = m == null ? null : m.get(f.getKey());
+                int was = old == null || old.amount() == null ? 0 : old.amount();
+                if (was != f.getValue()) out.add(new Change(cat.getKey(), f.getKey(), was, f.getValue()).label() + " " + nf.format(was) + " → " + nf.format(f.getValue()));
+            }
+        }
+        return out;
+    }
+
     /// What the server says, from `from` ("/collections"): the total (or -1 if it didn't say) and counts by
     /// category → field. Applies the ones you didn't type in; asks about the ones you did. Returns what changed
     /// straight away (for the chat line), as "Name was → now".

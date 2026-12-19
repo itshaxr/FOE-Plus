@@ -301,6 +301,17 @@ public class FoeSettingsScreen extends Screen {
         if (entry == dannypx.foe.config.Configs.rendererConfig.equippedPetRingColor) return 0xFFAA00;
         if (entry == dannypx.foe.config.Configs.rendererConfig.fishingLineColor) return 0x000000;
         if (entry == c.catchRingComingColor) return 0x7CD8FF;
+        if (entry == c.variantAlbinoColor) return dannypx.foe.handler.renderer.VariantPulse.Variant.ALBINO.rgb;
+        if (entry == c.variantMelanisticColor) return dannypx.foe.handler.renderer.VariantPulse.Variant.MELANISTIC.rgb;
+        if (entry == c.variantTrophyColor) return dannypx.foe.handler.renderer.VariantPulse.Variant.TROPHY.rgb;
+        if (entry == c.variantFabledColor) return dannypx.foe.handler.renderer.VariantPulse.Variant.FABLED.rgb;
+        if (entry == c.bigCatchFabledColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.FABLED.colourIgnoringOwn();
+        if (entry == c.bigCatchTrophyColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.TROPHY.colourIgnoringOwn();
+        if (entry == c.bigCatchAlbinoColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.ALBINO.colourIgnoringOwn();
+        if (entry == c.bigCatchMelanisticColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.MELANISTIC.colourIgnoringOwn();
+        if (entry == c.bigCatchMythicalColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.MYTHICAL.rgb;
+        if (entry == c.bigCatchGiganticColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.GIGANTIC.rgb;
+        if (entry == c.bigCatchLegendaryColor) return dannypx.foe.handler.renderer.BigCatchMoment.Kind.LEGENDARY.rgb;
         if (entry == c.catchRingReelColor) return 0x7CF07C;
         if (entry == c.profileElementBorderColor) return 0xE8B54A;
         var rc = dannypx.foe.config.Configs.rendererConfig;
@@ -776,9 +787,70 @@ public class FoeSettingsScreen extends Screen {
 
         super.render(g, mouseX, mouseY, delta);   // the search and text boxes
 
-        if (hotNode != null && !hotNode.desc.isEmpty() && mouseX < cr - 140)
+        if (previewOf != null) {
+            drawPulsePreview(g, previewOf, previewX, previewY);
+            previewOf = null;
+        } else if (hotNode != null && !hotNode.desc.isEmpty() && mouseX < cr - 140)
             g.setTooltipForNextFrame(font, font.split(Component.literal(hotNode.desc), 240), mouseX, mouseY);
     }
+
+    //region The variant pulse previews (the ⓘ on Albino, Melanistic, Trophy, Fabled and Candy Cane)
+    private dannypx.foe.handler.renderer.VariantPulse.Variant previewOf = null;
+    private int previewX, previewY;
+    static final int PREVIEW_W = 192, PREVIEW_H = 108;
+
+    private static dannypx.foe.handler.renderer.VariantPulse.Variant pulseVariant(Object entry) {
+        var c = dannypx.foe.config.Configs.hudConfig;
+        if (entry == c.variantPulseAlbino) return dannypx.foe.handler.renderer.VariantPulse.Variant.ALBINO;
+        if (entry == c.variantPulseMelanistic) return dannypx.foe.handler.renderer.VariantPulse.Variant.MELANISTIC;
+        if (entry == c.variantPulseTrophy) return dannypx.foe.handler.renderer.VariantPulse.Variant.TROPHY;
+        if (entry == c.variantPulseFabled) return dannypx.foe.handler.renderer.VariantPulse.Variant.FABLED;
+        if (entry == c.variantPulseCandyCane) return dannypx.foe.handler.renderer.VariantPulse.Variant.CANDY_CANE;
+        return null;
+    }
+
+    /// A little circle with an i in it (11 across).
+    private void infoCircle(GuiGraphics g, int x, int y, boolean hot) {
+        int rim = hot ? ACCENT : 0xFF5F7A96, fill = hot ? 0xFF1E3A56 : WELL;
+        g.fill(x + 3, y, x + 8, y + 1, rim);
+        g.fill(x + 3, y + 10, x + 8, y + 11, rim);
+        g.fill(x, y + 3, x + 1, y + 8, rim);
+        g.fill(x + 10, y + 3, x + 11, y + 8, rim);
+        g.fill(x + 1, y + 1, x + 3, y + 2, rim); g.fill(x + 8, y + 1, x + 10, y + 2, rim);
+        g.fill(x + 1, y + 9, x + 3, y + 10, rim); g.fill(x + 8, y + 9, x + 10, y + 10, rim);
+        g.fill(x + 1, y + 2, x + 2, y + 3, rim); g.fill(x + 9, y + 2, x + 10, y + 3, rim);
+        g.fill(x + 1, y + 8, x + 2, y + 9, rim); g.fill(x + 9, y + 8, x + 10, y + 9, rim);
+        g.fill(x + 3, y + 1, x + 8, y + 10, fill);
+        g.fill(x + 1, y + 3, x + 10, y + 8, fill);
+        g.fill(x + 2, y + 2, x + 9, y + 9, fill);
+        int ic = hot ? TITLE : 0xFFB8C8D8;
+        g.fill(x + 5, y + 2, x + 6, y + 3, ic);
+        g.fill(x + 5, y + 4, x + 6, y + 9, ic);
+        g.fill(x + 4, y + 4, x + 5, y + 5, ic);
+        g.fill(x + 4, y + 8, x + 7, y + 9, ic);
+    }
+
+    /// The preview beside the pointer, kept on screen.
+    private void drawPulsePreview(GuiGraphics g, dannypx.foe.handler.renderer.VariantPulse.Variant v, int mx, int my) {
+        int w = PREVIEW_W, h = PREVIEW_H, pad = 4, head = 12;
+        int bw = w + 2 * pad, bh = h + 2 * pad + head;
+        int x = mx - bw - 8, y = my - bh / 2;
+        if (x < 4) x = mx + 12;
+        y = Math.max(4, Math.min(height - bh - 4, y));
+        g.nextStratum();
+        box(g, x, y, bw, bh, RIM, 0xF00D1A28);
+        String name = switch (v) {
+            case ALBINO -> "Albino"; case MELANISTIC -> "Melanistic"; case TROPHY -> "Trophy";
+            case FABLED -> "Fabled"; case CANDY_CANE -> "Candy Cane";
+        };
+        var c = dannypx.foe.config.Configs.hudConfig;
+        String style = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE ? "Chase" : "Heartbeat";
+        g.drawString(font, name + " pulse", x + pad, y + pad + 1, TITLE, false);
+        String right = style + " · " + c.variantPulseOpacity.get() + "%";
+        g.drawString(font, right, x + bw - pad - font.width(right), y + pad + 1, DIM, false);
+        dannypx.foe.handler.renderer.VariantPulse.preview(g, v, x + pad, y + pad + head, w, h);
+    }
+    //endregion
 
     private int drawCategory(GuiGraphics g, int i, int y, int mouseX, int mouseY) {
         Category c = cats.get(i);
@@ -846,7 +918,17 @@ public class FoeSettingsScreen extends Screen {
         g.drawString(font, shown, paneX + 8, y + 7, TEXT, false);
         Object v = get(n.entry);
         switch (k) {
-            case TOGGLE -> toggle(g, cr - 30, y + 6, Boolean.TRUE.equals(v));
+            case TOGGLE -> {
+                toggle(g, cr - 30, y + 6, Boolean.TRUE.equals(v));
+                // the variant pulse's own lines: an ⓘ to hover for a preview
+                dannypx.foe.handler.renderer.VariantPulse.Variant pv = pulseVariant(n.entry);
+                if (pv != null) {
+                    int ix = cr - 48, iy = y + 5;
+                    boolean ih = mouseX >= ix - 1 && mouseX < ix + 12 && mouseY >= iy - 1 && mouseY < iy + 12 && mouseY >= top && mouseY < bottom;
+                    infoCircle(g, ix, iy, ih);
+                    if (ih) { previewOf = pv; previewX = mouseX; previewY = mouseY; }
+                }
+            }
             case CYCLE -> cycler(g, controlX, y + 7, 128, choiceName(v), mouseX, mouseY);
             case SLIDER -> {
                 double lo = min(n.entry), hi = max(n.entry), d = ((Number) v).doubleValue();
@@ -871,7 +953,7 @@ public class FoeSettingsScreen extends Screen {
                 boolean own = rgb < 0;
                 if (own) rgb = ownColour(n.entry);
                 boolean ch = mouseX >= controlX && mouseX < cr - 6 && mouseY >= y + 3 && mouseY < y + 19;
-                box(g, controlX, y + 4, 28, 14, ch ? ACCENT : TILE_EDGE, 0xFF000000 | rgb);
+                box(g, controlX, y + 4, 28, 14, ch ? ACCENT : TILE_EDGE, dannypx.foe.helper.Swatch.solid(rgb));
                 g.drawString(font, own ? (n.entry == dannypx.foe.config.Configs.hudConfig.catchPopupBorderColor || n.entry == dannypx.foe.config.Configs.hudConfig.petPopupBorderColor ? "No box" : "Default") : String.format(java.util.Locale.ROOT, "#%06X", rgb), controlX + 34, y + 7, own ? DIM : TEXT, false);
                 smallButton(g, cr - 50, y + 3, 44, "Pick…", mouseX, mouseY);
             }
@@ -1035,7 +1117,11 @@ public class FoeSettingsScreen extends Screen {
     private boolean clickOption(Node n, double mx, double my, int y, int button) {
         int controlX = cr - 136;
         switch (kind(n.entry)) {
-            case TOGGLE -> set(n, !Boolean.TRUE.equals(get(n.entry)));
+            case TOGGLE -> {
+                // the ⓘ (variant pulse preview) is only for hovering: a click on it doesn't switch the line
+                if (pulseVariant(n.entry) != null && mx >= cr - 49 && mx < cr - 36 && my >= y + 4 && my < y + 17) return true;
+                set(n, !Boolean.TRUE.equals(get(n.entry)));
+            }
             case CYCLE -> {
                 List<Object> all = choices(n.entry);
                 if (all.isEmpty()) return true;

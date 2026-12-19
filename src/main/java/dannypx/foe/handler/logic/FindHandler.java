@@ -84,6 +84,11 @@ public class FindHandler {
         return text != null && onLine(text, System.currentTimeMillis());
     }
 
+    /// Whether FOE+ is sending its own quiet /find right now.
+    public boolean isSending() {
+        return sending;
+    }
+
     /// You typed a command (or FOE+ sent one): a /find of yours is remembered, so its answer shows.
     public void onCommandSent(String command) {
         if (sending || command == null) return;
@@ -92,10 +97,33 @@ public class FindHandler {
         String[] parts = c.split("\\s+");
         typed = parts.length > 1 ? parts[1] : "";
         typedAt = System.currentTimeMillis();
+        if (!resending) { typedRetried = false; LoggerHandler.info("You typed /" + c + " (its answer shows in chat)"); }
+    }
+
+    /// Your /find got no answer this long after you typed it: it's sent once more.
+    static final long TYPED_RETRY_MS = 3_500L;
+    private boolean typedRetried = false, resending = false;
+
+    /// Your own /find that the server didn't answer (it can drop one sent right next to FOE+'s quiet ones):
+    /// sent again, once.
+    private void retryTyped(Minecraft mc, long now) {
+        if (typed == null || typed.isEmpty() || typedRetried || now - typedAt < TYPED_RETRY_MS) return;
+        typedRetried = true;
+        if (!typed.matches("[A-Za-z0-9_]{1,16}")) return;
+        LoggerHandler.info("Your /find " + typed + " got no answer in " + TYPED_RETRY_MS / 1000.0 + "s: sent it again");
+        resending = true;
+        try {
+            mc.getConnection().sendCommand("find " + typed);
+        } finally {
+            resending = false;
+        }
     }
 
     /// Package-private for tests: true to hide the line (the answer to one of our own quiet asks; never yours).
     boolean onLine(String text, long now) {
+        // The server answers /find about some players (seen for one who's hidden) with an empty line: when that
+        // comes just after one of our own quiet asks (and you didn't type a /find), it's ours.
+        if (text.isBlank()) return blankAnswer(now);
         if (!FIND_LINE.matcher(text).find()) return false;
         ours.values().removeIf(at -> now - at > ANSWER_MS);
         boolean yoursWaiting = typed != null && now - typedAt <= ANSWER_MS;
@@ -113,6 +141,7 @@ public class FindHandler {
         }
         // your own /find: always shown
         if (yoursWaiting && (who == null || typed.isEmpty() || who.equalsIgnoreCase(typed))) {
+            LoggerHandler.info("Answer to your /find (shown): " + text.strip());
             typed = null;
             if (who != null) ours.remove(who.toLowerCase(Locale.ROOT));
             return false;
@@ -143,7 +172,25 @@ public class FindHandler {
         return null;
     }
 
+    /// An empty line this soon after our own ask is taken as its answer.
+    static final long BLANK_ANSWER_MS = 2_000L;
+    private String lastAsked = null;
+    private long lastAskedAt = 0L;
+
+    private boolean blankAnswer(long now) {
+        if (lastAsked == null || now - lastAskedAt > BLANK_ANSWER_MS) return false;
+        if (typed != null && now - typedAt <= ANSWER_MS) return false;
+        // still waiting for it: the empty line is taken as its answer, but the ask stays open, as a server message
+        // with empty lines round it (a tip) can come just then, and the real answer after it must be hidden too
+        if (!ours.containsKey(lastAsked)) return false;
+        LoggerHandler.info("Hid from chat (find): an empty line just after /find " + lastAsked);
+        lastAsked = null;
+        return true;
+    }
+
     void noteAsked(String name, long now) {
+        lastAsked = name.toLowerCase(Locale.ROOT);
+        lastAskedAt = now;
         askedAt.put(name.toLowerCase(Locale.ROOT), now);
         ours.put(name.toLowerCase(Locale.ROOT), now);
     }
@@ -176,6 +223,7 @@ public class FindHandler {
             lastInstance = null;      // joining again asks about everyone straight away
             return;
         }
+        retryTyped(mc, now);
         String here = TabOverlayHandler.instance().getInstance();
         if (!here.equals(lastInstance)) {
             lastInstance = here;
@@ -185,6 +233,10 @@ public class FindHandler {
         // the friends screen shows instances too, so it asks while open even with the timers' instances off
         boolean wanted = Configs.inventoryScreenConfig.timersInstances.get() || mc.screen instanceof dannypx.foe.screens.FriendsScreen;
         if (!wanted || now < nextAskAt) return;
+        // never while you're typing in chat, nor while your own /find waits for its answer (or just after it):
+        // the server can drop a /find that comes right next to another
+        if (mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) return;
+        if (typedAt != 0L && now - typedAt < TYPED_RETRY_MS + 5_000L) return;
         List<String>[] people = dannypx.foe.handler.renderer.TimersCrewBox.peopleByStatus();
         noteOnline(people[0]);
         if (!SilentMenuHandler.instance().isQuietForChatCommand(ASK_GAP_MS)) return;

@@ -194,12 +194,12 @@ public class CustomBobberScreen extends Screen {
             if (!named) {       // just its colour, in the middle
                 int mx0 = bx + bw / 2 - 5;
                 g.fill(mx0 - 1, by + 4, mx0 + 11, by + 16, 0xFF000000);
-                g.fill(mx0, by + 5, mx0 + 10, by + 15, 0xFF000000 | colour[i]);
+                g.fill(mx0, by + 5, mx0 + 10, by + 15, dannypx.foe.helper.Swatch.solid(colour[i]));
                 if (i == part) g.renderOutline(bx - 1, by - 1, bw + 2, 22, 0xFFFFFFFF);
                 continue;
             }
             g.fill(bx + 5, by + 5, bx + 15, by + 15, 0xFF000000);
-            g.fill(bx + 6, by + 6, bx + 14, by + 14, 0xFF000000 | colour[i]);
+            g.fill(bx + 6, by + 6, bx + 14, by + 14, dannypx.foe.helper.Swatch.solid(colour[i]));
             if (i == part) g.renderOutline(bx - 1, by - 1, bw + 2, 22, 0xFFFFFFFF);
         }
         g.drawString(font, Component.literal(partName(part) + " colour").withStyle(ChatFormatting.WHITE), px + SQ_X, py + SQ_Y - 10, 0xFFFFFFFF, false);
@@ -210,7 +210,7 @@ public class CustomBobberScreen extends Screen {
             for (int y = 0; y < SQ_H; y += 2) {
                 float s = x / (float) (SQ_W - 1), v = 1f - y / (float) (SQ_H - 1);
                 int c = CustomBobber.tame(java.awt.Color.HSBtoRGB(hue, s, v) & 0xFFFFFF);
-                g.fill(sx + x, sy + y, sx + x + 2, sy + y + 2, 0xFF000000 | c);
+                g.fill(sx + x, sy + y, sx + x + 2, sy + y + 2, dannypx.foe.helper.Swatch.solid(c));
             }
         }
         g.renderOutline(sx - 1, sy - 1, SQ_W + 2, SQ_H + 2, 0xFF000000);

@@ -79,6 +79,7 @@ public class CatchingHandler extends Handler {
     //region Methods
     public void tick() {
         this.scanFish();
+        safely("catch ledger", () -> CatchLedger.tick(minecraft));
         if (++petTicks % 10 == 0) safely("owned pets", this::notePets);
     }
 
@@ -151,7 +152,43 @@ public class CatchingHandler extends Handler {
             Pair<Boolean, FishTagObject> foundFish = this.findFish();
             if(foundFish.value1()) {
                 InventoryHandler.instance().trackAllFish();
+                this.scanDone = true;
+                UUID foundId;
+                try { foundId = foundFish.value2().getID(); } catch (RuntimeException e) { foundId = null; }
+                // each fish counted once: this one was counted already (from your inventory, or an earlier title)
+                if (!CatchLedger.claim(foundId)) {
+                    LoggerHandler.info("catch already counted: " + foundFish.value2().getName().getString().trim());
+                    return;
+                }
+                this.countCatch(foundFish.value2(), false);
+            }
+        } else if (!scanDone && System.currentTimeMillis() > startScanTime + (Configs.handlerConfig.catchingStatusCooldown.get() * 1000L)){
+            this.scanDone = true;
+            // in the log, so a catch that was missed (no variant line, no dry streak) can be looked into
+            LoggerHandler.info("catch not found: looked for \"" + fishNameToFind + "\" among your new fish");
+        }
+    }
 
+    /// A fish of yours that came in while you were fishing (or dropped at your feet, your inventory full) whose title
+    /// and catch summary never reached FOE+: counted now, the same as any catch (CatchLedger only hands over fish that
+    /// weren't counted).
+    void countFromInventory(FishTagObject fish) {
+        UUID id;
+        try { id = fish.getID(); } catch (RuntimeException e) { id = null; }
+        if (!CatchLedger.claim(id)) return;
+        LoggerHandler.info("catch counted from the fish itself, in your inventory or on the ground (its title and catch summary never came): "
+                + fish.getName().getString().trim() + " · " + fish.getRarity() + (fish.getVariant() == null || "normal".equalsIgnoreCase(fish.getVariant()) ? "" : " · " + fish.getVariant()));
+        InventoryHandler.instance().addToTrackedFish(id);
+        this.countCatch(fish, true);
+    }
+
+    /// `late`: counted from your inventory a few seconds on, so what came with it (a pet, a shard) isn't looked
+    /// for here (that looks back from the catch's title, which never came).
+    private void countCatch(FishTagObject found, boolean late) {
+        Pair<Boolean, FishTagObject> foundFish = Pair.ofTrue(found);
+        safely("variant tracker", () -> dannypx.foe.handler.store.VariantTracker.instance().onCatch(found));
+        {
+            {
                 // Store to Stats
                 Triplet<Pair<String, Integer>, Pair<String, Integer>, Pair<String, Integer>> prevStats = StatsDataHandler.instance().setFish(foundFish.value2());
                 NotifierHandler.instance().notifyFish(foundFish.value2(), prevStats.value1(), prevStats.value2(), prevStats.value3());
@@ -171,19 +208,15 @@ public class CatchingHandler extends Handler {
                 safely("daily quests", () -> DailyQuestHandler.instance().onFishCaught(caught));
                 safely("community event", () -> CommunityEventHandler.instance().onFishCaught());
                 safely("mini event", () -> MiniEventHandler.instance().onFishCaught(caught));
+                safely("season event", () -> SeasonEventHandler.instance().onFishCaught());
                 LoggerHandler._debug("Found Fish: " + foundFish.value2().getName().getString());
 
-                CodeExecuterHandler.runLater(Configs.handlerConfig.catchingItemsDelayCheck.get(), this::checkForCaughtItems);
+                if (!late) CodeExecuterHandler.runLater(Configs.handlerConfig.catchingItemsDelayCheck.get(), this::checkForCaughtItems);
 
                 lastCaughtFish = foundFish.value2();
                 lastDataFish = prevStats;
                 CodeExecuterHandler.runLater(1, EventHandler.instance()::onCatch);
-                this.scanDone = true;
             }
-        } else if (!scanDone && System.currentTimeMillis() > startScanTime + (Configs.handlerConfig.catchingStatusCooldown.get() * 1000L)){
-            this.scanDone = true;
-            // in the log, so a catch that was missed (no variant line, no dry streak) can be looked into
-            LoggerHandler.info("catch not found: looked for \"" + fishNameToFind + "\" among your new fish");
         }
     }
 
@@ -251,15 +284,52 @@ public class CatchingHandler extends Handler {
             PetSourceHandler.instance().notePetMenu();
             PetSourceHandler.Source s = PetSourceHandler.instance().sourceOfNewPet();
             if (s == PetSourceHandler.Source.FISHED) { fished(pet); return; }
-            if ((s != PetSourceHandler.Source.UNKNOWN && t >= 10) || t >= 40) {
+            // a second, so an auction house purchase's line (which can come a moment after the pet) is in
+            if ((s != PetSourceHandler.Source.UNKNOWN && t >= 20) || t >= 40) {
                 // a pet bought on the auction house just as a reward line came is the purchase, not the reward
                 // and one you just merged, moved, equipped or unequipped (a "PETS »" line or a pet menu) is yours already
-                if (!PetSourceHandler.instance().wasBought(pet.getName().getString()) && !PetSourceHandler.instance().petYouMoved())
-                    RewardPets.notify(copy, pet, s);
+                // and one that's gone again (a menu's item shown in your inventory for a moment after a click or a
+                // number key, as on the auction house, before the server takes it back) never came at all
+                // and a reward's pet is one its reward named (" +  Koala Pet"): any other pet that came then wasn't it
+                boolean reward = s == PetSourceHandler.Source.QUEST || s == PetSourceHandler.Source.EVENT
+                        || s == PetSourceHandler.Source.CONTEST || s == PetSourceHandler.Source.DAILY;
+                if (!PetSourceHandler.instance().wasBought(pet.getName().getString()) && !PetSourceHandler.instance().petYouMoved()
+                        && stillHave(pet)) {
+                    if (!reward) RewardPets.notify(copy, pet, s);
+                    else {
+                        // the reward that listed it (daily missions and a mini event mission can finish together)
+                        PetSourceHandler.Source from = PetSourceHandler.instance().claimListed(pet.getName().getString());
+                        if (from != null) RewardPets.notify(copy, pet, from == PetSourceHandler.Source.UNKNOWN ? s : from);
+                    }
+                }
                 return;
             }
             resolvePet(copy, pet, t);
         }));
+    }
+
+    /// Whether this pet is still in your inventory.
+    private static boolean stillHave(PetTagObject pet) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) return false;
+        java.util.UUID id;
+        try { id = pet.getID(); } catch (RuntimeException e) { id = null; }
+        boolean real = id != null && (id.getMostSignificantBits() != 0L || id.getLeastSignificantBits() != 0L);
+        String name = pet.getName().getString();
+        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+            if (stack.isEmpty()) continue;
+            var t = ValidateItem.isType(stack);
+            if (!t.value1()) continue;
+            var p = ValidateItem.isPet(t.value2());
+            if (!p.value1()) continue;
+            PetTagObject have = p.value2();
+            if (real) {
+                try { if (id.equals(have.getID())) return true; } catch (RuntimeException ignored) { }
+            } else if (name.equals(have.getName().getString()) && Math.abs(have.getTotalPercent() - pet.getTotalPercent()) < 0.01f) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// The pets already handled (their ids), so none gets two lines.
@@ -339,7 +409,8 @@ public class CatchingHandler extends Handler {
                     itemEntity -> {
                         ItemStack itemStack = itemEntity.getItem();
                         FishTagObject validatedFish = validateFish(itemStack);
-                        return validatedFish != null;
+                        // never one you had before and dropped yourself
+                        return validatedFish != null && CatchLedger.mayBeCatchOnGround(validatedFish.getID());
                     }
             );
 
@@ -356,6 +427,7 @@ public class CatchingHandler extends Handler {
             if(validatedFish.value1()
                     && validatedFish.value2().isOwn()
                     && !InventoryHandler.instance().getTrackedFish().contains(validatedFish.value2().getID())
+                    && CatchLedger.mayBeCatch(validatedFish.value2().getID())
                     && sameFishName(fishNameToFind, itemStack.getHoverName().getString())
             ) {
                 return validatedFish.value2();
@@ -398,6 +470,9 @@ public class CatchingHandler extends Handler {
                 this.startScan();
                 LoggerHandler._debug("Start finding fish [Title]");
             }
+        } else if (!scanDone && title.getString().length() == 1 && title.getString().charAt(0) > 0xE000 && title.getString().charAt(0) < 0xE999) {
+            // in the log, so a fish missing from the rarity counts can be traced to the catch it was
+            LoggerHandler.info("catch title while the last catch was still being looked for (" + (System.currentTimeMillis() - startScanTime) + " ms in)");
         }
     }
 
@@ -418,6 +493,10 @@ public class CatchingHandler extends Handler {
             this.scanFishNameListener(fishNameToFind);
             this.startScan();
             LoggerHandler._debug("Start finding fish [Fish Summary]");
+        } else if (!scanDone && !fishNameToFind.equals(this.fishNameToFind)) {
+            // another fish's catch summary while the last catch was still being looked for: in the log, so a fish
+            // missing from the rarity counts can be traced to the catch it was
+            LoggerHandler.info("catch summary while the last catch was still being looked for (" + (System.currentTimeMillis() - startScanTime) + " ms in)");
         }
     }
 

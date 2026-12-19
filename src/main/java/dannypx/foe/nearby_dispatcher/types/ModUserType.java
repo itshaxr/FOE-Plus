@@ -54,6 +54,17 @@ public class ModUserType {
     private static net.minecraft.core.BlockPos lastPos = null;
     /// When we last answered each FOE+ user's hello (we answer once a minute at most).
     private static final Map<UUID, Long> answeredAt = new java.util.concurrent.ConcurrentHashMap<>();
+    /// Where each player near you is, and how many ticks they've stood still where FOE+ can send from.
+    private static final Map<UUID, net.minecraft.core.BlockPos> theirPos = new HashMap<>();
+    private static final Map<UUID, Integer> theirStill = new HashMap<>();
+    /// FOE+ sends once you've stood still 5 ticks; a little more, so their answer has had time to go out.
+    static final int CAN_ANSWER_TICKS = 10;
+    /// Asking a remembered FOE+ user again, and anyone else (at most {@link #EXTRA_HELLOS} more times).
+    static final long RETRY_MS = 20_000L, OTHERS_RETRY_MS = 120_000L;
+    static final int EXTRA_HELLOS = 2;
+    private static long lastRetryAt = 0L;
+    /// Each other player's extra hellos so far {count, when (s)}.
+    private static final Map<UUID, int[]> retries = new HashMap<>();
 
     public static void init() {
         NearbyDispatcher.register(PACKET_TYPE, ModUserType::onReceive);
@@ -79,8 +90,27 @@ public class ModUserType {
             confirmed.clear();
             unansweredTicks.clear();
             answeredAt.clear();
+            theirPos.clear();
+            theirStill.clear();
+            retries.clear();
             return;
         }
+        long now = System.currentTimeMillis();
+
+        // how long each player near you has stood still where FOE+ can send from (standing up, not crouched,
+        // not sitting in a boat or a seat): only then could their FOE+ answer you
+        Set<UUID> here = new HashSet<>();
+        for (Player other : minecraft.level.players()) {
+            if (other == self) continue;
+            UUID id = other.getUUID();
+            here.add(id);
+            net.minecraft.core.BlockPos at = other.blockPosition();
+            boolean same = at.equals(theirPos.put(id, at));
+            boolean upright = other.getPose() == net.minecraft.world.entity.Pose.STANDING && !other.isPassenger();
+            theirStill.put(id, same && upright ? theirStill.getOrDefault(id, 0) + 1 : 0);
+        }
+        theirPos.keySet().retainAll(here);
+        theirStill.keySet().retainAll(here);
 
         // a remembered FOE+ user near you who you've said hello to, and who hasn't answered in a minute
         boolean still = self.blockPosition().equals(lastPos);
@@ -90,9 +120,38 @@ public class ModUserType {
             if (other == self || confirmed.contains(id) || !announcedTo.contains(id)
                     || !TextDisplayHandler.instance().isFoePlusUser(id)
                     || other.distanceToSqr(self) >= NEARBY_RANGE * NEARBY_RANGE) continue;
+            // only while they could answer: crouched or in a boat their FOE+ can't send, and they still use it
+            if (theirStill.getOrDefault(id, 0) < CAN_ANSWER_TICKS) continue;
             if (unansweredTicks.merge(id, 1, Integer::sum) >= FORGET_AFTER_TICKS) {
                 unansweredTicks.remove(id);
                 TextDisplayHandler.instance().forgetFoePlusUser(id);
+                // and they're asked again next time (if they do use FOE+, the answer brings their + back)
+                announcedTo.remove(id);
+            }
+        }
+
+        // a hello can get lost (they were moving, crouched or sitting when it came, or it didn't arrive whole): a
+        // FOE+ user you remember, near you and not heard from, is asked again every 20 s while they could answer;
+        // anyone else near you a couple more times, 2 minutes apart
+        if (still && now - lastRetryAt >= RETRY_MS) {
+            boolean again = false;
+            for (Player other : minecraft.level.players()) {
+                UUID id = other.getUUID();
+                if (other == self || confirmed.contains(id) || !announcedTo.contains(id)
+                        || other.distanceToSqr(self) >= NEARBY_RANGE * NEARBY_RANGE
+                        || theirStill.getOrDefault(id, 0) < CAN_ANSWER_TICKS) continue;
+                if (TextDisplayHandler.instance().isFoePlusUser(id)) { again = true; continue; }
+                // counted from the first time they could answer (the first hello went out then, or before)
+                int[] r = retries.computeIfAbsent(id, k -> new int[]{0, (int) (now / 1000L)});
+                if (r[0] < EXTRA_HELLOS && now / 1000L - r[1] >= OTHERS_RETRY_MS / 1000L) {
+                    r[0]++;
+                    r[1] = (int) (now / 1000L);
+                    again = true;
+                }
+            }
+            if (again) {
+                lastRetryAt = now;
+                hello();
             }
         }
 
@@ -118,7 +177,11 @@ public class ModUserType {
 
         announcedTo.addAll(readyNewcomers);
         readyNewcomers.forEach(ticksInRange::remove);
+        hello();
+    }
 
+    /// Tell the players around you that you use FOE+, with your + colour and bobber.
+    private static void hello() {
         NearbyDispatcher.queue(PACKET_TYPE, new byte[]{1});
         NearbyDispatcher.queue(FOE_PLUS_TYPE, FOE_PLUS_PAYLOAD);
         NearbyDispatcher.queue(COLOR_TYPE, colorPayload());
@@ -272,12 +335,7 @@ public class ModUserType {
         Long last = answeredAt.get(sender);
         if (last == null || now - last > 60_000L) {
             answeredAt.put(sender, now);
-            NearbyDispatcher.queue(PACKET_TYPE, new byte[]{1});
-            NearbyDispatcher.queue(FOE_PLUS_TYPE, FOE_PLUS_PAYLOAD);
-            NearbyDispatcher.queue(COLOR_TYPE, colorPayload());
-            NearbyDispatcher.queue(CUSTOM_COLOR_TYPE, customColorPayload());
-            NearbyDispatcher.queue(BOBBER_TYPE, bobberPayload());
-            NearbyDispatcher.queue(SHAPE_TYPE, shapePayload());
+            hello();
         }
     }
 
@@ -297,6 +355,8 @@ public class ModUserType {
         Minecraft.getInstance().execute(() -> {
             announcedTo.remove(playerUuid);
             ticksInRange.remove(playerUuid);
+            retries.remove(playerUuid);
+            unansweredTicks.remove(playerUuid);
             bobberStyles.remove(playerUuid);
             bobberShapes.remove(playerUuid);
             TextDisplayHandler.instance().removeModUser(playerUuid);

@@ -162,10 +162,122 @@ public class FoeTitleScreen extends Screen {
     }
 
     private void renderLogo(GuiGraphics guiGraphics) {
+        if (festive()) { renderWinterLogo(guiGraphics); return; }
         int size = 512 / 4;
         guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, LOGO,
                 Math.max(width / 4 - size / 2, 40 + (BUTTON_FULL_WIDTH - size) / 2), height / 2 - size, size, size);
     }
+
+    //region Christmas (December to January 6): a winter scene behind, snow falling, and the festive logo
+    private static Identifier winter(String name) {
+        return Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/title/winter/" + name + ".png");
+    }
+
+    private static final Identifier WINTER_BG = winter("background");
+    /// The scene's own pixels (the video it's from is 2560×1440); everything below is placed in them.
+    private static final int SCENE_W = 2560, SCENE_H = 1440;
+    /// The bits of the scene that move, each a short loop played there and back at 10 a second: the fireplace and
+    /// the two pairs of candles on the mantel.
+    private record Loop(Identifier[] frames, int x, int y, int w, int h) {}
+    private static Loop loop(String name, int x, int y, int w, int h) {
+        Identifier[] f = new Identifier[16];
+        for (int i = 0; i < f.length; i++) f[i] = winter(String.format("%s_%02d", name, i));
+        return new Loop(f, x, y, w, h);
+    }
+    private static final List<Loop> LOOPS = List.of(
+            loop("fire", 770, 720, 440, 380),
+            loop("candle_l", 560, 250, 140, 230),
+            loop("candle_r", 1396, 350, 120, 150));
+    private static final Identifier WINDOW_MASK = winter("window_mask");
+    /// The window's glass, an eighth of the scene's size (snow falls only where it's true).
+    private static boolean[] glass = null;
+    private static final int MASK_W = 320, MASK_H = 180, WIN_X0 = 1700, WIN_X1 = 2210, WIN_Y0 = 100, WIN_Y1 = 900;
+    private static final int WINDOW_FLAKES = 110;
+    private static final Identifier WINTER_LOGO = winter("logo");
+    private static final Identifier[] WINTER_LIGHTS = {winter("logo_lights_0"), winter("logo_lights_1"), winter("logo_lights_2")};
+    private static final int LOGO_TEX_W = 687, LOGO_TEX_H = 222;
+    private static final long LIGHT_STEP_MS = 420, WINTER_SWAY_MS = 40_000L;
+
+    /// December, and the first days of January.
+    static boolean festive() {
+        java.time.LocalDate d = java.time.LocalDate.now();
+        return d.getMonthValue() == 12 || (d.getMonthValue() == 1 && d.getDayOfMonth() <= 6);
+    }
+
+    private static boolean[] glass() {
+        if (glass != null) return glass;
+        boolean[] g = new boolean[MASK_W * MASK_H];
+        try {
+            var res = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(WINDOW_MASK);
+            if (res.isPresent()) {
+                try (var in = res.get().open(); var img = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+                    for (int y = 0; y < Math.min(MASK_H, img.getHeight()); y++)
+                        for (int x = 0; x < Math.min(MASK_W, img.getWidth()); x++)
+                            g[y * MASK_W + x] = (img.getPixel(x, y) & 0xFF) > 128;
+                }
+            }
+        } catch (Exception e) {
+            dannypx.foe.handler.logic.LoggerHandler.info("Title: couldn't read the window mask: " + e);
+        }
+        glass = g;
+        return g;
+    }
+
+    /// The winter scene, slowly panning there and back: the fire and candles flicker, and snow falls past the window.
+    private void renderWinter(GuiGraphics g) {
+        long now = System.currentTimeMillis();
+        float drawWidth = width, drawHeight = width * 9f / 16f;
+        if (drawHeight < height) { drawHeight = height; drawWidth = height * 16f / 9f; }
+        drawWidth *= ZOOM; drawHeight *= ZOOM;
+        long cycle = now % (2 * WINTER_SWAY_MS);
+        float t = cycle < WINTER_SWAY_MS ? cycle / (float) WINTER_SWAY_MS : 2f - cycle / (float) WINTER_SWAY_MS;
+        t = t * t * (3f - 2f * t);
+        float ox = (drawWidth - width) * t, oy = (drawHeight - height) * 0.5f;
+        int w = Math.round(drawWidth), h = Math.round(drawHeight);
+        g.pose().pushMatrix();
+        g.pose().translate(-ox, -oy);
+        g.blit(RenderPipelines.GUI_TEXTURED, WINTER_BG, 0, 0, 0, 0, w, h, w, h);
+        float k = w / (float) SCENE_W;
+        int step = (int) ((now / 100) % 30);
+        int frame = step < 16 ? step : 30 - step;
+        for (Loop l : LOOPS) {
+            int lx = Math.round(l.x() * k), ly = Math.round(l.y() * k);
+            int lw = Math.round((l.x() + l.w()) * k) - lx, lh = Math.round((l.y() + l.h()) * k) - ly;
+            g.blit(RenderPipelines.GUI_TEXTURED, l.frames()[frame], lx, ly, 0, 0, lw, lh, lw, lh);
+        }
+        windowSnow(g, now, k);
+        g.pose().popMatrix();
+    }
+
+    /// Snow falling outside the window: only drawn on its glass, never on the frame or the wall.
+    private void windowSnow(GuiGraphics g, long now, float k) {
+        boolean[] mask = glass();
+        double t = now / 1000.0;
+        java.util.Random r = new java.util.Random(77);
+        int spanY = WIN_Y1 - WIN_Y0;
+        for (int i = 0; i < WINDOW_FLAKES; i++) {
+            double fx = r.nextDouble(), fy = r.nextDouble(), depth = r.nextDouble(), phase = r.nextDouble() * Math.PI * 2;
+            double x = WIN_X0 + fx * (WIN_X1 - WIN_X0) + Math.sin(t * (0.5 + depth) + phase) * (6 + depth * 10);
+            double y = WIN_Y0 + ((fy + t * (0.05 + depth * 0.09)) % 1.0) * spanY;
+            int mx = (int) (x / 8), my = (int) (y / 8);
+            if (mx < 0 || my < 0 || mx >= MASK_W || my >= MASK_H || !mask[my * MASK_W + mx]) continue;
+            int size = Math.max(1, Math.round((float) (3 + depth * 5) * k));
+            int a = (int) (150 + depth * 100);
+            int gx = Math.round((float) x * k), gy = Math.round((float) y * k);
+            g.fill(gx, gy, gx + size, gy + size, Math.min(255, a) << 24 | 0xF4F8FF);
+        }
+    }
+
+    /// The festive logo, as wide as the buttons, its lights chasing.
+    private void renderWinterLogo(GuiGraphics g) {
+        int w = BUTTON_FULL_WIDTH + 10, h = w * LOGO_TEX_H / LOGO_TEX_W;
+        int cx = Math.max(width / 4, 40 + BUTTON_FULL_WIDTH / 2);
+        int x = cx - w / 2, y = height / 2 - 16 - h;
+        g.blit(RenderPipelines.GUI_TEXTURED, WINTER_LOGO, x, y, 0, 0, w, h, w, h);
+        long now = System.currentTimeMillis();
+        g.blit(RenderPipelines.GUI_TEXTURED, WINTER_LIGHTS[(int) ((now / LIGHT_STEP_MS) % WINTER_LIGHTS.length)], x, y, 0, 0, w, h, w, h);
+    }
+    //endregion
 
     private void renderServerStatus(GuiGraphics guiGraphics) {
         int centerX = Math.max(width / 4, 90 + 40);
@@ -203,6 +315,7 @@ public class FoeTitleScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        if (festive()) { renderWinter(guiGraphics); return; }
         long now = System.currentTimeMillis();
         if (shown < 0) { shown = 0; shownSince = now; }
         // On to the next picture once this one has had its turn (the next began fading in before it ended).

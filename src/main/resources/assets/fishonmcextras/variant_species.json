@@ -1,0 +1,1672 @@
+{
+ "spawn": [
+  [
+   "Bluegill",
+   "bluegill"
+  ],
+  [
+   "Redear Sunfish",
+   "redearsunfish"
+  ],
+  [
+   "Green Sunfish",
+   "greensunfish"
+  ],
+  [
+   "Black Bullhead Catfish",
+   "blackbullheadcatfish"
+  ],
+  [
+   "Common Carp",
+   "commoncarp"
+  ],
+  [
+   "Black Crappie",
+   "blackcrappie"
+  ],
+  [
+   "White Crappie",
+   "whitecrappie"
+  ],
+  [
+   "Spotted Bass",
+   "spottedbass"
+  ],
+  [
+   "Grass Carp",
+   "grasscarp"
+  ],
+  [
+   "Largemouth Bass",
+   "largemouthbass"
+  ],
+  [
+   "Florida Bass",
+   "largemouthbass"
+  ],
+  [
+   "Eyespot Bowfin",
+   "bowfin"
+  ],
+  [
+   "Channel Catfish",
+   "channelcatfish"
+  ],
+  [
+   "Flathead Catfish",
+   "flatheadcatfish"
+  ]
+ ],
+ "kenai": [
+  [
+   "Cutthroat Trout",
+   "cutthroattrout"
+  ],
+  [
+   "Pink Salmon",
+   "pinksalmon"
+  ],
+  [
+   "Arctic Grayling",
+   "arcticgrayling"
+  ],
+  [
+   "Dolly Varden",
+   "dollyvarden"
+  ],
+  [
+   "Arctic Char",
+   "arcticchar"
+  ],
+  [
+   "Inconnu",
+   "inconnu"
+  ],
+  [
+   "Burbot",
+   "burbot"
+  ],
+  [
+   "Sockeye Salmon",
+   "sockeyesalmon"
+  ],
+  [
+   "Rainbow Trout",
+   "rainbowtrout"
+  ],
+  [
+   "Lake Trout",
+   "laketrout"
+  ],
+  [
+   "Coho Salmon",
+   "cohosalmon"
+  ],
+  [
+   "Chum Salmon",
+   "chumsalmon"
+  ],
+  [
+   "Steelhead",
+   "steelhead"
+  ],
+  [
+   "King Salmon",
+   "kingsalmon"
+  ],
+  [
+   "Northern Pike",
+   "northernpike"
+  ]
+ ],
+ "biwa": [
+  [
+   "Ayu",
+   "ayu"
+  ],
+  [
+   "Biwa Gudgeon",
+   "biwagudgeon"
+  ],
+  [
+   "White Crucian Carp",
+   "japanesewhitecruciancarp"
+  ],
+  [
+   "Hasu",
+   "hasu"
+  ],
+  [
+   "Common Carp",
+   "commoncarp"
+  ],
+  [
+   "Red-spotted Masu",
+   "redspottedmasusalmon"
+  ],
+  [
+   "Round Crucian Carp",
+   "roundcruciancarp"
+  ],
+  [
+   "Kirikuchi Carp",
+   "kirikuchichar"
+  ],
+  [
+   "Smallmouth Bass",
+   "smallmouthbass"
+  ],
+  [
+   "Largemouth Bass",
+   "largemouthbass"
+  ],
+  [
+   "Masu Salmon",
+   "masusalmon"
+  ],
+  [
+   "Whitespotted Char",
+   "whitespottedchar"
+  ],
+  [
+   "Biwa Salmon",
+   "biwasalmon"
+  ],
+  [
+   "Kunimasu Salmon",
+   "kunimasusalmon"
+  ],
+  [
+   "Giant Biwa Catfish",
+   "giantbiwacatfish"
+  ],
+  [
+   "Kohaku Koi",
+   "kohakukoi"
+  ],
+  [
+   "Showa Koi",
+   "showakoi"
+  ],
+  [
+   "Tancho Koi",
+   "tanchokoi"
+  ]
+ ],
+ "murray": [
+  [
+   "Rendahl's Tandan",
+   "rendahlstandan"
+  ],
+  [
+   "Silver Tandan",
+   "silvertandan"
+  ],
+  [
+   "Spangled Perch",
+   "spangledperch"
+  ],
+  [
+   "Bony Bream",
+   "bonybream"
+  ],
+  [
+   "Silver Perch",
+   "silverperch"
+  ],
+  [
+   "Two-spined Blackfish",
+   "twospinedblackfish"
+  ],
+  [
+   "River Blackfish",
+   "riverblackfish"
+  ],
+  [
+   "Macquarie Perch",
+   "macquarieperch"
+  ],
+  [
+   "Eel Tailed Catfish",
+   "eeltailedcatfish"
+  ],
+  [
+   "Australian Bass",
+   "australianbass"
+  ],
+  [
+   "Short-finned Eel",
+   "shortfinnedeel"
+  ],
+  [
+   "Trout Cod",
+   "troutcod"
+  ],
+  [
+   "Estuary Perch",
+   "estuaryperch"
+  ],
+  [
+   "Speckled Longfin Eel",
+   "speckledlongfineel"
+  ],
+  [
+   "Golden Perch",
+   "goldenperch"
+  ],
+  [
+   "Murray Cod",
+   "murraycod"
+  ]
+ ],
+ "everglades": [
+  [
+   " Gafftopsail Catfish",
+   "gafftopsailcatfish"
+  ],
+  [
+   " Atlantic Croaker",
+   "atlanticcroaker"
+  ],
+  [
+   " Spotted Sunfish",
+   "spottedsunfish"
+  ],
+  [
+   " Spotted Bass",
+   "spottedbass"
+  ],
+  [
+   " Shoal Bass",
+   "shoalbass"
+  ],
+  [
+   " Southern Flounder",
+   "southernflounder"
+  ],
+  [
+   " Mangrove Snapper",
+   "mangrovesnapper"
+  ],
+  [
+   " Florida Bass",
+   "largemouthbass"
+  ],
+  [
+   " Ruddy Bowfin",
+   "bowfin"
+  ],
+  [
+   " Florida Gar",
+   "floridagar"
+  ],
+  [
+   " Spotted Seatrout",
+   "spottedseatrout"
+  ],
+  [
+   " Red Drum",
+   "reddrum"
+  ],
+  [
+   " Black Drum",
+   "blackdrum"
+  ],
+  [
+   " American Alligator",
+   "americanalligator"
+  ]
+ ],
+ "keywest": [
+  [
+   "White Grunt",
+   "whitegrunt"
+  ],
+  [
+   "Florida Pompano",
+   "floridapompano"
+  ],
+  [
+   "Lane Snapper",
+   "lanesnapper"
+  ],
+  [
+   "Spanish Mackerel",
+   "spanishmackerel"
+  ],
+  [
+   "Yellowtail Snapper",
+   "yellowtailsnapper"
+  ],
+  [
+   "Sheepshead",
+   "sheepshead"
+  ],
+  [
+   "Blue Runner",
+   "bluerunner"
+  ],
+  [
+   "Schoolmaster Snapper",
+   "schoolmastersnapper"
+  ],
+  [
+   "Mutton Snapper",
+   "muttonsnapper"
+  ],
+  [
+   "Common Snook",
+   "commonsnook"
+  ],
+  [
+   "Mangrove Snapper",
+   "mangrovesnapper"
+  ],
+  [
+   "Hogfish",
+   "hogfish"
+  ],
+  [
+   "Crevalle Jack",
+   "crevallejack"
+  ],
+  [
+   "Yellow Jack",
+   "yellowjack"
+  ],
+  [
+   "Bonefish",
+   "bonefish"
+  ],
+  [
+   "Bonnethead Shark",
+   "bonnetheadshark"
+  ],
+  [
+   "Black Grouper",
+   "blackgrouper"
+  ],
+  [
+   "Cobia",
+   "cobia"
+  ],
+  [
+   "Wahoo",
+   "wahoo"
+  ],
+  [
+   "Gag Grouper",
+   "gaggrouper"
+  ],
+  [
+   "King Mackerel",
+   "kingmackerel"
+  ],
+  [
+   "Permit",
+   "permit"
+  ],
+  [
+   "Great Barracuda",
+   "greatbarracuda"
+  ],
+  [
+   "Nurse Shark",
+   "nurseshark"
+  ],
+  [
+   "Mahi Mahi",
+   "atlanticmahimahi"
+  ],
+  [
+   "Tarpon",
+   "tarpon"
+  ],
+  [
+   "Bull Shark",
+   "bullshark"
+  ],
+  [
+   "Goliath Grouper",
+   "goliathgrouper"
+  ],
+  [
+   "Smalltooth Sawfish",
+   "smalltoothsawfish"
+  ],
+  [
+   "Common Remora",
+   "commonremora"
+  ],
+  [
+   "Great Hammerhead",
+   "greathammerhead"
+  ]
+ ],
+ "toledobend": [
+  [
+   "Bluegill",
+   "bluegill"
+  ],
+  [
+   "Redear Sunfish",
+   "redearsunfish"
+  ],
+  [
+   "Green Sunfish",
+   "greensunfish"
+  ],
+  [
+   "Longear Sunfish",
+   "longearsunfish"
+  ],
+  [
+   "Warmouth",
+   "warmouth"
+  ],
+  [
+   "White Bass",
+   "whitebass"
+  ],
+  [
+   "Black Crappie",
+   "blackcrappie"
+  ],
+  [
+   "White Crappie",
+   "whitecrappie"
+  ],
+  [
+   "Common Carp",
+   "commoncarp"
+  ],
+  [
+   "Largemouth Bass",
+   "largemouthbass"
+  ],
+  [
+   "Florida Bass",
+   "largemouthbass"
+  ],
+  [
+   "Striped Bass",
+   "stripedbass"
+  ],
+  [
+   "Freshwater Drum",
+   "freshwaterdrum"
+  ],
+  [
+   "Grass Pickerel",
+   "grasspickerel"
+  ],
+  [
+   "Channel Catfish",
+   "channelcatfish"
+  ],
+  [
+   "Redfin Pickerel",
+   "redfinpickerel"
+  ],
+  [
+   "Spotted Gar",
+   "spottedgar"
+  ],
+  [
+   "Blue Catfish",
+   "bluecatfish"
+  ],
+  [
+   "Chain Pickerel",
+   "chainpickerel"
+  ],
+  [
+   "Smallmouth Buffalo",
+   "smallmouthbuffalo"
+  ],
+  [
+   "Grass Carp",
+   "grasscarp"
+  ],
+  [
+   "Shovelnose Sturgeon",
+   "shovelnosesturgeon"
+  ],
+  [
+   "Bigmouth Buffalo",
+   "bigmouthbuffalo"
+  ],
+  [
+   "Longnose Gar",
+   "longnosegar"
+  ],
+  [
+   "Flathead Catfish",
+   "flatheadcatfish"
+  ],
+  [
+   "Alligator Gar",
+   "alligatorgar"
+  ],
+  [
+   "American Paddlefish",
+   "americanpaddlefish"
+  ]
+ ],
+ "greatlakes": [
+  [
+   "Yellow Perch",
+   "yellowperch"
+  ],
+  [
+   "Brook Trout",
+   "brooktrout"
+  ],
+  [
+   "Pumpkinseed",
+   "pumpkinseed"
+  ],
+  [
+   "Brown Bullhead Catfish",
+   "brownbullheadcatfish"
+  ],
+  [
+   "Yellow Bullhead Catfish",
+   "yellowbullheadcatfish"
+  ],
+  [
+   "Cisco",
+   "lakeherring"
+  ],
+  [
+   "White Perch",
+   "whiteperch"
+  ],
+  [
+   "Lake Whitefish",
+   "lakewhitefish"
+  ],
+  [
+   "Pink Salmon",
+   "pinksalmon"
+  ],
+  [
+   "Smallmouth Bass",
+   "smallmouthbass"
+  ],
+  [
+   "White Sucker",
+   "whitesucker"
+  ],
+  [
+   "Brown Trout",
+   "browntrout"
+  ],
+  [
+   "Freshwater Drum",
+   "freshwaterdrum"
+  ],
+  [
+   "Burbot",
+   "burbot"
+  ],
+  [
+   "Channel Catfish",
+   "channelcatfish"
+  ],
+  [
+   "Largemouth Bass",
+   "largemouthbass"
+  ],
+  [
+   "Atlantic Salmon",
+   "atlanticsalmon"
+  ],
+  [
+   "Lake Trout",
+   "laketrout"
+  ],
+  [
+   "Walleye",
+   "walleye"
+  ],
+  [
+   "Sauger",
+   "sauger"
+  ],
+  [
+   "Northern Pike",
+   "northernpike"
+  ],
+  [
+   "Muskellunge",
+   "muskellunge"
+  ],
+  [
+   "Saugeye",
+   "saugeye"
+  ],
+  [
+   "Tiger Muskellunge",
+   "tigermuskellunge"
+  ],
+  [
+   "Lake Sturgeon",
+   "lakesturgeon"
+  ],
+  [
+   "Meanmouth Bass",
+   "meanmouthbass"
+  ]
+ ],
+ "danube": [
+  [
+   "White Bream",
+   "whitebream"
+  ],
+  [
+   "Roach",
+   "roach"
+  ],
+  [
+   "European Perch",
+   "europeanperch"
+  ],
+  [
+   "Sichel",
+   "sichel"
+  ],
+  [
+   "Crucian Carp",
+   "cruciancarp"
+  ],
+  [
+   "Tench",
+   "tench"
+  ],
+  [
+   "Freshwater Bream",
+   "freshwaterbream"
+  ],
+  [
+   "Barbel",
+   "barbel"
+  ],
+  [
+   "European Eel",
+   "europeaneel"
+  ],
+  [
+   "Asp",
+   "asp"
+  ],
+  [
+   "Zander",
+   "zander"
+  ],
+  [
+   "Sevruga Sturgeon",
+   "sevrugasturgeon"
+  ],
+  [
+   "Sterlet Sturgeon",
+   "sterletsturgeon"
+  ],
+  [
+   "Common Sturgeon",
+   "commonsturgeon"
+  ],
+  [
+   "Huchen",
+   "hutchen"
+  ],
+  [
+   "Wels Catfish",
+   "welscatfish"
+  ],
+  [
+   "Beluga Sturgeon",
+   "belugasturgeon"
+  ]
+ ],
+ "oilrig": [
+  [
+   "Red Snapper",
+   "redsnapper"
+  ],
+  [
+   "Scamp Grouper",
+   "scampgrouper"
+  ],
+  [
+   "Red Grouper",
+   "redgrouper"
+  ],
+  [
+   "Yellowfin Grouper",
+   "yellowfingrouper"
+  ],
+  [
+   "Greater Amberjack",
+   "greateramberjack"
+  ],
+  [
+   "Misty Grouper",
+   "mistygrouper"
+  ],
+  [
+   "Snowy Grouper",
+   "snowygrouper"
+  ],
+  [
+   "Almaco Jack",
+   "almacojack"
+  ],
+  [
+   "Cobia",
+   "cobia"
+  ],
+  [
+   "Speckled Hind Grouper",
+   "speckledhindgrouper"
+  ],
+  [
+   "Great Northern Tilefish",
+   "greatnortherntilefish"
+  ],
+  [
+   "Wahoo",
+   "wahoo"
+  ],
+  [
+   "Yellowfin Tuna",
+   "yellowfintuna"
+  ],
+  [
+   "Warsaw Grouper",
+   "warsawgrouper"
+  ],
+  [
+   "Cubera Snapper",
+   "cuberasnapper"
+  ],
+  [
+   "Oceanic Whitetip Shark",
+   "oceanicwhitetipshark"
+  ],
+  [
+   "Blue Marlin",
+   "bluemarlin"
+  ]
+ ],
+ "amazon": [
+  [
+   "Red-bellied Piranha",
+   "redbelliedpiranha"
+  ],
+  [
+   "Slopehead Catfish",
+   "slopeheadcatfish"
+  ],
+  [
+   "Jatuarana",
+   "jatuarana"
+  ],
+  [
+   "Chachorro",
+   "chachorro"
+  ],
+  [
+   "Oscar",
+   "oscar"
+  ],
+  [
+   "Matrinxa",
+   "matrinxa"
+  ],
+  [
+   "Biara",
+   "biara"
+  ],
+  [
+   "Black Banded Aracu",
+   "blackbandedaracu"
+  ],
+  [
+   "Three Spotted Aracu",
+   "threespottedaracu"
+  ],
+  [
+   "Jacunda",
+   "jacunda"
+  ],
+  [
+   "Redeye Piranha",
+   "redeyepiranha"
+  ],
+  [
+   "Silver Piranha",
+   "silverpiranha"
+  ],
+  [
+   "Silver Drum",
+   "silverdrum"
+  ],
+  [
+   "Smooth Back River Stingray",
+   "smoothbackriverstingray"
+  ],
+  [
+   "Butterfly Peacock Bass",
+   "butterflypeacockbass"
+  ],
+  [
+   "Speckled Peacock Bass",
+   "speckledpeacockbass"
+  ],
+  [
+   "Ripsaw Catfish",
+   "ripsawcatfish"
+  ],
+  [
+   "Tambaqui",
+   "tambaqui"
+  ],
+  [
+   "Flat Whiskered Catfish",
+   "flatwhiskeredcatfish"
+  ],
+  [
+   "Bicuda",
+   "bicuda"
+  ],
+  [
+   "Apapa",
+   "apapa"
+  ],
+  [
+   "Sorubim Catfish",
+   "sorubimcatfish"
+  ],
+  [
+   "Leopard Catfish",
+   "leopardcatfish"
+  ],
+  [
+   "Silver Arowana",
+   "silverarowana"
+  ],
+  [
+   "Trahira",
+   "trahira"
+  ],
+  [
+   "Payara",
+   "payara"
+  ],
+  [
+   "Raspy River Stingray",
+   "raspyriverstingray"
+  ],
+  [
+   "Redtail Catfish",
+   "redtailcatfish"
+  ],
+  [
+   "Gilded Catfish",
+   "gildedcatfish"
+  ],
+  [
+   "Ocellate River Stingray",
+   "ocellateriverstingray"
+  ],
+  [
+   "Dourada Catfish",
+   "douradacatfish"
+  ],
+  [
+   "Golden Dorado",
+   "goldendorado"
+  ],
+  [
+   "Bull Shark",
+   "bullshark"
+  ],
+  [
+   "Piraiba",
+   "piraiba"
+  ],
+  [
+   "Arapaima",
+   "arapaima"
+  ],
+  [
+   "Electric Eel",
+   "electriceel"
+  ],
+  [
+   "Black Caiman",
+   "blackcaiman"
+  ]
+ ],
+ "mediterranean": [
+  [
+   "Atlantic Chub Mackerel",
+   "atlanticchubmackerel"
+  ],
+  [
+   "Saddled Seabream",
+   "saddledseabream"
+  ],
+  [
+   "Painted Comber",
+   "paintedcomber"
+  ],
+  [
+   "Striped Red Mullet",
+   "stripedredmullet"
+  ],
+  [
+   "Rainbow Wrasse",
+   "rainbowwrasse"
+  ],
+  [
+   "Atlantic Spotted Flounder",
+   "spottedflounder"
+  ],
+  [
+   "Red Mullet",
+   "redmullet"
+  ],
+  [
+   "Two-banded Seabream",
+   "twobandedseabream"
+  ],
+  [
+   "Sharpsnout Seabream",
+   "sheepheadseabream"
+  ],
+  [
+   "Greater Weaver",
+   "greaterweaver"
+  ],
+  [
+   "Red Scorpionfish",
+   "redscorpionfish"
+  ],
+  [
+   "Flathead Grey Mullet",
+   "flatheadgreymullet"
+  ],
+  [
+   "Common Pandora",
+   "commonpandora"
+  ],
+  [
+   "Thicklip Grey Mullet",
+   "thicklipgreymullet"
+  ],
+  [
+   "Blue Runner",
+   "bluerunner"
+  ],
+  [
+   "Brown Meagre",
+   "brownmeagre"
+  ],
+  [
+   "Gilthead Seabream",
+   "giltheadseabream"
+  ],
+  [
+   "Red Porgy",
+   "redporgy"
+  ],
+  [
+   "European Seabass",
+   "europeanseabass"
+  ],
+  [
+   "Atlantic Bonito",
+   "atlanticbonito"
+  ],
+  [
+   "Bluespotted seabream",
+   "bluespottedbream"
+  ],
+  [
+   "European Hake",
+   "europeanhake"
+  ],
+  [
+   "Mediterranean Moray",
+   "mediterraneanmoray"
+  ],
+  [
+   "John Dory",
+   "johndory"
+  ],
+  [
+   "Spanish Ling",
+   "spanishling"
+  ],
+  [
+   "White Grouper",
+   "whitegrouper"
+  ],
+  [
+   "Common Stingray",
+   "commonstingray"
+  ],
+  [
+   "Blonde Skate",
+   "blonderay"
+  ],
+  [
+   "Dusky Grouper",
+   "duskygrouper"
+  ],
+  [
+   "Turbot",
+   "turbot"
+  ],
+  [
+   "Common Dentex",
+   "commondentex"
+  ],
+  [
+   "Leerfish",
+   "leerfish"
+  ],
+  [
+   "Angelshark",
+   "angelshark"
+  ],
+  [
+   "Mediterranean Spearfish",
+   "mediterraneanspearfish"
+  ],
+  [
+   "European Monkfish",
+   "europeanmonkfish"
+  ],
+  [
+   "Brown Meagre",
+   "brownmeagre"
+  ],
+  [
+   "European Conger",
+   "europeanconger"
+  ],
+  [
+   "Atlantic Bluefin Tuna",
+   "atlanticbluefintuna"
+  ],
+  [
+   "Common Guitarfish",
+   "commonguitarfish"
+  ],
+  [
+   "Adriatic Sturgeon",
+   "adriaticsturgeon"
+  ]
+ ],
+ "capecod": [
+  [
+   "Black Sea Bass",
+   "blackseabass"
+  ],
+  [
+   "Atlantic Mackerel",
+   "atlanticmackerel"
+  ],
+  [
+   "Winter Flounder",
+   "winterflounder"
+  ],
+  [
+   "Bluefish",
+   "bluefish"
+  ],
+  [
+   "American Shad",
+   "americanshad"
+  ],
+  [
+   "Haddock",
+   "haddock"
+  ],
+  [
+   "Cusk",
+   "cusk"
+  ],
+  [
+   "Summer Flounder",
+   "summerflounder"
+  ],
+  [
+   "Pollock",
+   "pollock"
+  ],
+  [
+   "Atlantic Cod",
+   "atlanticcod"
+  ],
+  [
+   "Striped Bass",
+   "stripedbass"
+  ],
+  [
+   "Wolffish",
+   "wolffish"
+  ],
+  [
+   "Blue Shark",
+   "blueshark"
+  ],
+  [
+   "Common Thresher",
+   "commonthresher"
+  ],
+  [
+   "Atlantic Halibut",
+   "atlantichalibut"
+  ],
+  [
+   "Porbeagle Shark",
+   "porbeagleshark"
+  ],
+  [
+   "Atlantic Bluefin Tuna",
+   "atlanticbluefintuna"
+  ],
+  [
+   "Shortfin Mako Shark",
+   "shortfinmakoshark"
+  ],
+  [
+   "Common Remora",
+   "commonremora"
+  ]
+ ],
+ "hawaii": [
+  [
+   "Whitespotted Filefish",
+   "barredfilefish"
+  ],
+  [
+   "Moorish Idol",
+   "moorishidol"
+  ],
+  [
+   "Raccoon Butterflyfish",
+   "raccoonbutterflyfish"
+  ],
+  [
+   "Bluestriped Snapper",
+   "bluestripedsnapper"
+  ],
+  [
+   "Yellowfin Goatfish",
+   "yellowfingoatfish"
+  ],
+  [
+   "Yellow Tang",
+   "yellowtang"
+  ],
+  [
+   "Hawaiian Pigfish",
+   "hawaiianpigfish"
+  ],
+  [
+   "Rainbow Runner",
+   "rainbowrunner"
+  ],
+  [
+   "Spotfin Flyingfish",
+   "flyingfish"
+  ],
+  [
+   "Orangemouth Lizardfish",
+   "orangemouthlizardfish"
+  ],
+  [
+   "Reef Triggerfish",
+   "reeftriggerfish"
+  ],
+  [
+   "Black Triggerfish",
+   "blacktriggerfish"
+  ],
+  [
+   "Chinese Trumpet Fish",
+   "chinesetrumpetfish"
+  ],
+  [
+   "Kawakawa",
+   "kawakawa"
+  ],
+  [
+   "Whitetip Reef Shark",
+   "whitetipreefshark"
+  ],
+  [
+   "Giant Trevally",
+   "gianttrevally"
+  ],
+  [
+   "Shortbill Spearfish",
+   "shortbillspearfish"
+  ],
+  [
+   "Skipjack Tuna",
+   "skipjacktuna"
+  ],
+  [
+   "Big Eye Tuna",
+   "bigeyetuna"
+  ],
+  [
+   "Indo-Pacific Sailfish",
+   "indopacificsailfish"
+  ],
+  [
+   "Spotted Eagleray",
+   "spottedeagleray"
+  ],
+  [
+   "Tiger Shark",
+   "tigershark"
+  ],
+  [
+   "Reef Manta Ray",
+   "reefmantaray"
+  ]
+ ],
+ "cairns": [
+  [
+   "Crimson Snapper",
+   "crimsonsnapper"
+  ],
+  [
+   "Doublespotted Queenfish",
+   "doublespottedqueenfish"
+  ],
+  [
+   "Mangrove Red Snapper",
+   "mangroveredsnapper"
+  ],
+  [
+   "Russell's Snapper",
+   "russelssnapper"
+  ],
+  [
+   "Malabar Blood Snapper",
+   "malabarbloodsnapper"
+  ],
+  [
+   "Camouflage Grouper",
+   "camouflagegrouper"
+  ],
+  [
+   "Greasy Grouper",
+   "greasygrouper"
+  ],
+  [
+   "Brown-marbled Grouper",
+   "brownmarbledgrouper"
+  ],
+  [
+   "Rusty Jobfish",
+   "rustyjobfish"
+  ],
+  [
+   "Broadbarred King Mackerel",
+   "broadbarredkingmackerel"
+  ],
+  [
+   "Australian Bonito",
+   "australianbonito"
+  ],
+  [
+   "Australian Spotted Mackerel",
+   "australianspottedmackerel"
+  ],
+  [
+   "Rainbow Runner",
+   "rainbowrunner"
+  ],
+  [
+   "Whitetip Reef Shark",
+   "whitetipreefshark"
+  ],
+  [
+   "Pike Eel",
+   "pikeeel"
+  ],
+  [
+   "Coral Trout",
+   "coraltrout"
+  ],
+  [
+   "Yellowspotted Trevally",
+   "yellowspottedtrevally"
+  ],
+  [
+   "Bluefin Trevally",
+   "bluefintrevally"
+  ],
+  [
+   "Golden Trevally",
+   "goldentrevally"
+  ],
+  [
+   "Dusky Flathead",
+   "duskyflathead"
+  ],
+  [
+   "Bigeye Trevally",
+   "bigeyetrevally"
+  ],
+  [
+   "Longtail Tuna",
+   "longtailtuna"
+  ],
+  [
+   "Red Emperor",
+   "redemperor"
+  ],
+  [
+   "Australasian Snapper",
+   "australasiansnapper"
+  ],
+  [
+   "Bigfin Reef Squid",
+   "bigfinreefsquid"
+  ],
+  [
+   "Potato Grouper",
+   "potatogrouper"
+  ],
+  [
+   "Gray Reef Shark",
+   "grayreefshark"
+  ],
+  [
+   "King Threadfin",
+   "kingthreadfin"
+  ],
+  [
+   "Dogtooth Tuna",
+   "dogtoothtuna"
+  ],
+  [
+   "Giant Trevally",
+   "gianttrevally"
+  ],
+  [
+   "Sand Tiger Shark",
+   "sandtigershark"
+  ],
+  [
+   "Silvertip Shark",
+   "silvertipshark"
+  ],
+  [
+   "Humphead Wrasse",
+   "humpheadwrasse"
+  ],
+  [
+   "Indo-Pacific Sailfish",
+   "indopacificsailfish"
+  ],
+  [
+   "Yellowfin Tuna",
+   "yellowfintuna"
+  ],
+  [
+   "Oceanic Whitetip Shark",
+   "oceanicwhitetipshark"
+  ],
+  [
+   "Striped Marlin",
+   "stripedmarlin"
+  ],
+  [
+   "Sicklefin Lemon Shark",
+   "sicklefinlemonshark"
+  ],
+  [
+   "Tiger Shark",
+   "tigershark"
+  ],
+  [
+   "Queensland Grouper",
+   "queenslandgrouper"
+  ],
+  [
+   "Southern Bluefin Tuna",
+   "southernbluefintuna"
+  ],
+  [
+   "Black Marlin",
+   "blackmarlin"
+  ],
+  [
+   "Common Remora",
+   "commonremora"
+  ],
+  [
+   "Great Hammerhead",
+   "greathammerhead"
+  ]
+ ],
+ "lofotenislands": [
+  [
+   "Whiting",
+   "whiting"
+  ],
+  [
+   "European Flounder",
+   "europeanflounder"
+  ],
+  [
+   "Common Dab",
+   "commondab"
+  ],
+  [
+   "Blue Whiting",
+   "bluewhiting"
+  ],
+  [
+   "Fourbeard Rockling",
+   "fourbeardrockling"
+  ],
+  [
+   "Witch Flounder",
+   "witchflounder"
+  ],
+  [
+   "Norway Pout",
+   "norwaypout"
+  ],
+  [
+   "Atlantic Herring",
+   "atlanticherring"
+  ],
+  [
+   "Atlantic Mackerel",
+   "atlanticmackerel"
+  ],
+  [
+   "Haddock",
+   "haddock"
+  ],
+  [
+   "European Pollack",
+   "europeanpollack"
+  ],
+  [
+   "Saithe",
+   "saithe"
+  ],
+  [
+   "Cusk",
+   "cusk"
+  ],
+  [
+   "European Plaice",
+   "europeanplaice"
+  ],
+  [
+   "Lumpfish",
+   "lumpfish"
+  ],
+  [
+   "Atlantic Salmon",
+   "atlanticsalmon"
+  ],
+  [
+   "Golden Redfish",
+   "goldenredfish"
+  ],
+  [
+   "Common Ling",
+   "commonling"
+  ],
+  [
+   "Blue Ling",
+   "blueling"
+  ],
+  [
+   "Greenland Halibut",
+   "greenlandhalibut"
+  ],
+  [
+   "Northern Wolffish",
+   "northernwolffish"
+  ],
+  [
+   "Atlantic Cod",
+   "atlanticcod"
+  ],
+  [
+   "Opah",
+   "opah"
+  ],
+  [
+   "Porbeagle Shark",
+   "porbeagleshark"
+  ],
+  [
+   "Spotted Wolffish",
+   "spottedwolffish"
+  ],
+  [
+   "Atlantic Halibut",
+   "atlantichalibut"
+  ],
+  [
+   "Greenland Shark",
+   "greenlandshark"
+  ],
+  [
+   "Atlantic Bluefin Tuna",
+   "atlanticbluefintuna"
+  ]
+ ],
+ "nile": [
+  [
+   "Assuan Labeo",
+   "assuanlabeo"
+  ],
+  [
+   "Bebe Mormyrid",
+   "bebemormyrid"
+  ],
+  [
+   "African Butter Catfish",
+   "africanbuttercatfish"
+  ],
+  [
+   "True Big-Scale Tetra",
+   "truebigscaletetra"
+  ],
+  [
+   "Giraffe Catfish",
+   "giraffecatfish"
+  ],
+  [
+   "Redbelly Tilapia",
+   "redbellytilapia"
+  ],
+  [
+   "Mango Tilapia",
+   "mangotilapia"
+  ],
+  [
+   "Nile Bichir",
+   "nilebichir"
+  ],
+  [
+   "Blue Tilapia",
+   "bluetilapia"
+  ],
+  [
+   "Obscure Snakehead",
+   "obscuresnakehead"
+  ],
+  [
+   "Elephant Snout",
+   "elephantsnout"
+  ],
+  [
+   "African Carp",
+   "africancarp"
+  ],
+  [
+   "Nile Tilapia",
+   "niletilapia"
+  ],
+  [
+   "Electric Catfish",
+   "electriccatfish"
+  ],
+  [
+   "African Arowana",
+   "africanarowana"
+  ],
+  [
+   "Nile Barb",
+   "nilebarb"
+  ],
+  [
+   "Aba",
+   "aba"
+  ],
+  [
+   "Marbled Lungfish",
+   "marbledlungfish"
+  ],
+  [
+   "Elongate Tigerfish",
+   "elongatetigerfish"
+  ],
+  [
+   "African Sharptooth Catfish",
+   "africansharptoothcatfish"
+  ],
+  [
+   "Vundu",
+   "vundu"
+  ],
+  [
+   "Nile Perch",
+   "nileperch"
+  ],
+  [
+   "Nile Crocodile",
+   "nilecrocodile"
+  ]
+ ]
+}

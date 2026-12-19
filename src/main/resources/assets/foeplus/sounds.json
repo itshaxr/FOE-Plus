@@ -20,6 +20,20 @@
       }
     ]
   },
+  "candy_cane_catch": {
+    "sounds": [
+      {
+        "name": "foeplus:candy_cane_catch"
+      }
+    ]
+  },
+  "candy_cane_jingle": {
+    "sounds": [
+      {
+        "name": "foeplus:candy_cane_jingle"
+      }
+    ]
+  },
   "chompy": {
     "sounds": [
       {

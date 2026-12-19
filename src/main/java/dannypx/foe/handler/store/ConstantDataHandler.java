@@ -66,6 +66,8 @@ public class ConstantDataHandler extends Handler {
     }
 
     public void updateFishData(String category, String field, Component value) {
+        // no text for it (a variant the item doesn't show by name): nothing worth keeping, and an empty one broke chat
+        if (value == null || value.getString().trim().isEmpty()) return;
         Map<String, Component> categoryData = this.constantData.fishData.getOrDefault(category, new HashMap<>());
         if(!categoryData.containsKey(field)) {
             categoryData.put(field, value);

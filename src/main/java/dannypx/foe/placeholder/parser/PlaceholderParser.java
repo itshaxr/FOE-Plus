@@ -243,7 +243,8 @@ public class PlaceholderParser {
         return switch (type) {
             case LT -> this.consumeMaybeCompound("<", "<=");
             case GT -> this.consumeMaybeCompound(">", ">=");
-            case ASSIGN -> this.consumeCompoundOnly("==");
+            // "=" on its own is taken as "==" (there's nothing to assign to, and people write "x = albino")
+            case ASSIGN -> this.consumeEquals();
             case BANG -> this.consumeCompoundOnly("!=");
             case PLUS, MINUS, STAR, SLASH -> this.advance().text();
             default -> null;
@@ -257,6 +258,12 @@ public class PlaceholderParser {
             return compoundForm;
         }
         return singleForm;
+    }
+
+    private String consumeEquals() {
+        this.advance();
+        if (this.peek().type() == TokenType.ASSIGN) this.advance();
+        return "==";
     }
 
     private String consumeCompoundOnly(String compoundForm) {

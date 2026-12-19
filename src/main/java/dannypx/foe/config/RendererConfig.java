@@ -241,6 +241,10 @@ public class RendererConfig extends Config {
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BobberShape> bobberShape =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.BobberShape.CLASSIC, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
+    @Name("Bobber size")
+    @Desc("§7How big your own bobber is drawn (only you see it; other bobbers stay their size)")
+    public ValidatedNumber<Float> bobberScale = new ValidatedFloat(1.00f, 50.00f, 0.50f, ValidatedNumber.WidgetType.SLIDER);
+
     @Name("Show other FOE+ users' bobber styles")
     @Desc("§7Other FOE+ users' bobbers show the preset they picked. Off, or for players without FOE+: Classic")
     public ValidatedBoolean showOtherBobberStyles = new ValidatedBoolean(true);

@@ -288,8 +288,9 @@ public class ItemRendererHandler extends Handler {
                         Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, own.getPath() + "_white"), x, y, 16, 16, 0xFF000000 | pick);
                 else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, own, x, y, 16, 16, CommonColors.WHITE);
             }
-            else if (rgb < 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarker, x, y, 16, 16, CommonColors.WHITE);
-            else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarkerTint, x, y, 16, 16, 0xFF000000 | rgb);
+            // the star (12×12 art) at 5px, flush in the top-right corner
+            else if (rgb < 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarker, x + 11, y, 5, 5, CommonColors.WHITE);
+            else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarkerTint, x + 11, y, 5, 5, 0xFF000000 | rgb);
         }
     }
 
@@ -314,6 +315,9 @@ public class ItemRendererHandler extends Handler {
         // in its own colour (the green clover, the blue anchor).
         int size = 6, bottom = y + 16;
         if (maxLuck && maxScale && Configs.rendererConfig.perfectPetHundred.get()) {
+            // the pet's rating % is on show (Inspect held, or always): that 100 alone, never two 100s on top of each other
+            if (dannypx.foe.handler.logic.KeyBindHandler.instance().isInspecting(dannypx.foe.type.InspectAlways.Kind.PET)
+                    && !pet.getRatingComponent().getString().isBlank()) return;
             // a small 100, in place of the two
             guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, MAX_HUNDRED, x, bottom - 8, 8, 8, CommonColors.WHITE);
         } else if (maxLuck && maxScale) {

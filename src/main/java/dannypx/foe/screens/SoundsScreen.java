@@ -37,6 +37,8 @@ public class SoundsScreen extends Screen {
                     "foeplus:boing_jump", "Boing Jump",
                     "foeplus:chompy", "Chompy",
                     "foeplus:coin_pickup", "Coin Pickup",
+                    "foeplus:candy_cane_catch", "Candy Cane Catch",
+                    "foeplus:candy_cane_jingle", "Candy Cane Jingle",
                     "foeplus:crab_dance", "Crab Dance",
                     "foeplus:deep_sea_bubbles", "Deep Sea Bubbles",
                     "foeplus:dino_mount", "Dino Mount",

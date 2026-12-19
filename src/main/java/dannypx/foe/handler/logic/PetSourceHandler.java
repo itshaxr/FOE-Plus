@@ -67,6 +67,46 @@ public final class PetSourceHandler {
     /// The last "PETS » ..." line (a pet equipped, unequipped or merged) or pet menu seen open: a pet turning up
     /// around then was moved or merged by you, never a reward.
     private long petsLineAt = -1, petMenuAt = -1;
+    /// "Equipped your Koala Pet", "Pet unequipped!", "You cannot move your active pet...", a merge or a skin.
+    /// A reward's list naming a pet it gave: " +  Koala Pet" (quests, missions, events) or " Wolf Pet" (a contest's
+    /// "Rewards:"). A reward pet is only told if its reward named it: a pet you bought or moved at the same moment
+    /// never had a line.
+    static final Pattern LISTED = Pattern.compile("^(?:\\+\\s+)?(?:\\d+x\\s+)?([A-Za-z][A-Za-z' -]*?)\\s+Pet$");
+    /// Pets named by rewards lately: species (lower case), when, and the reward it was listed under.
+    private record Listed(String species, long at, Source source) { }
+    private final java.util.List<Listed> listed = new java.util.ArrayList<>();
+    /// The last reward heading seen (in the order the lines came: several can come in the same moment, like daily
+    /// missions then a mini event mission), and when.
+    private Source lastHeading = Source.UNKNOWN;
+    private long lastHeadingAt = -1;
+
+    /// The reward that named this pet in the last minute (each named pet is claimed once), or null if none did.
+    public Source claimListed(String petName) {
+        return claimListedSource(petName, System.currentTimeMillis());
+    }
+
+    /// Package-private for tests.
+    boolean claimListedAt(String petName, long now) {
+        return claimListedSource(petName, now) != null;
+    }
+
+    /// Package-private for tests.
+    Source claimListedSource(String petName, long now) {
+        String name = ChatFormatting.stripFormatting(petName == null ? "" : petName);
+        if (name == null) return null;
+        name = name.replaceAll("[\\uE000-\\uF8FF]", " ").trim().toLowerCase(Locale.ROOT);
+        if (name.endsWith(" pet")) name = name.substring(0, name.length() - 4).trim();
+        if (name.isEmpty()) return null;
+        listed.removeIf(e -> Math.abs(now - e.at()) > BOUGHT_MS);
+        for (var it = listed.iterator(); it.hasNext(); ) {
+            Listed l = it.next();
+            // the same species ("Koala"; a word in front, like a rarity, is fine): "Rabbit" isn't "Marsh Rabbit"
+            if (name.equals(l.species()) || name.endsWith(" " + l.species())) { it.remove(); return l.source(); }
+        }
+        return null;
+    }
+
+    static final Pattern MOVED = Pattern.compile("\\b(equip|equipped|unequipped|move|moved|merg\\w*|skin\\w*)\\b", Pattern.CASE_INSENSITIVE);
     static final long YOURS_MS = 10_000L;
 
     /// The server's "PET DROP!" line can be hidden: FOE+ shows its own PET PULLED! line for the pet.
@@ -91,8 +131,23 @@ public final class PetSourceHandler {
         String text = ChatFormatting.stripFormatting(raw == null ? "" : raw);
         if (text == null || text.isBlank()) return;
         text = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim();
+        // a reward naming a pet it gave (one per line of the list)
+        for (String line : text.split("\\n")) {
+            java.util.regex.Matcher l = LISTED.matcher(line.trim());
+            if (l.matches() && !line.contains("»")) {
+                listed.removeIf(e -> now - e.at() > BOUGHT_MS);
+                // under the reward heading just before it (UNKNOWN: none lately; then the pet's own source is used)
+                Source under = lastHeadingAt >= 0 && now - lastHeadingAt <= REWARD_MS ? lastHeading : Source.UNKNOWN;
+                if (listed.size() < 20) listed.add(new Listed(l.group(1).trim().toLowerCase(Locale.ROOT), now, under));
+            }
+        }
         if (ownDrop(text, myName())) { dropAt = now; lookSoon(); return; }
-        if (text.startsWith("PETS »") || text.startsWith("PETS >>")) { petsLineAt = now; return; }
+        if (text.startsWith("PETS »") || text.startsWith("PETS >>")) {
+            // only a pet you equipped, unequipped, moved, merged or reskinned: "Your Koala Pet is now level 46 → 47"
+            // (a reward's lxp levelling your pet, right as the reward's pet comes in) is nothing you did with a pet
+            if (MOVED.matcher(text).find()) petsLineAt = now;
+            return;
+        }
         java.util.regex.Matcher buy = PURCHASED.matcher(text);
         if (buy.find()) {
             String name = buy.group(1).trim().toLowerCase(Locale.ROOT);
@@ -110,11 +165,13 @@ public final class PetSourceHandler {
         // that used to make the next pet you moved or merged a contest or quest pet
         if (saidByPlayer(text)) return;
         String lower = text.toLowerCase(Locale.ROOT);
-        if (CONTEST.matcher(lower).find()) { contestAt = now; lookSoon(); }
-        else if (EVENT.matcher(lower).find()) { eventAt = now; lookSoon(); }
+        if (CONTEST.matcher(lower).find()) { contestAt = now; lastHeading = Source.CONTEST; lastHeadingAt = now; lookSoon(); }
+        else if (EVENT.matcher(lower).find()) { eventAt = now; lastHeading = Source.EVENT; lastHeadingAt = now; lookSoon(); }
         else if (QUEST.matcher(lower).find()) {
             // "DAILY MISSIONS » You have completed all base daily missions!": a daily missions pet, not a quest's
             if (lower.contains("daily")) dailyAt = now; else questAt = now;
+            lastHeading = lower.contains("daily") ? Source.DAILY : Source.QUEST;
+            lastHeadingAt = now;
             lookSoon();
         }
     }
@@ -172,13 +229,16 @@ public final class PetSourceHandler {
         return (petsLineAt >= 0 && Math.abs(now - petsLineAt) <= YOURS_MS) || (petMenuAt >= 0 && Math.abs(now - petMenuAt) <= YOURS_MS);
     }
 
-    /// A pet menu (pets, merging, the pet shop...) open right now.
+    /// A pet menu (pets, merging, the pet shop, the auction house...) open right now.
     public void notePetMenu() {
         try {
             var screen = net.minecraft.client.Minecraft.getInstance().screen;
             if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
                 String title = ChatFormatting.stripFormatting(screen.getTitle().getString());
-                if (title != null && title.toLowerCase(Locale.ROOT).contains("pet")) petMenuAt = System.currentTimeMillis();
+                if (title != null && (title.toLowerCase(Locale.ROOT).contains("pet") || title.toLowerCase(Locale.ROOT).contains("auction")
+                        // the auction house: a pet that turns up while it's open is one you bought or are looking at, never a reward
+                        || title.contains(dannypx.foe.handler.fetch.GenericContainerScreenHandler.AUCTION_HOUSE_SCREEN_CONTAINER)))
+                    petMenuAt = System.currentTimeMillis();
             }
         } catch (RuntimeException | NoClassDefFoundError ignored) {
         }

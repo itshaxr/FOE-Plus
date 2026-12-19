@@ -460,6 +460,8 @@ public class MoveElementScreen extends DefaultModScreen {
                 hud.alertPanelAlignment, hud.alertPanelScale, Alignment.getCornersAndCenters());
         addPanel(new LuckScalePanelElement(true), hud.showLuckScalePanel, hud.luckScalePanelXPosition, hud.luckScalePanelYPosition,
                 hud.luckScalePanelAlignment, hud.luckScalePanelScale, Alignment.getCornersAndCenters());
+        addPanel(new dannypx.foe.screens.element.hud.PowerPanelElement(true), hud.showPowerPanel, hud.powerPanelXPosition, hud.powerPanelYPosition,
+                hud.powerPanelAlignment, hud.powerPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.TimersPanelElement(true), hud.showTimersPanel, hud.timersPanelXPosition, hud.timersPanelYPosition,
                 hud.timersPanelAlignment, hud.timersPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.CommunityPanelElement(true), hud.showCommunityPanel, hud.communityPanelXPosition, hud.communityPanelYPosition,
@@ -470,6 +472,8 @@ public class MoveElementScreen extends DefaultModScreen {
                 hud.eventsPanelAlignment, hud.eventsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.MiniEventPanelElement(true), hud.showMiniEventPanel, hud.miniEventPanelXPosition, hud.miniEventPanelYPosition,
                 hud.miniEventPanelAlignment, hud.miniEventPanelScale, Alignment.getCornersAndCenters());
+        addPanel(new dannypx.foe.screens.element.hud.SeasonEventPanelElement(true), hud.showSeasonEventPanel, hud.seasonEventPanelXPosition, hud.seasonEventPanelYPosition,
+                hud.seasonEventPanelAlignment, hud.seasonEventPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.SessionStatsPanelElement(true), hud.showSessionStatsPanel, hud.sessionStatsPanelXPosition, hud.sessionStatsPanelYPosition,
                 hud.sessionStatsPanelAlignment, hud.sessionStatsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new GearWarningPanelElement(true), hud.showGearWarning, hud.gearWarningXPosition, hud.gearWarningYPosition,

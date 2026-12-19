@@ -196,8 +196,12 @@ public class ChatHandler extends Handler {
             AtomicReference<String> modified = new AtomicReference<>(text);
             ConstantDataHandler.instance().getConstantData().fishData.forEach((category, fieldMap) -> {
                 fieldMap.forEach((stringField, textField) -> {
-                    if(modified.get().contains(textField.getString().trim())) {
-                        modified.set(modified.get().replace(textField.getString().trim(), TextHelper.capitalize(stringField)));
+                    String glyph = textField == null ? "" : textField.getString().trim();
+                    // a variant with no glyph yet (Candy Cane, before the server's pack had one) has empty text: replacing ""
+                    // put its name between every letter you typed ("CandycanehCandycanei")
+                    if (glyph.isEmpty()) return;
+                    if(modified.get().contains(glyph)) {
+                        modified.set(modified.get().replace(glyph, TextHelper.capitalize(stringField)));
                     }
                 });
             });

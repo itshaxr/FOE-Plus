@@ -62,10 +62,6 @@ public class StatsDataHandler extends Handler {
             needsUpdate = true;
         }
         dannypx.foe.helper.Safe.run("stats snapshots", dannypx.foe.handler.io.StatsSnapshots::tick);
-        if (statsData.uuid != null) {
-            String shown = dannypx.foe.handler.fetch.ScoreboardHandler.instance().getCatches().getString().trim();
-            if (!shown.isEmpty()) keepInLineWith(shown, System.currentTimeMillis());
-        }
     }
 
     public void init() {
@@ -103,6 +99,7 @@ public class StatsDataHandler extends Handler {
         int giganticDryStreak = lastGigantic == null || lastGigantic.amount() == null || lastGigantic.amount() == 0
                 ? statsData.fishTotal : statsData.fishTotal - lastGigantic.caughtOn();
         statsData.fishTotal++;
+        addValueXp(fish);
         countEventCatch();
         if (!fabled && !fabledEventOn()) skipFabled(statsData);
         dannypx.foe.handler.logic.SessionStatsHandler.instance().onFish(fish.getRarity(), fish.getVariant(), fish.getFishSize());
@@ -393,14 +390,32 @@ public class StatsDataHandler extends Handler {
 
     static final String FABLED = "fabled";
 
-    /// A Fabled event is on where you are: the boss bar's weather shows ⭐.
+    /// A Fabled event is on where you are: the server said one is on ("FABLED FISH EVENT", or "A Fabled Event is
+    /// active at ...") and hasn't said it was caught, and the boss bar shows you at that place. (The ⭐ on the
+    /// boss bar used to decide this, but it isn't always there during an event, nor only then.)
     static boolean fabledEventOn() {
+        boolean on;
+        String at = "", here = "";
         try {
-            return dannypx.foe.handler.fetch.BossEventHandler.instance().weatherIcons().contains("\u2B50");
+            var alerts = dannypx.foe.handler.logic.AlertHandler.instance();
+            at = alerts.fabledLocationName();
+            here = dannypx.foe.handler.fetch.BossEventHandler.instance().getLocation().getString();
+            var fabledAt = at == null || at.isBlank() ? null : dannypx.foe.helper.FoeLocations.fromName(at);
+            var youAt = here == null || here.isBlank() ? null : dannypx.foe.helper.FoeLocations.fromName(here);
+            on = alerts.isFabledActive() && fabledAt != null && fabledAt == youAt;
         } catch (RuntimeException | LinkageError e) {
-            return false;
+            on = false;
         }
+        // in the log each time it changes, so the Fabled dry streak can be checked against where you fished
+        if (on != fabledCounting) {
+            fabledCounting = on;
+            LoggerHandler.info(on ? "Fabled dry streak counting: a Fabled event is on at " + at + ", where you are"
+                    : "Fabled dry streak paused (you're at " + here + (at == null || at.isBlank() ? ", no Fabled event on)" : ", the Fabled event is at " + at + ")"));
+        }
+        return on;
     }
+
+    private static boolean fabledCounting = false;
 
     /// A fish caught with no Fabled event on: the Fabled dry streak stays where it is (its "last caught on" moves
     /// along with the fish total). Package-private for tests.
@@ -476,6 +491,18 @@ public class StatsDataHandler extends Handler {
         this.needsUpdate = true;
     }
 
+    /// A catch's value and XP, from the fish's own data.
+    private void addValueXp(FishTagObject fish) {
+        double value = fish.getSellValue();
+        double xp = fish.contains("xp") ? fish.getFloat("xp") : 0;
+        if (!(value >= 0) || value > 1e12) value = 0;
+        if (!(xp >= 0) || xp > 1e12) xp = 0;
+        statsData.fishValueTotal += value;
+        statsData.fishXpTotal += xp;
+        statsData.fishTimeValue += value;
+        statsData.fishTimeXp += xp;
+    }
+
     public void addFishTime(long ms, int fish) {
         statsData.fishTimeMs += ms;
         statsData.fishTimeFish += fish;
@@ -536,6 +563,7 @@ public class StatsDataHandler extends Handler {
 
     /// Called every tick with the scoreboard's catches.
     public void keepInLineWith(String shown, long now) {
+        // the scoreboard's catches are fish only: a shard, bottle or capsule comes with a fish, not as a pull of its own
         long target = fitted(statsData.fishTotal, shown);
         if (target < 0) { driftSince = 0L; return; }
         if (driftSince == 0L) { driftSince = now; return; }
@@ -882,6 +910,13 @@ public class StatsDataHandler extends Handler {
         /// FOE-style fish timer: time spent fishing and fish caught during it (for fish/hour)
         public long fishTimeMs = 0L;
         public int fishTimeFish = 0;
+
+        /// What your caught fish were worth ($, their "value") and the XP they gave ("xp"), added up from each catch
+        /// since this was added; and the same since the fish timer was last reset (for "/HR", like Fish/Hour).
+        public double fishValueTotal = 0;
+        public double fishXpTotal = 0;
+        public double fishTimeValue = 0;
+        public double fishTimeXp = 0;
 
         /// The server's "Time Fishing" from your profile in /menu at the last read (once each
         /// login; 0 = never read), and FOE+'s fish timer at that moment, so Fish Time is the

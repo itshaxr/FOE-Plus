@@ -937,8 +937,7 @@ public final class TravelMapHandler {
         g.fill(0, TITLE_H - 2, PANEL_W, TITLE_H - 1, 0xFF1A110A);
         g.drawCenteredString(font, Component.literal("TRAVEL MAP").withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
         g.fill(PAD - 1, TITLE_H - 1, PAD + MAP_W + 1, TITLE_H + MAP_H + 1, 0xFF120C08);
-        g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, freeCorner[0] * style.texW(), freeCorner[1] * style.texH(), MAP_W, MAP_H,
-                Math.round(style.texW() / freeZ), Math.round(style.texH() / freeZ), style.texW(), style.texH());
+        drawMap(g, style, freeCorner, freeZ, 0xFFFFFFFF);
 
         double mx = px(mouseX), my = py(mouseY);
         Entry hovered = entryAt(entries, mx, my);
@@ -1038,8 +1037,7 @@ public final class TravelMapHandler {
         if (fade < 1f) {
             g.nextStratum();
             int a = Math.round((1f - fade) * 255f);
-            g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, freeCorner[0] * style.texW(), freeCorner[1] * style.texH(), MAP_W, MAP_H,
-                    Math.round(style.texW() / freeZ), Math.round(style.texH() / freeZ), style.texW(), style.texH(), (a << 24) | 0xFFFFFF);
+            drawMap(g, style, freeCorner, freeZ, (a << 24) | 0xFFFFFF);
         }
 
         // Under the map: what the clicks do, and the way back to the plain menu.
@@ -1304,6 +1302,35 @@ public final class TravelMapHandler {
     );
 
     static final Style REALISTIC = new Style(MAP, TEX_W, TEX_H, SPOTS, INSETS, POIS, 7f, 40, 30);
+
+    /// Cypress Lake as the server has it for Christmas (snow, snowy trees), drawn over the map's own Cypress from
+    /// December to Twelfth Night: where it sits on the realistic map, and its size, in the map's pixels.
+    private static final Identifier CYPRESS_WINTER = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/travel_map_cypress_winter.png");
+    static final int CYPRESS_WINTER_X = 628, CYPRESS_WINTER_Y = 464, CYPRESS_WINTER_W = 706, CYPRESS_WINTER_H = 537;
+
+    static boolean cypressWinter() {
+        java.time.LocalDate d = java.time.LocalDate.now();
+        return d.getMonthValue() == 12 || (d.getMonthValue() == 1 && d.getDayOfMonth() <= 6);
+    }
+
+    /// The map at its pan and zoom (with the season's Cypress over it on the realistic map), tinted by `color`.
+    private static void drawMap(GuiGraphics g, Style style, float[] freeCorner, float freeZ, int color) {
+        g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, freeCorner[0] * style.texW(), freeCorner[1] * style.texH(), MAP_W, MAP_H,
+                Math.round(style.texW() / freeZ), Math.round(style.texH() / freeZ), style.texW(), style.texH(), color);
+        if (style != REALISTIC || !cypressWinter()) return;
+        float sx = freeZ * MAP_W / style.texW(), sy = freeZ * MAP_H / style.texH();
+        float x = PAD + (CYPRESS_WINTER_X / (float) style.texW() - freeCorner[0]) * freeZ * MAP_W;
+        float y = TITLE_H + (CYPRESS_WINTER_Y / (float) style.texH() - freeCorner[1]) * freeZ * MAP_H;
+        if (x > PAD + MAP_W || y > TITLE_H + MAP_H || x + CYPRESS_WINTER_W * sx < PAD || y + CYPRESS_WINTER_H * sy < TITLE_H) return;
+        g.enableScissor(PAD, TITLE_H, PAD + MAP_W, TITLE_H + MAP_H);
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(sx, sy);
+        g.blit(RenderPipelines.GUI_TEXTURED, CYPRESS_WINTER, 0, 0, 0f, 0f, CYPRESS_WINTER_W, CYPRESS_WINTER_H,
+                CYPRESS_WINTER_W, CYPRESS_WINTER_H, CYPRESS_WINTER_W, CYPRESS_WINTER_H, color);
+        g.pose().popMatrix();
+        g.disableScissor();
+    }
     static final Style FANTASY = new Style(MAP_FANTASY, 1280, 880, FANTASY_SPOTS, FANTASY_INSETS, Map.of(), 3f, 18, 14);
 
     /// Package-private for tests: the room the spots of a place with area `in` are spread over at zoom z,
@@ -1867,8 +1894,7 @@ public final class TravelMapHandler {
         g.drawCenteredString(font, Component.literal(out ? "TRAVEL MAP" : place.label().toUpperCase(Locale.ROOT)).withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
         g.fill(PAD - 1, TITLE_H - 1, PAD + MAP_W + 1, TITLE_H + MAP_H + 1, 0xFF120C08);
         // The part of the picture around the place, stretched over the whole frame.
-        g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, corner[0] * style.texW(), corner[1] * style.texH(), MAP_W, MAP_H,
-                Math.round(style.texW() / z), Math.round(style.texH() / z), style.texW(), style.texH());
+        drawMap(g, style, corner, z, 0xFFFFFFFF);
 
         double mx = px(mouseX), my = py(mouseY);
         SpotView hovered = null, starHovered = null;

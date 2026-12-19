@@ -11,7 +11,9 @@ import net.minecraft.world.item.ItemStack;
 public class ItemStackAdapter extends TypeAdapter<ItemStack> {
     @Override
     public void write(JsonWriter writer, ItemStack value) throws IOException {
-        if(value == null || value == ItemStack.EMPTY) {
+        if(value == null || value.isEmpty()) {
+            // a null, never nothing: a map entry with nothing after its name broke the whole save ("Dangling name")
+            writer.nullValue();
             return;
         }
         writer.value(ItemStackHelper.itemStackToJson(value));

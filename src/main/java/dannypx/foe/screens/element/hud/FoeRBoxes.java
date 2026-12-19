@@ -156,7 +156,7 @@ public final class FoeRBoxes {
 
     /// The panels that can sit in a top corner, by their settings' names.
     static final String[] CORNER_PANELS = {"contestPanel", "questPanel", "dailyQuestPanel", "statsPanel", "sessionStatsPanel",
-            "timersPanel", "crewPanel", "eventsPanel", "miniEventPanel", "petPanel", "baitPanel", "luckScalePanel", "alertPanel",
+            "timersPanel", "crewPanel", "eventsPanel", "miniEventPanel", "petPanel", "baitPanel", "luckScalePanel", "powerPanel", "alertPanel",
             "chummerPanel", "fpsPanel", "instancePanel", "lastCaughtPanel"};
 
     /// Just after switching to the FOE-R style: the panels in the top left and top right corners move down (each corner

@@ -146,7 +146,7 @@ public class PlusColorScreen extends Screen {
                 rgb = NameTagMarker.plusColor(option.value()).rgb();
             }
             guiGraphics.fill(sx - 1, sy - 1, sx + SWATCH + 1, sy + SWATCH + 1, 0xFF000000);
-            guiGraphics.fill(sx, sy, sx + SWATCH, sy + SWATCH, 0xFF000000 | rgb);
+            guiGraphics.fill(sx, sy, sx + SWATCH, sy + SWATCH, dannypx.foe.helper.Swatch.solid(rgb));
             if (option.value() == current) {
                 guiGraphics.renderOutline(b.getX() - 1, b.getY() - 1, b.getWidth() + 2, b.getHeight() + 2, 0xFFFFFFFF);
                 guiGraphics.drawString(font, Component.literal("✔").withStyle(ChatFormatting.GREEN),

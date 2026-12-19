@@ -38,8 +38,8 @@ public class HudEditorScreen extends Screen {
         return List.of(new ContestPanelElement(true), new QuestPanelElement(true), new DailyQuestPanelElement(true),
                 new StatsPanelElement(true), new SessionStatsPanelElement(true), new TimersPanelElement(true),
                 new dannypx.foe.screens.element.hud.CommunityPanelElement(true), new dannypx.foe.screens.element.hud.CrewPanelElement(true),
-                new EventsPanelElement(true), new LuckScalePanelElement(true), new AlertPanelElement(true),
-                new MiniEventPanelElement(true), new PetPanelElement(true), new BaitPanelElement(true),
+                new EventsPanelElement(true), new LuckScalePanelElement(true), new dannypx.foe.screens.element.hud.PowerPanelElement(true), new AlertPanelElement(true),
+                new MiniEventPanelElement(true), new dannypx.foe.screens.element.hud.SeasonEventPanelElement(true), new PetPanelElement(true), new BaitPanelElement(true),
                 new GearWarningPanelElement(true), new dannypx.foe.screens.element.hud.InventoryWarningPanelElement(true),
                 new dannypx.foe.screens.element.hud.ChummerPanelElement(true), new dannypx.foe.screens.element.hud.FpsPanelElement(true),
                 new dannypx.foe.screens.element.hud.InstancePanelElement(true), new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true));
@@ -689,7 +689,7 @@ public class HudEditorScreen extends Screen {
                     int cur = rowValue(l, s[2]);
                     boolean custom = cur >= 0 && java.util.Arrays.stream(rowColors(s[2])).noneMatch(x -> x == cur);
                     g.fill(s[0] - 1, s[1] - 1, s[0] + SW + 1, s[1] + SW + 1, custom ? 0xFFFFFFFF : 0xFF3A3A3A);
-                    if (custom) g.fill(s[0], s[1], s[0] + SW, s[1] + SW, 0xFF000000 | cur);
+                    if (custom) g.fill(s[0], s[1], s[0] + SW, s[1] + SW, dannypx.foe.helper.Swatch.solid(cur));
                     else {
                         int half = SW / 2;
                         g.fill(s[0], s[1], s[0] + half, s[1] + half, 0xFFFF5555);
@@ -708,7 +708,7 @@ public class HudEditorScreen extends Screen {
                 if (c < 0) {
                     g.fill(s[0], s[1], s[0] + SW, s[1] + SW, 0xFF202020);
                     g.drawCenteredString(font, "A", s[0] + SW / 2, s[1] + 2, 0xFFB0B0B0);
-                } else g.fill(s[0], s[1], s[0] + SW, s[1] + SW, 0xFF000000 | c);
+                } else g.fill(s[0], s[1], s[0] + SW, s[1] + SW, dannypx.foe.helper.Swatch.solid(c));
                 if (s[2] == 1 && s[3] == 0 || s[2] == 2 && s[3] == 0) {
                     if (mouseX >= s[0] && mouseX < s[0] + SW && mouseY >= s[1] && mouseY < s[1] + SW)
                         g.setTooltipForNextFrame(font, Component.literal(s[2] == 1 ? "The border's own colours" : "The title's own colour"), mouseX, mouseY);

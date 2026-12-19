@@ -56,6 +56,10 @@ public final class MapScanHandler {
     /// Only in test builds (and the development client).
     public static boolean available() {
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) return true;
+        // the developer's own account (phckd): test jars carry the release's version number, so the check below
+        // can't tell them apart
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc != null && mc.getUser() != null && "2ec73f99-8e46-49ca-993a-618df38d6171".equals(String.valueOf(mc.getUser().getProfileId()))) return true;
         return FabricLoader.getInstance().getModContainer(FishOnMCExtras.MOD_ID)
                 .map(m -> m.getMetadata().getVersion().getFriendlyString().contains("test")).orElse(false);
     }

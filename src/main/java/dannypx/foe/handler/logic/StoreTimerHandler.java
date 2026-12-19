@@ -318,6 +318,10 @@ public class StoreTimerHandler {
     /// The restock (its time, to the second) each warning was last sent for, so each comes once per restock.
     private long unvisitedWarnedFor = -1, resetWarnedFor = -1;
 
+    /// "Tackle Shop" in its warnings: bold, in the server's own Tackle Shop colour, so the line stands out.
+    private static final net.minecraft.network.chat.Component TACKLE_SHOP = net.minecraft.network.chat.Component.literal("Tackle Shop")
+            .withStyle(style -> style.withColor(0xB6BF5E).withBold(true));
+
     /// Every tick: 5 minutes before the Tackle Shop restocks, "Tackle Shop resets in 5m" and, if you haven't opened
     /// it since it last restocked, that it's expiring (each once per restock; the "not visited" one also when you
     /// join with less than 5 minutes left).
@@ -332,14 +336,16 @@ public class StoreTimerHandler {
         if (c.tackleShopResetWarning.get() && resetWarnedFor != restock && left > WARN_MS - 15_000L) {
             resetWarnedFor = restock;
             dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.prefix()
-                    .append(dannypx.foe.helper.FoeChat.text("Tackle Shop resets in "))
+                    .append(TACKLE_SHOP)
+                    .append(dannypx.foe.helper.FoeChat.text(" resets in "))
                     .append(dannypx.foe.helper.FoeChat.highlight("5m")));
             dannypx.foe.handler.store.NotifySounds.play("tackle_reset");
         }
         if (c.tackleShopUnvisitedWarning.get() && unvisitedWarnedFor != restock && !tackleShopChecked()) {
             unvisitedWarnedFor = restock;
             dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.prefix()
-                    .append(dannypx.foe.helper.FoeChat.text("Tackle Shop is expiring in "))
+                    .append(TACKLE_SHOP)
+                    .append(dannypx.foe.helper.FoeChat.text(" is expiring in "))
                     .append(dannypx.foe.helper.FoeChat.highlight(minSec(left)))
                     .append(dannypx.foe.helper.FoeChat.text(" and you have not visited it")));
             dannypx.foe.handler.store.NotifySounds.play("tackle_unvisited");

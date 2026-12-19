@@ -137,6 +137,8 @@ public class ProfileStatsHandler {
             if (best == null && isMainMenu) best = lines;
         }
         if (best == null) return;
+        List<String> lore = best;
+        dannypx.foe.helper.Safe.run("power from profile", () -> PowerHandler.instance().fromProfile(lore));
 
         if (!fishTimeSynced) {
             long fishing = timeFishing(best);

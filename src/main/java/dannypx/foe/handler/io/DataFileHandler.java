@@ -62,10 +62,24 @@ public class DataFileHandler extends Handler {
         CustomSnippetDataHandler.instance().tick();
     }
 
+    /// The player whose files are in memory (null: none read yet).
+    private java.util.UUID loadedFor = null;
+
+    /// Joining reads your files in, once per player. Joining again as the same player (an instance switch, a crew
+    /// island trip, the server sending you on) keeps what's in memory: the files are only written every half minute,
+    /// so reading them again then threw away the catches (and everything else) of up to the last 30 seconds.
     public void init() {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        java.util.UUID me = mc.player == null ? null : mc.player.getUUID();
+        if (me != null && me.equals(loadedFor) && isDataLoaded) {
+            LoggerHandler.info("Joined again: your FOE+ data stays as it is in memory (not read back from the files)");
+            UpdateHandler.checkUpdate();
+            return;
+        }
         for (DataModels.DataModelType value : DataModels.DataModelType.values()) {
             this.loadDataToMemory(value);
         }
+        loadedFor = me;
         UpdateHandler.checkUpdate();
     }
 

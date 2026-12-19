@@ -158,7 +158,24 @@ public class StatsPanelElement extends PanelElement {
                     Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY) : Component.empty()));
         }
 
+        if (Configs.hudConfig.statsPanelShowValueXp.get()) {
+            lines.add(Component.empty());
+            lines.add(join(plain("Value "), Component.literal("$" + compact(stats.fishValueTotal) + " ").withStyle(ChatFormatting.GREEN),
+                    plain("("), Component.literal("$" + compact(session.perHour(stats.fishTimeValue)) + "/HR").withStyle(ChatFormatting.GREEN), plain(")")));
+            lines.add(join(plain("XP "), Component.literal(compact(stats.fishXpTotal) + " ").withStyle(ChatFormatting.AQUA),
+                    plain("("), Component.literal(compact(session.perHour(stats.fishTimeXp)) + "/HR").withStyle(ChatFormatting.AQUA), plain(")")));
+        }
+
         return lines;
+    }
+
+    /// 248.49M, 343.86K, 950: two decimals with K/M/B/T from a thousand up. Package-private for tests.
+    static String compact(double v) {
+        if (!(v > 0)) return "0";
+        String[] units = {"", "K", "M", "B", "T"};
+        int i = 0;
+        while (v >= 999.995 && i < units.length - 1) { v /= 1000; i++; }
+        return i == 0 ? String.valueOf(Math.round(v)) : String.format(java.util.Locale.ROOT, "%.2f%s", v, units[i]);
     }
 
     /// "Total Pets 🐾 " : "Total" in grey, the name and its icon in the item's colour (Session Stats).

@@ -38,7 +38,7 @@ public class BaitPricesScreen extends Screen {
     /// The groups down the left, under their headings (BAITS, ITEMS, YOURS).
     enum Group {
         ALL("All baits", "BAITS"), COMMON("Common", null), RARE("Rare", null), EPIC("Epic", null), LEGENDARY("Legendary", null),
-        MYTHICAL("Mythical", null), LURES("Lures", null), PACKS("Bait packs", null), CHUMMERS("Chummers", null),
+        MYTHICAL("Mythical", null), LURES("Lures", null), EVENT("Event", null), PACKS("Bait packs", null), CHUMMERS("Chummers", null),
         SHARDS("Shards", "ITEMS"), VARIANT("Variant shards", null), AMULETS("Amulets", null), CRYPTID("Cryptid items", null),
         MINE("Your prices", "YOURS");
         final String label;
@@ -89,6 +89,24 @@ public class BaitPricesScreen extends Screen {
 
     /// The chummers, one per rarity: like packs, no set price, yours to fill in (shown when you hover a chummer).
     static final List<String> CHUMMER_RARITIES = List.of("Common", "Rare", "Epic", "Legendary", "Mythical");
+
+    /// Event baits: the server's own lures for an event (its picture: cooked cod with this model number). No set price:
+    /// yours to fill in, like packs.
+    record EventBait(String name, int model) {}
+    static final List<EventBait> EVENT_BAITS = List.of(new EventBait("Peppermint Roostertail", 125));
+
+    static EventBait eventOf(WikiBaits.Bait b) {
+        if (!b.texture().equals("event")) return null;
+        for (EventBait e : EVENT_BAITS) if (e.name().equals(b.name())) return e;
+        return null;
+    }
+
+    private static ItemStack eventPicture(EventBait e) {
+        ItemStack s = new ItemStack(net.minecraft.world.item.Items.COOKED_COD);
+        s.set(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA,
+                new net.minecraft.world.item.component.CustomModelData(List.of((float) e.model()), List.of(), List.of(), List.of()));
+        return s;
+    }
 
     static boolean isChummer(WikiBaits.Bait b) {
         return b.texture().equals("chummer");
@@ -149,6 +167,9 @@ public class BaitPricesScreen extends Screen {
         } else if (group == Group.CHUMMERS) {
             all = new ArrayList<>();
             for (String r : CHUMMER_RARITIES) all.add(new WikiBaits.Bait(r + " Chummer", r, "chummer"));
+        } else if (group == Group.EVENT) {
+            all = new ArrayList<>();
+            for (EventBait e : EVENT_BAITS) all.add(new WikiBaits.Bait(e.name(), "", "event"));
         } else if (group == Group.SHARDS) all = items(dannypx.foe.handler.store.ItemPrices.Kind.SHARD);
         else if (group == Group.VARIANT) all = items(dannypx.foe.handler.store.ItemPrices.Kind.VARIANT_SHARD);
         else if (group == Group.AMULETS) all = items(dannypx.foe.handler.store.ItemPrices.Kind.AMULET);
@@ -158,11 +179,12 @@ public class BaitPricesScreen extends Screen {
             all = new ArrayList<>(all);
             for (Pack p : PACKS) all.add(new WikiBaits.Bait(p.name(), p.rarity(), "pack"));
             for (String r : CHUMMER_RARITIES) all.add(new WikiBaits.Bait(r + " Chummer", r, "chummer"));
+            for (EventBait e : EVENT_BAITS) all.add(new WikiBaits.Bait(e.name(), "", "event"));
             all.addAll(items(null));
         }
         for (WikiBaits.Bait b : all) {
             boolean in = switch (group) {
-                case ALL, PACKS, CHUMMERS, SHARDS, VARIANT, AMULETS, CRYPTID -> true;
+                case ALL, PACKS, CHUMMERS, EVENT, SHARDS, VARIANT, AMULETS, CRYPTID -> true;
                 case LURES -> isLure(b);
                 case MINE -> yours.test(b.name());
                 // lures too: a mythical lure is listed under Mythical (and under Lures)
@@ -394,7 +416,7 @@ public class BaitPricesScreen extends Screen {
             Long start = dannypx.foe.handler.store.ItemPrices.startPrice(itemOf(bait));
             return start == null ? "price?" : String.format(Locale.ROOT, "%,d", start);
         }
-        if (packOf(bait) != null || isChummer(bait)) return "price?";
+        if (packOf(bait) != null || isChummer(bait) || eventOf(bait) != null) return "price?";
         return r == null ? "by rarity" : String.format(Locale.ROOT, "%,d", r.price().get());
     }
 
@@ -452,6 +474,7 @@ public class BaitPricesScreen extends Screen {
                 if (!c.isEmpty()) return c;
                 return dannypx.foe.handler.fetch.ChummerHandler.instance().seenModel() ? dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon() : ItemStack.EMPTY;
             }
+            if (eventOf(bait) != null) return eventPicture(eventOf(bait));
             ItemStack pic = pack != null ? packPicture(pack) : dannypx.foe.handler.store.BaitPictures.pictureFor(bait.name());
             return pic == null ? ItemStack.EMPTY : pic;
         } catch (RuntimeException e) {
@@ -465,7 +488,7 @@ public class BaitPricesScreen extends Screen {
     private void groupIcons() {
         groupIcons.clear();
         List<WikiBaits.Bait> all = everything();
-        for (Group g : new Group[]{Group.ALL, Group.LURES, Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID}) {
+        for (Group g : new Group[]{Group.ALL, Group.LURES, Group.EVENT, Group.PACKS, Group.CHUMMERS, Group.SHARDS, Group.VARIANT, Group.AMULETS, Group.CRYPTID}) {
             for (WikiBaits.Bait b : filter(all, g, "", n -> false)) {
                 ItemStack st = stackFor(b);
                 if (!st.isEmpty()) { groupIcons.put(g, st); break; }
@@ -488,6 +511,8 @@ public class BaitPricesScreen extends Screen {
             } else if (isChummer(bait)) {
                 g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, dannypx.foe.screens.element.hud.ChummerPanelElement.BUCKET,
                         x, y, 0f, 0f, 16, 16, 16, 16);
+            } else if (eventOf(bait) != null) {
+                g.renderItem(eventPicture(eventOf(bait)), x, y);
             } else {
                 ItemStack pic = pack != null ? packPicture(pack) : dannypx.foe.handler.store.BaitPictures.pictureFor(bait.name());
                 if (pic != null && !pic.isEmpty()) g.renderItem(pic, x, y);

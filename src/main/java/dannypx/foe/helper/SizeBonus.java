@@ -60,6 +60,92 @@ public final class SizeBonus {
         return false;
     }
 
+    /// The server's own size bonus (from its catch summary), remembered for the gear and place it was for. With
+    /// Retro Titles on the server sends no summary, and FOE+'s count from your gear can't see every bonus (a lure's
+    /// size, a location roll): the last one the server gave for this same gear and place is the real one.
+    private static final java.util.Map<String, Float> SEEN = new java.util.HashMap<>();
+    private static boolean loaded = false;
+
+    private static java.nio.file.Path file() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("fishonmcextras").resolve("size_bonus.properties");
+    }
+
+    private static void load() {
+        if (loaded) return;
+        loaded = true;
+        try {
+            java.nio.file.Path f = file();
+            if (!java.nio.file.Files.exists(f)) return;
+            java.util.Properties pr = new java.util.Properties();
+            try (var in = java.nio.file.Files.newBufferedReader(f)) { pr.load(in); }
+            for (String k : pr.stringPropertyNames()) {
+                try { SEEN.put(k, Float.parseFloat(pr.getProperty(k))); } catch (NumberFormatException ignored) { }
+            }
+        } catch (Exception ignored) {
+            // nothing remembered
+        }
+    }
+
+    /// The server said this catch's size bonus: remember it for the gear and place you have now.
+    public static void serverSaid(float bonus) {
+        load();
+        String key = gearKey();
+        if (key == null) return;
+        Float old = SEEN.put(key, bonus);
+        if (old != null && old == bonus) return;
+        if (SEEN.size() > 200) SEEN.clear();
+        try {
+            java.util.Properties pr = new java.util.Properties();
+            for (var e : SEEN.entrySet()) pr.setProperty(e.getKey(), String.valueOf(e.getValue()));
+            java.nio.file.Files.createDirectories(file().getParent());
+            try (var out = java.nio.file.Files.newBufferedWriter(file())) { pr.store(out, "FOE+: the server's size bonus per gear and place"); }
+        } catch (Exception ignored) {
+            // kept for this session only
+        }
+    }
+
+    /// The server's size bonus for the gear and place you have now, if it has said one; else null.
+    public static Float remembered() {
+        load();
+        String key = gearKey();
+        return key == null ? null : SEEN.get(key);
+    }
+
+    /// Your rod, the lure or bait on it, your armour and where you are, as one key.
+    private static String gearKey() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return null;
+        StringBuilder b = new StringBuilder(BossEventHandler.instance().getLocation().getString().trim());
+        List<ItemStack> gear = gear(mc);
+        for (ItemStack st : gear) {
+            b.append('|');
+            if (st == null || st.isEmpty()) continue;
+            b.append(st.getHoverName().getString());
+            ItemLore lore = st.get(DataComponents.LORE);
+            if (lore != null) for (Component c : lore.lines()) b.append('/').append(c.getString());
+        }
+        return Integer.toHexString(b.toString().hashCode()) + Integer.toHexString(b.reverse().toString().hashCode());
+    }
+
+    private static List<ItemStack> gear(Minecraft mc) {
+        List<ItemStack> gear = new ArrayList<>();
+        ItemStack rod = mc.player.getMainHandItem();
+        gear.add(rod);
+        try {
+            var validated = ValidateItem.isFishingRod(rod);
+            if (validated.value1() && validated.value2() != null) {
+                FishingRodTagObject r = validated.value2();
+                for (TagObject bait : r.getActiveBait()) gear.add(bait.getItemStack());
+            }
+        } catch (RuntimeException ignored) {
+            // not a rod FOE+ knows
+        }
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            gear.add(mc.player.getItemBySlot(slot));
+        }
+        return gear;
+    }
+
     /// Your size bonus now (in percent), from the gear you have on.
     public static float current() {
         Minecraft mc = Minecraft.getInstance();

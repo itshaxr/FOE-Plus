@@ -33,6 +33,8 @@ public final class ActiveBoostersHandler {
     private static final long FIRST_CHECK_MS = 2_000L;
     private static final long REFRESH_MS = 15L * 60L * 1000L;
     private static final long HIDE_WINDOW_MS = 3_000L;
+    /// A quiet /active that got no answer (or was told to wait) is asked again this soon.
+    static final long RETRY_MS = 30_000L;
 
     static final Pattern LINE = Pattern.compile(
             "^\\s*Global (luck|scale|xp|money) booster\\s*[»>]\\s*([\\d.]+)\\s*x\\s+activated by\\s+\\S+\\s+with\\s+(.+?)\\s+remaining\\b",
@@ -118,6 +120,10 @@ public final class ActiveBoostersHandler {
                 for (String kind : StoreTimerHandler.BOOSTER_KINDS) {
                     if (!listed.contains(kind)) StoreTimerHandler.instance().clearBooster(kind);
                 }
+            } else {
+                // no answer from the server: asked again in 30 s, and every 30 s after, until one comes
+                LoggerHandler.info("Boosters: no answer to the quiet /active, asking again in 30s");
+                checkSoon(RETRY_MS);
             }
             answering = false;
         }
@@ -149,7 +155,8 @@ public final class ActiveBoostersHandler {
     /// The server said to wait: check again after that.
     public void retryIn(long ms) {
         answering = false;
-        checkSoon(ms);
+        checkSoon(Math.max(ms, 1_000L));
+        LoggerHandler.info("Boosters: the server said to wait, asking /active again in " + (Math.max(ms, 1_000L) / 1000) + "s");
     }
 
     /// Check /active again in {@code ms} (the earliest asked for wins).
