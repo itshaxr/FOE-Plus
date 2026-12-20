@@ -48,6 +48,8 @@ public class StoreTimerHandler {
         /// The XP and Money boosters (for the Events panel), and each booster's multiplier.
         long xpBoosterEnds = 0L;
         long moneyBoosterEnds = 0L;
+        /// The Global Event Booster (more of the event's special variant, e.g. Candy Cane).
+        long eventBoosterEnds = 0L;
         java.util.Map<String, Double> boosterMultipliers = new java.util.HashMap<>();
         /// When each vote in the last 24 hours went through, oldest first.
         java.util.List<Long> votes = new java.util.ArrayList<>();
@@ -108,6 +110,7 @@ public class StoreTimerHandler {
                     case "luck" -> s.luckBoosterEnds = boosterEnd(s.luckBoosterEnds, now, booster.ms());
                     case "scale" -> s.scaleBoosterEnds = boosterEnd(s.scaleBoosterEnds, now, booster.ms());
                     case "xp" -> s.xpBoosterEnds = boosterEnd(s.xpBoosterEnds, now, booster.ms());
+                    case "event" -> s.eventBoosterEnds = boosterEnd(s.eventBoosterEnds, now, booster.ms());
                     default -> s.moneyBoosterEnds = boosterEnd(s.moneyBoosterEnds, now, booster.ms());
                 }
                 if (s.boosterMultipliers == null) s.boosterMultipliers = new java.util.HashMap<>();
@@ -131,16 +134,18 @@ public class StoreTimerHandler {
     }
 
     /// The global boosters, in the order the Events panel lists them.
-    public static final java.util.List<String> BOOSTER_KINDS = java.util.List.of("luck", "scale", "money", "xp");
+    public static final java.util.List<String> BOOSTER_KINDS = java.util.List.of("luck", "scale", "money", "xp", "event");
 
     static final long BOOSTER_REFRESH_DELAY_MS = 3_000L;
 
     private static final java.util.regex.Pattern BOOSTER = java.util.regex.Pattern.compile(
-            "has activated an? global (luck|scale|xp|money) booster\\b(?:\\s*[»>]?\\s*([\\d.]+)\\s*x)?\\s*for\\s+([^!(]+?)\\s*(?:[!(]|\\.?\\s*$)",
+            "has activated an? global (luck|scale|xp|money|event) booster\\b(?:\\s*[»>]?\\s*([\\d.]+)\\s*x)?\\s*for\\s+([^!(]+?)\\s*(?:[!(]|\\.?\\s*$)",
             java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /// Package-private for tests.
     static Booster parseBooster(String plain) {
+        // only the server's own line ("BOOSTER » X has activated..."), never one a player typed or sent
+        if (!plain.trim().toUpperCase(java.util.Locale.ROOT).startsWith("BOOSTER")) return null;
         java.util.regex.Matcher m = BOOSTER.matcher(plain.trim());
         if (!m.find()) return null;
         long ms = EventTimesHandler.parseDuration(m.group(3));
@@ -171,6 +176,7 @@ public class StoreTimerHandler {
             case "luck" -> s.luckBoosterEnds;
             case "scale" -> s.scaleBoosterEnds;
             case "xp" -> s.xpBoosterEnds;
+            case "event" -> s.eventBoosterEnds;
             default -> s.moneyBoosterEnds;
         };
         return Math.max(0L, end - System.currentTimeMillis());
@@ -184,6 +190,7 @@ public class StoreTimerHandler {
             case "luck" -> s.luckBoosterEnds = end;
             case "scale" -> s.scaleBoosterEnds = end;
             case "xp" -> s.xpBoosterEnds = end;
+            case "event" -> s.eventBoosterEnds = end;
             default -> s.moneyBoosterEnds = end;
         }
         if (s.boosterMultipliers == null) s.boosterMultipliers = new java.util.HashMap<>();
@@ -199,6 +206,7 @@ public class StoreTimerHandler {
             case "luck" -> s.luckBoosterEnds = 0L;
             case "scale" -> s.scaleBoosterEnds = 0L;
             case "xp" -> s.xpBoosterEnds = 0L;
+            case "event" -> s.eventBoosterEnds = 0L;
             default -> s.moneyBoosterEnds = 0L;
         }
         save();

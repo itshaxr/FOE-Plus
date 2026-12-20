@@ -39,7 +39,7 @@ public class HudEditorScreen extends Screen {
                 new StatsPanelElement(true), new SessionStatsPanelElement(true), new TimersPanelElement(true),
                 new dannypx.foe.screens.element.hud.CommunityPanelElement(true), new dannypx.foe.screens.element.hud.CrewPanelElement(true),
                 new EventsPanelElement(true), new LuckScalePanelElement(true), new dannypx.foe.screens.element.hud.PowerPanelElement(true), new AlertPanelElement(true),
-                new MiniEventPanelElement(true), new dannypx.foe.screens.element.hud.SeasonEventPanelElement(true), new PetPanelElement(true), new BaitPanelElement(true),
+                new MiniEventPanelElement(true), new dannypx.foe.screens.element.hud.SeasonEventPanelElement(true), new dannypx.foe.screens.element.hud.CandyCanePanelElement(true), new PetPanelElement(true), new BaitPanelElement(true),
                 new GearWarningPanelElement(true), new dannypx.foe.screens.element.hud.InventoryWarningPanelElement(true),
                 new dannypx.foe.screens.element.hud.ChummerPanelElement(true), new dannypx.foe.screens.element.hud.FpsPanelElement(true),
                 new dannypx.foe.screens.element.hud.InstancePanelElement(true), new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true));

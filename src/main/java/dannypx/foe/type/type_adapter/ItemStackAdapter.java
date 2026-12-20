@@ -22,8 +22,9 @@ public class ItemStackAdapter extends TypeAdapter<ItemStack> {
     @Override
     public ItemStack read(JsonReader reader) throws IOException {
         if (reader.peek() == JsonToken.NULL) {
+            // saved for an empty stack: read back as one (never null, which crashed whatever used it)
             reader.nextNull();
-            return null;
+            return ItemStack.EMPTY;
         }
         String json = reader.nextString();
         return ItemStackHelper.jsonToItemStack(json);

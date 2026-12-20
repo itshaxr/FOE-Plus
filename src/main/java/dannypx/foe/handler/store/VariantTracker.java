@@ -161,6 +161,10 @@ public final class VariantTracker {
         if (location == null) location = firstLocationOf(id);
         if (location == null) location = "unknown";
         ensureLoaded();
+        // new: a variant of a species you didn't have at this location yet (only where FOE+ knows what you have:
+        // /comp read there, or a variant /comp doesn't show, counted from your catches)
+        boolean known = !location.equals("unknown") && (!FROM_COMP.contains(variant) || fromComp(variant, location));
+        boolean isNew = known && !caught(variant, location, id);
         synchronized (this) {
             counts.computeIfAbsent(variant, k -> new LinkedHashMap<>())
                     .computeIfAbsent(location, k -> new LinkedHashMap<>())
@@ -173,7 +177,21 @@ public final class VariantTracker {
         }
         save();
         if (FROM_COMP.contains(variant)) saveComp();
-        LoggerHandler.info("Variant tracker: " + variant + " " + id + " at " + location);
+        LoggerHandler.info("Variant tracker: " + variant + " " + id + " at " + location + (isNew ? " (new)" : ""));
+        if (isNew) {
+            List<Species> all = speciesAt(location);
+            int have = 0;
+            boolean listed = false;
+            for (Species sp : all) {
+                if (sp.id().equals(id)) listed = true;
+                if (caught(variant, location, sp.id())) have++;
+            }
+            if (listed) {
+                final String loc = location;
+                final int got = have, of = all.size();
+                dannypx.foe.helper.Safe.run("new variant message", () -> dannypx.foe.handler.logic.NewVariantMessage.onNew(variant, fish, loc, got, of));
+            }
+        }
     }
 
     public static final List<String> TRACKED = List.of("albino", "melanistic", "trophy", "fabled", "frozen", "spooky", "candycane");
@@ -188,10 +206,17 @@ public final class VariantTracker {
         }
     }
 
+    /// Where a fish was caught when the location couldn't be read: the one place it lives, else nowhere (a fish living
+    /// at two places is never guessed, so a Florida Bass from Cypress Lake can't show as caught at the Everglades).
     private static String firstLocationOf(String id) {
+        String only = null;
         for (var e : species().entrySet())
-            for (Species s : e.getValue()) if (s.id().equals(id)) return e.getKey();
-        return null;
+            for (Species s : e.getValue())
+                if (s.id().equals(id)) {
+                    if (only != null && !only.equals(e.getKey())) return null;
+                    only = e.getKey();
+                }
+        return only;
     }
 
     //region The server's compendium (/comp)

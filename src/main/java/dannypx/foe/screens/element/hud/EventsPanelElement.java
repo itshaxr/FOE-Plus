@@ -55,7 +55,7 @@ public class EventsPanelElement extends PanelElement {
         return Component.literal("ᴇᴠᴇɴᴛѕ").withStyle(ChatFormatting.BOLD);
     }
 
-    static final List<String> EVENT_BOOSTERS = List.of("money", "xp", "luck", "scale");
+    static final List<String> EVENT_BOOSTERS = List.of("money", "xp", "luck", "scale", "event");
 
     /// "$ Money Booster 2x · 59:12" (or "$ Booster 2x · 59:12"): a global booster and its time left, counting down.
     static Component booster(String kind, double multiplier, long msLeft) {
@@ -63,6 +63,7 @@ public class EventsPanelElement extends PanelElement {
             case "luck" -> "Luck";
             case "scale" -> "Scale";
             case "xp" -> "XP";
+            case "event" -> "Event";
             default -> "Money";
         };
         // The colours /active gives them.
@@ -70,6 +71,7 @@ public class EventsPanelElement extends PanelElement {
             case "luck" -> 0x00AAAA;
             case "scale" -> 0x5555FF;
             case "xp" -> 0x55FFFF;
+            case "event" -> 0xFF5555;
             default -> 0x55FF55;
         };
         String times = multiplier <= 0 ? "" : " " + (multiplier == Math.rint(multiplier)
@@ -79,12 +81,13 @@ public class EventsPanelElement extends PanelElement {
             case "luck" -> dannypx.foe.helper.NameTagMarker.club(color);
             case "scale" -> dannypx.foe.helper.NameTagMarker.anchor(color);
             case "xp" -> Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS).withColor(color));
+            case "event" -> Component.literal("✦").withColor(color);
             default -> Component.literal("$").withColor(color);
         };
-        // the four pictures aren't the same width: each padded to the widest, so the names line up
+        // the five pictures aren't the same width: each padded to the widest (the event's ✦ too), so the names line up
         int col = dannypx.foe.helper.NameTagMarker.widest(dannypx.foe.helper.NameTagMarker.club(color),
                 dannypx.foe.helper.NameTagMarker.anchor(color), Component.literal("$"),
-                Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS)));
+                Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS)), Component.literal("✦"));
         icon = dannypx.foe.helper.NameTagMarker.padIcon(icon, col);
         String title = Configs.hudConfig.eventsShortBoosters.get() ? "Booster" : name + " Booster";
         return join(icon, Component.literal(" " + title).withColor(color),

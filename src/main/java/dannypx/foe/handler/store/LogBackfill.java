@@ -335,7 +335,7 @@ public final class LogBackfill {
             int fish = (int) e.getOrDefault("fish", 0);
             if (fish <= 0) return;
             SessionSummary.EventDetail d = new SessionSummary.EventDetail(0, null, null, 0, null, null, null, 0, 0f,
-                    (int[]) e.get("rarities"), new LinkedHashMap<>(), (int) e.getOrDefault("gigantic", 0), 0, new LinkedHashMap<>(), null, null, 0, null, null, null, 0, 0, null);
+                    (int[]) e.get("rarities"), new LinkedHashMap<>(), (int) e.getOrDefault("gigantic", 0), 0, new LinkedHashMap<>(), null, null, 0, null, null, null, 0, 0, null, 0L, 0, 0, null);
             out.events.add(new SessionSummary.EventLine((String) e.get("what"), (String) e.get("place"), fish,
                     (int) e.getOrDefault("shards", 0), (int) e.getOrDefault("pets", 0), (int) e.getOrDefault("variants", 0),
                     (long) e.get("ms"), (long) e.get("at"), false, false, d));

@@ -435,11 +435,62 @@ public final class TravelMapHandler {
         return best;
     }
 
+    private int lastNotedMenu = -1;
+
+    /// Any location's spot menu that's open (the server's own too, with FOE+'s map off): the order of its spots is
+    /// remembered, the location told by the spots' names (each location's are its own).
+    private void noteSpotOrder(Minecraft mc) {
+        if (!(mc.screen instanceof ContainerScreen chest)) { lastNotedMenu = -1; return; }
+        ChestMenu menu = chest.getMenu();
+        List<Item> its = items(menu);
+        List<Integer> slots = spotSlots(its);
+        if (slots == null) return;
+        String sig = menu.containerId + ":" + slots;
+        if (sig.hashCode() == lastNotedMenu) return;
+        loadNames();
+        Spot match = null;
+        // the realistic map's spots (every location's), whichever map style is picked
+        for (Spot place : REALISTIC.spots()) {
+            Map<String, float[]> keys = REALISTIC.pois().get(place.key());
+            if (keys == null) continue;
+            boolean all = true;
+            for (int sl : slots) {
+                String n = spotName(menu.getSlot(sl).getItem());
+                n = n == null ? "" : n.toLowerCase(Locale.ROOT);
+                boolean hit = false;
+                for (String k : keys.keySet()) if (n.contains(k)) { hit = true; break; }
+                if (!hit) { all = false; break; }
+            }
+            if (!all) continue;
+            if (match != null) return;      // two locations fit: never guessed
+            match = place;
+        }
+        if (match == null) return;
+        lastNotedMenu = sig.hashCode();
+        List<SpotView> views = new ArrayList<>();
+        for (int sl : slots) views.add(new SpotView(sl, menu.getSlot(sl).getItem(), 0, 0));
+        learnSpots(match, views);
+    }
+
     /// A place's spots as its menu shows them: their names and pictures, for the whole map's full zoom.
     private void learnSpots(Spot place, List<SpotView> views) {
         if (place == null || views.isEmpty()) return;
         loadNames();
         boolean changed = false;
+        List<String> order = new ArrayList<>();
+        Map<String, float[]> allKeys = REALISTIC.pois().getOrDefault(place.key(), Map.of());
+        for (SpotView v : views) {
+            String n = spotName(v.stack());
+            n = n == null ? "" : n.toLowerCase(Locale.ROOT);
+            String k0 = null;
+            for (String k : allKeys.keySet()) if (n.contains(k) && (k0 == null || k.length() > k0.length())) k0 = k;
+            if (k0 != null && !order.contains(k0)) order.add(k0);
+        }
+        if (!order.isEmpty() && !order.equals(SPOT_ORDER.get(place.key()))) {
+            SPOT_ORDER.put(place.key(), order);
+            changed = true;
+            dannypx.foe.handler.logic.LoggerHandler.info("Travel spots: " + place.key() + " in menu order " + order);
+        }
         for (SpotView v : views) {
             String name = spotName(v.stack());
             String k = poiKey(place, name);
@@ -563,8 +614,21 @@ public final class TravelMapHandler {
     /// A spot's name on its plate: as its own item shows it (in the server's colours) once FOE+ has seen it this
     /// session, else its name in white. (Never the place's item: that would say the place's name.)
     private static Component poiLabel(PoiView p) {
-        return p.ownStack() ? p.stack().getHoverName() : Component.literal(p.name()).withStyle(ChatFormatting.WHITE);
+        Component name = p.ownStack() ? p.stack().getHoverName() : Component.literal(p.name()).withStyle(ChatFormatting.WHITE);
+        List<String> order = SPOT_ORDER.get(p.entry().spot().key());
+        int n = order == null ? -1 : order.indexOf(p.key());
+        return n < 0 ? name : numbered(n + 1, name);
     }
+
+    /// "2 · Fishing Vessel": a spot's place in its location's menu (first item 1), before its name.
+    static Component numbered(int n, Component name) {
+        return Component.empty().append(Component.literal(n + " ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                .append(Component.literal("· ").withStyle(ChatFormatting.DARK_GRAY)).append(name);
+    }
+
+    /// Each location's spots in the order its menu shows them (key words, first item first): learned when the menu
+    /// is opened, kept in travel_spots.json under "_order", so the whole map can number them without opening it.
+    static final Map<String, List<String>> SPOT_ORDER = new java.util.HashMap<>();
 
     /// The spot's star under the mouse at full zoom, for its hint.
     private PoiView poiStarHint(List<PoiView> pois, double mx, double my) {
@@ -628,6 +692,14 @@ public final class TravelMapHandler {
     /// Names (place → key word → name) and, under "_icons", items (place → key word → the item).
     private void readSpots(com.google.gson.JsonObject root) {
         for (var place : root.entrySet()) {
+            if (place.getKey().equals("_order")) {
+                for (var p : place.getValue().getAsJsonObject().entrySet()) {
+                    List<String> keys = new ArrayList<>();
+                    for (var k : p.getValue().getAsJsonArray()) keys.add(k.getAsString());
+                    if (!keys.isEmpty()) SPOT_ORDER.put(p.getKey(), keys);
+                }
+                continue;
+            }
             if (place.getKey().equals("_icons")) {
                 for (var p : place.getValue().getAsJsonObject().entrySet())
                     for (var spot : p.getValue().getAsJsonObject().entrySet())
@@ -654,6 +726,13 @@ public final class TravelMapHandler {
                 icons.add(place, o);
             });
             root.add("_icons", icons);
+            com.google.gson.JsonObject order = new com.google.gson.JsonObject();
+            SPOT_ORDER.forEach((place, keys) -> {
+                com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+                keys.forEach(a::add);
+                order.add(place, a);
+            });
+            root.add("_order", order);
             java.nio.file.Path f = namesFile();
             java.nio.file.Files.createDirectories(f.getParent());
             java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
@@ -768,6 +847,7 @@ public final class TravelMapHandler {
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
+        dannypx.foe.helper.Safe.run("travel spot order", () -> noteSpotOrder(mc));
         checkGoingOn(mc, now);
         crewTick(mc, now);
         islandTick(mc, now);
@@ -1553,7 +1633,10 @@ public final class TravelMapHandler {
         // a daily mission still to do there: a round green "!" after the name
         boolean daily = dailiesNow.contains(dannypx.foe.helper.FoeLocations.fromName(label));
         int dailyW = daily ? DAILY_GAP * k + 7 * k : 0;
-        int[] r = plateRect(font.width(label), k, pixels, cx, cy, false, dailyW + gap + pet_);
+        // at full zoom a place with one spot (the Mediterranean) is that spot: numbered 1 like the others' spots
+        Component one = fullZoom() && !style.pois().containsKey(e.spot().key()) ? numbered(1, Component.empty()) : null;
+        int oneW = one == null ? 0 : font.width(one);
+        int[] r = plateRect(font.width(label) + oneW, k, pixels, cx, cy, false, dailyW + gap + pet_);
         g.pose().pushMatrix();
         g.pose().scale(1f / pixels, 1f / pixels);
         int edge = 1;
@@ -1569,10 +1652,11 @@ public final class TravelMapHandler {
                     net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/pets/" + pet + "_" + pet_ + ".png"),
                     px, py, 0, 0, pet_, pet_, pet_, pet_, pet_, pet_);
         }
-        if (daily) drawDailyBadge(g, r[0] + PLATE_PAD_X + (font.width(label) - 1) * k + DAILY_GAP * k, r[1] + PLATE_PAD_Y, k);
+        if (daily) drawDailyBadge(g, r[0] + PLATE_PAD_X + (font.width(label) + oneW - 1) * k + DAILY_GAP * k, r[1] + PLATE_PAD_Y, k);
         g.pose().translate(r[0] + PLATE_PAD_X, r[1] + PLATE_PAD_Y);
         g.pose().scale(k, k);
-        g.drawString(font, colouredLabel(e.stack().getHoverName(), label), 0, 0, 0xFFFFFFFF, false);
+        if (one != null) g.drawString(font, one, 0, 0, 0xFFFFFFFF, false);
+        g.drawString(font, colouredLabel(e.stack().getHoverName(), label), oneW, 0, 0xFFFFFFFF, false);
         g.pose().popMatrix();
     }
 
@@ -1906,8 +1990,9 @@ public final class TravelMapHandler {
         int k = Math.max(2, Math.round(pixels * 0.45f));
         List<int[]> plates = new ArrayList<>(), blocked = new ArrayList<>();
         for (SpotView v : views) blocked.add(new int[]{(v.x() - SPOT_BOX - 1) * pixels, (v.y() - SPOT_BOX - 1) * pixels, (SPOT_BOX * 2 + 6) * pixels, (SPOT_BOX * 2 + 6) * pixels});
-        for (SpotView v : views) {
-            Component nm = v.stack().getHoverName();
+        for (int si = 0; si < views.size(); si++) {
+            SpotView v = views.get(si);
+            Component nm = numbered(si + 1, v.stack().getHoverName());
             int w = (font.width(nm) - 1) * k + PLATE_PAD_X * 2, h = 7 * k + PLATE_PAD_Y * 2;
             List<int[]> avoid = new ArrayList<>(plates); avoid.addAll(blocked);
             plates.add(labelSpot(avoid, v.x() * pixels, v.y() * pixels, w, h, (SPOT_BOX + 1) * pixels + 3,
@@ -1925,8 +2010,8 @@ public final class TravelMapHandler {
             g.nextStratum();
             drawStar(g, v.x(), v.y(), SPOT_BOX, SPOT_STAR, dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(place.key(), spotName(v.stack())),
                     !out && onStar(v.x(), v.y(), SPOT_BOX, SPOT_STAR, mx, my));
-            // Its name on a fitted plate above it, in whole screen pixels.
-            Component name = v.stack().getHoverName();
+            // Its name on a fitted plate above it, in whole screen pixels: numbered as in the menu (first item 1).
+            Component name = numbered(vi, v.stack().getHoverName());
             int x = plate[0], y = plate[1], w = plate[2], h = plate[3];
             g.pose().pushMatrix();
             g.pose().scale(1f / pixels, 1f / pixels);

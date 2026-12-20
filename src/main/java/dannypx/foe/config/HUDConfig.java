@@ -392,6 +392,10 @@ public class HUDConfig extends Config {
     @Desc("§7When a mini event ends: what you caught at its place while it was on. Only if you fished in it")
     public ValidatedBoolean eventStatsMiniChat = new ValidatedBoolean(true);
 
+    @Name("Your stats for the Christmas event")
+    @Desc("§7When the Christmas event ends: what you caught while it was on, your Candy Canes and your best pets. Only if you fished in it")
+    public ValidatedBoolean eventStatsChristmasChat = new ValidatedBoolean(true);
+
     @Name("Your stats for each Gold Rush")
     @Desc("§7When a Gold Rush ends: the shards you caught (and your best Gold Rush yet) and your fish, anywhere. Only if you fished in it")
     public ValidatedBoolean eventStatsGoldRushChat = new ValidatedBoolean(true);
@@ -538,7 +542,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean statsPanelShowRarityDry = new ValidatedBoolean(true);
 
     @Name("Dry streaks: variants")
-    @Desc("§7Fish caught since your last Albino, Melanistic, Trophy, Fabled and Gigantic (\"Albino 21 (5185)\"), in the All-Time Stats and Session Stats HUDs")
+    @Desc("§7Fish caught since your last Albino, Melanistic, Trophy, Fabled, Candy Cane and Gigantic (\"Albino 21 (5185)\"), in the All-Time Stats and Session Stats HUDs")
     public ValidatedBoolean statsPanelShowVariantDry = new ValidatedBoolean(true);
 
     @Name("Show gigantic fish")
@@ -958,6 +962,10 @@ public class HUDConfig extends Config {
     @Name("Scale")
     public ValidatedFloat miniEventPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
+    @Name("Variant Tracker: % done per location")
+    @Desc("§7Next to each location in the Variant Tracker, how much of it you've completed for that variant (also the % button there)")
+    public ValidatedBoolean variantTrackerPercent = new ValidatedBoolean(true);
+
     @Name("Event Panel")
     @Desc("§7The server's seasonal event from /event (Christmas): your points, the reward tier you're on and every mission's progress")
     public ConfigGroup seasonEventPanelGroup = new ConfigGroup("season_event_panel_group");
@@ -971,6 +979,22 @@ public class HUDConfig extends Config {
 
     @Name("Hide finished one-time missions")
     public ValidatedBoolean seasonEventHideDone = new ValidatedBoolean(true);
+
+    @Name("Show your Candy Canes")
+    @Desc("§7How many Candy Canes you've caught in the event (the /event menu's count, kept up by your catches)")
+    public ValidatedBoolean seasonEventCandy = new ValidatedBoolean(true);
+
+    @Name("Candy Canes in their own panel")
+    @Desc("§7Moves the Candy Canes line out of the Event panel into a small panel of its own (Candy Canes Panel below)")
+    public ValidatedBoolean seasonEventCandyOwnPanel = new ValidatedBoolean(false);
+
+    @Name("Tier bar")
+    @Desc("§7A bar under the tier filling toward the next one")
+    public ValidatedBoolean seasonEventTierBar = new ValidatedBoolean(true);
+
+    @Name("Mission sections")
+    @Desc("§7The missions in groups (Missions, Rarity, Candy Cane, Big Catches), each with a titled line above it. Off: one list")
+    public ValidatedBoolean seasonEventSections = new ValidatedBoolean(true);
 
     @Name("X Position in %")
     public ValidatedInt seasonEventPanelXPosition = new ValidatedInt(99, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -987,6 +1011,26 @@ public class HUDConfig extends Config {
     @ConfigGroup.Pop
     @Name("Scale")
     public ValidatedFloat seasonEventPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
+
+    @Name("Candy Canes Panel")
+    @Desc("§7Your Candy Canes on their own, when \"Candy Canes in their own panel\" is on in the Event Panel settings")
+    public ConfigGroup candyCanePanelGroup = new ConfigGroup("candy_cane_panel_group");
+
+    @Name("X Position in %")
+    public ValidatedInt candyCanePanelXPosition = new ValidatedInt(99, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Y Position in %")
+    public ValidatedInt candyCanePanelYPosition = new ValidatedInt(50, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Anchor point")
+    public ValidatedChoice<Alignment> candyCanePanelAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getCornersAndCenters(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
+
+    @Name("Background opacity in %")
+    public ValidatedInt candyCanePanelOpacity = new ValidatedInt(40, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
+    @ConfigGroup.Pop
+    @Name("Scale")
+    public ValidatedFloat candyCanePanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
     @Name("Timers Panel")
     @Desc("§7The Moon, Tackle Shop, Cosmetic Store and Vote timers (what it shows is set in the inventory settings). Your crew and friends have their own panel")
@@ -1345,11 +1389,11 @@ public class HUDConfig extends Config {
     @Name("Scale")
     public ValidatedFloat inventoryWarningPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
-    @Name("Hotbar (foe+ style)")
+    @Name("Hotbar (FOE+ style)")
     public ConfigGroup gameHotbarGroup = new ConfigGroup("game_hotbar_group");
 
     @Name("Size")
-    @Desc("§7The game's hotbar in the foe+ HUD Style. Drag it in Move HUD Elements; scroll over it there to size it too")
+    @Desc("§7The game's hotbar in the FOE+ HUD Style. Drag it in Move HUD Elements; scroll over it there to size it too")
     public ValidatedFloat gameHotbarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
 
     // where it's been dragged to (its top-left, % of the screen); -1 until it's moved: the middle of the bottom
@@ -1643,12 +1687,20 @@ public class HUDConfig extends Config {
     @Desc("§7Click to pick one; Default is white (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantAlbinoColor = new ValidatedString("");
 
+    @Name("Albino strength in %")
+    @Desc("§7How strong this variant's pulse is. 0: the same as Pulse strength below")
+    public ValidatedInt variantPulseAlbinoStrength = new ValidatedInt(0, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
     @Name("Melanistic")
     public ValidatedBoolean variantPulseMelanistic = new ValidatedBoolean(true);
 
     @Name("Melanistic colour")
     @Desc("§7Click to pick one; Default is violet (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantMelanisticColor = new ValidatedString("");
+
+    @Name("Melanistic strength in %")
+    @Desc("§7How strong this variant's pulse is. 0: the same as Pulse strength below")
+    public ValidatedInt variantPulseMelanisticStrength = new ValidatedInt(0, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Trophy")
     public ValidatedBoolean variantPulseTrophy = new ValidatedBoolean(true);
@@ -1657,6 +1709,10 @@ public class HUDConfig extends Config {
     @Desc("§7Click to pick one; Default is gold (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantTrophyColor = new ValidatedString("");
 
+    @Name("Trophy strength in %")
+    @Desc("§7How strong this variant's pulse is. 0: the same as Pulse strength below")
+    public ValidatedInt variantPulseTrophyStrength = new ValidatedInt(0, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
     @Name("Fabled")
     public ValidatedBoolean variantPulseFabled = new ValidatedBoolean(true);
 
@@ -1664,9 +1720,17 @@ public class HUDConfig extends Config {
     @Desc("§7Click to pick one; Default is red (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantFabledColor = new ValidatedString("");
 
+    @Name("Fabled strength in %")
+    @Desc("§7How strong this variant's pulse is. 0: the same as Pulse strength below")
+    public ValidatedInt variantPulseFabledStrength = new ValidatedInt(0, 100, 0, ValidatedNumber.WidgetType.SLIDER);
+
     @Name("Candy Cane")
     @Desc("§7The Christmas event's variant")
     public ValidatedBoolean variantPulseCandyCane = new ValidatedBoolean(true);
+
+    @Name("Candy Cane strength in %")
+    @Desc("§7How strong this variant's pulse is. 0: the same as Pulse strength below")
+    public ValidatedInt variantPulseCandyCaneStrength = new ValidatedInt(0, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Pulse style")
     @Desc("§7Heartbeat: a glow from every edge beating like a heart, with a fine line at the very edge. Chasing light: two streaks of light racing round the edge, over a soft glow")
@@ -1674,6 +1738,7 @@ public class HUDConfig extends Config {
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.PulseStyle.HEARTBEAT, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Pulse strength in %")
+    @Desc("§7For every variant whose own strength is 0")
     public ValidatedInt variantPulseOpacity = new ValidatedInt(40, 100, 5, ValidatedNumber.WidgetType.SLIDER);
 
     @ConfigGroup.Pop
@@ -1681,6 +1746,14 @@ public class HUDConfig extends Config {
     @Desc("§7Off: one pulse when it bites")
     public ValidatedBoolean variantPulseKeep = new ValidatedBoolean(true);
 
+
+    @Name("New Candy Cane message")
+    @Desc("§7A line in chat when you catch a Candy Cane of a fish you didn't have at that location yet (\"[FOE+] New CANDYCANE! Ruddy Bowfin 1/15 Everglades!\"). Duplicates say nothing")
+    public ValidatedBoolean newVariantMessage = new ValidatedBoolean(true);
+
+    @Name("Location complete message")
+    @Desc("§7A line in chat when you've caught every fish at a location in a variant (\"[FOE+] All Candy Cane at Hawaii caught!\")")
+    public ValidatedBoolean newVariantLocationDone = new ValidatedBoolean(true);
 
     @Name("FOE Catch Popup")
     @Desc("§7The floating text for a fish you catch, when the Fish catch style is FOE. Its lines can be turned on and off here or in the HUD Editor (Popups)")

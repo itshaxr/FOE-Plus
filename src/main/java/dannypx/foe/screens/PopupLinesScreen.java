@@ -45,11 +45,13 @@ public class PopupLinesScreen extends Screen {
     }
 
     static final int COL_W = 150, H = 16, GAP = 2;
+    private int colW = COL_W;
     private int fishX, petX, top, previewTop;
 
     @Override
     protected void init() {
-        fishX = width / 2 - COL_W - 10;
+        colW = COL_W;
+        fishX = width / 2 - colW - 10;
         petX = width / 2 + 10;
         top = 30;
         int y = column(fishX, fish());
@@ -59,7 +61,7 @@ public class PopupLinesScreen extends Screen {
             units.accept(units.get().next());
             Configs.hudConfig.save();
             rebuildWidgets();
-        }).bounds(fishX, y, COL_W, H).build());
+        }).bounds(fishX, y, colW, H).build());
         y += H + GAP;
         int y2 = column(petX, pet());
         previewTop = Math.max(y, y2) + 10;
@@ -76,7 +78,7 @@ public class PopupLinesScreen extends Screen {
                 t.entry().accept(!t.entry().get());
                 Configs.hudConfig.save();
                 rebuildWidgets();
-            }).bounds(x, y, COL_W, H).build());
+            }).bounds(x, y, colW, H).build());
             y += H + GAP;
         }
         return y;
@@ -85,13 +87,13 @@ public class PopupLinesScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         super.render(g, mouseX, mouseY, delta);
-        g.drawCenteredString(font, Component.literal("Catch popup").withStyle(ChatFormatting.BOLD), fishX + COL_W / 2, top - 12, 0xFFFFD866);
-        g.drawCenteredString(font, Component.literal("Pet popup").withStyle(ChatFormatting.BOLD), petX + COL_W / 2, top - 12, 0xFFFFD866);
+        g.drawCenteredString(font, Component.literal("Catch popup").withStyle(ChatFormatting.BOLD), fishX + colW / 2, top - 12, 0xFFFFD866);
+        g.drawCenteredString(font, Component.literal("Pet popup").withStyle(ChatFormatting.BOLD), petX + colW / 2, top - 12, 0xFFFFD866);
         // both popups as they look now, small enough to fit under their switches
         float room = height - 34 - previewTop;
         float scale = Math.max(0.35f, Math.min(0.75f, room / 120f));
-        CatchPopupElement.drawPreview(g, false, fishX + COL_W / 2f, previewTop, scale);
-        CatchPopupElement.drawPreview(g, true, petX + COL_W / 2f, previewTop, scale);
+        CatchPopupElement.drawPreview(g, false, fishX + colW / 2f, previewTop, scale);
+        CatchPopupElement.drawPreview(g, true, petX + colW / 2f, previewTop, scale);
     }
 
     @Override

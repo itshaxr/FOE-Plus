@@ -37,6 +37,7 @@ public class CustomTrackerDataHandler extends Handler {
     }
 
     public void setCustomTrackerData(CustomTrackerDataModel customTrackerData) {
+        if (customTrackerData.trackerList == null) customTrackerData.trackerList = new java.util.HashMap<>();
         Map<String, CustomTracker> trackerList = customTrackerData.trackerList;
 
         trackerList.forEach((key, customTracker) -> {

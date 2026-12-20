@@ -54,7 +54,7 @@ public final class EventStats {
                     bestPet == null ? null : bestPet.rating(), bestPet == null ? 0 : bestPet.ratingColor(),
                     bestPet == null ? 0f : bestPet.percent(), rarities.clone(), new LinkedHashMap<>(variantNames), gigantic, cryptids,
                     new LinkedHashMap<>(petQualities), bestPet == null ? null : bestPet.source(), bestFishIcon, bestFishColor,
-                    null, null, null, 0, 0, lastVariant);
+                    null, null, null, 0, 0, lastVariant, 0L, 0, 0, null);
         }
 
         Bucket(Kind kind, String label, FoeLocations.Location place, long now) {
@@ -162,6 +162,7 @@ public final class EventStats {
     //region Counting
     public static void onFish(String rarity, String variant, String size) {
         dannypx.foe.helper.Safe.run("mini weekend fish", () -> MiniWeekend.onFish(rarity, variant, size));
+        dannypx.foe.helper.Safe.run("christmas event fish", () -> ChristmasEvent.onFish(rarity, variant, size));
         if (open.isEmpty()) return;
         long now = System.currentTimeMillis();
         String r = rarity == null ? "" : rarity.toLowerCase(java.util.Locale.ROOT).trim();
@@ -183,6 +184,7 @@ public final class EventStats {
     /// A fish caught (its worth and name): what your fish were worth, and your best one, in each event you're in.
     public static void onCatch(dannypx.foe.item.FishTagObject fish) {
         dannypx.foe.helper.Safe.run("mini weekend catch", () -> MiniWeekend.onCatch(fish));
+        dannypx.foe.helper.Safe.run("christmas event catch", () -> ChristmasEvent.onCatch(fish));
         if (fish == null) return;
         SessionSummary.LastVariant lv = dannypx.foe.helper.Safe.get("last variant", () -> SessionSummary.LastVariant.of(fish), null);
         SessionSummary.noteVariant(lv);
@@ -205,6 +207,7 @@ public final class EventStats {
     /// best pet (shown with how you got it), though only pulled pets count in its numbers.
     public static void onRewardPet(SessionStatsHandler.PetPull p) {
         dannypx.foe.helper.Safe.run("mini weekend reward pet", () -> MiniWeekend.onRewardPet(p));
+        dannypx.foe.helper.Safe.run("christmas event reward pet", () -> ChristmasEvent.onRewardPet(p));
         for (Bucket b : open.values()) {
             if (!b.here()) continue;
             if (b.bestPet == null || p.percent() > b.bestPet.percent()) b.bestPet = p;
@@ -214,6 +217,7 @@ public final class EventStats {
     /// A pet pulled: each event's best pet (the highest %) and how many of each quality.
     public static void onPetPulled(SessionStatsHandler.PetPull p) {
         dannypx.foe.helper.Safe.run("mini weekend pet", () -> MiniWeekend.onPetPulled(p));
+        dannypx.foe.helper.Safe.run("christmas event pet", () -> ChristmasEvent.onPetPulled(p));
         for (Bucket b : open.values()) {
             if (!b.here()) continue;
             if (b.bestPet == null || p.percent() > b.bestPet.percent()) b.bestPet = p;
@@ -227,11 +231,13 @@ public final class EventStats {
 
     public static void onShards(int count) {
         dannypx.foe.helper.Safe.run("mini weekend shards", () -> MiniWeekend.onShards(count));
+        dannypx.foe.helper.Safe.run("christmas event shards", () -> ChristmasEvent.onShards(count));
         for (Bucket b : open.values()) if (b.here()) b.shards += Math.max(1, count);
     }
 
     public static void onCryptid(int count) {
         dannypx.foe.helper.Safe.run("mini weekend cryptid", () -> MiniWeekend.onCryptid(count));
+        dannypx.foe.helper.Safe.run("christmas event cryptid", () -> ChristmasEvent.onCryptid(count));
         for (Bucket b : open.values()) if (b.here()) b.cryptids += Math.max(1, count);
     }
     //endregion
@@ -369,6 +375,7 @@ public final class EventStats {
             case "melanistic" -> "\uF042";
             case "trophy" -> "\uF043";
             case "fabled" -> "\uF044";
+            case "candycane", "candy cane" -> "\uF225";
             default -> null;
         };
         return glyph != null ? Component.literal(glyph).withStyle(ChatFormatting.WHITE) : Component.literal(SessionSummary.rarityName(variant));

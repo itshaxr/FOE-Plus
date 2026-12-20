@@ -37,7 +37,7 @@ public final class ActiveBoostersHandler {
     static final long RETRY_MS = 30_000L;
 
     static final Pattern LINE = Pattern.compile(
-            "^\\s*Global (luck|scale|xp|money) booster\\s*[»>]\\s*([\\d.]+)\\s*x\\s+activated by\\s+\\S+\\s+with\\s+(.+?)\\s+remaining\\b",
+            "^\\s*Global (luck|scale|xp|money|event) booster\\s*[»>]\\s*([\\d.]+)\\s*x\\s+activated by\\s+\\S+\\s+with\\s+(.+?)\\s+remaining\\b",
             Pattern.CASE_INSENSITIVE);
 
     private long joinedAt = 0L, lastCheckAt = 0L, hideUntil = 0L;

@@ -106,6 +106,7 @@ public class HudRenderHandler extends Handler {
             elements.add(Pair.of("events_panel", new dannypx.foe.screens.element.hud.EventsPanelElement()));
             elements.add(Pair.of("mini_event_panel", new dannypx.foe.screens.element.hud.MiniEventPanelElement()));
             elements.add(Pair.of("season_event_panel", new dannypx.foe.screens.element.hud.SeasonEventPanelElement()));
+            elements.add(Pair.of("candy_cane_panel", new dannypx.foe.screens.element.hud.CandyCanePanelElement()));
             elements.add(Pair.of("session_stats_panel", new dannypx.foe.screens.element.hud.SessionStatsPanelElement()));
             elements.add(Pair.of("chummer_panel", new dannypx.foe.screens.element.hud.ChummerPanelElement()));
             elements.add(Pair.of("fps_panel", new dannypx.foe.screens.element.hud.FpsPanelElement()));

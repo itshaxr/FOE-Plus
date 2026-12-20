@@ -90,7 +90,8 @@ public class SessionStatsPanelElement extends PanelElement {
 
         for (String variant : VARIANTS) {
             int amount = s.variant(variant);
-            lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(variant),
+            if (variant.equals("candycane") && amount == 0 && !StatsPanelElement.christmas()) continue;
+            lines.add(join(StatsPanelElement.badge(variant),
                     white(" " + amount + " "), share(amount, fish, Configs.hudConfig.statsPanelShowVariantDry.get()),
                     Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + s.since("variant:" + variant) + ")").withStyle(ChatFormatting.GRAY) : Component.empty()));
         }

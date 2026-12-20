@@ -44,9 +44,19 @@ public class SeasonEventHandler {
     private long askedAt = 0L;
     private int unanswered = 0;
     private boolean caughtSinceRead = false;
+    /// "Your Candy Canes" from the menu (-1: not read), and Candy Cane fish caught since that read.
+    private long candyCanes = -1;
+    private int candySince = 0;
+    /// Candy Cane fish caught this game, for before the menu is read.
+    private int candyCaught = 0;
 
     static final Pattern COUNT = Pattern.compile("\\(\\s*([\\d,]+)\\s*/\\s*([\\d,]+)\\s*\\)");
     static final Pattern NEED = Pattern.compile("\\[\\s*[\\d.,]+[KkMm]?\\s*pts\\s*\\|\\s*([\\d.,]+[KkMm]?)\\s*pts\\s*]");
+    static final Pattern YOURS = Pattern.compile("Your Candy Canes:\\s*([\\d.,]+[KkMm]?)", Pattern.CASE_INSENSITIVE);
+    /// "CHRISTMAS 2026 EVENT MISSION [+5 pts]" at the start of the server's own message (a player's chat never starts so)
+    static final Pattern MISSION_MSG = Pattern.compile("^\\s*[A-Z0-9 ]*EVENT MISSION\\s*\\[\\+\\s*([\\d.,]+[KkMm]?)\\s*pts\\s*]");
+    /// "CHRISTMAS 2026 EVENT THRESHOLD tier up! [207 pts|200 pts]"
+    static final Pattern TIER_MSG = Pattern.compile("^\\s*[A-Z0-9 ]*EVENT THRESHOLD\\b.*?\\[\\s*([\\d.,]+[KkMm]?)\\s*pts\\s*\\|");
     static final Pattern TOTAL = Pattern.compile("Event Missions\\s*→\\s*([\\d.,]+[KkMm]?)\\s*pts", Pattern.CASE_INSENSITIVE);
 
     public boolean active() {
@@ -76,6 +86,18 @@ public class SeasonEventHandler {
     public long nextNeed() {
         for (long need : thresholds) if (points < need) return need;
         return -1;
+    }
+
+    /// Your Candy Canes: the menu's count plus the Candy Cane fish caught since, or -1 when not known yet.
+    /// The points the tier you're on needed (0 below the first): where the bar to the next tier starts.
+    public long tierStart() {
+        long start = 0;
+        for (long need : thresholds) if (points >= need) start = need;
+        return start;
+    }
+
+    public long candyCanes() {
+        return candyCanes < 0 ? -1 : candyCanes + candySince;
     }
 
     public long readAt() {
@@ -110,7 +132,7 @@ public class SeasonEventHandler {
     public boolean readMenu(List<ItemStack> items) {
         List<Mission> found = new ArrayList<>();
         List<Long> needs = new ArrayList<>();
-        long total = -1;
+        long total = -1, yourCandy = -1;
         for (ItemStack s : items) {
             if (s == null || s.isEmpty()) continue;
             String name = s.getHoverName().getString().trim();
@@ -118,6 +140,12 @@ public class SeasonEventHandler {
                 for (Component l : lore(s)) {
                     Matcher m = NEED.matcher(l.getString());
                     if (m.find()) { needs.add(amount(m.group(1))); break; }
+                }
+            }
+            if (name.equals("Community Camaraderie")) {
+                for (Component l : lore(s)) {
+                    Matcher y = YOURS.matcher(l.getString());
+                    if (y.find()) yourCandy = amount(y.group(1));
                 }
             }
             Matcher t = TOTAL.matcher(name);
@@ -152,7 +180,10 @@ public class SeasonEventHandler {
         thresholds.clear();
         thresholds.addAll(needs);
         points = total;
+        if (yourCandy >= 0) { candyCanes = yourCandy; candySince = 0; }
         readAt = System.currentTimeMillis();
+        // where Unique missions stand now: the next new Candy Cane moves them
+        uniqueSeen = dannypx.foe.helper.Safe.get("unique at read", () -> dannypx.foe.screens.VariantTrackerScreen.uniqueCandyCanesNow()[0], -1);
         unanswered = 0;
         caughtSinceRead = false;
         LoggerHandler.info("Event: " + points + " pts, tier " + tier() + "/" + tiers() + ", " + missions.size() + " missions");
@@ -171,11 +202,137 @@ public class SeasonEventHandler {
     public void onJoin() {
         askedAt = 0L;
         unanswered = 0;
-        if (wanted()) SilentMenuHandler.instance().requestEvent(45_000L, false);
+        if (wanted()) SilentMenuHandler.instance().requestEvent(8_000L, true);   // soon after you join, between casts
     }
 
-    public void onFishCaught() {
+    /// After a catch, the panel is read again this soon (once per this long at most, however fast you fish).
+    static final long REREAD_AFTER_CATCH_MS = 30_000L;
+
+    public void onFishCaught(dannypx.foe.item.FishTagObject fish) {
         caughtSinceRead = true;
+        // the panel follows your catches: /event read a few seconds on, while your line is back in the water
+        long now = System.currentTimeMillis();
+        if (wanted() && unanswered < 2 && now - Math.max(readAt, askedAt) >= REREAD_AFTER_CATCH_MS) {
+            askedAt = now;
+            SilentMenuHandler.instance().requestEvent(3_000L, true);
+        }
+        String v = fish == null || fish.getVariant() == null ? "" : fish.getVariant().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+        if (v.equals("candycane")) {
+            candyCaught++;
+            if (candyCanes >= 0) candySince++;
+        }
+        dannypx.foe.helper.Safe.run("event missions per catch", () -> countCatch(fish, v));
+    }
+
+    /// Different Candy Cane species caught (by name), as last counted: a catch that adds one moves "Unique" missions.
+    private int uniqueSeen = -1;
+    /// When the server's own line last set a mission (name|points): that catch is in it already.
+    private final java.util.Map<String, Long> fromChatAt = new java.util.HashMap<>();
+
+    /// A catch moves the missions it counts for at once (the server only says so in chat when points come with it):
+    /// "Anywhere" for every fish, "Freshwater" / "Saltwater" for the water you're at, a badge mission ("COMMON",
+    /// "CANDY CANE", "MYTHICAL CANDY CANE"...) when the fish carries every badge the mission shows, a "Unique" one
+    /// when it's a Candy Cane you didn't have yet. Only progress moves here; points come from the server's own line,
+    /// and the next /event read puts everything exactly as the server has it.
+    private void countCatch(dannypx.foe.item.FishTagObject fish, String variant) {
+        if (fish == null || missions.isEmpty()) return;
+        java.util.Set<Character> has = new java.util.HashSet<>();
+        try {
+            for (Component l : fish.getLore()) for (char ch : l.getString().toCharArray()) if (ch >= '\uE000' && ch <= '\uF8FF') has.add(ch);
+        } catch (RuntimeException ignored) {
+            // no lore: badge missions stay as they are
+        }
+        var place = PetLocationHandler.currentLocation();
+        java.util.Set<dannypx.foe.helper.RodWater.Water> water = place == null ? java.util.Set.of() : dannypx.foe.helper.RodWater.at(place);
+        boolean candy = variant.equals("candycane");
+        int unique = -1;
+        if (candy) {
+            int[] u = dannypx.foe.helper.Safe.get("unique now", dannypx.foe.screens.VariantTrackerScreen::uniqueCandyCanesNow, new int[]{-1, 0});
+            unique = u[0];
+        }
+        boolean newUnique = candy && uniqueSeen >= 0 && unique > uniqueSeen;
+        if (unique >= 0) uniqueSeen = unique;
+        for (int i = 0; i < missions.size(); i++) {
+            Mission m = missions.get(i);
+            if (m.goal() <= 0 || m.complete()) continue;
+            String text = m.name().getString();
+            String words = text.replaceAll("[\uE000-\uF8FF]", "").toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+            java.util.Set<Character> needs = new java.util.HashSet<>();
+            for (char ch : text.toCharArray()) if (ch >= '\uE000' && ch <= '\uF8FF') needs.add(ch);
+            boolean counts;
+            if (words.contains("unique")) counts = newUnique && !needs.isEmpty() && has.containsAll(needs);
+            else if (!needs.isEmpty()) counts = words.isEmpty() && has.containsAll(needs);
+            else counts = switch (words) {
+                case "anywhere" -> true;
+                // the Everglades has both waters: left to the next read
+                case "freshwater" -> water.size() == 1 && water.contains(dannypx.foe.helper.RodWater.Water.FRESH);
+                case "saltwater" -> water.size() == 1 && water.contains(dannypx.foe.helper.RodWater.Water.SALT);
+                default -> false;
+            };
+            if (!counts) continue;
+            // the server's line for this catch came first and already counted it
+            Matcher pp = Pattern.compile("\\|\\s*([\\d.,]+[KkMm]?)\\s*pts").matcher(m.progress().getString());
+            Long said = fromChatAt.get(key(text) + "|" + (pp.find() ? pp.group(1) : null));
+            if (said != null && System.currentTimeMillis() - said < 4_000L) continue;
+            long done = m.done() + 1;
+            String prog = COUNT.matcher(m.progress().getString()).replaceFirst("(" + done + "/" + m.goal() + ")");
+            missions.set(i, new Mission(m.name(), Component.literal(prog).withStyle(net.minecraft.ChatFormatting.GRAY), done, m.goal(), m.repeats()));
+        }
+    }
+
+    /// Candy Cane fish caught this game (before /event has been read).
+    public int candyCaughtThisGame() {
+        return candyCaught;
+    }
+
+    /// The server's own news as it happens: a mission moved ("CHRISTMAS 2026 EVENT MISSION [+5 pts]", the mission and
+    /// its new progress) or you reached a new tier. Points and progress change at once, no /event needed.
+    public void onGameMessage(Component message) {
+        String text = message.getString();
+        Matcher m = MISSION_MSG.matcher(text);
+        if (m.find()) {
+            long add = amount(m.group(1));
+            if (points >= 0 && add > 0) points += add;
+            String[] lines = text.split("\n");
+            String nameLine = null, progLine = null;
+            for (String l : lines) {
+                int rod = l.indexOf("🎣");
+                if (rod >= 0) nameLine = l.substring(rod + "🎣".length());
+                int corner = l.indexOf('┗');
+                if (corner >= 0) progLine = l.substring(corner + 1);
+            }
+            if (nameLine != null && progLine != null) update(nameLine, progLine);
+            return;
+        }
+        Matcher t = TIER_MSG.matcher(text);
+        if (t.find()) {
+            long now = amount(t.group(1));
+            if (now > points) points = now;
+            caughtSinceRead = true;        // read /event again soon for the rest
+        }
+    }
+
+    private static String key(String name) {
+        String plain = net.minecraft.ChatFormatting.stripFormatting(name);
+        return plain == null ? "" : plain.replaceAll("\\s+", " ").trim();
+    }
+
+    /// A mission's new progress from chat: the one with the same name and the same points per completion.
+    private void update(String name, String prog) {
+        Matcher per = Pattern.compile("\\|\\s*([\\d.,]+[KkMm]?)\\s*pts").matcher(prog);
+        String perPts = per.find() ? per.group(1) : null;
+        Matcher c = COUNT.matcher(prog);
+        if (!c.find()) return;
+        long done = amount(c.group(1)), goal = amount(c.group(2));
+        for (int i = 0; i < missions.size(); i++) {
+            Mission old = missions.get(i);
+            if (!key(old.name().getString()).equals(key(name))) continue;
+            Matcher op = Pattern.compile("\\|\\s*([\\d.,]+[KkMm]?)\\s*pts").matcher(old.progress().getString());
+            if (perPts != null && op.find() && !op.group(1).equals(perPts)) continue;
+            missions.set(i, new Mission(old.name(), Component.literal(prog).withStyle(net.minecraft.ChatFormatting.GRAY), done, goal, old.repeats()));
+            fromChatAt.put(key(old.name().getString()) + "|" + perPts, System.currentTimeMillis());
+            return;
+        }
     }
 
     private static boolean wanted() {
@@ -187,10 +344,14 @@ public class SeasonEventHandler {
     public void tick() {
         if (!wanted()) return;
         long now = System.currentTimeMillis();
-        long gap = unanswered >= 2 ? 30 * 60_000L : (caughtSinceRead ? 3 * 60_000L : 15 * 60_000L);
+        // after a catch: read again within half a minute (mission progress moves with every fish, and the server only
+        // says so in chat when points come with it)
+        long gap = unanswered >= 2 ? 30 * 60_000L : (caughtSinceRead ? REREAD_AFTER_CATCH_MS : 15 * 60_000L);
         if (now - Math.max(readAt, askedAt) < gap) return;
-        if (askedAt > 0 && readAt < askedAt) unanswered++;
+        // only a read that was sent and got no menu counts as unanswered (one that waited for you to stop fishing doesn't)
+        if (askedAt > 0 && readAt < askedAt && SilentMenuHandler.instance().lastSent(SilentMenuHandler.Target.EVENT) >= askedAt) unanswered++;
         askedAt = now;
-        SilentMenuHandler.instance().requestEvent(0L, caughtSinceRead);
+        // between casts (it doesn't wait for you to stop fishing, which a steady fisher never does)
+        SilentMenuHandler.instance().requestEvent(0L, true);
     }
 }

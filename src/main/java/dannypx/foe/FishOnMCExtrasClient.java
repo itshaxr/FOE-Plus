@@ -69,9 +69,11 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.SpotHandler.instance().tick(mc)));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.EventStats.tick()));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.MiniWeekend.tick()));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.ChristmasEvent.tick()));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.Last24h.tick()));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.Last24h.flush());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.MiniWeekend.flush());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.ChristmasEvent.flush());
         ClientPlayConnectionEvents.DISCONNECT.register((h, mc) -> dannypx.foe.helper.Safe.run("mini weekend save", dannypx.foe.handler.logic.MiniWeekend::flush));
         // FOE+'s data files: changes written together every half minute, and when you leave or close the game
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.io.DataFileHandler.instance().flushIfDue()));

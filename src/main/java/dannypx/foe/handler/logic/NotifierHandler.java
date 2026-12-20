@@ -225,9 +225,9 @@ public class NotifierHandler extends Handler {
     }
 
     private static final java.util.Map<String, Integer> VARIANT_COLORS = java.util.Map.of(
-            "albino", 0xF2F2F2, "melanistic", 0x5A5A6E, "trophy", 0xFFC93C, "fabled", 0xFC3E35);
+            "albino", 0xF2F2F2, "melanistic", 0x5A5A6E, "trophy", 0xFFC93C, "fabled", 0xFC3E35, "candycane", 0xE8202A);
 
-    /// Chat line for every variant fish (albino, melanistic, trophy, fabled): the fish, its
+    /// Chat line for every variant fish (albino, melanistic, trophy, fabled, candy cane): the fish, its
     /// variant and the dry streak (fish caught since your last of that variant, before this one: as the HUD shows).
     public void chatVariant(FishTagObject fish, int dryStreak) {
         String variant = fish.getVariant().toLowerCase(java.util.Locale.ROOT);
@@ -258,7 +258,7 @@ public class NotifierHandler extends Handler {
     /// The server's badge box for a variant (the same glyphs it uses on items), so the line always
     /// shows the box, never the word. Falls back to the badge from the fish's own lore.
     private static final java.util.Map<String, String> VARIANT_BADGES = java.util.Map.of(
-            "albino", "\uF041", "melanistic", "\uF042", "trophy", "\uF043", "fabled", "\uF044");
+            "albino", "\uF041", "melanistic", "\uF042", "trophy", "\uF043", "fabled", "\uF044", "candycane", "\uF225");
 
     private static Component variantBadge(String variant, FishTagObject fish) {
         String glyph = VARIANT_BADGES.get(variant);

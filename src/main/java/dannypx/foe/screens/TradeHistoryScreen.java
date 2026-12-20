@@ -118,7 +118,7 @@ public class TradeHistoryScreen extends Screen {
         SoundsScreen.outline(g, px, py, pw, ph, SoundsScreen.LINE);
         g.fill(px + 12, py + 10, px + 15, py + 26, SoundsScreen.ACC);
         g.drawString(font, Component.literal("Trade History").withStyle(ChatFormatting.BOLD), px + 20, py + 10, SoundsScreen.TXT, false);
-        g.drawString(font, "Every finished trade, with foe+'s value estimate", px + 20, py + 21, SoundsScreen.DIM, false);
+        g.drawString(font, "Every finished trade, with FOE+'s value estimate", px + 20, py + 21, SoundsScreen.DIM, false);
         g.fill(px + 10, py + 34, px + pw - 10, py + 35, SoundsScreen.LINE);
 
         // all of them: how many, and what you've come out with

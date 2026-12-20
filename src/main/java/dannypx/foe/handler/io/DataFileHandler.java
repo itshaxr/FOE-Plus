@@ -77,7 +77,13 @@ public class DataFileHandler extends Handler {
             return;
         }
         for (DataModels.DataModelType value : DataModels.DataModelType.values()) {
-            this.loadDataToMemory(value);
+            try {
+                this.loadDataToMemory(value);
+            } catch (RuntimeException e) {
+                // one broken file never stops the rest from loading (that left every panel empty and menus crashing)
+                dannypx.foe.FishOnMCExtras.LOGGER.error("[FOE+] Couldn't read " + value.FILENAME + ".json", e);
+                unreadable(value);
+            }
         }
         loadedFor = me;
         UpdateHandler.checkUpdate();
@@ -318,6 +324,19 @@ public class DataFileHandler extends Handler {
         };
     }
 
+    /// A file with nothing usable in it (empty, or just "null", e.g. after a crash mid-write): what's in memory stays (a
+    /// fresh start for it), and the file is kept aside as "<file>.unreadable.json".
+    private void unreadable(DataModels.DataModelType dataModelType) {
+        LoggerHandler.error("FOE+ data file " + dataModelType.FILENAME + ".json had nothing in it: starting it fresh");
+        try {
+            DataModels.DataModel data = this.getData(dataModelType);
+            Path f = getUserConfigDir(data.uuid).resolve(dataModelType.FILENAME + ".json");
+            if (Files.exists(f)) Files.copy(f, f.resolveSibling(dataModelType.FILENAME + ".unreadable.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception ignored) {
+            // the copy is only a courtesy
+        }
+    }
+
     private void setData(DataModels.DataModelType dataModelType, String json) {
         Gson gson = new GsonBuilder()
                 .registerTypeAdapter(ItemStack.class, new ItemStackAdapter())
@@ -330,36 +349,66 @@ public class DataFileHandler extends Handler {
         LoggerHandler._debug("Setting data from: " + dataModelType.FILENAME + ".json");
 
         switch (dataModelType) {
-            case PROFILE_DATA ->
-                    ProfileDataHandler.instance().setProfileData(gson.fromJson(json, ProfileDataHandler.ProfileDataModel.class));
-            case STATS_DATA ->
-                    StatsDataHandler.instance().setStatsData(gson.fromJson(json, StatsDataHandler.StatsDataModel.class));
-            case CONSTANT_DATA ->
-                    ConstantDataHandler.instance().setConstantData(gson.fromJson(json, ConstantDataHandler.ConstantDataModel.class));
-            case QUEST_DATA ->
-                    QuestDataHandler.instance().setQuestData(gson.fromJson(json, QuestDataHandler.QuestDataModel.class));
-            case CREW_DATA ->
-                    CrewDataHandler.instance().setCrewData(gson.fromJson(json, CrewDataHandler.CrewDataModel.class));
-            case CUSTOM_HUD_DATA ->
-                    CustomHudDataHandler.instance().setCustomHudData(gson.fromJson(json, CustomHudDataHandler.CustomHudDataModel.class));
-            case CUSTOM_HUD_ICON_DATA ->
-                    CustomHudIconDataHandler.instance().setCustomHudIconData(gson.fromJson(json, CustomHudIconDataHandler.CustomHudIconDataModel.class));
-            case CUSTOM_BUTTON_DATA ->
-                    CustomButtonDataHandler.instance().setCustomButtonData(gson.fromJson(json, CustomButtonDataHandler.CustomButtonDataModel.class));
-            case CUSTOM_NOTIFICATION_DATA ->
-                    CustomNotificationDataHandler.instance().setCustomNotificationData(gson.fromJson(json, CustomNotificationDataHandler.CustomNotificationDataModel.class));
-            case CUSTOM_CHAT_TRIGGER_DATA ->
-                    CustomChatTriggerDataHandler.instance().setCustomChatTriggerData(gson.fromJson(json, CustomChatTriggerDataHandler.CustomChatTriggerDataModel.class));
-            case CUSTOM_TIMER_DATA ->
-                    CustomTimerDataHandler.instance().setCustomTimerData(gson.fromJson(json, CustomTimerDataHandler.CustomTimerDataModel.class));
-            case CUSTOM_CHAT_NOTIFICATION_DATA ->
-                    CustomChatNotificationDataHandler.instance().setCustomChatNotificationData(gson.fromJson(json, CustomChatNotificationDataHandler.CustomChatNotificationDataModel.class));
-            case CUSTOM_EVENT_TRIGGER_DATA ->
-                    CustomEventTriggerDataHandler.instance().setCustomEventTriggerData(gson.fromJson(json, CustomEventTriggerDataHandler.CustomEventTriggerDataModel.class));
-            case CUSTOM_TRACKER_DATA ->
-                    CustomTrackerDataHandler.instance().setCustomTrackerData(gson.fromJson(json, CustomTrackerDataHandler.CustomTrackerDataModel.class));
-            case CUSTOM_SNIPPET_DATA ->
-                    CustomSnippetDataHandler.instance().setCustomSnippetData(gson.fromJson(json, CustomSnippetDataHandler.CustomSnippetDataModel.class));
+            case PROFILE_DATA -> {
+                ProfileDataHandler.ProfileDataModel d = gson.fromJson(json, ProfileDataHandler.ProfileDataModel.class);
+                if (d != null) ProfileDataHandler.instance().setProfileData(d); else unreadable(dataModelType);
+            }
+            case STATS_DATA -> {
+                StatsDataHandler.StatsDataModel d = gson.fromJson(json, StatsDataHandler.StatsDataModel.class);
+                if (d != null) StatsDataHandler.instance().setStatsData(d); else unreadable(dataModelType);
+            }
+            case CONSTANT_DATA -> {
+                ConstantDataHandler.ConstantDataModel d = gson.fromJson(json, ConstantDataHandler.ConstantDataModel.class);
+                if (d != null) ConstantDataHandler.instance().setConstantData(d); else unreadable(dataModelType);
+            }
+            case QUEST_DATA -> {
+                QuestDataHandler.QuestDataModel d = gson.fromJson(json, QuestDataHandler.QuestDataModel.class);
+                if (d != null) QuestDataHandler.instance().setQuestData(d); else unreadable(dataModelType);
+            }
+            case CREW_DATA -> {
+                CrewDataHandler.CrewDataModel d = gson.fromJson(json, CrewDataHandler.CrewDataModel.class);
+                if (d != null) CrewDataHandler.instance().setCrewData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_HUD_DATA -> {
+                CustomHudDataHandler.CustomHudDataModel d = gson.fromJson(json, CustomHudDataHandler.CustomHudDataModel.class);
+                if (d != null) CustomHudDataHandler.instance().setCustomHudData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_HUD_ICON_DATA -> {
+                CustomHudIconDataHandler.CustomHudIconDataModel d = gson.fromJson(json, CustomHudIconDataHandler.CustomHudIconDataModel.class);
+                if (d != null) CustomHudIconDataHandler.instance().setCustomHudIconData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_BUTTON_DATA -> {
+                CustomButtonDataHandler.CustomButtonDataModel d = gson.fromJson(json, CustomButtonDataHandler.CustomButtonDataModel.class);
+                if (d != null) CustomButtonDataHandler.instance().setCustomButtonData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_NOTIFICATION_DATA -> {
+                CustomNotificationDataHandler.CustomNotificationDataModel d = gson.fromJson(json, CustomNotificationDataHandler.CustomNotificationDataModel.class);
+                if (d != null) CustomNotificationDataHandler.instance().setCustomNotificationData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_CHAT_TRIGGER_DATA -> {
+                CustomChatTriggerDataHandler.CustomChatTriggerDataModel d = gson.fromJson(json, CustomChatTriggerDataHandler.CustomChatTriggerDataModel.class);
+                if (d != null) CustomChatTriggerDataHandler.instance().setCustomChatTriggerData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_TIMER_DATA -> {
+                CustomTimerDataHandler.CustomTimerDataModel d = gson.fromJson(json, CustomTimerDataHandler.CustomTimerDataModel.class);
+                if (d != null) CustomTimerDataHandler.instance().setCustomTimerData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_CHAT_NOTIFICATION_DATA -> {
+                CustomChatNotificationDataHandler.CustomChatNotificationDataModel d = gson.fromJson(json, CustomChatNotificationDataHandler.CustomChatNotificationDataModel.class);
+                if (d != null) CustomChatNotificationDataHandler.instance().setCustomChatNotificationData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_EVENT_TRIGGER_DATA -> {
+                CustomEventTriggerDataHandler.CustomEventTriggerDataModel d = gson.fromJson(json, CustomEventTriggerDataHandler.CustomEventTriggerDataModel.class);
+                if (d != null) CustomEventTriggerDataHandler.instance().setCustomEventTriggerData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_TRACKER_DATA -> {
+                CustomTrackerDataHandler.CustomTrackerDataModel d = gson.fromJson(json, CustomTrackerDataHandler.CustomTrackerDataModel.class);
+                if (d != null) CustomTrackerDataHandler.instance().setCustomTrackerData(d); else unreadable(dataModelType);
+            }
+            case CUSTOM_SNIPPET_DATA -> {
+                CustomSnippetDataHandler.CustomSnippetDataModel d = gson.fromJson(json, CustomSnippetDataHandler.CustomSnippetDataModel.class);
+                if (d != null) CustomSnippetDataHandler.instance().setCustomSnippetData(d); else unreadable(dataModelType);
+            }
         }
     }
     //endregion

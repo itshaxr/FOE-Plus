@@ -99,7 +99,10 @@ public final class SessionSummary {
                               SessionStatsHandler.PetPull bestPulled, SessionStatsHandler.PetPull bestEventPet,
                               SessionStatsHandler.PetPull bestQuestPet, int questShards, int missionShards,
                               /// the last variant (or Gigantic) you caught in it
-                              LastVariant lastVariant) {}
+                              LastVariant lastVariant,
+                              /// the Christmas event's: your Candy Canes in all, the different ones of the server's
+                              /// (caught, there are), and the last one you caught
+                              long candyTotal, int candyUnique, int candyUniqueOf, LastVariant lastCandy) {}
 
     /// A variant fish caught: its name, its variant ("albino", "gigantic"...), rarity, when, picture and name colour.
     public record LastVariant(String fish, String kind, String rarity, long at, com.google.gson.JsonElement icon, int color) {
@@ -293,6 +296,7 @@ public final class SessionSummary {
                     int kc = switch (k.getKey()) {
                         case "Gold Rush" -> 0xFFAA00;
                         case "Fish Frenzy" -> 0x55FFFF;
+                        case "Christmas Event" -> 0xFF5555;
                         default -> 0xFF77FF;
                     };
                     MutableComponent hover = Component.literal(k.getKey() + (list.size() > 1 ? " ×" + list.size() : "")).withColor(kc);
@@ -362,7 +366,7 @@ public final class SessionSummary {
             }
             out.append('\n');
         }
-        out.append("(foe+ Session Summary)");
+        out.append("(FOE+ Session Summary)");
         return out.toString();
     }
     //endregion

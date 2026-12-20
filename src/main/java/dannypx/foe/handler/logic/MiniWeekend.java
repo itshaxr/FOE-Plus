@@ -281,7 +281,7 @@ public final class MiniWeekend {
                 b == null ? null : b.name(), b == null ? null : b.rarity(), b == null ? null : b.rating(), b == null ? 0 : b.ratingColor(),
                 b == null ? 0f : b.percent(), d.rarities.clone(), new LinkedHashMap<>(d.variantNames), d.gigantic, d.cryptids,
                 new LinkedHashMap<>(d.petQualities), b == null ? null : b.source(), d.bestFishIcon, d.bestFishColor,
-                d.bestPulled, d.bestEvent, d.bestQuest, d.questShards, d.missionShards, d.lastVariant);
+                d.bestPulled, d.bestEvent, d.bestQuest, d.questShards, d.missionShards, d.lastVariant, 0L, 0, 0, null);
         return new SessionSummary.EventLine("Mini Event", label, d.fish, d.shards(), d.pets, d.variants,
                 Math.max(0L, d.lastAt - d.firstAt), on ? System.currentTimeMillis() : Math.min(d.endsAt, System.currentTimeMillis()), on, false, detail);
     }

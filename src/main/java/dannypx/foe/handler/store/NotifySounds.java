@@ -337,10 +337,14 @@ public final class NotifySounds {
             try {
                 if (!Configs.mainConfig.enableMod.get()) return;
                 Setting s = get(id);
-                if (s.on && s.sound != null && !s.sound.isBlank()) {
+                if (s.on && !s.muted && s.sound != null && !s.sound.isBlank()) {
+                    dannypx.foe.handler.logic.LoggerHandler.info("Sound played: " + labelOf(id) + " (" + s.sound.trim() + ")");
                     play(s, false);
                     return;
                 }
+                // in the log, so "my sound didn't play" can be traced
+                dannypx.foe.handler.logic.LoggerHandler.info("Sound not played: " + labelOf(id) + " ("
+                        + (!s.on ? "turned off" : s.muted ? "set to None" : "no sound picked") + ")");
             } catch (Throwable ignored) {
                 return;
             }
@@ -692,6 +696,8 @@ public final class NotifySounds {
         // one of your own sound files
         FileSounds.Entry file = FileSounds.byId(id.toString());
         if (file != null) return FileSounds.instance(file, source, Math.max(0f, Math.min(1f, volume)), Math.max(0.5f, Math.min(2f, pitch)));
+        if (id.toString().startsWith("foeplus:file/"))
+            dannypx.foe.handler.logic.LoggerHandler.info("Sound file not found for " + id + " (moved, renamed or deleted from config/fishonmcextras/sounds?)");
         return new SimpleSoundInstance(id, source, Math.max(0f, Math.min(1f, volume)), Math.max(0.5f, Math.min(2f, pitch)),
                 SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, 0, 0, 0, true);
     }

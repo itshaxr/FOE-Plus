@@ -65,7 +65,33 @@ public class VariantTrackerScreen extends Screen {
 
     private static int variantAt = 0;
     private static String placeAt = "kenai";
-    private double scroll = 0;
+    private static boolean viewLoaded = false;
+
+    /// Where you were (the variant tab and location), kept in config/fishonmcextras/variant_tracker_view.txt so the
+    /// tracker opens back up there, even after a restart.
+    private static java.nio.file.Path viewFile() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("variant_tracker_view.txt");
+    }
+
+    private static void loadView() {
+        if (viewLoaded) return;
+        viewLoaded = true;
+        try {
+            String[] parts = java.nio.file.Files.readString(viewFile()).trim().split("\\|");
+            for (int i = 0; i < VARIANTS.size(); i++) if (VARIANTS.get(i).key().equals(parts[0])) variantAt = i;
+            if (parts.length > 1) for (Place p : PLACES) if (p.id().equals(parts[1])) placeAt = p.id();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void saveView() {
+        try {
+            java.nio.file.Files.createDirectories(viewFile().getParent());
+            java.nio.file.Files.writeString(viewFile(), VARIANTS.get(variantAt).key() + "|" + placeAt);
+        } catch (Exception ignored) {
+        }
+    }
+    private static double scroll = 0;   // kept, so it opens back up at the same spot
 
     static final int HEAD = 38, FOOT = 28, P = 12, TAB_H = 28, LIST_W = 138, CARD_H = 30, CARD_GAP = 4, COLS = 3;
     static final int GREEN = 0xFF6BE37A, GREEN_EDGE = 0xFF2F8A4A, GREEN_FILL = 0xFF173D25, WELL = 0xFF08121C;
@@ -81,8 +107,18 @@ public class VariantTrackerScreen extends Screen {
         return new int[]{(screenW - w) / 2, (screenH - h) / 2, w, h};
     }
 
+    /// The location list's width: wide enough for the longest name with its % and count when % is on.
+    private int listW() {
+        if (!dannypx.foe.config.Configs.hudConfig.variantTrackerPercent.get() || font == null) return LIST_W;
+        int w = LIST_W;
+        for (Place p : PLACES)
+            w = Math.max(w, 20 + font.width(FoeLocations.styledName(p.name())) + 3 + font.width("100%") + 4 + font.width("99/99") + 5);
+        return w;
+    }
+
     @Override
     protected void init() {
+        loadView();
         int[] win = windowAt(width, height);
         wx = win[0]; wy = win[1]; ww = win[2]; wh = win[3];
         exists.clear();
@@ -92,6 +128,10 @@ public class VariantTrackerScreen extends Screen {
                     editing = !editing;
                     b.setMessage(Component.literal(editing ? "Stop editing" : "Edit"));
                 }));
+        addRenderableWidget(new Flat(wx + ww - P - 64 - 6 - 74 - 6 - 74 - 6 - 24, wy + wh - FOOT + 5, 24, 18, Component.literal("%"), b -> {
+            dannypx.foe.config.Configs.hudConfig.variantTrackerPercent.validateAndSet(!dannypx.foe.config.Configs.hudConfig.variantTrackerPercent.get());
+            dannypx.foe.config.Configs.hudConfig.save();
+        }));
         addRenderableWidget(new Flat(wx + ww - P - 64 - 6 - 74, wy + wh - FOOT + 5, 74, 18, Component.literal("Rescan /comp"),
                 b -> CompSyncHandler.instance().requestNow()));
     }
@@ -128,6 +168,42 @@ public class VariantTrackerScreen extends Screen {
         for (Species s : VariantTracker.instance().speciesAt(place.id()))
             if (has(fishPicture(f, s.id())) || has(fishPicture(f, VariantTracker.pictureAlias(s.id())))) out.add(s);
         return out;
+    }
+
+    /// {caught, there are} Candy Cane species, counted by name (a fish at two places once), as the tracker's tab and
+    /// the Event panel show them.
+    /// A location's name as the tracker lists it ("kenai" → "Kenai River"), or null.
+    public static String placeName(String id) {
+        for (Place p : PLACES) if (p.id().equals(id)) return p.name();
+        return null;
+    }
+
+    public static int[] uniqueCandyCanes() {
+        // the Event panel asks every frame: worked out at most once a second
+        long now = System.currentTimeMillis();
+        if (uniqueCache != null && now - uniqueAt < 1000) return uniqueCache;
+        uniqueCache = countUniqueCandyCanes();
+        uniqueAt = now;
+        return uniqueCache;
+    }
+
+    private static int[] uniqueCache = null;
+    private static long uniqueAt = 0L;
+
+    /// The same, counted now (not the once-a-second copy).
+    public static int[] uniqueCandyCanesNow() {
+        uniqueCache = countUniqueCandyCanes();
+        uniqueAt = System.currentTimeMillis();
+        return uniqueCache;
+    }
+
+    private static int[] countUniqueCandyCanes() {
+        java.util.Set<String> ids = new java.util.HashSet<>(), got = new java.util.HashSet<>();
+        for (Place p : PLACES) for (Species sp : VariantTracker.instance().speciesAt(p.id())) {
+            ids.add(sp.name());
+            if (VariantTracker.instance().caught("candycane", p.id(), sp.id())) got.add(sp.name());
+        }
+        return new int[]{got.size(), ids.size()};
     }
 
     private int caughtAt(Variant v, Place place, List<Species> list) {
@@ -203,14 +279,14 @@ public class VariantTrackerScreen extends Screen {
         int by = ty + TAB_H + 6, bottom = wy + wh - FOOT;
         int lx = hx, rows = PLACES.size();
         int rowH = Math.max(9, Math.min(15, (bottom - by - 2) / rows));
-        box(g, lx, by, LIST_W, rows * rowH + 2, TILE_EDGE, 0xC00B1724);
+        box(g, lx, by, listW(), rows * rowH + 2, TILE_EDGE, 0xC00B1724);
         Place place = null;
         for (int i = 0; i < rows; i++) {
             Place p = PLACES.get(i);
             int ry = by + 1 + i * rowH;
-            boolean on = p.id().equals(placeAt), hot = !on && in(mouseX, mouseY, lx + 1, ry, LIST_W - 2, rowH);
-            if (on) { place = p; g.fill(lx + 1, ry, lx + LIST_W - 1, ry + rowH, 0xFF1B3450); g.fill(lx + 1, ry, lx + 3, ry + rowH, ACCENT); }
-            else if (hot) g.fill(lx + 1, ry, lx + LIST_W - 1, ry + rowH, TILE_HOT);
+            boolean on = p.id().equals(placeAt), hot = !on && in(mouseX, mouseY, lx + 1, ry, listW() - 2, rowH);
+            if (on) { place = p; g.fill(lx + 1, ry, lx + listW() - 1, ry + rowH, 0xFF1B3450); g.fill(lx + 1, ry, lx + 3, ry + rowH, ACCENT); }
+            else if (hot) g.fill(lx + 1, ry, lx + listW() - 1, ry + rowH, TILE_HOT);
             int is = Math.min(12, rowH - 1);
             if (v.key().equals("candycane")) {
                 // the plain card with our own candy cane border on it (the server has no Candy Cane cards)
@@ -223,12 +299,20 @@ public class VariantTrackerScreen extends Screen {
             Component name = FoeLocations.styledName(p.name());
             g.drawString(font, name, lx + 20, ny, 0xFFFFFFFF, true);
             String prog = got + "/" + list.size();
-            g.drawString(font, prog, lx + LIST_W - 5 - font.width(prog), ny, got > 0 ? GREEN : OFF, false);
+            g.drawString(font, prog, lx + listW() - 5 - font.width(prog), ny, got > 0 ? GREEN : OFF, false);
+            if (dannypx.foe.config.Configs.hudConfig.variantTrackerPercent.get() && !list.isEmpty()) {
+                // how much of the place is done (100% only when every species is in)
+                int pct = (int) Math.floor(got * 100.0 / list.size());
+                String ps = pct + "%";
+                int px = lx + listW() - 5 - font.width(prog) - 4 - font.width(ps);
+                // a long name keeps its room: the % goes only where it fits
+                if (px > lx + 20 + font.width(name) + 3) g.drawString(font, ps, px, ny, pct >= 100 ? GREEN : DIM, false);
+            }
         }
         if (place == null) { place = PLACES.get(1); placeAt = place.id(); }
 
         // the location's species on the right
-        int gx = lx + LIST_W + 8, gw = hr - gx;
+        int gx = lx + listW() + 8, gw = hr - gx;
         List<Species> list = speciesAt(v, place);
         boolean comp = VariantTracker.instance().fromComp(v.key(), place.id());
         int got = caughtAt(v, place, list), here = 0;
@@ -303,7 +387,7 @@ public class VariantTrackerScreen extends Screen {
         String foot = CompSyncHandler.instance().status();
         if (editing) foot = "Editing: - and + fix a fish's count";
         else if (foot.isEmpty()) foot = comp ? "From /comp, kept up to date by your catches" : "Counted from your catches";
-        int footRoom = (editButton == null ? wx + ww - P : editButton.getX()) - 8 - hx;
+        int footRoom = (editButton == null ? wx + ww - P : editButton.getX() - 30) - 8 - hx;   // (the % button sits left of Edit)
         if (font.width(foot) > footRoom) foot = font.plainSubstrByWidth(foot, footRoom - font.width("…")) + "…";
         g.drawString(font, foot, hx, wy + wh - FOOT + 10, editing ? 0xFFFFD866 : OFF, false);
         if (tabTip != null) g.setTooltipForNextFrame(font, tabTip, mouseX, mouseY);
@@ -391,16 +475,16 @@ public class VariantTrackerScreen extends Screen {
         int hx = wx + P, ty = wy + HEAD + 4, tw = (ww - 2 * P - (VARIANTS.size() - 1) * 3) / VARIANTS.size();
         for (int i = 0; i < VARIANTS.size(); i++) {
             if (in(mx, my, hx + i * (tw + 3), ty, tw, TAB_H)) {
-                if (variantAt != i) { variantAt = i; scroll = 0; click(); }
+                if (variantAt != i) { variantAt = i; scroll = 0; click(); saveView(); }
                 return true;
             }
         }
         int by = ty + TAB_H + 6, bottom = wy + wh - FOOT;
         int rowH = Math.max(9, Math.min(15, (bottom - by - 2) / PLACES.size()));
         for (int i = 0; i < PLACES.size(); i++) {
-            if (in(mx, my, hx + 1, by + 1 + i * rowH, LIST_W - 2, rowH)) {
+            if (in(mx, my, hx + 1, by + 1 + i * rowH, listW() - 2, rowH)) {
                 String id = PLACES.get(i).id();
-                if (!id.equals(placeAt)) { placeAt = id; scroll = 0; click(); }
+                if (!id.equals(placeAt)) { placeAt = id; scroll = 0; click(); saveView(); }
                 return true;
             }
         }

@@ -88,6 +88,34 @@ public final class Last24h {
         return store;
     }
 
+    /// What the 10-minute slices between `from` and `to` add up to (only whole slices inside), for an event that began
+    /// before FOE+ was counting it.
+    public record Totals(int fish, int shards, int variants, int cryptids, int[] rarities, int[] variantCounts, long firstAt, long lastAt,
+                         String bestName, String bestRarity, double bestValue, JsonElement bestIcon, SessionSummary.LastVariant lastVariant) {}
+
+    public static synchronized Totals between(long from, long to) {
+        int fish = 0, shards = 0, variants = 0, cryptids = 0;
+        int[] rar = new int[5], var = new int[4];
+        long first = 0L, last = 0L;
+        Slice best = null;
+        for (Slice s : store().slices) {
+            if (s.at < from || s.at + SLICE_MS > to) continue;
+            fish += s.fish; shards += s.shards; variants += s.variants; cryptids += s.cryptids;
+            if (s.rarities != null) for (int i = 0; i < Math.min(5, s.rarities.length); i++) rar[i] += s.rarities[i];
+            if (s.variantCounts != null) for (int i = 0; i < Math.min(4, s.variantCounts.length); i++) var[i] += s.variantCounts[i];
+            if (s.fish > 0) {
+                if (first == 0L || s.at < first) first = s.at;
+                last = Math.max(last, s.at + SLICE_MS);
+            }
+            if (s.bestName != null && (best == null || s.bestValue > best.bestValue)) best = s;
+        }
+        SessionSummary.LastVariant lv = store().lastVariant;
+        if (lv != null && (lv.at() < from || lv.at() >= to)) lv = null;
+        return new Totals(fish, shards, variants, cryptids, rar, var, first, last,
+                best == null ? null : best.bestName, best == null ? null : best.bestRarity, best == null ? 0 : best.bestValue,
+                best == null ? null : best.bestIcon, lv);
+    }
+
     private static synchronized void save() {
         try {
             Files.createDirectories(file().getParent());

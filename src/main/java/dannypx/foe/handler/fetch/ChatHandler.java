@@ -80,6 +80,7 @@ public class ChatHandler extends Handler {
             if (player != null) dannypx.foe.handler.logic.LevelStyleHandler.instance().onChat(component, player.getGameProfile().name());
         }
         dannypx.foe.handler.logic.AlertHandler.instance().onReceiveMessage(component);
+        dannypx.foe.helper.Safe.run("season event chat", () -> dannypx.foe.handler.logic.SeasonEventHandler.instance().onGameMessage(component));
         if (component.getString().startsWith("QUEST Complete")) {
             dannypx.foe.handler.store.StatsDataHandler.instance().addQuestCompleted();
             // claimed: that quest number can sound again when it's done next time

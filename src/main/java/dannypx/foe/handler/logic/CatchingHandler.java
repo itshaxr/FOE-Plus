@@ -208,7 +208,7 @@ public class CatchingHandler extends Handler {
                 safely("daily quests", () -> DailyQuestHandler.instance().onFishCaught(caught));
                 safely("community event", () -> CommunityEventHandler.instance().onFishCaught());
                 safely("mini event", () -> MiniEventHandler.instance().onFishCaught(caught));
-                safely("season event", () -> SeasonEventHandler.instance().onFishCaught());
+                safely("season event", () -> SeasonEventHandler.instance().onFishCaught(caught));
                 LoggerHandler._debug("Found Fish: " + foundFish.value2().getName().getString());
 
                 if (!late) CodeExecuterHandler.runLater(Configs.handlerConfig.catchingItemsDelayCheck.get(), this::checkForCaughtItems);
@@ -266,7 +266,8 @@ public class CatchingHandler extends Handler {
                 // a quest's, event's, contest's or strongbox's shard that came in with the catch: counted as a reward
                 String type = validatedItem.value2().getType();
                 if (type != null && type.toLowerCase(java.util.Locale.ROOT).contains("shard") && RewardShards.isReward(type, count)) return;
-                Pair<String, Integer> prevStats = StatsDataHandler.instance().setOtherItem(validatedItem.value2(), count);
+                Pair<String, Integer> prevStats = dannypx.foe.helper.Safe.get("caught item", () -> StatsDataHandler.instance().setOtherItem(validatedItem.value2(), count), null);
+                if (prevStats == null) return;
                 lastCaughtItems.add(Triplet.of(validatedItem.value2(), count, prevStats));
                 DailyQuestHandler.instance().onItemCaught(validatedItem.value2(), count);
             }

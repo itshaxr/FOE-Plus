@@ -255,6 +255,13 @@ public class SilentMenuHandler {
     /// A read of /event (SeasonEventHandler); {@code soon}: between casts, not only once you've stopped fishing.
     public void requestEvent(long delayMs, boolean soon) {
         schedule(Target.EVENT, delayMs, soon);
+        // you fish without a break: it waits up to a minute for your line to come in, then goes anyway
+        if (soon) bobberWait.merge(Target.EVENT, 60_000L, Math::min);
+    }
+
+    /// When a read was last sent (0: never).
+    public long lastSent(Target target) {
+        return lastRead.getOrDefault(target, 0L);
     }
 
     /// An ordinary /menu read {@code delayMs} from now (after catches, on joining).
@@ -402,7 +409,10 @@ public class SilentMenuHandler {
         // quiet behind it (the server's /menu used to pop up over it). A server menu open (a chest, the Auction House):
         // what comes next is shown, as it may be yours.
         if (current == null || System.currentTimeMillis() > expectMenuUntil
-                || mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
+                || (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
+                    // your own inventory (E) is no server menu: the read stays hidden behind it
+                    && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
+                    && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen))) return false;
         // /collections opens a chooser first (Fish Collections / Species Collections, "핐"): FOE+ clicks Fish
         // Collections in it, hidden, and the counts menu ("핒") opens. Both are held back.
         if (current == Target.COLLECTIONS ? !(COLLECTIONS_CHOOSER.equals(title) || current.title.equals(title))

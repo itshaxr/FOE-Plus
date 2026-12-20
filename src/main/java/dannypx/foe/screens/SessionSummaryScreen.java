@@ -84,6 +84,8 @@ public class SessionSummaryScreen extends Screen {
         for (var e : dannypx.foe.handler.store.History.events()) if (e.at() >= cut) s.events.add(e);
         SessionSummary.EventLine weekend = dannypx.foe.helper.Safe.get("mini weekend now", dannypx.foe.handler.logic.MiniWeekend::current, null);
         if (weekend != null) s.events.add(weekend);
+        SessionSummary.EventLine christmas = dannypx.foe.helper.Safe.get("christmas event now", dannypx.foe.handler.logic.ChristmasEvent::current, null);
+        if (christmas != null) s.events.add(christmas);
         s.startedAt = Math.max(cut, dannypx.foe.handler.logic.Last24h.since());
         s.endedAt = now;
         return s;
@@ -156,9 +158,12 @@ public class SessionSummaryScreen extends Screen {
         s.events = dannypx.foe.handler.store.History.events();
         // the mini event weekend, while it's on: at the top (the list shows the last one first)
         SessionSummary.EventLine weekend = dannypx.foe.helper.Safe.get("mini weekend now", dannypx.foe.handler.logic.MiniWeekend::current, null);
-        if (weekend != null) {
+        SessionSummary.EventLine christmas = dannypx.foe.helper.Safe.get("christmas event now", dannypx.foe.handler.logic.ChristmasEvent::current, null);
+        if (weekend != null || christmas != null) {
             s.events = new ArrayList<>(s.events);
-            s.events.add(weekend);
+            if (weekend != null) s.events.add(weekend);
+            // the Christmas event on top (the list shows the last one first)
+            if (christmas != null) s.events.add(christmas);
         }
         s.pets = s.petPulls.size();
         long first = System.currentTimeMillis();
@@ -434,6 +439,7 @@ public class SessionSummaryScreen extends Screen {
             int colour = switch (e.what()) {
                 case "Fish Frenzy" -> 0xFF55FFFF;
                 case "Gold Rush" -> 0xFFFFAA00;
+                case "Christmas Event" -> 0xFFFF5555;
                 default -> 0xFFFF77FF;
             };
             g.fill(x + 8, ry, x + 10, ry + EVENT_ROW - 3, colour);
@@ -503,6 +509,7 @@ public class SessionSummaryScreen extends Screen {
         int colour = switch (e.what()) {
             case "Fish Frenzy" -> 0xFF55FFFF;
             case "Gold Rush" -> 0xFFFFAA00;
+            case "Christmas Event" -> 0xFFFF5555;
             default -> 0xFFFF77FF;
         };
         int top = y + 38;
@@ -516,12 +523,19 @@ public class SessionSummaryScreen extends Screen {
         g.drawString(font, when, x + CW - 8 - font.width(when), top + 1, e.on() ? SoundsScreen.GREEN : SoundsScreen.DIM, false);
 
         SessionSummary.EventDetail d = e.detail();
-        int tw = (CW - 16 - 12) / 4, ty = top + 14;
+        boolean christmas = "Christmas Event".equals(e.what());
+        int tiles = christmas ? 6 : 4;
+        int tw = (CW - 16 - 4 * (tiles - 1)) / tiles, ty = top + 14;
         String perHour = e.ms() > 60_000L ? Math.round(e.fish() * 3_600_000.0 / e.ms()) + "/h" : "";
         tileAt(g, x + 8, ty, tw, "FISH", String.valueOf(e.fish()), SoundsScreen.TXT, perHour);
         tileAt(g, x + 8 + (tw + 4), ty, tw, "MONEY", d == null ? "—" : SessionSummary.money(d.value()), SoundsScreen.GOLD, "");
         tileAt(g, x + 8 + 2 * (tw + 4), ty, tw, "PETS", String.valueOf(e.pets()), 0xFFFF77FF, "");
         tileAt(g, x + 8 + 3 * (tw + 4), ty, tw, "SHARDS", String.valueOf(e.shards()), 0xFF55FFFF, "");
+        if (christmas && d != null) {
+            // your Candy Canes: in all, and the different ones (of the server's)
+            tileAt(g, x + 8 + 4 * (tw + 4), ty, tw, "CANDY CANES", String.valueOf(d.candyTotal()), 0xFFFF5555, "");
+            tileAt(g, x + 8 + 5 * (tw + 4), ty, tw, "UNIQUE", d.candyUnique() + (d.candyUniqueOf() > 0 ? "/" + d.candyUniqueOf() : ""), 0xFFFF5555, "");
+        }
         int ly = ty + 36;
         if (d == null) {
             g.drawString(font, "This event was before FOE+ kept each event's details.", x + 8, ly, SoundsScreen.FAINT, false);
@@ -543,7 +557,19 @@ public class SessionSummaryScreen extends Screen {
         }
         // the mini event weekend: its best pulled, event and quest pet, each in its own row
         boolean weekend = d.bestPulled() != null || d.bestEventPet() != null || d.bestQuestPet() != null || d.questShards() > 0 || d.missionShards() > 0;
-        if (weekend) {
+        if (christmas) {
+            // the last Candy Cane caught (no event pet in the Christmas event)
+            var lc = d.lastCandy();
+            if (lc == null) ly = bestRow(g, ly, "LAST CANDY", null, null, null, 0, "", null, null, 0);
+            else {
+                ItemStack cPic = lc.icon() == null ? null : dannypx.foe.helper.Safe.get("candy icon", () -> dannypx.foe.helper.ItemIcons.decode(lc.icon()), null);
+                String cWhen = new java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.ENGLISH).format(new java.util.Date(lc.at()));
+                ly = bestRow(g, ly, "LAST CANDY", lc.fish(), lc.rarity(), null, 0, cWhen, null, cPic, lc.color(), null,
+                        dannypx.foe.handler.logic.EventStats.variantBadge("candycane"));
+            }
+            ly = petRow(g, ly, "BEST PULLED", d.bestPulled());
+            ly = petRow(g, ly, "QUEST PET", d.bestQuestPet());
+        } else if (weekend) {
             ly = petRow(g, ly, "BEST PULLED", d.bestPulled());
             ly = petRow(g, ly, "EVENT PET", d.bestEventPet());
             ly = petRow(g, ly, "QUEST PET", d.bestQuestPet());
@@ -561,12 +587,14 @@ public class SessionSummaryScreen extends Screen {
         legend(g, ly + 22, SessionSummary.RARITIES, rar);
         ly += 37;
         // variants: every one's badge with how many (Gigantic first), over a bar of them; cryptid items beside
-        String[] vKeys = {"gigantic", "albino", "melanistic", "trophy", "fabled"};
+        String[] vKeys = christmas ? new String[]{"gigantic", "albino", "melanistic", "trophy", "fabled", "candycane"}
+                : new String[]{"gigantic", "albino", "melanistic", "trophy", "fabled"};
         int[] vCount = new int[vKeys.length];
         vCount[0] = d.gigantic();
         if (d.variantNames() != null) for (var v : d.variantNames().entrySet())
-            for (int k = 1; k < vKeys.length; k++) if (vKeys[k].equalsIgnoreCase(v.getKey())) vCount[k] += v.getValue();
-        int[] vColours = {0xAF3333, VARIANT_COLOURS[0], VARIANT_COLOURS[1], VARIANT_COLOURS[2], VARIANT_COLOURS[3]};
+            for (int k = 1; k < vKeys.length; k++) if (vKeys[k].equalsIgnoreCase(v.getKey().replace(" ", ""))) vCount[k] += v.getValue();
+        int[] vColours = christmas ? new int[]{0xAF3333, VARIANT_COLOURS[0], VARIANT_COLOURS[1], VARIANT_COLOURS[2], VARIANT_COLOURS[3], CANDY_STRIPES}
+                : new int[]{0xAF3333, VARIANT_COLOURS[0], VARIANT_COLOURS[1], VARIANT_COLOURS[2], VARIANT_COLOURS[3]};
         // the mini event's: the four variants only (Gigantic is a size)
         int vFrom = "Mini Event".equals(e.what()) ? 1 : 0;
         if (vFrom > 0) {
@@ -1291,6 +1319,23 @@ public class SessionSummaryScreen extends Screen {
     static final int[] VARIANT_COLOURS = {0xF2F2F2, 0x3A3A3A, 0xE8B23A, 0xC77DFF};
 
     /// A bar split by how many of each (left to right, in order), each part in its colour; empty when there are none.
+    /// A bar part's colour that's drawn as a candy cane: red and white slanted stripes.
+    static final int CANDY_STRIPES = 0x01E8202A;
+
+    /// Red and white stripes, slanted like a candy cane's, filling x0..x1 by y0..y1.
+    static void candyStripes(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        final int band = 3;
+        for (int y = y0; y < y1; y++) {
+            int shift = y - y0;
+            for (int x = x0; x < x1; ) {
+                int phase = Math.floorMod(x - x0 + shift, band * 2);
+                int run = Math.min(x1 - x, band - phase % band);
+                g.fill(x, y, x + run, y + 1, phase < band ? 0xFFD4202A : 0xFFF4F0EC);
+                x += run;
+            }
+        }
+    }
+
     private void splitBar(GuiGraphics g, int by, int[] counts, int[] colours) {
         int bx = x + 8, bl = CW - 16, total = 0;
         for (int n : counts) total += n;
@@ -1303,7 +1348,9 @@ public class SessionSummaryScreen extends Screen {
             int w = left == 0 ? bl - used : Math.max(2, (int) Math.round(bl * (double) counts[i] / total));
             w = Math.min(w, bl - used);
             if (w <= 0) continue;
-            g.fill(at, by, at + w - (left == 0 ? 0 : 1), by + 5, 0xFF000000 | colours[i]);
+            int end = at + w - (left == 0 ? 0 : 1);
+            if (colours[i] == CANDY_STRIPES) candyStripes(g, at, by, end, by + 5);
+            else g.fill(at, by, end, by + 5, 0xFF000000 | colours[i]);
             at += w;
             used += w;
         }

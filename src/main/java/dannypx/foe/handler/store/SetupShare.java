@@ -797,6 +797,7 @@ public final class SetupShare {
             new Hud("eventsPanel", "Events", "EventsPanelElement", "showEventsPanel", null, false, 120, 40),
             new Hud("miniEventPanel", "Mini Event", "MiniEventPanelElement", "showMiniEventPanel", null, false, 120, 40),
             new Hud("seasonEventPanel", "Event", "SeasonEventPanelElement", "showSeasonEventPanel", null, false, 120, 40),
+            new Hud("candyCanePanel", "Candy Canes", "CandyCanePanelElement", "seasonEventCandyOwnPanel", null, false, 80, 14),
             new Hud("sessionStatsPanel", "Session Stats", "SessionStatsPanelElement", "showSessionStatsPanel", null, false, 120, 70),
             new Hud("gearWarning", "Gear Warning", "GearWarningPanelElement", "showGearWarning", null, false, 120, 30),
             new Hud("inventoryWarningPanel", "Inventory Warning", "InventoryWarningPanelElement", "showInventoryWarningPanel", null, false, 120, 24),

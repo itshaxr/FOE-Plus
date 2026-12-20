@@ -846,7 +846,7 @@ public class FoeSettingsScreen extends Screen {
         var c = dannypx.foe.config.Configs.hudConfig;
         String style = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE ? "Chase" : "Heartbeat";
         g.drawString(font, name + " pulse", x + pad, y + pad + 1, TITLE, false);
-        String right = style + " · " + c.variantPulseOpacity.get() + "%";
+        String right = style + " · " + dannypx.foe.handler.renderer.VariantPulse.strength(v) + "%";
         g.drawString(font, right, x + bw - pad - font.width(right), y + pad + 1, DIM, false);
         dannypx.foe.handler.renderer.VariantPulse.preview(g, v, x + pad, y + pad + head, w, h);
     }

@@ -474,6 +474,8 @@ public class MoveElementScreen extends DefaultModScreen {
                 hud.miniEventPanelAlignment, hud.miniEventPanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.SeasonEventPanelElement(true), hud.showSeasonEventPanel, hud.seasonEventPanelXPosition, hud.seasonEventPanelYPosition,
                 hud.seasonEventPanelAlignment, hud.seasonEventPanelScale, Alignment.getCornersAndCenters());
+        addPanel(new dannypx.foe.screens.element.hud.CandyCanePanelElement(true), hud.seasonEventCandyOwnPanel, hud.candyCanePanelXPosition, hud.candyCanePanelYPosition,
+                hud.candyCanePanelAlignment, hud.candyCanePanelScale, Alignment.getCornersAndCenters());
         addPanel(new dannypx.foe.screens.element.hud.SessionStatsPanelElement(true), hud.showSessionStatsPanel, hud.sessionStatsPanelXPosition, hud.sessionStatsPanelYPosition,
                 hud.sessionStatsPanelAlignment, hud.sessionStatsPanelScale, Alignment.getCornersAndCenters());
         addPanel(new GearWarningPanelElement(true), hud.showGearWarning, hud.gearWarningXPosition, hud.gearWarningYPosition,

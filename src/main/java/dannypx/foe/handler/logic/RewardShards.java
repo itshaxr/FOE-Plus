@@ -70,6 +70,7 @@ public final class RewardShards {
             if (!headingBox || !after) {
                 int kind = headingQuest ? 0 : headingMission ? 1 : 2;
                 dannypx.foe.helper.Safe.run("mini weekend reward shards", () -> MiniWeekend.onRewardShards(kind, name, n));
+                dannypx.foe.helper.Safe.run("christmas event reward shards", () -> ChristmasEvent.onRewardShards(kind, name, n));
             }
         }
     }

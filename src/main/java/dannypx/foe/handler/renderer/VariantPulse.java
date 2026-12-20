@@ -173,7 +173,7 @@ public final class VariantPulse {
         Minecraft mc = Minecraft.getInstance();
         FishingHook mine = mc.player == null ? null : mc.player.fishing;
         if (endedAt == 0 && (mine == null || mine.getId() != hookId)) endedAt = now;
-        float peak = c.variantPulseOpacity.get() / 100f;
+        float peak = strength(on) / 100f;
         boolean chase = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE;
         long period = chase ? CHASE_MS : BEAT_MS;
         long t = now - since;
@@ -190,6 +190,19 @@ public final class VariantPulse {
         float x = (t % period) / (float) period;
         if (chase) chase(g, x, peak * fade, on);
         else heartbeat(g, x, peak * fade, on);
+    }
+
+    /// A variant's pulse strength in % (its own setting, or Pulse strength when that's 0).
+    public static int strength(Variant v) {
+        var c = Configs.hudConfig;
+        int own = switch (v) {
+            case ALBINO -> c.variantPulseAlbinoStrength.get();
+            case MELANISTIC -> c.variantPulseMelanisticStrength.get();
+            case TROPHY -> c.variantPulseTrophyStrength.get();
+            case FABLED -> c.variantPulseFabledStrength.get();
+            case CANDY_CANE -> c.variantPulseCandyCaneStrength.get();
+        };
+        return own > 0 ? own : c.variantPulseOpacity.get();
     }
 
     /// The Candy Cane pulse `t` ms in, `strength` strong (for the Big Catch moment), in the Variant Pulse's style.
@@ -209,7 +222,7 @@ public final class VariantPulse {
         g.fill(x, y + h * 11 / 20, x + w, y + h, 0xFF2D5C8C);
         g.fill(x, y + h * 11 / 20, x + w, y + h * 11 / 20 + 1, 0xFF8FB4DA);
         var c = Configs.hudConfig;
-        float peak = c.variantPulseOpacity.get() / 100f;
+        float peak = strength(v) / 100f;
         boolean chase = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE;
         long period = chase ? CHASE_MS : BEAT_MS;
         float t = (System.currentTimeMillis() % period) / (float) period;

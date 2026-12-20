@@ -29,7 +29,7 @@ public class StatsPanelElement extends PanelElement {
                     net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "tags"))));
     private Component giganticLine = null;
 
-    static final List<String> VARIANTS = List.of("albino", "melanistic", "trophy", "fabled");
+    static final List<String> VARIANTS = List.of("albino", "melanistic", "trophy", "fabled", "candycane");
 
     /// FOE+'s own little icons (font fishonmcextras:stat_icons), white so the line's colour tints them.
     private static final net.minecraft.network.chat.FontDescription ICON_FONT = new net.minecraft.network.chat.FontDescription.Resource(
@@ -150,9 +150,11 @@ public class StatsPanelElement extends PanelElement {
         Map<String, StatsDataHandler.Stat<Integer, Integer>> variants = stats.fishData.getOrDefault(FishTagObject.VARIANT, Map.of());
         for (String variant : VARIANTS) {
             StatsDataHandler.Stat<Integer, Integer> stat = variants.get(variant);
+            // Candy Cane: once you've caught one, or while the Christmas event is on
+            if (variant.equals("candycane") && stat == null && !christmas()) continue;
             int amount = stat == null ? 0 : stat.amount();
             int dryStreak = stat == null ? fishTotal : fishTotal - stat.caughtOn();
-            lines.add(join(ConstantDataHandler.instance().getConstantFishComponent(variant),
+            lines.add(join(badge(variant),
                     white(" " + amount + " "),
                     share(amount, fishTotal, Configs.hudConfig.statsPanelShowVariantDry.get()),
                     Configs.hudConfig.statsPanelShowVariantDry.get() ? Component.literal("(" + dryStreak + ")").withStyle(ChatFormatting.GRAY) : Component.empty()));
@@ -245,4 +247,18 @@ public class StatsPanelElement extends PanelElement {
     protected List<Component> previewLines() {
         return lines();
     }
+
+    /// A variant's badge as the server shows it.
+    static Component badge(String variant) {
+        // Candy Cane: the server's badge, glyph F225 (FOE+ never learns it from a catch: the fish carry no badge text)
+        if (variant.equals("candycane")) return Component.literal("\uF225").withStyle(net.minecraft.ChatFormatting.WHITE);
+        return ConstantDataHandler.instance().getConstantFishComponent(variant);
+    }
+
+    /// The Christmas event's time of year (December to January 6).
+    static boolean christmas() {
+        java.time.LocalDate d = java.time.LocalDate.now();
+        return d.getMonthValue() == 12 || (d.getMonthValue() == 1 && d.getDayOfMonth() <= 6);
+    }
+
 }

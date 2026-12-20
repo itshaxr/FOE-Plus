@@ -52,6 +52,12 @@ public class CommandRegistry {
                                 .executes(c -> { show.accept(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "page")); return 1; })));
             }
         });
+        // /changelog: FOE+'s changelog (what's new in each version)
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("changelog").executes(c -> {
+                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.ChangelogScreen(null)));
+                    return 1;
+                })));
         // /cryptids and /cryptid: every cryptid, where and when
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             for (String name : new String[]{"cryptids", "cryptid"})

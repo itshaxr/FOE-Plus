@@ -33,6 +33,13 @@ public class ConstantDataHandler extends Handler {
     }
 
     public void setConstantData(ConstantDataModel constantData) {
+        // stacks saved empty (or unreadable) are dropped as they're read
+        if (constantData != null && constantData.itemData != null)
+            constantData.itemData.replaceAll((k, list) -> {
+                List<ItemStack> clean = new ArrayList<>();
+                if (list != null) for (ItemStack it : list) if (it != null && !it.isEmpty()) clean.add(it);
+                return clean;
+            });
         this.constantData = constantData;
         this.updateConstantData();
     }
@@ -86,8 +93,13 @@ public class ConstantDataHandler extends Handler {
     }
 
     public void updateItemData(String category, ItemStack itemStack) {
-        List<ItemStack> categoryData = this.constantData.itemData.getOrDefault(category, new ArrayList<>());
-        boolean containsItem = categoryData.stream().anyMatch(item -> item.getHoverName().getString().equals(itemStack.getHoverName().getString()));
+        if (category == null || itemStack == null || itemStack.isEmpty()) return;
+        List<ItemStack> categoryData = new ArrayList<>(this.constantData.itemData.getOrDefault(category, new ArrayList<>()));
+        // a stack saved empty (or unreadable) is dropped, never compared
+        categoryData.removeIf(item -> item == null || item.isEmpty());
+        this.constantData.itemData.put(category, categoryData);
+        String name = itemStack.getHoverName().getString();
+        boolean containsItem = categoryData.stream().anyMatch(item -> item.getHoverName().getString().equals(name));
         if(!containsItem) {
             categoryData.add(itemStack);
             this.constantData.itemData.put(category, categoryData);
