@@ -532,6 +532,11 @@ public class ContestTrackerHandler {
         if (text.contains("FISHING CONTEST RANKINGS")) {
             this.lastUpdated = System.currentTimeMillis();
             this.isReset = false;
+            // A new list is starting: forget the old places, or a list with fewer entries (the server leaves
+            // out empty places) keeps the 2nd/3rd place from an earlier read.
+            this.firstName = ""; this.firstStat = "";
+            this.secondName = ""; this.secondStat = "";
+            this.thirdName = ""; this.thirdStat = "";
             return;
         }
 
