@@ -135,7 +135,7 @@ public class DataFileHandler extends Handler {
             Files.createDirectories(configDir);
             Path filePath = configDir.resolve(dataModelType.FILENAME + "." + tag + ".json");
             if (checkIfFileExist(filePath)) return;
-            Files.writeString(filePath, dataModelToJson(data));
+            dannypx.foe.helper.WholeFile.write(filePath, dataModelToJson(data));
         } catch (IOException e) {
             LoggerHandler.error(e);
         }
@@ -189,19 +189,24 @@ public class DataFileHandler extends Handler {
             Runnable write = () -> {
                 try {
                     Files.createDirectories(filePath.getParent());
-                    // a whole new file swapped in, so a crash mid-write never leaves half a file
-                    Path tmp = filePath.resolveSibling(filePath.getFileName() + ".tmp");
-                    Files.writeString(tmp, json);
-                    Files.move(tmp, filePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    dannypx.foe.helper.WholeFile.write(filePath, json);
                 } catch (IOException e) {
-                    try {
-                        Files.writeString(filePath, json);
-                    } catch (IOException e2) {
-                        LoggerHandler.error(e2);
-                    }
+                    LoggerHandler.error(e);
                 }
             };
-            if (now) write.run(); else writer.execute(write);
+            if (now) inTurn(write); else writer.execute(write);
+        }
+    }
+
+    /// Writes now, after whatever the background is still writing: beside it, an older picture could land last and win.
+    private void inTurn(Runnable write) {
+        try {
+            writer.submit(write).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            write.run();
+        } catch (Exception e) {
+            write.run();
         }
     }
 
@@ -212,7 +217,15 @@ public class DataFileHandler extends Handler {
             Files.createDirectories(configDir);
             Path filePath = configDir.resolve(dataModelType.FILENAME + ".json");
             String resultJson = dataModelToJson(data);
-            Files.writeString(filePath, resultJson);
+            IOException[] failed = new IOException[1];
+            inTurn(() -> {
+                try {
+                    dannypx.foe.helper.WholeFile.write(filePath, resultJson);
+                } catch (IOException e) {
+                    failed[0] = e;
+                }
+            });
+            if (failed[0] != null) throw failed[0];
 
             LoggerHandler._debug("Updating file: " + dataModelType.FILENAME + ".json");
         } catch (IOException e) {

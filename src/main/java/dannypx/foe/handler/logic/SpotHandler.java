@@ -130,7 +130,7 @@ public final class SpotHandler {
             });
             Path f = file();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

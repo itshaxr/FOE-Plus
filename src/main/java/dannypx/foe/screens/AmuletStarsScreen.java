@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /// The equipped-pet star's colour for each amulet, picked on the colour wheel (Default: the amulet's own colour).
-public class AmuletStarsScreen extends Screen {
+public class AmuletStarsScreen extends Screen implements MenuScale.Fits {
     private static final int W = 300, ROW = 22;
     private final Screen parent;
     private int scroll = 0, left, top, rowsFit;

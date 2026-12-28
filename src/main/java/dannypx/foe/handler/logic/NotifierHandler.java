@@ -48,20 +48,75 @@ public class NotifierHandler extends Handler {
 
     //region Methods
     public void init() {
-        if(!ProfileDataHandler.instance().getProfileData().hasImportedStats) {
+        if(needsStats()) {
             this.notifyImportStats();
         }
+        importAskIn = 200;
+    }
+
+    /// Ticks until someone new is asked about their stats in chat (they may still come over from another install just
+    /// after you join), and whether they were: once each time the game is started, not at every instance.
+    private int importAskIn = 0;
+    private static boolean importAsked = false;
+
+    /// Catches float up and the boxes are off: what a box would have said to someone new goes in chat.
+    private static boolean noBox() {
+        return !dannypx.foe.handler.store.HudStylePopups.fishBoxes() && !Configs.hudConfig.showNotifierElement.get();
+    }
+
+    /// [FOE+] New here? [Import your stats] [No thanks]
+    private static void askImportStats() {
+        if (importAsked || !noBox() || !needsStats()) return;
+        importAsked = true;
+        dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.prefix()
+                .append(dannypx.foe.helper.FoeChat.text("New here? "))
+                .append(chatButton("[Import your stats]", ChatFormatting.GREEN, "foe stats import", "Opens /stats and brings your counts into FOE+"))
+                .append(Component.literal(" "))
+                .append(chatButton("[No thanks]", ChatFormatting.GRAY, "foe stats cancel", "Don't ask again. /foe stats import does it any time")));
+    }
+
+    private static Component chatButton(String text, ChatFormatting color, String command, String hover) {
+        return Component.literal(text).withStyle(st -> st.withColor(color)
+                .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(command))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(hover))));
+    }
+
+    /// Fewer fish than this is still someone just starting with FOE+: their stats from before it are worth bringing in.
+    private static final int JUST_STARTED = 100;
+
+    /// Whether to ask for /foe stats import: not once you've run it (or cancelled it), nor when FOE+ has your stats
+    /// some other way (it counted them itself, or brought them over from FOE or another install).
+    private static boolean needsStats() {
+        if (ProfileDataHandler.instance().getProfileData().hasImportedStats) return false;
+        var stats = dannypx.foe.handler.store.StatsDataHandler.instance().getStatsData();
+        return stats.fishTotal < JUST_STARTED && !stats.importedFoeStats
+                && (stats.importedFoerFrom == null || stats.importedFoerFrom.isEmpty());
     }
 
     public void tick() {
-        boolean isRemoved = notifications.removeIf(notification -> removeQueue.contains(notification.uuid));
-        if(isRemoved) removeQueue.clear();
+        if (importAskIn > 0 && --importAskIn == 0) askImportStats();
+        // (switched to floating while the inventory's box was up)
+        if (persistentNotifications.containsKey(EMPTY_SLOTS_KEY) && !dannypx.foe.handler.store.HudStylePopups.fishBoxes()) removeNotification(EMPTY_SLOTS_KEY);
+        // (they can come over from another install a few seconds after you join)
+        if (persistentNotifications.containsKey(IMPORT_STATS_KEY) && !needsStats()) removeNotification(IMPORT_STATS_KEY);
+        notifications.removeIf(notification -> removeQueue.contains(notification.uuid));
+        removeQueue.clear();
 
         notifications.forEach(notification -> {
             if(System.currentTimeMillis() > notification.startTime + notification.notificationTime * 1000L) {
                 this.removeNotification(notification.uuid);
             }
         });
+    }
+
+    /// When a fish or pet was last shown as a box.
+    private long boxedAt = 0L;
+
+    /// Whether the server's own words for a catch are hidden now: the box says it already (as the floating pop-up hides
+    /// them in FOE+). Never the BITE! of your next cast.
+    public boolean hidesServerTitle() {
+        return System.currentTimeMillis() - boxedAt < 3000L && Configs.hudConfig.showNotifierElement.get()
+                && !dannypx.foe.handler.fetch.TitleHandler.instance().getTitle().getString().toLowerCase(java.util.Locale.ROOT).contains("bite");
     }
 
     public UUID addNotification(Notification notification) {
@@ -91,9 +146,9 @@ public class NotifierHandler extends Handler {
         }
 
         // FOE-style floating catch text (ported from FOECollab)
-        if(Configs.hudConfig.fishCatchStyle.get() == dannypx.foe.type.CatchPopupStyle.FOE) {
+        if(dannypx.foe.handler.store.HudStylePopups.fishFloats()) {
             if (Configs.hudConfig.showCatchPopup.get()) dannypx.foe.screens.element.hud.CatchPopupElement.show(fish);
-            return;
+            if (!dannypx.foe.handler.store.HudStylePopups.fishBoxes()) return;
         }
 
         Component tagComponent = !Objects.equals(fish.getVariant(), "normal")
@@ -104,7 +159,7 @@ public class NotifierHandler extends Handler {
         Component[] badges = splitVariantBadge(fish.getRarityComponent());
         Component rarityComponent = badges[0];
         Component variantComponent = badges[1].getString().isEmpty() ? fish.getVariantComponent() : badges[1];
-        Component sizeComponent = fish.getFishSizeComponent();
+        Component sizeComponent = fish.getFishSizeBadge();
 
         Component lengthComponent = TextHelper.concat(
                 Component.literal(TextHelper.floatToString(fish.getLength(), 2)).withStyle(ChatFormatting.GRAY),
@@ -119,7 +174,7 @@ public class NotifierHandler extends Handler {
         List<Component> notificationComponentList = new ArrayList<>(Arrays.asList(
                 tagComponent,
                 fish.getName(),
-                TextHelper.concat(fish.getFishSizeComponent(), Component.literal(" "), lengthComponent, weightComponent),
+                TextHelper.concat(fish.getFishSizeBadge(), Component.literal(" "), lengthComponent, weightComponent),
                 Component.empty(),
                 Component.literal(" - Drystreaks before catch").withStyle(ChatFormatting.GRAY),
                 TextHelper.concat(rarityComponent, Component.literal(" "), TextHelper.literal(rarityDrystreak.value2())),
@@ -131,6 +186,7 @@ public class NotifierHandler extends Handler {
         }
 
         int rows = !Configs.hudConfig.showFishDrystreakNotification.get() ? 3 : notificationComponentList.size();
+        boxedAt = System.currentTimeMillis();
 
         this.addNotification(
                 new NotifierHandler.Notification(fish.getItemStack(),
@@ -141,15 +197,35 @@ public class NotifierHandler extends Handler {
         );
     }
 
+    /// A pet from a contest, an event or your missions, as a box (it isn't in your dry streaks).
+    private void boxPet(PetTagObject pet) {
+        this.addNotification(new Notification(pet.getItemStack(), 2, 1, Configs.hudConfig.petDismissalTime.get(), new ArrayList<>(Arrays.asList(
+                TextHelper.concat(pet.getRarityComponent(), Component.literal(" "), pet.getName()), pet.getRatingComponent()))));
+    }
+
+    /// What the notification box looks like, for Move HUDs and the settings.
+    public static Notification sample() {
+        boolean streak = Configs.hudConfig.showFishDrystreakNotification.get();
+        List<Component> lines = new ArrayList<>(Arrays.asList(
+                Component.literal("\uF034").withStyle(ChatFormatting.WHITE),
+                Component.literal("Largemouth Bass").withStyle(ChatFormatting.GREEN),
+                Component.literal("Adult ").withStyle(ChatFormatting.AQUA).append(Component.literal("14.2in 3.1lb").withStyle(ChatFormatting.GRAY)),
+                Component.empty(),
+                Component.literal(" - Drystreaks before catch").withStyle(ChatFormatting.GRAY),
+                Component.empty().append(Component.literal("\uF034").withStyle(ChatFormatting.WHITE)).append(Component.literal(" 12").withStyle(ChatFormatting.WHITE)),
+                Component.literal("Adult ").withStyle(ChatFormatting.AQUA).append(Component.literal("4").withStyle(ChatFormatting.WHITE))));
+        return new Notification(new ItemStack(net.minecraft.world.item.Items.COD), streak ? lines.size() : 3, 1, lines);
+    }
+
     public void notifyPet(PetTagObject pet, Pair<String, Integer> rarityDrystreak, Pair<String, Integer> ratingDrystreak) {
         if(!Configs.hudConfig.showPetCatchNotification.get()) {
             return;
         }
 
         // FOE-style floating text, like a fish
-        if(Configs.hudConfig.petCatchStyle.get() == dannypx.foe.type.CatchPopupStyle.FOE) {
+        if(dannypx.foe.handler.store.HudStylePopups.petFloats()) {
             if (Configs.hudConfig.showPetPopup.get()) dannypx.foe.screens.element.hud.CatchPopupElement.showPet(pet);
-            return;
+            if (!dannypx.foe.handler.store.HudStylePopups.petBoxes()) return;
         }
 
         Component petComponent = TextHelper.concat(pet.getRarityComponent(), Component.literal(" ") , pet.getName());
@@ -164,6 +240,7 @@ public class NotifierHandler extends Handler {
         ));
 
         int rows = !Configs.hudConfig.showPetsDrystreakNotification.get() ? 2 : notificationComponentList.size();
+        boxedAt = System.currentTimeMillis();
 
         this.addNotification(
                 new Notification(pet.getItemStack(),
@@ -177,7 +254,7 @@ public class NotifierHandler extends Handler {
     /// A pet from a contest, an event or your daily missions: its own chat line ("CONTEST PET!" / "EVENT PET!" / "QUEST PET!"), no dry streak, as it
     /// isn't counted in your stats (only pets you fish up are).
     public void notifyRewardPet(PetTagObject pet, PetSourceHandler.Source source) {
-        // each kind its own sound (O → Customize → Sounds)
+        // each kind its own sound (O → Settings → Sounds)
         dannypx.foe.handler.store.NotifySounds.play(switch (source) {
             case CONTEST -> "reward_pet_contest";
             case EVENT -> "reward_pet_event";
@@ -193,7 +270,8 @@ public class NotifierHandler extends Handler {
                 : source == PetSourceHandler.Source.DAILY ? -1
                 : dannypx.foe.handler.store.StatsDataHandler.instance().rewardPet(kindName);
         // and the pet popup, as for a pet you fish up
-        if (Configs.hudConfig.showPetPopup.get()) dannypx.foe.screens.element.hud.CatchPopupElement.showPet(pet);
+        if (dannypx.foe.handler.store.HudStylePopups.petBoxes() && Configs.hudConfig.showPetCatchNotification.get()) boxPet(pet);
+        if (dannypx.foe.handler.store.HudStylePopups.petFloats() && Configs.hudConfig.showPetPopup.get()) dannypx.foe.screens.element.hud.CatchPopupElement.showPet(pet);
         if (Configs.hudConfig.showPetCatchChat.get() && minecraft.player != null) {
             String badge = switch (source) {
                 case CONTEST -> "CONTEST PET!";
@@ -261,6 +339,8 @@ public class NotifierHandler extends Handler {
             "albino", "\uF041", "melanistic", "\uF042", "trophy", "\uF043", "fabled", "\uF044", "candycane", "\uF225");
 
     private static Component variantBadge(String variant, FishTagObject fish) {
+        Component word = dannypx.foe.helper.FoeChat.variantWord(variant);
+        if (word != null) return word;
         String glyph = VARIANT_BADGES.get(variant);
         if (glyph != null) return Component.literal(glyph).withStyle(ChatFormatting.WHITE);
         return fish.getVariantComponent();
@@ -329,7 +409,9 @@ public class NotifierHandler extends Handler {
     }
 
     public void notifyItem(TagObject item, int count, Pair<String, Integer> itemDrystreak) {
-        if(!Configs.hudConfig.showOtherItemCatchNotification.get()) {
+        // (with catches floating up there are no boxes: not for shards and the like, which have their chat line, nor for
+        // quests, contests, your crew and your inventory below)
+        if(!Configs.hudConfig.showOtherItemCatchNotification.get() || !dannypx.foe.handler.store.HudStylePopups.fishBoxes()) {
             return;
         }
 
@@ -356,7 +438,7 @@ public class NotifierHandler extends Handler {
     }
 
     public void notifyQuest(QuestDataHandler.Quest quest) {
-        if(!Configs.hudConfig.showQuestCompletionNotification.get()) {
+        if(!Configs.hudConfig.showQuestCompletionNotification.get() || !dannypx.foe.handler.store.HudStylePopups.fishBoxes()) {
             return;
         }
 
@@ -452,6 +534,10 @@ public class NotifierHandler extends Handler {
     }
 
     public void notifyImportStatsCompleted() {
+        if (noBox()) {
+            dannypx.foe.helper.FoeChat.info("Your stats are in", dannypx.foe.helper.FoeChat.GREEN);
+            return;
+        }
         this.addNotification(
                 new Notification(1, 1,
                         10,
@@ -477,6 +563,7 @@ public class NotifierHandler extends Handler {
         this.removeNotification(EMPTY_SLOTS_KEY);
 
         if(!Configs.hudConfig.showEmptySlotsNotification.get()
+                || !dannypx.foe.handler.store.HudStylePopups.fishBoxes()
                 || Configs.hudConfig.showInventoryWarning.get()) { // FOE's warning replaces this one
             return;
         }
@@ -502,7 +589,7 @@ public class NotifierHandler extends Handler {
     }
 
     public void notifyPlayerStatus(boolean isJoin, Pair<String, ItemStack> player) {
-        if(!Configs.hudConfig.showCrewStatusNotification.get()) {
+        if(!Configs.hudConfig.showCrewStatusNotification.get() || !dannypx.foe.handler.store.HudStylePopups.fishBoxes()) {
             return;
         }
 
@@ -529,6 +616,10 @@ public class NotifierHandler extends Handler {
     public void notifyOnTrigger(String[] notificationIds) {
         for (String notificationId : notificationIds) {
             CustomNotificationDataHandler.CustomNotification notification = CustomNotificationDataHandler.instance().getCustomNotificationData().notificationList.getOrDefault(notificationId.trim(), null);
+
+            // (with catches floating up, a contest starting or ending has no box either: only ones you made or edited)
+            if(notification != null && !dannypx.foe.handler.store.HudStylePopups.fishBoxes()
+                    && CustomNotificationDataHandler.instance().isBuiltIn(notificationId.trim())) continue;
 
             if(notification != null && minecraft.player != null) {
                 ItemStack itemStack = ItemStack.EMPTY;

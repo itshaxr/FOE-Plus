@@ -21,6 +21,18 @@ public abstract class CustomHeadLayerMixin<S extends LivingEntityRenderState, M 
     @Unique
     private static final float HAT_PIVOT_Y = 0.25f;
 
+    /// A pet worn on an armor stand's head, should the server show one so: it can be drawn in 3D too.
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;FF)V", require = 0,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/blockentity/SkullBlockRenderer;submitSkull(Lnet/minecraft/core/Direction;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/model/object/skull/SkullModelBase;Lnet/minecraft/client/renderer/rendertype/RenderType;ILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"))
+    private void foe$pet(net.minecraft.core.Direction side, float turn, float anim, PoseStack pose, SubmitNodeCollector collector, int light,
+                         net.minecraft.client.model.object.skull.SkullModelBase model, net.minecraft.client.renderer.rendertype.RenderType type, int outline,
+                         net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay cracks,
+                         com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) S state) {
+        if (state instanceof net.minecraft.client.renderer.entity.state.ArmorStandRenderState && state.wornHeadProfile != null
+                && dannypx.foe.handler.renderer.Pet3D.worn(state, pose, collector, light)) return;
+        original.call(side, turn, anim, pose, collector, light, model, type, outline, cracks);
+    }
+
     @Inject(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;FF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/HeadedModel;translateToHead(Lcom/mojang/blaze3d/vertex/PoseStack;)V", shift = At.Shift.AFTER))
     private void injectSubmit(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int i, S livingEntityRenderState, float f, float g, CallbackInfo ci) {
         try {

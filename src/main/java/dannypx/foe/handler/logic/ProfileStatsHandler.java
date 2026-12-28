@@ -37,11 +37,15 @@ public class ProfileStatsHandler {
     private long readAt = 0L;
     private FoeLocations.Location readAtLocation = null;
     private boolean loggedMiss = false;
-    /// "Time Fishing" is taken from your profile once each login (FOE+ counts on from there).
+    /// "Time Fishing" is taken from your profile soon after each login, then every time the profile is read, and at least
+    /// once in FISH_TIME_EVERY_MS of fishing (FOE+ counts on from there).
     private boolean fishTimeSynced = false;
     private long fishTimeRequestedAt = 0L;
     private long joinedAt = 0L;
     private static final long FISH_TIME_READ_DELAY_MS = 10_000L;
+    private static final long FISH_TIME_EVERY_MS = 10L * 60L * 1000L;
+    /// The menu of yours it was last taken from: once each time you open it.
+    private int fishTimeMenu = 0;
     /// A background read can be dropped while you keep fishing: ask again after this.
     private static final long FISH_TIME_RETRY_MS = 2L * 60L * 1000L;
     private static final Pattern TIME_FISHING = Pattern.compile("(?i)\\btime\\s+fishing\\b[^0-9]*(.*)$");
@@ -103,17 +107,20 @@ public class ProfileStatsHandler {
         for (Slot slot : screen.getMenu().slots) {
             if (!(slot.container instanceof Inventory)) items.add(slot.getItem());
         }
-        this.read(items, screen.getTitle().getString().equals(DailyQuestHandler.MAIN_MENU_SCREEN_CONTAINER));
+        int menu = System.identityHashCode(screen.getMenu());
+        if (this.read(items, screen.getTitle().getString().equals(DailyQuestHandler.MAIN_MENU_SCREEN_CONTAINER), menu != fishTimeMenu)) fishTimeMenu = menu;
     }
 
     /// Reads Luck/Scale from the profile head among {@code items} (a menu's own slots).
-    /// {@code isMainMenu}: another head may be used when none is yours.
-    private void read(List<ItemStack> items, boolean isMainMenu) {
+    /// {@code isMainMenu}: another head may be used when none is yours. {@code fishTime}: take "Time Fishing" from it too;
+    /// true when it was there.
+    private boolean read(List<ItemStack> items, boolean isMainMenu, boolean fishTime) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return;
+        if (mc.player == null) return false;
         UUID me = mc.player.getUUID();
 
         List<String> best = null;
+        boolean mine = false;
         for (ItemStack stack : items) {
             if (stack == null || stack.isEmpty()) continue;
             // Your profile: "Profile of <name>" (a player head on FishOnMC).
@@ -130,20 +137,22 @@ public class ProfileStatsHandler {
             String myName = mc.player.getGameProfile().name();
             if (isOwnHead(stack, me, myName) || name.equalsIgnoreCase("Profile of " + myName)) {
                 best = lines;
+                mine = true;
                 break;
             }
             // Someone else's profile (e.g. viewing another player) is never taken as yours outside
             // your own /menu.
             if (best == null && isMainMenu) best = lines;
         }
-        if (best == null) return;
+        if (best == null) return false;
         List<String> lore = best;
         dannypx.foe.helper.Safe.run("power from profile", () -> PowerHandler.instance().fromProfile(lore));
 
-        if (!fishTimeSynced) {
+        boolean took = false;
+        if (fishTime && (mine || !fishTimeSynced)) {
             long fishing = timeFishing(best);
             if (fishing >= 0) {
-                fishTimeSynced = true;
+                fishTimeSynced = took = true;
                 FishSessionHandler.instance().syncServerFishTime(fishing);
             }
         }
@@ -160,12 +169,13 @@ public class ProfileStatsHandler {
                 loggedMiss = true;
                 LoggerHandler.info("Profile head found but no Luck/Scale numbers in its lore: " + best);
             }
-            return;
+            return took;
         }
         luck = newLuck;
         scale = newScale;
         readAt = System.currentTimeMillis();
         readAtLocation = PetLocationHandler.currentLocation();
+        return took;
     }
 
     //region Auto refresh on location change
@@ -192,16 +202,19 @@ public class ProfileStatsHandler {
     }
 
     /// Once each login, a quiet /menu read a few seconds in, for "Time Fishing" (skipped if you
-    /// opened /menu yourself first, retried until it's been read).
+    /// opened /menu yourself first, retried until it's been read). After that, once you've fished FISH_TIME_EVERY_MS
+    /// since the last time any read of it brought the server's number, another one, between casts.
     private void tickFishTimeRead() {
-        if (fishTimeSynced) return;
+        boolean again = fishTimeSynced;
+        if (again && FishSessionHandler.instance().sinceSyncMs() < FISH_TIME_EVERY_MS) return;
         if (!dannypx.foe.handler.fetch.TabOverlayHandler.instance().isInInstance()) return;
         long now = System.currentTimeMillis();
         if (joinedAt == 0L) joinedAt = now;
         if (now - joinedAt < FISH_TIME_READ_DELAY_MS) return;
         if (fishTimeRequestedAt != 0L && now - fishTimeRequestedAt < FISH_TIME_RETRY_MS) return;
         fishTimeRequestedAt = now;
-        SilentMenuHandler.instance().request(0L);
+        if (again) SilentMenuHandler.instance().requestBetweenCasts();
+        else SilentMenuHandler.instance().request(0L);
     }
 
     /// "Time Fishing: 10d 5h 25m 14s" on the profile → ms, or -1 when it isn't there.
@@ -219,7 +232,7 @@ public class ProfileStatsHandler {
 
     /// Items of a /menu read in the background by {@link SilentMenuHandler}.
     public void readMenu(List<ItemStack> items) {
-        this.read(items, true);
+        this.read(items, true, true);
     }
     //endregion
 

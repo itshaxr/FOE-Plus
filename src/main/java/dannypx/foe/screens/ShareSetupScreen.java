@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Share Setup (O → Tools): your setup as a code to send anyone, or someone else's put in from theirs.
+ * Share Setup (O → Settings): your setup as a code to send anyone, or someone else's put in from theirs.
  *
  * <p>"Share mine": pick what to share (everything; your FOE+ HUDs; your FOE-R HUDs; your sounds), see what they'll
  * get, and copy the code or save it as a file (for one too long for a Discord message). "Use a code": paste one (the
@@ -27,7 +27,7 @@ import java.util.Set;
  * their HUDs where they sit in their colours (combined HUDs as the one box they make), and every setting it would
  * change, from what to what, with each part on or off. "Use this setup" keeps your own first, so Undo puts it back.
  */
-public class ShareSetupScreen extends Screen {
+public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     private static final int RED = 0xFFE06464;
 
     private final Screen parent;
@@ -204,7 +204,7 @@ public class ShareSetupScreen extends Screen {
             var use = new SoundsScreen.Flat(px + pw - 10 - uw, py + ph - 24, uw, 16, Component.literal("Use this setup"), true, b -> {
                 int n = SetupShare.apply(read, chosen);
                 done = n == 0 ? "Nothing to change: you already have this setup" : String.format(Locale.ROOT, "Done: %d change%s. Undo puts your own back", n, n == 1 ? "" : "s");
-                FoeChat.info("Put in " + read.by() + "'s setup (" + n + " change" + (n == 1 ? "" : "s") + "). Undo is in O → Tools → Share Setup", FoeChat.GREEN);
+                FoeChat.info("Put in " + read.by() + "'s setup (" + n + " change" + (n == 1 ? "" : "s") + "). Undo is in O → Settings → Share Setup", FoeChat.GREEN);
                 recount();
                 rebuildWidgets();
             });
@@ -327,13 +327,17 @@ public class ShareSetupScreen extends Screen {
         int x = px + 10 + 214, w = px + pw - 10 - x, y = py + TOP;
         SoundsScreen.card(g, x, y, w, 88, SoundsScreen.CARD);
         g.drawString(font, "YOUR CODE", x + 8, y + 6, SoundsScreen.FAINT, false);
-        SoundsScreen.card(g, x + 8, y + 18, w - 16, 16, AutotipScreen.WELL);
+        SoundsScreen.card(g, x + 8, y + 18, w - 16, 16, 0xFF0F151D);
         SoundsScreen.outline(g, x + 8, y + 18, w - 16, 16, SoundsScreen.LINE);
         g.drawString(font, font.plainSubstrByWidth(code, w - 32) + "…", x + 13, y + 22, SoundsScreen.DIM, false);
         boolean tooLong = code.length() > 1900;
         String size = String.format(Locale.ROOT, "%,d characters  ·  %d changed setting%s", code.length(), codeSettings, codeSettings == 1 ? "" : "s");
         g.drawString(font, size, x + 8, y + 40, tooLong ? SoundsScreen.GOLD : SoundsScreen.DIM, false);
-        if (tooLong) g.drawString(font, font.plainSubstrByWidth("Too long for one Discord message: send the file", w - 16), x + 8, y + 51, SoundsScreen.GOLD, false);
+        if (tooLong) {
+            String say = "Too long for one Discord message: send the file";
+            for (String shorter : new String[]{"Too long for Discord: send the file", "Too long: send the file"}) if (font.width(say) > w - 16) say = shorter;
+            g.drawString(font, say, x + 8, y + 51, SoundsScreen.GOLD, false);
+        }
 
         int[] pv = minePreview();
         g.drawString(font, pick == SetupShare.Pick.SOUNDS ? "SOUNDS ONLY: NO HUDS IN THIS CODE" : "WHAT THEY'LL SEE", pv[0], pv[1] - 11, SoundsScreen.FAINT, false);
@@ -446,7 +450,7 @@ public class ShareSetupScreen extends Screen {
             else if (b.name().equals("Catch ring")) drawRing(g, bx, by, bw, bh);
             else drawHud(g, b, r, bx, by, bw, bh);
         }
-        if (hotRect != null) SoundsScreen.outline(g, hotRect[0] - 1, hotRect[1] - 1, hotRect[2] + 2, hotRect[3] + 2, 0xFFFFFFFF);
+        if (hotRect != null) SoundsScreen.outline(g, hotRect[0] - 1, hotRect[1] - 1, hotRect[2] + 2, hotRect[3] + 2, 0xFFFEFEFE);
         g.disableScissor();
         SoundsScreen.outline(g, sx - 1, sy - 1, sw + 2, sh + 2, SoundsScreen.LINE);
         if (list.isEmpty()) {
@@ -520,8 +524,15 @@ public class ShareSetupScreen extends Screen {
                 }
                 if (!l.noTitle) smallTitle(g, l.title != null && !l.title.isBlank() ? l.title : b.name(), cx + cwi / 2, y, border, framed, l);
             } else {
-                textBars(g, cx + 3, y + 4, cwi - 6, h - 6, name.hashCode());
-                smallTitle(g, name, cx + cwi / 2, y, border, framed, l);
+                // (with the ones stacked there, each under a line with its title)
+                String[] names = name.split("\n");
+                int partH = (h - 3) / names.length;
+                for (int s = 0; s < names.length; s++) {
+                    int top = y + 2 + s * partH;
+                    if (s > 0) g.fill(cx + 2, top, cx + cwi - 2, top + 1, 0x50FFFFFF);
+                    textBars(g, cx + 3, top + (s > 0 ? 4 : 2), cwi - 6, partH - (s > 0 ? 5 : 3), names[s].hashCode());
+                    smallTitle(g, names[s], cx + cwi / 2, s > 0 ? top : y, border, framed, l);
+                }
             }
         }
     }

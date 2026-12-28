@@ -17,7 +17,7 @@ import java.util.Locale;
 /// Restore FOE+ Stats: every saved copy of your stats, newest first (when, why it was taken, its fish and pets), and
 /// a Restore button on each. Your stats as they are now are copied before one is put back, so a restore can be undone
 /// from here too.
-public class StatsRestoreScreen extends Screen {
+public class StatsRestoreScreen extends Screen implements MenuScale.Fits {
     private static final int W = 340, ROW = 24;
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a", Locale.US);
     private final Screen parent;

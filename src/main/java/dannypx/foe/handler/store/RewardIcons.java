@@ -90,7 +90,7 @@ public final class RewardIcons {
         }
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), out);
+            dannypx.foe.helper.WholeFile.write(file(), out);
         } catch (Exception ignored) {
         }
     }
@@ -104,7 +104,7 @@ public final class RewardIcons {
         if (missed != null && System.currentTimeMillis() - missed < 10_000L) return null;
         ItemStack found = ItemStack.EMPTY;
         // a bait package: the server pack's own picture of it
-        ItemStack pack = dannypx.foe.helper.Safe.get("reward package picture", () -> dannypx.foe.screens.BaitPricesScreen.packageNamed(name), null);
+        ItemStack pack = dannypx.foe.helper.Safe.get("reward package picture", () -> dannypx.foe.screens.PricePage.packageNamed(name), null);
         if (pack != null && !pack.isEmpty()) { stacks.put(k, pack); return pack; }
         var item = ItemPrices.of(name);
         if (item != null) found = dannypx.foe.helper.Safe.get("reward picture", () -> ItemPrices.picture(item), ItemStack.EMPTY);

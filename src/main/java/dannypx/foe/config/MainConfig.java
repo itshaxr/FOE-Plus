@@ -55,7 +55,7 @@ public class MainConfig extends Config {
     public ValidatedBoolean travelMapCrewStar = new ValidatedBoolean(true);
 
     @Name("Bait price: Common")
-    @Desc("§7What one Common bait is worth to you, for the baitbox total in chat")
+    @Desc("§7What one Common bait is worth to you, for the bait pack total in chat")
     public me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt baitPriceCommon = new me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt(250, 100_000_000, 0);
 
     @Name("Bait price: Rare")
@@ -70,8 +70,8 @@ public class MainConfig extends Config {
     @Name("Bait price: Mythical")
     public me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt baitPriceMythical = new me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt(10000, 100_000_000, 0);
 
-    @Name("Baitbox total in chat")
-    @Desc("§7When you open a baitbox's Package: what the bait in it is worth at your prices")
+    @Name("Bait pack total in chat")
+    @Desc("§7When you open a bait pack: its rarity, and what the bait in it is worth at your prices")
     public ValidatedBoolean baitboxValueChat = new ValidatedBoolean(true);
 
     @Name("Bait stack value in tooltips")

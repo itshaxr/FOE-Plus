@@ -79,7 +79,7 @@ public class FriendsHandler {
             Files.createDirectories(file.getParent());
             Map<String, String> out = new LinkedHashMap<>();
             friends().forEach((k, v) -> out.put(k.toString(), v));
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(out));
+            dannypx.foe.helper.WholeFile.write(file, new GsonBuilder().setPrettyPrinting().create().toJson(out));
         } catch (Exception | LinkageError e) {
             LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
         }
@@ -126,7 +126,7 @@ public class FriendsHandler {
             Files.createDirectories(file.getParent());
             List<String> out = new ArrayList<>();
             for (UUID id : muted()) out.add(id.toString());
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(out));
+            dannypx.foe.helper.WholeFile.write(file, new GsonBuilder().setPrettyPrinting().create().toJson(out));
         } catch (Exception | LinkageError e) {
             LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
         }

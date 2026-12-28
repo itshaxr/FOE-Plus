@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 public class NotifierElement extends Element implements ScreenConstants {
     //region Fields
@@ -27,7 +28,7 @@ public class NotifierElement extends Element implements ScreenConstants {
                 dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementXPosition),
                 dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementYPosition),
                 Configs.hudConfig.notifierElementAlignment.get(),
-                Configs.hudConfig.notifierElementGroup.translation("Notifier Element"),
+                Component.literal("Notifications"),
                 false);
     }
 
@@ -37,7 +38,7 @@ public class NotifierElement extends Element implements ScreenConstants {
                 dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementXPosition),
                 dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementYPosition),
                 Configs.hudConfig.notifierElementAlignment.get(),
-                Configs.hudConfig.notifierElementGroup.translation("Notifier Element"),
+                Component.literal("Notifications"),
                 isCopy);
     }
 
@@ -56,16 +57,18 @@ public class NotifierElement extends Element implements ScreenConstants {
             if(!isCopy) {
                 xPos = dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementXPosition);
                 yPos = dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementYPosition);
+                alignment = Configs.hudConfig.notifierElementAlignment.get();
+                if (NotifierHandler.instance().hidesServerTitle()) Minecraft.getInstance().gui.clearTitles();
             }
 
-            int x = switch (Configs.hudConfig.notifierElementAlignment.get()) {
+            int x = switch (alignment) {
                 case TOP_LEFT, BOTTOM_LEFT -> Math.round(scaledWidth * xPos);
                 case TOP_RIGHT, BOTTOM_RIGHT -> scaledWidth
                         - Math.round(scaledWidth * xPos);
                 default -> 0;
             };
 
-            int y = switch (Configs.hudConfig.notifierElementAlignment.get()) {
+            int y = switch (alignment) {
                 case TOP_LEFT, TOP_RIGHT -> Math.round(scaledHeight * yPos);
                 case BOTTOM_LEFT, BOTTOM_RIGHT -> scaledHeight
                         - Math.round(scaledHeight * yPos);
@@ -74,15 +77,22 @@ public class NotifierElement extends Element implements ScreenConstants {
 
             Pair<Integer, Integer> dimensions = this.assembleNotificationElements();
 
-            x = switch (Configs.hudConfig.notifierElementAlignment.get()) {
+            x = switch (alignment) {
                 case TOP_RIGHT, BOTTOM_RIGHT -> x - dimensions.value1();
                 default -> x;
             };
 
-            y = switch (Configs.hudConfig.notifierElementAlignment.get()) {
+            y = switch (alignment) {
                 case BOTTOM_LEFT, BOTTOM_RIGHT -> y - dimensions.value2();
                 default -> y;
             };
+
+            // always on screen, wherever it was put
+            x = Math.max(0, Math.min(x, scaledWidth - dimensions.value1()));
+            y = Math.max(0, Math.min(y, scaledHeight - dimensions.value2()));
+            float scale = dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.notifierElementScale.get());
+            this.width = Math.round(dimensions.value1() * scale);
+            this.height = Math.round(Math.max(0, dimensions.value2()) * scale);
 
             this.renderNotifications(guiGraphics, x, y);
         }
@@ -102,7 +112,9 @@ public class NotifierElement extends Element implements ScreenConstants {
 
     private Pair<Integer, Integer> assembleNotificationElements() {
         notificationElements.clear();
-        NotifierHandler.instance().getNotifications().forEach(notification -> notificationElements.add(new NotificationElement(
+        // in Move HUDs: what one looks like (with none there, the box was invisible and couldn't be found)
+        List<NotifierHandler.Notification> show = isCopy ? List.of(NotifierHandler.sample()) : NotifierHandler.instance().getNotifications();
+        show.forEach(notification -> notificationElements.add(new NotificationElement(
                 Minecraft.getInstance(),
                 WIDTH,
                 notification.item,

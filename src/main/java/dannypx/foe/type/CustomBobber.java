@@ -170,7 +170,7 @@ public final class CustomBobber {
         int[] c = own(style);
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         out.write(style.id());
-        out.write(cfg.bobberShape.get().ordinal());
+        out.write(cfg.bobberModel.get() != BobberModel.OFF ? cfg.bobberModel.get().shareId() : cfg.bobberShape.get().ordinal());
         out.write(c == null ? 0 : c.length);
         if (c != null) for (int v : c) { out.write(v >> 16 & 0xFF); out.write(v >> 8 & 0xFF); out.write(v & 0xFF); }
         return "FOEB1:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray());
@@ -180,7 +180,7 @@ public final class CustomBobber {
     public static String useShareCode(String code) {
         if (code == null) return "No code to paste";
         code = code.trim();
-        if (!code.startsWith("FOEB1:")) return "That isn't a bobber code (they start FOEB1:)";
+        if (!code.startsWith("FOEB1:")) return "That isn't a bobber code";
         byte[] b;
         try {
             b = java.util.Base64.getUrlDecoder().decode(code.substring(6));
@@ -189,13 +189,14 @@ public final class CustomBobber {
         }
         if (b.length < 3) return "That code is broken";
         BobberStyle style = BobberStyle.byId(b[0] & 0xFF);
-        if (style == null) return "That bobber isn't in your FOE+ yet: update it";
+        if (style == null) return "Update FOE+ to use that bobber";
         int n = b[2] & 0xFF;
         if (b.length < 3 + 3 * n || n > MAX_PARTS) return "That code is broken";
         var cfg = dannypx.foe.config.Configs.rendererConfig;
         BobberShape[] shapes = BobberShape.values();
         int shape = b[1] & 0xFF;
         if (shape < shapes.length) cfg.bobberShape.accept(shapes[shape]);
+        cfg.bobberModel.accept(BobberModel.byShareId(shape));
         if (n > 0 && (style == BobberStyle.CUSTOM || recolourable(style))) {
             int[] c = originals(style);
             for (int k = 0; k < Math.min(n, c.length); k++)
@@ -275,10 +276,48 @@ public final class CustomBobber {
         if (ra != rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
     }
 
+    /// The part a pixel of a drawn bobber says it is: its alpha is 254 for the first, 253 for the second... (as good as solid);
+    /// 0 when it says none.
+    private static int marked(int argb) {
+        int a = argb >>> 24;
+        return a < 255 && a >= 255 - MAX_PARTS ? 255 - a : 0;
+    }
+
+    /// The colour of each part of a bobber whose pixels say which they are (a middling one of its shades, a little to the light
+    /// side, on its body when it's there at all), or null when they don't say.
+    private static int[] markedMains(BufferedImage im) {
+        java.util.List<java.util.List<Integer>> body = new java.util.ArrayList<>(), all = new java.util.ArrayList<>();
+        for (int k = 0; k < MAX_PARTS; k++) {
+            body.add(new java.util.ArrayList<>());
+            all.add(new java.util.ArrayList<>());
+        }
+        int parts = 0;
+        for (int y = 0; y < im.getHeight(); y++) for (int x = 0; x < im.getWidth(); x++) {
+            int p = im.getRGB(x, y), k = marked(p);
+            if (k == 0) continue;
+            all.get(k - 1).add(p & 0xFFFFFF);
+            if (y >= 12 && y < 24 && x < 48) body.get(k - 1).add(p & 0xFFFFFF);
+            parts = Math.max(parts, k);
+        }
+        if (parts == 0) return null;
+        int[] out = new int[parts];
+        for (int k = 0; k < parts; k++) {
+            java.util.List<Integer> c = body.get(k).size() >= 8 ? body.get(k) : all.get(k);
+            c.sort((q, r) -> lum(q) != lum(r) ? Float.compare(lum(q), lum(r)) : q - r);
+            out[k] = c.isEmpty() ? 0xFFFFFF : c.get(c.size() * 3 / 5);
+        }
+        return out;
+    }
+
     private static int[] mainsOf(BobberStyle style) {
         if (mains.containsKey(style)) return mains.get(style);
         BufferedImage im = image(style);
         if (im == null) return null;
+        int[] marked = markedMains(im);
+        if (marked != null) {
+            mains.put(style, marked);
+            return marked;
+        }
         Map<Integer, Integer> count = new HashMap<>();
         for (int y = 0; y < Math.min(24, im.getHeight()); y++) {
             for (int x = 0; x < Math.min(48, im.getWidth()); x++) {
@@ -339,12 +378,14 @@ public final class CustomBobber {
             BufferedImage im = image(s);
             int[] mm = mainsOf(s);
             if (im == null || mm == null) return new byte[0];
+            boolean drawn = markedMains(im) != null;
             byte[] out = new byte[im.getWidth() * im.getHeight()];
             for (int y = 0; y < im.getHeight(); y++) {
                 for (int x = 0; x < im.getWidth(); x++) {
                     int p = im.getRGB(x, y);
                     byte v;
                     if (p >>> 24 == 0) v = -1;
+                    else if (drawn) v = (byte) marked(p);
                     else if ((p & 0xFFFFFF) == HOOK) v = 0;
                     else {
                         int c = p & 0xFFFFFF;

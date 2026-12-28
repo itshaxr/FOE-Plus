@@ -87,8 +87,10 @@ public class BaitSorterHandler {
         boolean container = menu instanceof ChestMenu;
         boolean vault = mc.screen.getTitle().getString()
                 .startsWith(dannypx.foe.handler.fetch.GenericContainerScreenHandler.PERSONAL_VAULT_SCREEN_CONTAINER);
+        // the tackle box is sorted as a vault page is, around the buttons on its last row, and keeps its own layout
+        boolean tackleBox = VaultLayoutHandler.inTackleBox();
         // The order you last picked here or with the vault's Amount / Rarity buttons.
-        BaitSortOrder order = Configs.keyBindConfig.baitSortOrder.get();
+        BaitSortOrder order = tackleBox ? VaultLayoutHandler.tackleBoxOrder() : Configs.keyBindConfig.baitSortOrder.get();
 
         boolean savedLayout = order == BaitSortOrder.SAVED_LAYOUT;
 
@@ -103,10 +105,10 @@ public class BaitSorterHandler {
         }
         // With a saved vault layout the inventory is only merged, not rearranged.
         stages.add(() -> SortPlanner.plan(scan(true), true, !savedLayout, order));
-        if (vault && savedLayout) {
+        if ((vault || tackleBox) && savedLayout) {
             // Every item back where you saved it (nothing moves on a page with no saved layout).
             stages.add(VaultLayoutHandler.planner());
-        } else if (vault) {
+        } else if (vault || tackleBox) {
             // The whole vault page, exactly as its Amount / Rarity buttons sort it, so B keeps the
             // order you chose instead of re-sorting the baits by rarity among your other items.
             stages.add(VaultSortHandler.planner(order));
@@ -150,8 +152,11 @@ public class BaitSorterHandler {
         if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)) {
             return found;
         }
+        // the tackle box's last row is the server's own buttons (Return, Close, the lock): never part of a sort
+        int buttonsFrom = VaultLayoutHandler.inTackleBox() ? ((ChestMenu) screen.getMenu()).getRowCount() * 9 - 9 : Integer.MAX_VALUE;
         for (Slot slot : screen.getMenu().slots) {
             boolean mine = slot.container instanceof Inventory;
+            if (!mine && slot.index >= buttonsFrom) continue;
             // Player side is container index 0-35 only: never armor or offhand. Chest side is everything else.
             if (mine != playerSide || (mine && slot.getContainerSlot() >= 36)) {
                 continue;

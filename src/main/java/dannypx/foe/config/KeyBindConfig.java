@@ -47,7 +47,7 @@ public class KeyBindConfig extends Config {
     public ValidatedKeybind openBaitPricesKeybind = new ValidatedKeybind();
 
     @Name("Next HUD preset")
-    @Desc("§7Switch to your next HUD preset (O → HUD Presets). Not set by default: pick a key")
+    @Desc("§7Switch to your next HUD preset (O → HUDs → HUD Presets). Not set by default: pick a key")
     public ValidatedKeybind nextHudPresetKeybind = new ValidatedKeybind();
 
     @Name("Open Trade History")
@@ -59,19 +59,19 @@ public class KeyBindConfig extends Config {
     public ValidatedKeybind openSoundsKeybind = new ValidatedKeybind();
 
     @Name("Open Variant Tracker")
-    @Desc("§7Each variant you've caught (Albino, Melanistic, Trophy, Frozen, Spooky, Candy Cane), species by species, at every location. Not set by default: pick a key")
+    @Desc("§7Each variant you've caught (Albino, Melanistic, Trophy, Fabled, Candy Cane), species by species, at every location. Not set by default: pick a key")
     public ValidatedKeybind openVariantTrackerKeybind = new ValidatedKeybind();
 
     @Name("Open Social")
     @Desc("§7Your friends and crew. Not set by default: pick a key")
     public ValidatedKeybind openSocialKeybind = new ValidatedKeybind();
 
-    @Name("Open Move HUD Elements")
+    @Name("Open Move HUDs")
     @Desc("§7Drag, anchor and resize your panels. Not set by default: pick a key")
     public ValidatedKeybind openMoveHudKeybind = new ValidatedKeybind();
 
     @Name("Open HUD Editor")
-    @Desc("§7Spacing, colours, pictures and lines of each HUD. Not set by default: pick a key")
+    @Desc("§7Spacing, colors, pictures and lines of each HUD. Not set by default: pick a key")
     public ValidatedKeybind openHudEditorKeybind = new ValidatedKeybind();
 
     @Name("Open Share Setup")

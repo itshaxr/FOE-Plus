@@ -63,6 +63,29 @@ public final class HudFlair {
         return all.get(Math.floorMod(at + by, all.size())).id();
     }
 
+    private static final java.util.Map<String, int[]> BOUNDS = new java.util.HashMap<>();
+
+    /// Where the picture itself is in its 64 by 64 (left, top, width, height), read from it once.
+    public static int[] bounds(Corner corner, String id) {
+        return BOUNDS.computeIfAbsent(corner.folder + "/" + id, k -> {
+            try (var in = HudFlair.class.getResourceAsStream("/assets/" + FishOnMCExtras.MOD_ID + "/textures/gui/sprites/flair/" + k + ".png")) {
+                var img = in == null ? null : javax.imageio.ImageIO.read(in);
+                if (img == null) return new int[]{0, 0, 64, 64};
+                int l = 64, t = 64, r = 0, b = 0;
+                for (int y = 0; y < Math.min(64, img.getHeight()); y++) for (int x = 0; x < Math.min(64, img.getWidth()); x++) {
+                    if (img.getRGB(x, y) >>> 24 < 20) continue;
+                    l = Math.min(l, x);
+                    t = Math.min(t, y);
+                    r = Math.max(r, x + 1);
+                    b = Math.max(b, y + 1);
+                }
+                return r <= l ? new int[]{0, 0, 64, 64} : new int[]{l, t, r - l, b - t};
+            } catch (java.io.IOException e) {
+                return new int[]{0, 0, 64, 64};
+            }
+        });
+    }
+
     private static boolean known(Corner corner, String id) {
         if (id == null || id.isEmpty()) return false;
         for (Option o : options(corner)) if (o.id().equals(id)) return true;

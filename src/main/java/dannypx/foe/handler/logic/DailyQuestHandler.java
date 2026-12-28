@@ -64,13 +64,97 @@ public class DailyQuestHandler {
         if (plain.startsWith("QUEST Complete [")) {
             updateQuest("Quests Completed");
             requestRefresh();
+        } else if (NEW_DAY.matcher(plain).find()) {
+            // "DAILY MISSIONS » Your daily missions are now available. Location Missions: Oil Rig (/daily)": yesterday's
+            // are over, and the place is known at once (its missions as soon as /menu can be read)
+            quests.clear();
+            Matcher at = NEW_PLACE.matcher(plain);
+            announced = at.find() ? placeIn(at.group("place")) : null;
+            newDay = true;
+            askedAgainAt = System.currentTimeMillis();
+            SilentMenuHandler.instance().requestSoon(AFTER_CATCH_DELAY_MS);
+        } else if (missionLine(plain, System.currentTimeMillis())) {
+            requestRefresh();
         } else if (plain.startsWith("DAILY MISSIONS")) {
+            // "You have completed every Oil Rig mission today!"
+            Matcher all = PLACE_DONE.matcher(plain);
+            if (all.find()) {
+                FoeLocations.Location done = placeIn(all.group("place"));
+                if (done != null) quests.removeIf(q -> placeOf(q) == done);
+                if (done == announced) announced = null;
+            }
             // "DAILY MISSIONS » MISSION COMPLETE / - Contest Participation ✓ / ┗ (1/1)": the server's own numbers
             if (!applyMissionMessage(quests, plain) && plain.startsWith("DAILY MISSIONS » Contest Participation")) {
                 updateQuest("Contest Participation");
             }
             requestRefresh();
         }
+    }
+
+    /// "\nDAILY MISSIONS » MISSION COMPLETE", and in its own message right after it " - 🎣 Anywhere  ✔\n    ┗ (250/250)\n".
+    private static final Pattern COMPLETE_HEADING = Pattern.compile("^\\s*DAILY MISSIONS\\b.*\\bMISSION COMPLETE\\s*$");
+    static final long COMPLETE_MS = 3_000L;
+    private long completeAt = 0L;
+
+    /// The server says a mission is done: that one goes, by its name and its number. True when `plain` is part of that.
+    boolean missionLine(String plain, long now) {
+        String text = plain.replace("\\n", "\n");
+        if (COMPLETE_HEADING.matcher(text).matches()) {
+            completeAt = now;
+            return true;
+        }
+        if (now - completeAt > COMPLETE_MS) return false;
+        String goal = null;
+        boolean any = false;
+        for (String line : text.split("\n")) {
+            Matcher name = MISSION_NAME_PATTERN.matcher(line);
+            if (name.matches()) {
+                goal = name.group("done") == null ? null : name.group("goal").trim();
+                continue;
+            }
+            Matcher numbers = MISSION_PROGRESS_PATTERN.matcher(line);
+            if (goal == null || !numbers.matches()) continue;
+            String done = goal;
+            int needed = parseCount(numbers.group("needed"));
+            // one of them, should two have the same name and number (the furthest along)
+            quests.stream().filter(q -> q.goal.trim().equals(done) && q.needed == needed)
+                    .max(java.util.Comparator.comparingInt(q -> q.progress)).ifPresent(quests::remove);
+            goal = null;
+            any = true;
+        }
+        return any;
+    }
+
+    /// Counted here, before the server has said so: up to one away at most. Only the server's word (its MISSION COMPLETE,
+    /// or /menu) finishes a mission and takes it off, so one that isn't done never goes from the list.
+    private static void count(Quest quest, int by) {
+        quest.progress = Math.max(quest.progress, Math.min(quest.progress + by, quest.needed - 1));
+    }
+
+    private static final Pattern NEW_DAY = Pattern.compile("^\\s*DAILY MISSIONS\\b[\\s\\S]*\\bnow available\\b");
+    private static final Pattern NEW_PLACE = Pattern.compile("Location Missions:\\s*(?<place>[^(\\n]+)");
+    private static final Pattern PLACE_DONE = Pattern.compile("completed every (?<place>.+?) mission");
+    /// Where today's location missions are, from chat, until /menu has been read (null: not said, or read).
+    private FoeLocations.Location announced = null;
+    /// New missions came and haven't been read yet: asked for again now and then (you may be fishing without a break).
+    private boolean newDay = false;
+    private long askedAgainAt = 0L;
+    private String logged = "";
+
+    /// The place a name or a heading is about, however it's written ("Oil Rig Missions", in small capitals or not).
+    static FoeLocations.Location placeIn(String words) {
+        if (words == null || words.isBlank()) return null;
+        String plain = dannypx.foe.helper.TextHelper.normalLetter(words).toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ").trim();
+        FoeLocations.Location at = locationNamedIn(plain);
+        if (at != null) return at;
+        String name = plain.replaceAll("\\bmissions?\\b", "").replace(" ", "");
+        return name.length() < 4 ? null : FoeLocations.fromName(name);
+    }
+
+    /// Where a mission is done, or null when it's anywhere.
+    private static FoeLocations.Location placeOf(Quest q) {
+        FoeLocations.Location at = placeIn(q.section);
+        return at != null ? at : q.goal == null ? null : locationNamedIn(q.goal.toLowerCase(Locale.ROOT));
     }
 
     /// Package-private for tests: a DAILY MISSIONS message naming missions puts in their numbers (the "(1/1)" under
@@ -133,6 +217,15 @@ public class DailyQuestHandler {
             quests.clear();
             quests.addAll(parseQuests(lore.lines().stream().map(Component::getString).toList()));
             initialized = true;
+            newDay = false;
+            announced = null;
+            // which missions and where, once each time they change (for "it isn't on my map")
+            StringBuilder now = new StringBuilder();
+            for (Quest q : quests) now.append(now.isEmpty() ? "" : ", ").append(q.section).append(" / ").append(q.goal);
+            if (!now.toString().equals(logged)) {
+                logged = now.toString();
+                LoggerHandler.info("Daily missions read: " + logged + " -> on the map: " + unfinishedPlaces());
+            }
             return;
         }
     }
@@ -147,10 +240,14 @@ public class DailyQuestHandler {
             requestedOnJoin = false;
             return;
         }
-        // Load the panel on joining, without having to open /menu first.
-        if (!requestedOnJoin && autoRefreshOn() && dannypx.foe.handler.fetch.TabOverlayHandler.instance().isInInstance()) {
+        // Load them on joining, without having to open /menu first (for the travel map too, with the HUD off).
+        if (!requestedOnJoin && dannypx.foe.config.Configs.hudConfig.dailyQuestAutoRefresh.get() && dannypx.foe.handler.fetch.TabOverlayHandler.instance().isInInstance()) {
             requestedOnJoin = true;
             SilentMenuHandler.instance().request(1_500L);
+        }
+        if (newDay && System.currentTimeMillis() - askedAgainAt > 60_000L) {
+            askedAgainAt = System.currentTimeMillis();
+            SilentMenuHandler.instance().requestSoon(0L);
         }
     }
 
@@ -209,21 +306,14 @@ public class DailyQuestHandler {
         if (quests.isEmpty() || !item.getType().toLowerCase(Locale.ROOT).contains("shard")) return;
         requestRefresh();
         FoeLocations.Location here = PetLocationHandler.currentLocation();
-        quests.removeIf(quest -> {
-            String goal = quest.goal.toLowerCase(Locale.ROOT);
-            if (!goal.contains("shard") || !sectionAllows(quest.section, here)) return false;
-            quest.progress += Math.max(1, count);
-            return quest.isDone();
-        });
+        for (Quest quest : quests) {
+            if (quest.goal.toLowerCase(Locale.ROOT).contains("shard") && sectionAllows(quest.section, here)) count(quest, Math.max(1, count));
+        }
     }
 
-    /// Adds the catch to every quest it counts for and drops the ones it finishes. Package-private for tests.
+    /// Adds the catch to every quest it counts for. Package-private for tests.
     static void applyCatch(List<Quest> quests, Catch caught) {
-        quests.removeIf(quest -> {
-            if (!countsCatch(quest.goal, quest.section, caught)) return false;
-            quest.progress++;
-            return quest.isDone();
-        });
+        for (Quest quest : quests) if (countsCatch(quest.goal, quest.section, caught)) count(quest, 1);
     }
 
     /// Whether a mission goal (under its section header) counts this catch. Package-private for tests.
@@ -340,8 +430,7 @@ public class DailyQuestHandler {
             if (match == null && quest.goal.contains(goal)) match = quest;
         }
         if (match == null) return;
-        match.progress++;
-        if (match.isDone()) quests.remove(match);
+        count(match, 1);
     }
 
     /// Unfinished missions in the Daily Missions tooltip, in order. Reads the two-line layout and
@@ -400,10 +489,10 @@ public class DailyQuestHandler {
     /// do anywhere aren't in it. For the travel map.
     public java.util.Set<FoeLocations.Location> unfinishedPlaces() {
         java.util.Set<FoeLocations.Location> out = java.util.EnumSet.noneOf(FoeLocations.Location.class);
+        if (announced != null) out.add(announced);
         for (Quest q : new ArrayList<>(quests)) {
             if (q.isDone()) continue;
-            FoeLocations.Location at = q.section == null || q.section.isBlank() ? null : locationNamedIn(q.section.toLowerCase(Locale.ROOT));
-            if (at == null && q.goal != null) at = locationNamedIn(q.goal.toLowerCase(Locale.ROOT));
+            FoeLocations.Location at = placeOf(q);
             if (at != null) out.add(at);
         }
         return out;

@@ -5,7 +5,7 @@ package dannypx.foe.type;
 public enum TextAlign implements me.fzzyhmstrs.fzzy_config.util.EnumTranslatable {
     AUTO("Follow corner"),
     LEFT("Left"),
-    CENTER("Centre"),
+    CENTER("Center"),
     RIGHT("Right");
 
     private final String displayName;

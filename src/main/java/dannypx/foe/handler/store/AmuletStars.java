@@ -16,7 +16,7 @@ import java.util.TreeMap;
 
 /**
  * Your colour for the equipped-pet star of each amulet (Bigfoot Amulet, Cryptid Amulet...): picked with the colour
- * wheel in O → Customize → Amulet Stars. Every amulet FOE+ has seen on a pet is listed there, with the ones it knows.
+ * wheel in O → My look → Amulet Stars. Every amulet FOE+ has seen on a pet is listed there, with the ones it knows.
  */
 public final class AmuletStars {
     private AmuletStars() {}
@@ -68,7 +68,7 @@ public final class AmuletStars {
     public static void save() {
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(saved()));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(saved()));
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
         }

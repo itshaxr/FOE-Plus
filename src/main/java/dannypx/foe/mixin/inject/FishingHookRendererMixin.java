@@ -137,11 +137,24 @@ public abstract class FishingHookRendererMixin {
                     if (theirs != null) shape = theirs;
                 }
                 boolean round = this.foe$roundModel != null && shape == dannypx.foe.type.BobberShape.ROUND;
-                if (round) {
+                // a figure in place of the bobber: yours on yours, other FOE+ users' on theirs
+                dannypx.foe.type.BobberModel foe$model = hookState.foe$isOwn() ? Configs.rendererConfig.bobberModel.get()
+                        : Configs.rendererConfig.showOtherBobberStyles.get() ? dannypx.foe.nearby_dispatcher.types.ModUserType.bobberModelOf(hookState.foe$getOwner())
+                        : dannypx.foe.type.BobberModel.OFF;
+                if (dannypx.foe.handler.renderer.BobberModels.submit(foe$model, poseStack, submitNodeCollector, fishingHookRenderState.lightCoords, hookState.foe$turn())) {
+                    // drawn
+                } else {
+                dannypx.foe.helper.BobberParts.Look foe$look = dannypx.foe.helper.BobberParts.of(style);
+                // one with a face looks at its caster
+                if (foe$look != null && foe$look.front()) dannypx.foe.handler.renderer.BobberModels.turn(poseStack, hookState.foe$turn());
+                if (round || (foe$look != null && foe$look.ball() && this.foe$roundModel != null)) {
                     submitNodeCollector.submitModel(this.foe$roundModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
-                    FishingHookEntityModel.submitRoundBody(poseStack, submitNodeCollector, foe$rt, fishingHookRenderState.lightCoords);
+                    dannypx.foe.handler.renderer.BobberModels.faces(poseStack, submitNodeCollector, foe$rt, fishingHookRenderState.lightCoords,
+                            foe$look != null ? foe$look.onRound() : FishingHookEntityModel.ROUND_BODY);
                 } else {
                     submitNodeCollector.submitModel(this.fishingHookModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
+                    if (foe$look != null) dannypx.foe.handler.renderer.BobberModels.faces(poseStack, submitNodeCollector, foe$rt, fishingHookRenderState.lightCoords, foe$look.onBlock());
+                }
                 }
                 poseStack.popPose();
             }
@@ -184,6 +197,16 @@ public abstract class FishingHookRendererMixin {
             Player owner = fishingHookEntity.getPlayerOwner();
             ((IFishingHookRenderState) fishingHookEntityState).foe$setOwn(owner != null && owner == Minecraft.getInstance().player);
             ((IFishingHookRenderState) fishingHookEntityState).foe$setOwner(owner != null ? owner.getUUID() : null);
+            // which way it looks: at its caster as they were when they cast it, or (if you like) turning to them as they move
+            float foe$turn = 0f;
+            if (owner != null) {
+                foe$turn = ((IFishingHookEntity) fishingHookEntity).foe$rest(owner.getYRot());
+                if (Configs.rendererConfig.bobberFacesYou.get()) {
+                    Vec3 foe$them = owner.getPosition(f), foe$it = fishingHookEntity.getPosition(f);
+                    foe$turn = dannypx.foe.handler.renderer.BobberModels.towards(foe$them.x - foe$it.x, foe$them.z - foe$it.z, foe$turn);
+                }
+            }
+            ((IFishingHookRenderState) fishingHookEntityState).foe$setTurn(foe$turn);
             // Bobber timer: seconds since the cast, as a label over your own bobber.
             if(ConnectionHandler.instance().isOnServer() && Configs.mainConfig.enableMod.get()) {
                 net.minecraft.network.chat.Component timer = dannypx.foe.handler.logic.BobberTimerHandler.instance().label(fishingHookEntity, f);

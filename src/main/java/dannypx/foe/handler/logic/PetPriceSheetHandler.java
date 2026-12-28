@@ -163,7 +163,7 @@ public class PetPriceSheetHandler {
         try {
             java.nio.file.Path file = diskFile();
             java.nio.file.Files.createDirectories(file.getParent());
-            java.nio.file.Files.writeString(file, new com.google.gson.Gson().toJson(new Saved(url, loadedAt, csv)));
+            dannypx.foe.helper.WholeFile.write(file, new com.google.gson.Gson().toJson(new Saved(url, loadedAt, csv)));
         } catch (Exception | LinkageError e) {
             // Not saved: the next start downloads it again.
         }

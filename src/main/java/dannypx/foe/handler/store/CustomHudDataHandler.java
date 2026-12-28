@@ -114,14 +114,25 @@ public class CustomHudDataHandler extends Handler {
         needsUpdate = true;
     }
 
-    public void updateHud(String currentSelectedHud, int xPercent, int yPercent, Alignment alignment) {
-        CustomHud newHud = customHudData.customHudRawDataList.get(currentSelectedHud);
+    /// Where it was dropped (0-1 of the screen), and the corner or side it stays put by.
+    public void move(String id, float x, float y, Alignment by) {
+        CustomHud hud = customHudData.customHudRawDataList.get(id);
+        if (hud == null) return;
+        hud.place(x, y, by);
+        needsUpdate = true;
+    }
 
-        newHud.xPos = xPercent;
-        newHud.yPos = yPercent;
-        newHud.alignment = alignment;
+    public void size(String id, float scale) {
+        CustomHud hud = customHudData.customHudRawDataList.get(id);
+        if (hud == null) return;
+        hud.scale = scale;
+        needsUpdate = true;
+    }
 
-        customHudData.customHudRawDataList.put(currentSelectedHud, newHud);
+    public void show(String id, boolean shown) {
+        CustomHud hud = customHudData.customHudRawDataList.get(id);
+        if (hud == null) return;
+        hud.showElement = shown;
         needsUpdate = true;
     }
 
@@ -198,6 +209,9 @@ public class CustomHudDataHandler extends Handler {
         private Alignment alignment;
         private int xPos;
         private int yPos;
+        /// Just where it is (0-1 of the screen), beside the whole percents above; null for one from before these.
+        private Float xExact;
+        private Float yExact;
         private float scale;
         private boolean showBackground;
         private boolean showBars;
@@ -217,6 +231,23 @@ public class CustomHudDataHandler extends Handler {
 
         public int getyPos() {
             return yPos;
+        }
+
+        /// Where it is across and down (0-1 of the screen), to the pixel.
+        public float xAt() { return exact(xExact, xPos); }
+        public float yAt() { return exact(yExact, yPos); }
+
+        /// (a percent that no longer goes with it was changed by something that only knows percents)
+        private static float exact(Float at, int percent) {
+            return at != null && Float.isFinite(at) && Math.round(at * 100f) == percent ? at : percent / 100f;
+        }
+
+        void place(float x, float y, Alignment by) {
+            xPos = Math.round(x * 100f);
+            yPos = Math.round(y * 100f);
+            xExact = x;
+            yExact = y;
+            alignment = by;
         }
 
         public float getScale() {

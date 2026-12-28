@@ -59,11 +59,28 @@ public class CustomHudIconMakerScreen extends Screen implements ScreenConstants 
         this.parentScreen = parent;
     }
 
+    /// The one to open at, once (from Move HUDs' Settings).
+    private String openAt;
+
+    public static CustomHudIconMakerScreen on(Screen parent, String id) {
+        CustomHudIconMakerScreen s = new CustomHudIconMakerScreen(parent);
+        s.openAt = id;
+        return s;
+    }
+
     @Override
     protected void init() {
         super.init();
         this.renderWidgets();
         this.resetFields();
+        CustomHudIconDataHandler.CustomHudIcon icon = openAt == null ? null : CustomHudIconDataHandler.instance().getCustomHudIconData().customHudIconDataList.get(openAt);
+        if (icon != null) {
+            selectedHudIcon = icon;
+            selectedHudIconId = openAt;
+            this.setFields();
+            buttonList.setSelected(buttonEntryMap.get(openAt));
+        }
+        openAt = null;
     }
 
     @Override

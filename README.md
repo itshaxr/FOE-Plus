@@ -24,21 +24,21 @@ Press **O** in game to open the FOE+ menu.
   <img src="docs/images/foe-plus-presets.png" alt="FOE+ fishing presets" width="440">
 </p>
 
-**HUD panels** (move, anchor and resize them in *O → Move HUD Elements*; they never leave the screen or cover each other)
-- Contest: timer, type, the fish you need (in its rarity colour), best baits from a bait sheet (as pictures or names, hover for the rest), top 3 and your rank. Updates every minute, on a new personal best and when you change area.
+**HUD panels** (move, anchor and resize them in *O → HUDs → Move HUDs*; they never leave the screen or cover each other)
+- Contest: timer, type, the fish you need (in its rarity color), best baits from a bait sheet (as pictures or names, hover for the rest), top 3 and your rank. Updates every minute, on a new personal best and when you change area.
 - Daily Quests: exact progress after every catch.
 - All-Time Stats: fish, fish/hour, fish time, rarities, Gigantic and variants with dry streaks.
 - Quests, Pet (with held item, XP bar and a **Max Luck / Max Scale** tag), Bait, Luck & Scale (read from your /menu profile, boosters included).
 - Events: Fish Frenzy, Blooming Oasis, Gold Rush, Fabled, boosters, and the weather (rain showers, thunderstorms, supercells, moons) with how long they have left.
 - Timers (moon, Tackle Shop, Cosmetic Store, votes), Community Catches (the community goal with catches per hour) and Social (crew and friends online, with the instance they're on).
 - **Combine HUDs:** Shift-drop any HUD onto another in the mover to share one box (Timers and Community Catches start together); change the order, put a part in two columns or split it off with the buttons on each part, or in the HUD Editor's Combine tab.
-- **FOE+ Settings:** every option by category, every HUD in one list with its own settings, and search across everything (*O → All Settings*).
-- **HUD Editor:** change any panel's line spacing, padding, colours (any colour, on a colour wheel), text alignment, or put your own PNG/GIF in it. Each HUD can have its own style (FOE+ or FOE-R), its border turned off, and be turned on or off right there.
-- **FOE-R HUD style:** profile, pet and location boxes in place of the top bar, FOE+'s own weather pictures, and a brown FOE-R bottom bar with your rod parts and armour above the hotbar. Every FOE-R HUD has its own colours, and the bottom bar's size and its rod parts and armour bars can be changed.
+- **FOE+ Settings:** every option by category, every HUD in one list with its own settings, and search across everything (*O → Settings → All Settings*).
+- **HUD Editor:** change any panel's line spacing, padding, colors (any color, on a color wheel), text alignment, or put your own PNG/GIF in it. Each HUD can have its own style (FOE+ or FOE-R), its border turned off, and be turned on or off right there.
+- **FOE-R HUD style:** profile, pet and location boxes in place of the top bar, FOE+'s own weather pictures, and a brown FOE-R bottom bar with your rod parts and armour above the hotbar. Every FOE-R HUD has its own colors, and the bottom bar's size and its rod parts and armour bars can be changed.
 - Chummer: rarity badge, picture and time left (in the top bar, or its own HUD on the FOE-R style).
 - Alerts: Witching Hour, Titanoboa, Rougarou, Garaboncias, Bessie and Fabled events, with timers.
 - Warning box: wrong pet for the location (names the right one), wrong armor climate, inventory almost full. Hide it with `-` until you move.
-- Top bar (level in your chat colours, location in the travel menu's colours, spot, weather, time, balance, credits, catches, TPS & ping; every part can be turned off), equipment bar, catch popup, catch ring (blue as your fish swims to the bobber, green as you reel in; other players' fish trails hidden), moon timer (inventory screen). XP bars in any colour, per HUD.
+- Top bar (level in your chat colors, location in the travel menu's colors, spot, weather, time, balance, credits, catches, TPS & ping; every part can be turned off), equipment bar, catch popup, catch ring (blue as your fish swims to the bobber, green as you reel in; other players' fish trails hidden), moon timer (inventory screen). XP bars in any color, per HUD.
 
 <p align="center">
   <img src="docs/images/foe-plus-panels.png" alt="FOE+ Events and Timers panels" width="560"><br>
@@ -52,7 +52,7 @@ Press **O** in game to open the FOE+ menu.
 <p align="center">
   <img src="docs/images/foe-plus-wiki.png" alt="The FishOnMC wiki in FOE+" width="560"><br>
   <img src="docs/images/foe-plus-bait-abuse.png" alt="FOE+ Bait Abuse" width="560"><br>
-  <img src="docs/images/foe-plus-tools.png" alt="FOE+ Tools" width="560">
+  <img src="docs/images/foe-plus-variant-tracker.png" alt="FOE+ Variant Tracker" width="560">
 </p>
 
 **Chat**
@@ -67,13 +67,14 @@ Press **O** in game to open the FOE+ menu.
 - Rod part icons: a small icon for what each rod part (or each part of a rod) is calibrated for, purple when it's rolled at its max.
 - Auto Tip (`M`): tip reaction winners and chummers automatically.
 - **Pet Prices (`U`):** your own price sheet for pets: a price for every rating from 60% up, by rarity, plus Max Luck and Max Scale, every number editable in game. Every pet's tooltip shows its price at the top right, and trades are valued with it. Estimates only.
-- Sounds (*O → Tools → Sounds*): change every FOE+ sound (fish bite included) and add your own chat triggers with match modes, exceptions, cooldowns, coloured words, a title on screen and a taskbar flash.
-- **Wiki (*O → Tools → Wiki*):** the FishOnMC wiki in its own panel in game, with links, back/forward, search and pictures; nothing opens in your browser.
-- **Bait Abuse (*O → Tools → Bait Abuse*):** the best baits at each place for each goal, best first, with conditions and ties; every line editable in game.
-- Bobbers: 36 colour sets for the 3D bobber with previews, in the Classic or Round shape (*O → Bobber*); other FOE+ users see yours.
+- Sounds (*O → Settings → Sounds*): change every FOE+ sound (fish bite included) and add your own chat triggers with match modes, exceptions, cooldowns, colored words, a title on screen and a taskbar flash.
+- **Wiki (*O → Fishing → Wiki*):** the FishOnMC wiki in its own panel in game, with links, back/forward, search and pictures; nothing opens in your browser.
+- **Bait Abuse (*O → Fishing → Bait Abuse*):** the best baits at each place for each goal, best first, with conditions and ties; every line editable in game.
+- **3D Pets (*O → My look → 3D Pets*):** the pets that follow players in 3D: a 3D head, or the whole animal hopping, flying or swimming along.
+- Bobbers: 79 looks for the 3D bobber with previews, in the Classic or Round shape (*O → My look → Bobber*), and figures made by cceddie and keywester (*Bobber Model*); other FOE+ users see yours.
 - Inspect always-on toggle, rating letter and max luck/scale markers on pets.
-- `+` (or the FOE+ icon) after the names of nearby FOE+ users, and in the tab list, in any colour you pick.
-- Friends (`/foe friend` or O → Social): add friends, see their balance and crew, join their instance.
+- `+` (or the FOE+ icon) after the names of nearby FOE+ users, and in the tab list, in any color you pick.
+- Friends (`/foe friend` or O → Friends): add friends, see their balance and crew, join their instance.
 
 **Stats**
 - **Stats tab:** an **S** tab on your inventory opens every all-time stat and dry streak (FOE+ or FOE-R look) and stays open until you click it again.
@@ -96,7 +97,9 @@ The mod jar is written to `build/libs/`.
 - **FOECollab** by Kimberlyow and contributors (AGPL-3.0): many features were ported; see [CREDITS-FOECollab.md](CREDITS-FOECollab.md) for the list.
 - **landofif (dofi)** (Minecraft: merryfish): the bait sorter (`BaitSorterHandler`, `SortPlanner`), written for FOECollab ([#10](https://github.com/Kimberlyow/FOECollab/pull/10), [#11](https://github.com/Kimberlyow/FOECollab/pull/11)) and ported to FOE+.
 - **FishOnAutotip** by Kimberlyow (GPL-3.0): Auto Tip.
-- **tacklebox** by **landofif (dofi)** ([landofif/tacklebox](https://github.com/landofif/tacklebox), MIT, used with permission): the big catch moment (the glow at the edges of your screen and the big catch sounds), the water rings at your bobber, the see-through fishing line colour, and the dry streak lines in chat. See [CREDITS-tacklebox.md](CREDITS-tacklebox.md).
+- **tacklebox** by **landofif (dofi)** ([landofif/tacklebox](https://github.com/landofif/tacklebox), MIT, used with permission): the big catch moment (the glow at the edges of your screen and the big catch sounds), the water rings at your bobber, the see-through fishing line color, and the dry streak lines in chat. See [CREDITS-tacklebox.md](CREDITS-tacklebox.md).
+- **cceddie**: the Tralalero, Tung, Penguin, Sleepy Tov, Blue Can and Green Can bobber models.
+- **keywester**: the Rock Flower Buddy bobber model.
 
 ## License
 

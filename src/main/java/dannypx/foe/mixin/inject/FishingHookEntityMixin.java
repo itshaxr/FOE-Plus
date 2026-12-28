@@ -28,6 +28,20 @@ public abstract class FishingHookEntityMixin implements IFishingHookEntity {
     private boolean disabledBait = false;
 
     @Unique
+    private boolean foe$settled = false;
+    @Unique
+    private float foe$looks = 0f;
+
+    @Override
+    public float foe$rest(float casterYaw) {
+        if (!foe$settled) {
+            foe$settled = true;
+            foe$looks = dannypx.foe.handler.renderer.BobberModels.square(casterYaw);
+        }
+        return foe$looks;
+    }
+
+    @Unique
     private FishingRodTagObject currentFishingRod = FishingRodTagObject.empty();
 
     @Inject(method = "tick", at = @At("TAIL"))

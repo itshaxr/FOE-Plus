@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The server's own sounds for a catch and for a bite (BITE!), so the ones you set in O → Tools → Sounds replace them
+ * The server's own sounds for a catch and for a bite (BITE!), so the ones you set in O → Settings → Sounds replace them
  * instead of playing over them.
  * <ul>
  * <li>Catch ("Fish caught (server's sound)"): the server pack's "success_sound". On plays it (or the sound you pick
@@ -173,7 +173,7 @@ public final class CatchSound {
     static void saveBite(Set<String> ids) {
         try {
             java.nio.file.Files.createDirectories(biteFile().getParent());
-            java.nio.file.Files.writeString(biteFile(), String.join("\n", new java.util.TreeSet<>(ids)));
+            dannypx.foe.helper.WholeFile.write(biteFile(), String.join("\n", new java.util.TreeSet<>(ids)));
         } catch (Exception | LinkageError e) {
             // learned again next time
         }
@@ -263,6 +263,7 @@ public final class CatchSound {
     public static boolean onPlay(SoundInstance sound, String id) {
         if (NotifySounds.SERVER_BUBBLE.equals(id)) return true;   // never (the mixin stops it first; this is a second guard)
         if (own || id == null) return false;
+        if (SnappedFish.mutes(id)) return true;                   // a fish of yours snapped: FOE+'s own sound for it plays
         loadBite();
         long now = System.currentTimeMillis();
         heard.addLast(new Heard(id, now, sound));

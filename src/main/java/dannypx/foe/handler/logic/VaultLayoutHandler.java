@@ -50,6 +50,9 @@ public final class VaultLayoutHandler {
     static final class Saved {
         Map<String, TreeMap<Integer, String>> pages = new LinkedHashMap<>();
         String orderBefore;
+        /// B keeps the tackle box's saved layout (until you sort the box another way). Its own switch, so sorting a
+        /// vault page or a chest doesn't end it, nor the other way round.
+        boolean tackleBox;
     }
 
     private static Saved saved;
@@ -82,11 +85,44 @@ public final class VaultLayoutHandler {
     }
     //endregion
 
+    //region The tackle box
+    private static final String TACKLE_BOX = "Tackle Box";
+
+    /// The tackle box is the menu open now.
+    static boolean inTackleBox() {
+        return Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen && screen.getMenu() instanceof ChestMenu
+                && dannypx.foe.handler.fetch.GenericContainerScreenHandler.isTackleBox(screen.getTitle().getString());
+    }
+
+    /// The order B uses in the tackle box: its saved layout while that's on, else the order you last sorted by.
+    static BaitSortOrder tackleBoxOrder() {
+        load();
+        if (saved.tackleBox && saved.pages.containsKey(TACKLE_BOX)) return BaitSortOrder.SAVED_LAYOUT;
+        BaitSortOrder now = Configs.keyBindConfig.baitSortOrder.get();
+        return now == BaitSortOrder.SAVED_LAYOUT ? orderBefore() : now;
+    }
+
+    /// You sorted the tackle box: B does it that way from now on, and its layout is off. While your vault pages keep
+    /// theirs, the order is only noted as the one to go back to.
+    static void sortedTackleBox(BaitSortOrder order) {
+        load();
+        boolean vaultLayout = Configs.keyBindConfig.baitSortOrder.get() == BaitSortOrder.SAVED_LAYOUT;
+        saved.tackleBox = false;
+        if (vaultLayout) saved.orderBefore = order.name();
+        save();
+        if (!vaultLayout && Configs.keyBindConfig.baitSortOrder.get() != order) {
+            Configs.keyBindConfig.baitSortOrder.accept(order);
+            Configs.keyBindConfig.save();
+        }
+    }
+    //endregion
+
     //region The open vault page
     /// The open vault page's title ("Personal Vault #2"), or null when no vault is open.
     static String page() {
         if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)
                 || !(screen.getMenu() instanceof ChestMenu)) return null;
+        if (inTackleBox()) return TACKLE_BOX;
         String title = screen.getTitle().getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
         return title.startsWith(dannypx.foe.handler.fetch.GenericContainerScreenHandler.PERSONAL_VAULT_SCREEN_CONTAINER) ? title : null;
     }
@@ -96,7 +132,7 @@ public final class VaultLayoutHandler {
         Map<Integer, ItemStack> out = new TreeMap<>();
         if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)
                 || !(screen.getMenu() instanceof ChestMenu chest)) return out;
-        int itemSlots = chest.getRowCount() * 9 - 9; // the bottom row holds the page arrows
+        int itemSlots = chest.getRowCount() * 9 - 9; // the bottom row holds the page arrows (the tackle box's, its buttons)
         for (Slot slot : screen.getMenu().slots) {
             if (slot.container instanceof Inventory || slot.index >= itemSlots) continue;
             out.put(slot.index, slot.getItem().isEmpty() ? null : slot.getItem());
@@ -114,12 +150,24 @@ public final class VaultLayoutHandler {
         load();
         if (forget) {
             saved.pages.remove(page);
+            if (inTackleBox()) saved.tackleBox = false;
             save();
             message(mc, "Saved layout for " + page + " forgotten.", ChatFormatting.YELLOW);
             return;
         }
         TreeMap<Integer, String> slots = new TreeMap<>();
         pageSlots().forEach((slot, stack) -> { if (stack != null) slots.put(slot, key(stack)); });
+        if (inTackleBox()) {
+            if (slots.isEmpty()) {
+                message(mc, "Your tackle box is empty: put your baits in it first.", ChatFormatting.YELLOW);
+                return;
+            }
+            saved.pages.put(page, slots);
+            saved.tackleBox = true;
+            save();
+            message(mc, "Layout saved for your tackle box: B will keep it (" + slots.size() + (slots.size() == 1 ? " item" : " items") + ") until you sort it another way.", ChatFormatting.GREEN);
+            return;
+        }
         saved.pages.put(page, slots);
         BaitSortOrder now = Configs.keyBindConfig.baitSortOrder.get();
         if (now != BaitSortOrder.SAVED_LAYOUT) saved.orderBefore = now.name();
@@ -143,11 +191,15 @@ public final class VaultLayoutHandler {
     public static void leaveSavedOrder() {
         if (Configs.keyBindConfig.baitSortOrder.get() != BaitSortOrder.SAVED_LAYOUT) return;
         load();
+        Configs.keyBindConfig.baitSortOrder.accept(orderBefore());
+        Configs.keyBindConfig.save();
+    }
+
+    /// The order B used before Save Layout.
+    private static BaitSortOrder orderBefore() {
         BaitSortOrder back = BaitSortOrder.COMMON_TO_LEGENDARY;
         try { if (saved.orderBefore != null) back = BaitSortOrder.valueOf(saved.orderBefore); } catch (IllegalArgumentException ignored) {}
-        if (back == BaitSortOrder.SAVED_LAYOUT) back = BaitSortOrder.COMMON_TO_LEGENDARY;
-        Configs.keyBindConfig.baitSortOrder.accept(back);
-        Configs.keyBindConfig.save();
+        return back == BaitSortOrder.SAVED_LAYOUT ? BaitSortOrder.COMMON_TO_LEGENDARY : back;
     }
 
     /// B on a vault page with a saved layout: put every item back in its saved slot, planned when it runs.
@@ -227,7 +279,7 @@ public final class VaultLayoutHandler {
             Path f = FILE.get();
             if (f == null) return;
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(saved));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(saved));
         } catch (Throwable ignored) {
             // kept for this session
         }

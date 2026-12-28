@@ -17,6 +17,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GuiGraphics.class)
 public abstract class GuiGraphicsMixin {
+    /// A tooltip on one of FOE+'s menus has the menu's room, not the screen's (MenuScale).
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "guiWidth", at = @At("RETURN"))
+    private int foe$menuWidth(int w) {
+        return dannypx.foe.screens.MenuScale.drawing() ? dannypx.foe.screens.MenuScale.width() : w;
+    }
+
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "guiHeight", at = @At("RETURN"))
+    private int foe$menuHeight(int h) {
+        return dannypx.foe.screens.MenuScale.drawing() ? dannypx.foe.screens.MenuScale.height() : h;
+    }
+
     /// A tooltip about to be drawn, with its lines as they'll show (however it was made): for a pet wearing a skin,
     /// the server's frame (pictures in its font) recoloured in the skin's colours (SkinTooltip).
     @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "renderTooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",

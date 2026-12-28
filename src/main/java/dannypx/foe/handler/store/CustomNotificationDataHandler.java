@@ -93,6 +93,12 @@ public class CustomNotificationDataHandler extends Handler {
         needsUpdate = true;
     }
 
+    /// One of the notifications that come with it (a contest starting and ending), as it came: not one you made or edited.
+    public boolean isBuiltIn(String name) {
+        CustomNotification it = customNotificationData.notificationList.get(name), first = CustomNotificationDataModel.defaultNotifications.get(name);
+        return it != null && first != null && first.getStringLines().equals(it.getStringLines());
+    }
+
     public void updateDefault() {
         CustomNotificationDataModel.defaultNotifications.forEach((key, timer) -> {
             customNotificationData.notificationList.putIfAbsent(key, timer);

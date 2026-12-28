@@ -93,7 +93,7 @@ public final class HudFine {
                 if (m != null) m.forEach((k, v) -> { if (k != null && v != null && v >= 0f && v <= 1f) saved().put(k, v); });
             }
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(saved()));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(saved()));
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
         }
@@ -108,7 +108,7 @@ public final class HudFine {
         saved().put(n, f);
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(saved()));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(saved()));
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
         }

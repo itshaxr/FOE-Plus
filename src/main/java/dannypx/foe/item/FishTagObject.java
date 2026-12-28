@@ -88,6 +88,12 @@ public class FishTagObject extends TagObject {
         return Component.empty();
     }
 
+    /// Its size as FOE+ shows it: the GIGANTIC badge, or the server's word for the others.
+    public Component getFishSizeBadge() {
+        String size = this.getFishSize();
+        return size != null && size.trim().equalsIgnoreCase("gigantic") ? dannypx.foe.screens.element.hud.StatsPanelElement.GIGANTIC_BADGE : this.getFishSizeComponent();
+    }
+
     public static FishTagObject of(@NotNull CompoundTag compoundTag, @NotNull ItemStack itemStack) {
         return new FishTagObject(compoundTag, itemStack);
     }

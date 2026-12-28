@@ -36,8 +36,9 @@ public class CodeExecuterHandler extends Handler {
                 ScheduledTask task = iterator.next();
                 task.ticks--;
                 if (task.ticks <= 0) {
-                    task.runnable.run();
+                    // taken off first: one that goes wrong would run again every tick, for good
                     iterator.remove();
+                    dannypx.foe.helper.Safe.run("something set for later", task.runnable);
                 }
             }
         });

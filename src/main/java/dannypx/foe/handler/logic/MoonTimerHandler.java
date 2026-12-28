@@ -81,7 +81,7 @@ public class MoonTimerHandler {
         try {
             Path file = file();
             Files.createDirectories(file.getParent());
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(saved()));
+            dannypx.foe.helper.WholeFile.write(file, new GsonBuilder().setPrettyPrinting().create().toJson(saved()));
         } catch (Exception | LinkageError e) {
             LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
         }
@@ -122,8 +122,21 @@ public class MoonTimerHandler {
     }
 
     public Moon getCurrentMoon() {
+        return getCurrentMoon(System.currentTimeMillis());
+    }
+
+    /// The moon up now; one whose set line never came is let go once its 10 minutes are over (a minute's grace).
+    Moon getCurrentMoon(long now) {
+        if (currentMoon != null && moonEndsAt > 0L && now > moonEndsAt + MOON_GRACE_MS) {
+            currentMoon = null;
+            setAt = now;
+        }
         return currentMoon;
     }
+
+    /// When the moon that's up ends (10 minutes after it rose), 0 while none is up.
+    private long moonEndsAt = 0L;
+    static final long MOON_GRACE_MS = 60_000L;
 
     /// When chat last said a moon set (0: not since you joined).
     private long setAt = 0L;
@@ -142,13 +155,31 @@ public class MoonTimerHandler {
     }
 
     public void onReceiveMessage(Component message) {
-        String text = message.getString();
+        onLine(message.getString(), System.currentTimeMillis());
+    }
+
+    /// Package-private for tests.
+    void onLine(String text, long now) {
+        // moving to another instance (or being moved off one that restarts): that instance's moons run on their own
+        // schedule, so a moon that was up here may not be up there and its set line would never come. It says
+        // "… is active" when you arrive if one is up.
+        if (text.startsWith("Sending you to ")) {
+            this.currentMoon = null;
+            this.moonEndsAt = 0L;
+            this.setAt = now;
+            return;
+        }
         for (Moon moon : Moon.values()) {
             if (text.startsWith(moon.chatPrefix)) {
                 boolean set = text.contains(" has set");
                 if (set && this.currentMoon != null) AlertHandler.instance().onMoonSet();
-                if (set) this.setAt = System.currentTimeMillis();
-                if (!set && text.contains("has risen")) this.onMoonrise(System.currentTimeMillis());
+                if (set) { this.setAt = now; this.moonEndsAt = 0L; }
+                boolean rose = !set && text.contains("has risen");
+                if (rose) this.onMoonrise(now);
+                // when it ends: 10 minutes after rising. A moon already up when you arrive ("… is active") rose at
+                // most 10 minutes ago; another of its lines says it's still up now.
+                if (rose || this.currentMoon != moon || this.moonEndsAt == 0L) this.moonEndsAt = set ? 0L : now + MOON_LENGTH_MS;
+                else if (!set) this.moonEndsAt = Math.max(this.moonEndsAt, now);
                 this.currentMoon = set ? null : moon;
                 return;
             }
@@ -166,6 +197,7 @@ public class MoonTimerHandler {
     public void onLeaveServer() {
         this.currentMoon = null;
         this.setAt = 0L;
+        this.moonEndsAt = 0L;
     }
 
     public enum Moon {

@@ -45,11 +45,11 @@ public class HUDConfig extends Config {
     public ValidatedBoolean foeXpBars = new ValidatedBoolean(false);
 
     @Name("Short rarity badges")
-    @Desc("§7On: the rarity badges in the HUDs (Quests, All-Time Stats, Session Stats and the rest) are short: the first letter on the rarity's colour (C, R, E, L, M, G for gigantic, and A, M, T, F for the variants)")
+    @Desc("§7On: the rarity badges in the HUDs (Quests, All-Time Stats, Session Stats and the rest) are short: the first letter on the rarity's color (C, R, E, L, M, G for gigantic, and A, M, T, F for the variants)")
     public ValidatedBoolean shortRarityBadges = new ValidatedBoolean(false);
 
     @Name("Short badges in chat")
-    @Desc("§7On: the rank, rarity and variant badges in chat are short (the first letter on the badge's colour): players' ranks (ANGLER, STAFF...), pets, catches and FOE+'s own lines")
+    @Desc("§7On: the rank, rarity and variant badges in chat are short (the first letter on the badge's color): players' ranks (ANGLER, STAFF...), pets, catches and FOE+'s own lines")
     public ValidatedBoolean chatShortRarityBadges = new ValidatedBoolean(false);
 
     @Name("Profile Element")
@@ -68,19 +68,19 @@ public class HUDConfig extends Config {
     @Name("Anchor point")
     public ValidatedChoice<Alignment> profileElementAlignment = new ValidatedChoice<>(Alignment.TOP_LEFT, Alignment.getTopCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
-    @Name("Border colour")
-    @Desc("§7The colour of the box's ring and the nibs on its bars. Click to pick one; Default is gold")
+    @Name("Border color")
+    @Desc("§7The color of the box's ring and the nibs on its bars. Click to pick one; Default is gold")
     public ValidatedString profileElementBorderColor = new ValidatedString("");
 
-    @Name("Box colour")
-    @Desc("§7The colour of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
+    @Name("Box color")
+    @Desc("§7The color of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
     public ValidatedString profileElementBoxColor = new ValidatedString("");
 
     @Name("Box opacity in %")
     public ValidatedInt profileElementOpacity = new ValidatedInt(81, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    @Name("XP bar color")
+    @Desc("§7The color of this HUD's XP bar. Click to pick one; Default is the bar's own color")
     public ValidatedString profileElementXpBarColor = new ValidatedString("");
 
     @ConfigGroup.Pop
@@ -108,12 +108,12 @@ public class HUDConfig extends Config {
     @Name("Anchor point")
     public ValidatedChoice<Alignment> locationElementAlignment = new ValidatedChoice<>(Alignment.TOP_RIGHT, Alignment.getTopCorners(), new ValidatedEnum<>(Alignment.class).instanceEntry(), ValidatedChoice.WidgetType.CYCLING);
 
-    @Name("Border colour")
-    @Desc("§7The colour of the box's ring and the nibs on its bars. Click to pick one; Default is the location's own colour")
+    @Name("Border color")
+    @Desc("§7The color of the box's ring and the nibs on its bars. Click to pick one; Default is the location's own color")
     public ValidatedString locationElementBorderColor = new ValidatedString("");
 
-    @Name("Box colour")
-    @Desc("§7The colour of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
+    @Name("Box color")
+    @Desc("§7The color of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
     public ValidatedString locationElementBoxColor = new ValidatedString("");
 
     @Name("Box opacity in %")
@@ -173,28 +173,28 @@ public class HUDConfig extends Config {
     @Desc("§7BAR_AND_NUMBERS: the bar and (251.50K/470.00K)\nBAR: just the bar\nHIDDEN: no XP bar")
     public ValidatedEnum<dannypx.foe.type.PetXpStyle> petElementXp = new ValidatedEnum<>(dannypx.foe.type.PetXpStyle.BAR, ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    @Name("XP bar color")
+    @Desc("§7The color of this HUD's XP bar. Click to pick one; Default is the bar's own color")
     public ValidatedString petElementXpBarColor = new ValidatedString("");
 
-    @Name("Colour around the pet")
-    @Desc("§7Rating: the colour of the pet's rating (Excellent is aqua), the default. Rarity: the colour of its rarity (Legendary is orange)")
+    @Name("Color around the pet")
+    @Desc("§7Rating: the color of the pet's rating (Excellent is aqua), the default. Rarity: the color of its rarity (Legendary is orange)")
     public ValidatedEnum<dannypx.foe.type.PetFrameColor> petElementFrameColor = new ValidatedEnum<>(dannypx.foe.type.PetFrameColor.RATING, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Green Max Luck")
-    @Desc("§7The ♣ for Max Luck in green. Off: in the Luck colour")
+    @Desc("§7The ♣ for Max Luck in green. Off: in the Luck color")
     public ValidatedBoolean petElementGreenLuck = new ValidatedBoolean(true);
 
     @Name("Show the held item bar")
     @Desc("§7The bar under the box with the item the pet holds")
     public ValidatedBoolean petElementHeldItem = new ValidatedBoolean(true);
 
-    @Name("Border colour")
-    @Desc("§7The colour of the box's ring and the nibs on its bars. Click to pick one; Default is the pet's rating (or rarity) colour")
+    @Name("Border color")
+    @Desc("§7The color of the box's ring and the nibs on its bars. Click to pick one; Default is the pet's rating (or rarity) color")
     public ValidatedString petElementBorderColor = new ValidatedString("");
 
-    @Name("Box colour")
-    @Desc("§7The colour of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
+    @Name("Box color")
+    @Desc("§7The color of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
     public ValidatedString petElementBoxColor = new ValidatedString("");
 
     @Name("Box opacity in %")
@@ -242,7 +242,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean showFishCatchNotification = new ValidatedBoolean(true);
 
     @Name("Fish catch style")
-    @Desc("§7FOE: floating text in the middle of the screen (move it in Move HUD Elements)\nBOX: the notification box")
+    @Desc("§7Floating: words in the middle of the screen (move them in Move HUDs)\nBox: the notification box\nBoth: the two together")
     public ValidatedEnum<CatchPopupStyle> fishCatchStyle = new ValidatedEnum<>(CatchPopupStyle.FOE, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Show drystreak in notification when catching fish")
@@ -261,7 +261,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean showPetCatchNotification = new ValidatedBoolean(true);
 
     @Name("Pet catch style")
-    @Desc("§7FOE: the pet in the middle of the screen, like a fish (its rating and its four stats; move it in Move HUD Elements, where it has its own box)\nBOX: the notification box")
+    @Desc("§7Floating: the pet in the middle of the screen, like a fish (its rating and its four stats; move it in Move HUDs, where it has its own box)\nBox: the notification box\nBoth: the two together")
     public ValidatedEnum<CatchPopupStyle> petCatchStyle = new ValidatedEnum<>(CatchPopupStyle.FOE, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Show drystreak in notification when catching pets")
@@ -361,7 +361,7 @@ public class HUDConfig extends Config {
     public ValidatedInt rarePullChatMinStreak = new ValidatedInt(0, 100000, 0, ValidatedNumber.WidgetType.TEXTBOX);
 
     @Name("Rare pull lines: your own text")
-    @Desc("§7Leave empty for FOE+'s line. Otherwise your text, with & colour codes and %item% %count% %streak%. Example: &d%item% &7after &f%streak% &7catches")
+    @Desc("§7Leave empty for FOE+'s line. Otherwise your text, with & color codes and %item% %count% %streak%. Example: &d%item% &7after &f%streak% &7catches")
     public ValidatedString rarePullChatText = new ValidatedString("");
 
     @Name("Hide the server's line when FOE+ has its own")
@@ -373,7 +373,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean hideCryptidChat = new ValidatedBoolean(false);
 
     @Name("Teleport button on event lines")
-    @Desc("§7Under a chat line about an event at a place (a Fish Frenzy, the Fabled fish, a mini event), a [Teleport] button: it opens /travel and takes you to your favourite spot there (★ on the travel map), or its first spot")
+    @Desc("§7Under a chat line about an event at a place (a Fish Frenzy, the Fabled fish, a mini event), a [Teleport] button: it opens /travel and takes you to your favorite spot there (★ on the travel map), or its first spot")
     public ValidatedBoolean eventTeleportButton = new ValidatedBoolean(true);
 
     @Name("Chat line when a crew member comes online / goes offline")
@@ -445,9 +445,10 @@ public class HUDConfig extends Config {
     @Desc("§7Google Sheets link (shared 'anyone with the link'). Columns: Location, Family, Fish, Rarity, Habitat, Bait Strategy")
     public ValidatedString contestBaitSheetUrl = new ValidatedString.Builder("https://docs.google.com/spreadsheets/d/1CJDgpV0FFdlJ4RuuZIHJEoZ02FJiCWRG/edit?usp=sharing").withCorrector().build();
 
-    @Name("Experimental: player heads in the Contest HUD")
-    @Desc("§7The top three in the Contest HUD with each player's head in place of the medal (from their skin, when they're on your server's player list; else the medal). Also in O → Experimental")
-    public ValidatedBoolean experimentalContestHeads = new ValidatedBoolean(false);
+    // (until 1.1.17 this was experimentalContestHeads, off to start with: the new name turns it on for everyone once)
+    @Name("Player heads in the Contest HUD")
+    @Desc("§7Each of the top three's head beside their medal in the Contest HUD (from their skin, when they're on your server's player list). Also in O → HUDs")
+    public ValidatedBoolean contestHeads = new ValidatedBoolean(true);
 
     @Name("X Position in %")
     public ValidatedInt contestPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -478,11 +479,11 @@ public class HUDConfig extends Config {
     public ValidatedBoolean dailyQuestNumbers = new ValidatedBoolean(false);
 
     @Name("Short rarity badges")
-    @Desc("§7Short: the rarity badges in this panel are the first letter on the rarity's colour. Full: the server's badges. Default: as Short rarity badges says for every HUD")
+    @Desc("§7Short: the rarity badges in this panel are the first letter on the rarity's color. Full: the server's badges. Default: as Short rarity badges says for every HUD")
     public ValidatedEnum<dannypx.foe.type.BadgeLength> dailyQuestBadges = new ValidatedEnum<>(dannypx.foe.type.BadgeLength.DEFAULT, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Place names in the middle")
-    @Desc("§7Each place's name (Hawaii, Anywhere) centred over its quests, whatever the panel's text alignment")
+    @Desc("§7Each place's name (Hawaii, Anywhere) centered over its quests, whatever the panel's text alignment")
     public ValidatedBoolean dailyQuestCenterPlaces = new ValidatedBoolean(true);
 
     @Name("Update after every catch")
@@ -522,11 +523,11 @@ public class HUDConfig extends Config {
     public ValidatedBoolean showStatsPanel = new ValidatedBoolean(true);
 
     @Name("Update from /collections")
-    @Desc("§7Off: opening /collections changes nothing. On: opening it puts the server's own counts in: fish caught, each rarity, Gigantic and the variants (Albino, Melanistic, Trophy, Fabled). Dry streaks stay. A copy is kept first (O → Stats → Restore)")
+    @Desc("§7Off: opening /collections changes nothing. On: opening it puts the server's own counts in: fish caught, each rarity, Gigantic and the variants (Albino, Melanistic, Trophy, Fabled). Dry streaks stay. A copy is kept first (O → My stats → Restore a Backup)")
     public ValidatedBoolean statsFromCollections = new ValidatedBoolean(false);
 
     @Name("Text alignment")
-    @Desc("§7Follow corner (right when the panel is on the right), or always left, centred or right")
+    @Desc("§7Follow corner (right when the panel is on the right), or always left, centered or right")
     public ValidatedEnum<dannypx.foe.type.TextAlign> statsPanelTextAlign = new ValidatedEnum<>(dannypx.foe.type.TextAlign.AUTO, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Show catch rate")
@@ -624,7 +625,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean questPanelShowLocation = new ValidatedBoolean(false);
 
     @Name("Short rarity badges")
-    @Desc("§7Short: the rarity badges in this panel are the first letter on the rarity's colour. Full: the server's badges. Default: as Short rarity badges says for every HUD")
+    @Desc("§7Short: the rarity badges in this panel are the first letter on the rarity's color. Full: the server's badges. Default: as Short rarity badges says for every HUD")
     public ValidatedEnum<dannypx.foe.type.BadgeLength> questPanelBadges = new ValidatedEnum<>(dannypx.foe.type.BadgeLength.DEFAULT, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("X Position in %")
@@ -655,20 +656,20 @@ public class HUDConfig extends Config {
     @Desc("§7BAR_AND_NUMBERS: the bar and (251.50K/470.00K)\nBAR: just the bar\nHIDDEN: no XP, the level goes after the name")
     public ValidatedEnum<dannypx.foe.type.PetXpStyle> petPanelXp = new ValidatedEnum<>(dannypx.foe.type.PetXpStyle.BAR, ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    @Name("XP bar color")
+    @Desc("§7The color of this HUD's XP bar. Click to pick one; Default is the bar's own color")
     public ValidatedString petPanelXpBarColor = new ValidatedString("");
 
-    @Name("Colour around the pet")
-    @Desc("§7Rating: the colour of the pet's rating (Excellent is aqua), the default. Rarity: the colour of its rarity (Legendary is orange)")
+    @Name("Color around the pet")
+    @Desc("§7Rating: the color of the pet's rating (Excellent is aqua), the default. Rarity: the color of its rarity (Legendary is orange)")
     public ValidatedEnum<dannypx.foe.type.PetFrameColor> petPanelFrameColor = new ValidatedEnum<>(dannypx.foe.type.PetFrameColor.RATING, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Show the item box")
     @Desc("§7The box beside the pet with the item it holds")
     public ValidatedBoolean petPanelItemBox = new ValidatedBoolean(true);
 
-    @Name("Item box in its rarity's colour")
-    @Desc("§7The box round the item the pet holds in the colour of the item's rarity (a Rare Prospecting Amulet: blue). Off: gold")
+    @Name("Item box in its rarity's color")
+    @Desc("§7The box round the item the pet holds in the color of the item's rarity (a Rare Prospecting Amulet: blue). Off: gold")
     public ValidatedBoolean petPanelItemRarityColor = new ValidatedBoolean(false);
 
     @Name("Box size")
@@ -683,8 +684,8 @@ public class HUDConfig extends Config {
     @Desc("§7How big the item it holds is in its box, in pixels (it can't be bigger than the box)")
     public ValidatedInt petPanelItemPictureSize = new ValidatedInt(16, 40, 8, ValidatedNumber.WidgetType.SLIDER);
 
-    @Name("Coloured border thickness")
-    @Desc("§7How thick the coloured border round the boxes is, in half pixels: 2 is the old thin border, 3 a little thicker")
+    @Name("Colored border thickness")
+    @Desc("§7How thick the colored border round the boxes is, in half pixels: 2 is the old thin border, 3 a little thicker")
     public ValidatedInt petPanelBorderWidth = new ValidatedInt(3, 8, 1, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Show the item line")
@@ -697,7 +698,7 @@ public class HUDConfig extends Config {
 
     // a new name, so it's back on (green) for everyone
     @Name("Green Max Luck")
-    @Desc("§7\"Max Luck\" above the pet in green, with a green ♣. Off: the clover and text in the Luck colour")
+    @Desc("§7\"Max Luck\" above the pet in green, with a green ♣. Off: the clover and text in the Luck color")
     public ValidatedBoolean petPanelGreenLuck = new ValidatedBoolean(true);
 
     @Name("X Position in %")
@@ -820,11 +821,11 @@ public class HUDConfig extends Config {
     @Desc("§7The [Teleport] button at the end of FOE+'s cryptid and Fabled lines. Off: the lines stay, without the button")
     public ValidatedBoolean alertChatTeleport = new ValidatedBoolean(true);
 
-    @Desc("§7Moved to O → Customize → Sounds, where each alert has its own sound (this only set what they started as)")
+    @Desc("§7Moved to O → Settings → Sounds, where each alert has its own sound (this only set what they started as)")
     @Name("Sound when an alert starts")
     public ValidatedBoolean alertSound = new ValidatedBoolean(true);
 
-    @Desc("§7Moved to O → Customize → Sounds, where each alert has its own sound (this only set what they started as)")
+    @Desc("§7Moved to O → Settings → Sounds, where each alert has its own sound (this only set what they started as)")
     @Name("Alert sound")
     public ValidatedEnum<WarningSound> alertSoundType = new ValidatedEnum<>(WarningSound.DIDGERIDOO, ValidatedEnum.WidgetType.CYCLING);
 
@@ -962,10 +963,6 @@ public class HUDConfig extends Config {
     @Name("Scale")
     public ValidatedFloat miniEventPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
-    @Name("Variant Tracker: % done per location")
-    @Desc("§7Next to each location in the Variant Tracker, how much of it you've completed for that variant (also the % button there)")
-    public ValidatedBoolean variantTrackerPercent = new ValidatedBoolean(true);
-
     @Name("Event Panel")
     @Desc("§7The server's seasonal event from /event (Christmas): your points, the reward tier you're on and every mission's progress")
     public ConfigGroup seasonEventPanelGroup = new ConfigGroup("season_event_panel_group");
@@ -1065,8 +1062,8 @@ public class HUDConfig extends Config {
     @Name("Show Community Catches")
     public ValidatedBoolean showCommunityPanel = new ValidatedBoolean(true);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    @Name("XP bar color")
+    @Desc("§7The color of this HUD's XP bar. Click to pick one; Default is the bar's own color")
     public ValidatedString communityPanelXpBarColor = new ValidatedString("");
 
     @Name("X Position in %")
@@ -1092,7 +1089,7 @@ public class HUDConfig extends Config {
     @Name("Show FPS")
     public ValidatedBoolean showFpsPanel = new ValidatedBoolean(false);
 
-    @Name("Colour by speed")
+    @Name("Color by speed")
     @Desc("§7Green at 60 FPS and up, yellow from 30, red below")
     public ValidatedBoolean fpsPanelColour = new ValidatedBoolean(true);
 
@@ -1228,7 +1225,7 @@ public class HUDConfig extends Config {
 
     // a new name, so it's on (green, like the pet panel's) for everyone
     @Name("Green clover for Luck")
-    @Desc("§7The Luck line with the game's ♣ in green, in green (as on the pet panel). Off: the ♣ and Luck in the Luck colour")
+    @Desc("§7The Luck line with the game's ♣ in green, in green (as on the pet panel). Off: the ♣ and Luck in the Luck color")
     public ValidatedBoolean luckScaleGreenLuck = new ValidatedBoolean(true);
 
     @Name("X Position in %")
@@ -1276,7 +1273,7 @@ public class HUDConfig extends Config {
     public ValidatedFloat powerPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
     @Name("Equipment Bar")
-    @Desc("§7FOE's armor and rod-part boxes above the hotbar, underlined in their rarity colour")
+    @Desc("§7FOE's armor and rod-part boxes above the hotbar, underlined in their rarity color")
     public ConfigGroup equipmentBarGroup = new ConfigGroup("equipment_bar_group");
 
     @Name("Show Equipment Bar")
@@ -1290,11 +1287,11 @@ public class HUDConfig extends Config {
 
     @ConfigGroup.Pop
     @Name("Scale")
-    @Desc("§7How big it is (also in Move HUD Elements: drag it anywhere, scroll over it to size it)")
+    @Desc("§7How big it is (also in Move HUDs: drag it anywhere, scroll over it to size it)")
     public ValidatedFloat equipmentBarScale = ValidatedNumber.withIncrement(new ValidatedFloat(0.8f, 2.0f, 0.1f), 0.05f);
 
     /// Where the equipment bar is (its top-left, % of the screen); -1: in the middle above the bottom, as it starts.
-    /// Moved in Move HUD Elements.
+    /// Moved in Move HUDs.
     public ValidatedFloat equipmentBarX = new ValidatedFloat(-1f, 100f, -1f);
     public ValidatedFloat equipmentBarY = new ValidatedFloat(-1f, 100f, -1f);
 
@@ -1312,7 +1309,7 @@ public class HUDConfig extends Config {
     @Desc("§7The locations where you pressed the dismiss key (default -) on the warning box: it stays hidden there, and only there, until you press the key there again. Empty: shown everywhere")
     public ValidatedString gearWarningHiddenAt = new ValidatedString("");
 
-    @Name("Show \"press - to dismiss\"")
+    @Name("Say which key hides it")
     @Desc("§7A last line in the warning box saying which key hides it")
     public ValidatedBoolean gearWarningDismissHint = new ValidatedBoolean(true);
 
@@ -1327,7 +1324,7 @@ public class HUDConfig extends Config {
     @Desc("§7A saltwater rod (line, pole, reel or bait) at a freshwater place, or the other way round")
     public ValidatedBoolean showWrongRodWarning = new ValidatedBoolean(true);
 
-    @Desc("§7Moved to O → Customize → Sounds (this only set what it started as)")
+    @Desc("§7Moved to O → Settings → Sounds (this only set what it started as)")
     @Name("Warning sound")
     public ValidatedEnum<WarningSound> inventoryWarningSoundType = new ValidatedEnum<>(WarningSound.DIDGERIDOO, ValidatedEnum.WidgetType.CYCLING);
 
@@ -1361,7 +1358,7 @@ public class HUDConfig extends Config {
     @Name("Warn at this many free slots or fewer")
     public ValidatedInt inventoryWarningThreshold = new ValidatedInt(3, 35, 1, ValidatedNumber.WidgetType.SLIDER);
 
-    @Desc("§7Off: no sound for the inventory warning at all. Which sound it is: O → Sounds")
+    @Desc("§7Off: no sound for the inventory warning at all. Which sound it is: O → Settings → Sounds")
     @Name("Play a warning sound")
     public ValidatedBoolean inventoryWarningSound = new ValidatedBoolean(true);
 
@@ -1370,7 +1367,7 @@ public class HUDConfig extends Config {
     public ValidatedBoolean inventoryWarningRepeat = new ValidatedBoolean(true);
 
     @Name("Show it in its own box")
-    @Desc("§7Off (default): a line in the Wrong Gear box. On: its own box (and never in the Wrong Gear box), that you can move anywhere in Move HUD Elements, placed with the settings below")
+    @Desc("§7Off (default): a line in the Wrong Gear box. On: its own box (and never in the Wrong Gear box), that you can move anywhere in Move HUDs, placed with the settings below")
     public ValidatedBoolean showInventoryWarningPanel = new ValidatedBoolean(false);
 
     @Name("X Position in %")
@@ -1393,7 +1390,7 @@ public class HUDConfig extends Config {
     public ConfigGroup gameHotbarGroup = new ConfigGroup("game_hotbar_group");
 
     @Name("Size")
-    @Desc("§7The game's hotbar in the FOE+ HUD Style. Drag it in Move HUD Elements; scroll over it there to size it too")
+    @Desc("§7The game's hotbar in the FOE+ HUD Style. Drag it in Move HUDs; scroll over it there to size it too")
     public ValidatedFloat gameHotbarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
 
     // where it's been dragged to (its top-left, % of the screen); -1 until it's moved: the middle of the bottom
@@ -1402,7 +1399,7 @@ public class HUDConfig extends Config {
     public ValidatedFloat gameHotbarY = new ValidatedFloat(-1f, 100f, -1f);
 
     @Name("FOE-R Bottom Bar")
-    @Desc("§7Only with the FOE-R HUD Style: the hotbar in FOE-R's frame, with your rod parts and armour above it (in place of the game's hotbar and the equipment bar)")
+    @Desc("§7Only with the FOE-R HUD Style: the hotbar in FOE-R's frame, with your rod parts and armor above it (in place of the game's hotbar and the equipment bar)")
     public ConfigGroup foeRHotbarGroup = new ConfigGroup("foer_hotbar_group");
 
     @Name("Show FOE-R Bottom Bar")
@@ -1411,20 +1408,20 @@ public class HUDConfig extends Config {
     @Name("Show rod parts above it")
     public ValidatedBoolean foeRHotbarParts = new ValidatedBoolean(true);
 
-    @Name("Show armour above it")
+    @Name("Show armor above it")
     public ValidatedBoolean foeRHotbarArmor = new ValidatedBoolean(true);
 
     @Name("Size")
-    @Desc("§7How big the bottom bar is (also in Move HUD Elements: drag it anywhere, scroll over it to size it)")
+    @Desc("§7How big the bottom bar is (also in Move HUDs: drag it anywhere, scroll over it to size it)")
     public ValidatedFloat foeRHotbarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
 
     /// Where the bottom bar is (its top-left, % of the screen); -1: the middle of the bottom, as it starts. Moved in
-    /// Move HUD Elements.
+    /// Move HUDs.
     public ValidatedFloat foeRHotbarX = new ValidatedFloat(-1f, 100f, -1f);
     public ValidatedFloat foeRHotbarY = new ValidatedFloat(-1f, 100f, -1f);
 
     /// Where the rod parts' and armour's bars are (their top-left, % of the screen) and how big; -1: above the bar's
-    /// ends, as they start. Moved and sized in Move HUD Elements.
+    /// ends, as they start. Moved and sized in Move HUDs.
     public ValidatedFloat foeRHotbarPartsX = new ValidatedFloat(-1f, 100f, -1f);
     public ValidatedFloat foeRHotbarPartsY = new ValidatedFloat(-1f, 100f, -1f);
     public ValidatedFloat foeRHotbarPartsScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
@@ -1432,12 +1429,12 @@ public class HUDConfig extends Config {
     public ValidatedFloat foeRHotbarArmorY = new ValidatedFloat(-1f, 100f, -1f);
     public ValidatedFloat foeRHotbarArmorScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
 
-    @Name("Border colour")
-    @Desc("§7The colour of the box's ring and the nibs on its bars. Click to pick one; Default is FOE-R's brown")
+    @Name("Border color")
+    @Desc("§7The color of the box's ring and the nibs on its bars. Click to pick one; Default is FOE-R's brown")
     public ValidatedString foeRHotbarBorderColor = new ValidatedString("");
 
-    @Name("Box colour")
-    @Desc("§7The colour of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
+    @Name("Box color")
+    @Desc("§7The color of the box's glass (and its bars). Click to pick one; Default is FOE-R's dark glass")
     public ValidatedString foeRHotbarBoxColor = new ValidatedString("");
 
     @ConfigGroup.Pop
@@ -1451,12 +1448,16 @@ public class HUDConfig extends Config {
     @Name("Show Chummer Panel")
     public ValidatedBoolean showChummerPanel = new ValidatedBoolean(true);
 
-    @Name("In the top bar")
+    @Name("In the top bar (FOE+ style)")
+    @Desc("§7On: the chummer shows in the top bar, between your name and the location, and has no box of its own. Off: always in its own box, which you can move")
+    public ValidatedBoolean chummerInTopBar = new ValidatedBoolean(true);
+
+    @Name("How it looks in the top bar")
     @Desc("§7How the chummer sits in the top bar: the rarity's badge over the time, or a short badge (its first letter) beside the picture or on its corner")
     public ValidatedEnum<dannypx.foe.type.ChummerStyle> chummerBarStyle = new ValidatedEnum<>(dannypx.foe.type.ChummerStyle.BADGE_OVER_TIME, ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("Chummer circle in its rarity's colour")
-    @Desc("§7The sparkles a chummer draws around it on the ground take its rarity's colour: Common white, Rare blue, Epic light green, Legendary gold, Mythical red. Off: the server's green")
+    @Name("Chummer circle in its rarity's color")
+    @Desc("§7The sparkles a chummer draws around it on the ground take its rarity's color: Common white, Rare blue, Epic light green, Legendary gold, Mythical red. Off: the server's green")
     public ValidatedBoolean chummerCircleRarityColour = new ValidatedBoolean(true);
 
     @Name("X Position in %")
@@ -1491,8 +1492,8 @@ public class HUDConfig extends Config {
     @Name("Show the level progress bar")
     public ValidatedBoolean topBarShowLevelBar = new ValidatedBoolean(true);
 
-    @Name("XP bar colour")
-    @Desc("§7The colour of this HUD's XP bar. Click to pick one; Default is the bar's own colour")
+    @Name("XP bar color")
+    @Desc("§7The color of this HUD's XP bar. Click to pick one; Default is the bar's own color")
     public ValidatedString topBarXpBarColor = new ValidatedString("");
 
     @Name("Show location")
@@ -1550,7 +1551,7 @@ public class HUDConfig extends Config {
     public ValidatedFloat topBarScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.5f), 0.05f);
 
     @Name("Catch Ring")
-    @Desc("§7A ring by the crosshair: it fills in blue as a fish swims to your bobber, then in green as you reel it in (both colours yours to pick). Move and size it in Move HUD Elements")
+    @Desc("§7A ring by the crosshair: it fills in blue as a fish swims to your bobber, then in green as you reel it in (both colors yours to pick). Move and size it in Move HUDs")
     public ConfigGroup catchRingGroup = new ConfigGroup("catch_ring_group");
 
     @Name("Show the catch ring")
@@ -1559,14 +1560,14 @@ public class HUDConfig extends Config {
     /// (1.1.11: the ring became on for everyone, with only its blue part: set once, then yours to change.)
     public ValidatedBoolean catchRingDefaults2 = new ValidatedBoolean(false);
 
-    @Name("Centre it on the crosshair")
+    @Name("Center it on the crosshair")
     @Desc("§7The ring sits exactly around the crosshair, the same gap on every side (the X and Y below are then not used)")
     public ValidatedBoolean catchRingOnCrosshair = new ValidatedBoolean(false);
 
-    @Name("X Position in % (its centre)")
+    @Name("X Position in % (its center)")
     public ValidatedFloat catchRingX = new ValidatedFloat(45f, 100f, 0f);
 
-    @Name("Y Position in % (its centre)")
+    @Name("Y Position in % (its center)")
     public ValidatedFloat catchRingY = new ValidatedFloat(50f, 100f, 0f);
 
     @Name("Show the fish coming (blue part)")
@@ -1577,12 +1578,12 @@ public class HUDConfig extends Config {
     @Desc("§7The ring fills green as you reel the fish in. Turn this off to keep only the blue part")
     public ValidatedBoolean catchRingReel = new ValidatedBoolean(false);
 
-    @Name("Colour while the fish comes")
-    @Desc("§7The ring's colour as a fish swims to your bobber. Click to pick one; Default is blue")
+    @Name("Color while the fish comes")
+    @Desc("§7The ring's color as a fish swims to your bobber. Click to pick one; Default is blue")
     public ValidatedString catchRingComingColor = new ValidatedString("");
 
-    @Name("Colour while reeling in")
-    @Desc("§7The ring's colour as you reel the fish in. Click to pick one; Default is green")
+    @Name("Color while reeling in")
+    @Desc("§7The ring's color as you reel the fish in. Click to pick one; Default is green")
     public ValidatedString catchRingReelColor = new ValidatedString("");
 
     @Name("Hide other players' fish trails")
@@ -1603,7 +1604,7 @@ public class HUDConfig extends Config {
 
     // From tacklebox by landofif (MIT), with its permission.
     @Name("Big Catch Moment")
-    @Desc("§7When you catch a big one, a soft glow in its colour fades in and out at the edges of your screen. Nothing moves or shakes. Its sounds are in Sounds → Catches. Albino, melanistic, trophy and fabled follow their Variant Pulse colours unless you pick their own here")
+    @Desc("§7When you catch a big one, a soft glow in its color fades in and out at the edges of your screen. Nothing moves or shakes. Its sounds are in Sounds → Catches. Albino, melanistic, trophy and fabled follow their Variant Pulse colors unless you pick their own here")
     public ConfigGroup bigCatchGroup = new ConfigGroup("big_catch_group");
 
     @Name("Big catch moment")
@@ -1612,8 +1613,8 @@ public class HUDConfig extends Config {
     @Name("Fabled")
     public ValidatedBoolean bigCatchFabled = new ValidatedBoolean(true);
 
-    @Name("Fabled colour")
-    @Desc("§7Click to pick one; Default follows Variant Pulse's fabled colour")
+    @Name("Fabled color")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's fabled color")
     public ValidatedString bigCatchFabledColor = new ValidatedString("");
 
     @Name("Candy Cane")
@@ -1623,42 +1624,42 @@ public class HUDConfig extends Config {
     @Name("Trophy")
     public ValidatedBoolean bigCatchTrophy = new ValidatedBoolean(true);
 
-    @Name("Trophy colour")
-    @Desc("§7Click to pick one; Default follows Variant Pulse's trophy colour")
+    @Name("Trophy color")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's trophy color")
     public ValidatedString bigCatchTrophyColor = new ValidatedString("");
 
     @Name("Mythical")
     public ValidatedBoolean bigCatchMythical = new ValidatedBoolean(false);
 
-    @Name("Mythical colour")
+    @Name("Mythical color")
     @Desc("§7Click to pick one; Default is the server's mythical red")
     public ValidatedString bigCatchMythicalColor = new ValidatedString("");
 
     @Name("Gigantic")
     public ValidatedBoolean bigCatchGigantic = new ValidatedBoolean(true);
 
-    @Name("Gigantic colour")
+    @Name("Gigantic color")
     @Desc("§7Click to pick one; Default is the server's gigantic red")
     public ValidatedString bigCatchGiganticColor = new ValidatedString("");
 
     @Name("Albino")
     public ValidatedBoolean bigCatchAlbino = new ValidatedBoolean(true);
 
-    @Name("Albino colour")
-    @Desc("§7Click to pick one; Default follows Variant Pulse's albino colour")
+    @Name("Albino color")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's albino color")
     public ValidatedString bigCatchAlbinoColor = new ValidatedString("");
 
     @Name("Melanistic")
     public ValidatedBoolean bigCatchMelanistic = new ValidatedBoolean(true);
 
-    @Name("Melanistic colour")
-    @Desc("§7Click to pick one; Default follows Variant Pulse's melanistic colour")
+    @Name("Melanistic color")
+    @Desc("§7Click to pick one; Default follows Variant Pulse's melanistic color")
     public ValidatedString bigCatchMelanisticColor = new ValidatedString("");
 
     @Name("Legendary")
     public ValidatedBoolean bigCatchLegendary = new ValidatedBoolean(false);
 
-    @Name("Legendary colour")
+    @Name("Legendary color")
     @Desc("§7Click to pick one; Default is the server's legendary orange")
     public ValidatedString bigCatchLegendaryColor = new ValidatedString("");
 
@@ -1674,7 +1675,7 @@ public class HUDConfig extends Config {
     public ValidatedFloat bigCatchGlowLength = ValidatedNumber.withIncrement(new ValidatedFloat(2.5f, 5.0f, 0.5f), 0.25f);
 
     @Name("Variant Pulse")
-    @Desc("§7The moment an albino, melanistic, trophy or fabled fish bites YOUR line (the server shows its badge at your bobber), the edges of your screen pulse in its colour while you reel it in. Other players' fish never set it off")
+    @Desc("§7The moment an albino, melanistic, trophy or fabled fish bites YOUR line (the server shows its badge at your bobber), the edges of your screen pulse in its color while you reel it in. Other players' fish never set it off")
     public ConfigGroup variantPulseGroup = new ConfigGroup("variant_pulse_group");
 
     @Name("Variant pulse")
@@ -1683,7 +1684,7 @@ public class HUDConfig extends Config {
     @Name("Albino")
     public ValidatedBoolean variantPulseAlbino = new ValidatedBoolean(true);
 
-    @Name("Albino colour")
+    @Name("Albino color")
     @Desc("§7Click to pick one; Default is white (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantAlbinoColor = new ValidatedString("");
 
@@ -1694,7 +1695,7 @@ public class HUDConfig extends Config {
     @Name("Melanistic")
     public ValidatedBoolean variantPulseMelanistic = new ValidatedBoolean(true);
 
-    @Name("Melanistic colour")
+    @Name("Melanistic color")
     @Desc("§7Click to pick one; Default is violet (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantMelanisticColor = new ValidatedString("");
 
@@ -1705,7 +1706,7 @@ public class HUDConfig extends Config {
     @Name("Trophy")
     public ValidatedBoolean variantPulseTrophy = new ValidatedBoolean(true);
 
-    @Name("Trophy colour")
+    @Name("Trophy color")
     @Desc("§7Click to pick one; Default is gold (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantTrophyColor = new ValidatedString("");
 
@@ -1716,7 +1717,7 @@ public class HUDConfig extends Config {
     @Name("Fabled")
     public ValidatedBoolean variantPulseFabled = new ValidatedBoolean(true);
 
-    @Name("Fabled colour")
+    @Name("Fabled color")
     @Desc("§7Click to pick one; Default is red (the variant pulse and the big catch moment both use it)")
     public ValidatedString variantFabledColor = new ValidatedString("");
 
@@ -1747,16 +1748,32 @@ public class HUDConfig extends Config {
     public ValidatedBoolean variantPulseKeep = new ValidatedBoolean(true);
 
 
+    @Name("New variant message")
+    @Desc("§7A line in chat when you catch an Albino, Melanistic, Trophy or Fabled of a fish you didn't have in it at that location yet (\"[FOE+] New ALBINO Largemouth Bass 4/15 Everglades!\"), as /comp counts them. Duplicates say nothing")
+    public ValidatedBoolean newOtherVariantMessage = new ValidatedBoolean(true);
+
     @Name("New Candy Cane message")
     @Desc("§7A line in chat when you catch a Candy Cane of a fish you didn't have at that location yet (\"[FOE+] New CANDYCANE! Ruddy Bowfin 1/15 Everglades!\"). Duplicates say nothing")
     public ValidatedBoolean newVariantMessage = new ValidatedBoolean(true);
 
+    @Name("New gigantic message")
+    @Desc("§7A line in chat when you catch a gigantic of a fish you didn't have one of at that location yet (\"[FOE+] New GIGANTIC Blue Marlin 16/27 Hawaii!\"), as /comp counts them")
+    public ValidatedBoolean newGiganticMessage = new ValidatedBoolean(true);
+
+    @Name("Personal best message")
+    @Desc("§7A line in chat when a fish beats your best weight or length for it, and by how much (\"[FOE+] PB! King Mackerel 88.08lb (+3.11lb) 71.04in (+0.39in)\"). Your bests are read from /comp")
+    public ValidatedBoolean personalBestMessage = new ValidatedBoolean(true);
+
+    @Name("Snapped fish message")
+    @Desc("§7A line in chat when a fish snaps your line, with the fish it was. Its sound: O → Settings → Sounds")
+    public ValidatedBoolean snappedFishMessage = new ValidatedBoolean(true);
+
     @Name("Location complete message")
-    @Desc("§7A line in chat when you've caught every fish at a location in a variant (\"[FOE+] All Candy Cane at Hawaii caught!\")")
+    @Desc("§7A line in chat when you've caught every fish at a location in a variant, or gigantic (\"[FOE+] All Candy Cane at Hawaii caught!\")")
     public ValidatedBoolean newVariantLocationDone = new ValidatedBoolean(true);
 
     @Name("FOE Catch Popup")
-    @Desc("§7The floating text for a fish you catch, when the Fish catch style is FOE. Its lines can be turned on and off here or in the HUD Editor (Popups)")
+    @Desc("§7The floating text for a fish you catch, when the Fish catch style is Floating or Both. Its lines can be turned on and off here or in the HUD Editor (Popups)")
     public ConfigGroup catchPopupGroup = new ConfigGroup("catch_popup_group");
 
     @Name("Show the catch popup")
@@ -1781,11 +1798,11 @@ public class HUDConfig extends Config {
     public ValidatedBoolean catchPopupShowLength = new ValidatedBoolean(true);
 
     @Name("Units")
-    @Desc("§7Weight and length in pounds and inches, kilograms and centimetres, or both")
+    @Desc("§7Weight and length in pounds and inches, kilograms and centimeters, or both")
     public ValidatedEnum<dannypx.foe.type.PopupUnits> catchPopupUnits = new ValidatedEnum<>(dannypx.foe.type.PopupUnits.BOTH, ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Show size bonus")
-    @Desc("§7Your size bonus when you caught it: the size bonuses on your lure or bait, rod and armour added up (one under \"While fishing ...\" only counts there)")
+    @Desc("§7Your size bonus when you caught it: the size bonuses on your lure or bait, rod and armor added up (one under \"While fishing ...\" only counts there)")
     public ValidatedBoolean catchPopupShowSizeBonus = new ValidatedBoolean(true);
 
     @Name("Size bonus only during contests")
@@ -1801,8 +1818,8 @@ public class HUDConfig extends Config {
     @Name("Y Position in %")
     public ValidatedInt catchPopupYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
-    @Name("Border colour")
-    @Desc("§7A box behind the catch popup with a border in this colour. Click to pick one; Default is no box, just the words")
+    @Name("Border color")
+    @Desc("§7A box behind the catch popup with a border in this color. Click to pick one; Default is no box, just the words")
     public ValidatedString catchPopupBorderColor = new ValidatedString("");
 
     @Name("Display time in seconds")
@@ -1819,7 +1836,7 @@ public class HUDConfig extends Config {
 
 
     @Name("FOE Pet Popup")
-    @Desc("§7The floating text for a pet you fish up, when the Pet catch style is FOE. Its lines can be turned on and off here or in the HUD Editor (Popups)")
+    @Desc("§7The floating text for a pet you fish up, when the Pet catch style is Floating or Both. Its lines can be turned on and off here or in the HUD Editor (Popups)")
     public ConfigGroup petPopupGroup = new ConfigGroup("pet_popup_group");
 
     @Name("Show the pet popup")
@@ -1850,14 +1867,14 @@ public class HUDConfig extends Config {
     public ValidatedBoolean petPopupShowInventoryFull = new ValidatedBoolean(true);
 
     @Name("X Position in %")
-    @Desc("§7Where the pet popup shows: move it in Move HUD Elements")
+    @Desc("§7Where the pet popup shows: move it in Move HUDs")
     public ValidatedInt petPopupXPosition = new ValidatedInt(50, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
     @Name("Y Position in %")
     public ValidatedInt petPopupYPosition = new ValidatedInt(30, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 
-    @Name("Border colour")
-    @Desc("§7A box behind the pet popup with a border in this colour. Click to pick one; Default is no box, just the words")
+    @Name("Border color")
+    @Desc("§7A box behind the pet popup with a border in this color. Click to pick one; Default is no box, just the words")
     public ValidatedString petPopupBorderColor = new ValidatedString("");
 
     @Name("Display time in seconds")

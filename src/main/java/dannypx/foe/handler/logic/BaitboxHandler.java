@@ -19,7 +19,7 @@ import java.util.Locale;
  * Opening a baitbox opens its Package menu with the bait inside ("Stock: 18x" each): a line in chat says what's in
  * it and what that's worth, once per package:
  * <pre>
- * BAITBOX » 26 Common · 15 Rare · worth $14,000
+ * [FOE+] [EPIC] Bait Pack $14,000 (41 bait)
  * </pre>
  * and the {@link dannypx.foe.handler.renderer.BaitValueBox} beside the menu shows the same. A bait's tooltip shows
  * what its stack is worth.
@@ -39,6 +39,9 @@ public final class BaitboxHandler {
     private long[] lastBait = null;
     private int lastBoxes = -1;
     private long[] baseline = null;
+    /// Your inventory a tick ago, and each kind of bait in it before the boxes were opened.
+    private ItemStack[] lastStacks = new ItemStack[36];
+    private List<Inside> had = List.of();
     private long until = 0L;
     private int opened = 0;
 
@@ -109,8 +112,11 @@ public final class BaitboxHandler {
             if (t != null && t.trim().startsWith("Color:")) colour = t.trim().substring("Color:".length()).trim();
         }
         Long own = null;
-        if (colour != null && !colour.isEmpty())
-            own = dannypx.foe.handler.store.BaitPriceOverrides.get(name + " (" + dannypx.foe.handler.store.BaitPictures.colourName(colour) + ")");
+        if (colour != null && !colour.isEmpty()) {
+            String listed = name + " (" + dannypx.foe.handler.store.BaitPictures.colourName(colour) + ")";
+            own = dannypx.foe.handler.store.BaitPriceOverrides.price(listed);
+            if (own == null && dannypx.foe.handler.store.BaitPriceOverrides.isEvent(listed)) return -1;
+        }
         if (own == null) own = dannypx.foe.handler.store.BaitPriceOverrides.get(name);
         if (own != null) return own;
         int r = -1;
@@ -185,7 +191,9 @@ public final class BaitboxHandler {
     /// One bait's price: yours for that bait (Bait Prices), else its rarity's; -1 when neither is known.
     public static long priceOf(ItemStack s) {
         // a lure's price is set per colour ("Saltwater Spoon (Silver)"); its plain name is the fallback
-        Long own = dannypx.foe.handler.store.BaitPriceOverrides.get(dannypx.foe.handler.store.BaitPictures.listedName(s));
+        String listed = dannypx.foe.handler.store.BaitPictures.listedName(s);
+        Long own = dannypx.foe.handler.store.BaitPriceOverrides.price(listed);
+        if (own == null && dannypx.foe.handler.store.BaitPriceOverrides.isEvent(listed)) return -1;
         if (own == null) own = dannypx.foe.handler.store.BaitPriceOverrides.get(s.getHoverName().getString());
         if (own != null) return own;
         int r = rarityOf(s);
@@ -204,6 +212,73 @@ public final class BaitboxHandler {
             if (r >= 0 && each >= 0) worth[r] += countOf(st) * each;
         }
         return worth;
+    }
+
+    /// One kind of bait that came out of a pack: what it looks like, its name (a lure's with its color), its rarity
+    /// and how many.
+    record Inside(ItemStack look, String name, int rarity, long count) {}
+
+    /// Each kind of bait among these stacks, the rarest first, then the most of.
+    static List<Inside> kinds(Iterable<ItemStack> stacks) {
+        java.util.Map<String, Inside> all = new java.util.LinkedHashMap<>();
+        for (ItemStack st : stacks) {
+            if (st == null || !isBait(st)) continue;
+            int r = rarityOf(st);
+            if (r < 0) continue;
+            String name = dannypx.foe.handler.store.BaitPictures.listedName(st).replaceAll("[\\uE000-\\uF8FF]", "").trim();
+            all.merge(name + "/" + r, new Inside(st, name, r, countOf(st)), (a, b) -> new Inside(a.look, a.name, a.rarity, a.count + b.count));
+        }
+        return sorted(all.values());
+    }
+
+    private static List<Inside> sorted(java.util.Collection<Inside> all) {
+        List<Inside> out = new java.util.ArrayList<>(all);
+        out.sort(java.util.Comparator.comparingInt((Inside i) -> -i.rarity).thenComparingLong(i -> -i.count).thenComparing(Inside::name));
+        return out;
+    }
+
+    /// What there's more of in `now` than there was in `before`.
+    static List<Inside> more(List<Inside> now, List<Inside> before) {
+        java.util.Map<String, Long> had = new java.util.HashMap<>();
+        for (Inside i : before) had.put(i.name + "/" + i.rarity, i.count);
+        List<Inside> out = new java.util.ArrayList<>();
+        for (Inside i : now) {
+            long n = i.count - had.getOrDefault(i.name + "/" + i.rarity, 0L);
+            if (n > 0) out.add(new Inside(i.look, i.name, i.rarity, n));
+        }
+        return sorted(out);
+    }
+
+    /// The bait in a menu's own slots, each kind.
+    static List<Inside> kindsIn(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        List<ItemStack> stacks = new java.util.ArrayList<>();
+        for (net.minecraft.world.inventory.Slot slot : menu.slots)
+            if (!(slot.container instanceof net.minecraft.world.entity.player.Inventory)) stacks.add(slot.getItem());
+        return kinds(stacks);
+    }
+
+    /// The most kinds listed on hover (the rest are counted), so it never runs off the screen.
+    static final int MOST_KINDS = 24;
+
+    /// On hover: each bait that was inside, its picture, its rarity's badge, its name and how many.
+    static MutableComponent insideList(List<Inside> all) {
+        MutableComponent out = Component.literal("What was inside").withStyle(net.minecraft.ChatFormatting.GOLD);
+        int shown = all.size() > MOST_KINDS ? MOST_KINDS - 1 : all.size();
+        for (Inside i : all.subList(0, shown)) {
+            Component pic = FoeChat.itemIcon(i.look);
+            if (pic.getSiblings().isEmpty()) pic = FoeChat.itemIcon(dannypx.foe.handler.store.BaitPictures.pictureFor(i.name));
+            Component badge = FoeChat.rarityWord(rarityName(i.rarity));
+            out.append(Component.literal("\n")).append(Component.empty().withStyle(net.minecraft.ChatFormatting.WHITE).append(pic));
+            if (badge != null) out.append(badge).append(Component.literal(" "));
+            out.append(Component.literal(i.name).withStyle(net.minecraft.ChatFormatting.WHITE))
+                    .append(Component.literal(String.format(Locale.ROOT, " (%,d)", i.count)).withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+        if (shown < all.size()) {
+            long left = 0;
+            for (Inside i : all.subList(shown, all.size())) left += i.count;
+            out.append(Component.literal(String.format(Locale.ROOT, "\nand %,d more kinds (%,d)", all.size() - shown, left)).withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+        return out;
     }
 
     /// The bait in a menu's own slots (not your inventory), by rarity.
@@ -254,24 +329,80 @@ public final class BaitboxHandler {
     /// The package being read: its contents, and since when they've stayed the same.
     private net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> pendingFor = null;
     private long[] pendingGot = new long[N], pendingWorth = new long[N];
+    private List<Inside> pendingInside = List.of();
     private long pendingSince = 0L;
     static final long SETTLE_MS = 400L;
 
-    private void tellPackage(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> menu, long[] got, long[] worth) {
+    private void tellPackage(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> menu, long[] got, long[] worth, List<Inside> inside) {
         pendingFor = null;
+        pendingInside = List.of();
         if (got == null || java.util.Arrays.stream(got).sum() <= 0) return;
         toldFor = menu;
         toldAt = System.currentTimeMillis();
         baseline = null;     // the package is the news, not the bait moving into your inventory after
         opened = 0;
         if (Configs.mainConfig.baitboxValueChat.get()) {
-            Component msg = messageWorth(got, worth, 1);
+            Component msg = messageWorth(got, worth, 1, openedRarity(), inside);
             if (msg != null) FoeChat.send(msg);
         }
     }
 
+    //region The rarity of the pack you opened
+    /// A bait pack ("Standard Bait Package", "Kenai River Bait Package"), or an old baitbox.
+    static boolean isPack(ItemStack s) {
+        String n = s.getHoverName().getString().toLowerCase(Locale.ROOT);
+        return n.contains("bait package") || n.contains("bait pack") || isBaitbox(s);
+    }
+
+    /// How many packs of each rarity you had a tick ago, the one last in your hand, and the rarity you last had one
+    /// fewer of; each with when.
+    private int[] packs = null;
+    private int heldPack = -1, usedPack = -1;
+    private long heldPackAt = 0L, usedPackAt = 0L;
+    /// The menu open a tick ago, and the pack it's the inside of.
+    private Object packMenu = null;
+    private int menuPack = -1;
+    private long menuPackAt = 0L;
+
+    private void watchPacks(Minecraft mc, long now) {
+        for (ItemStack s : new ItemStack[]{mc.player.getOffhandItem(), mc.player.getMainHandItem()}) {
+            if (s.isEmpty() || !isPack(s)) continue;
+            heldPack = rarityOf(s);
+            heldPackAt = now;
+        }
+        int[] have = new int[N];
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            ItemStack s = mc.player.getInventory().getItem(i);
+            if (s.isEmpty() || !isPack(s)) continue;
+            int r = rarityOf(s);
+            if (r >= 0) have[r] += s.getCount();
+        }
+        // one fewer: that's the one (when several rarities went at once, none can be told by this)
+        if (packs != null) {
+            int fewer = -1, kinds = 0;
+            for (int r = 0; r < N; r++) if (have[r] < packs[r]) { fewer = r; kinds++; }
+            if (kinds == 1) { usedPack = fewer; usedPackAt = now; }
+        }
+        packs = have;
+        net.minecraft.client.gui.screens.Screen open = mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs && packageOpen(cs) ? cs : null;
+        if (open != null && open != packMenu) {
+            menuPack = now - heldPackAt < 3_000L ? heldPack : -1;
+            menuPackAt = now;
+        }
+        if (open != null) packMenu = open;
+    }
+
+    /// The rarity of the pack just opened (0-4), or -1 when it can't be told: the one your inventory has one fewer of
+    /// since it opened, else the one that was in your hand.
+    private int openedRarity() {
+        if (usedPack >= 0 && usedPackAt >= menuPackAt - 1_500L) return usedPack;
+        return menuPack;
+    }
+    //endregion
+
     public void tick(Minecraft mc) {
-        if (mc.player == null) { lastBait = null; lastBoxes = -1; baseline = null; return; }
+        if (mc.player == null) { java.util.Arrays.fill(lastStacks, null); had = List.of(); lastBait = null; lastBoxes = -1; baseline = null; packs = null; return; }
+        watchPacks(mc, System.currentTimeMillis());
         // A package open: say what's in it, once, when its contents have all arrived (the server fills the menu
         // over a few ticks; telling at the first slot gave a fraction of the box) and every item in it has been
         // opened (each starts as an "Unopened" ?, revealed one at a time; telling at the first reveal gave one stack).
@@ -283,13 +414,14 @@ public final class BaitboxHandler {
                 pendingFor = cs;
                 pendingGot = got;
                 pendingWorth = worthIn(cs.getMenu());
+                pendingInside = kindsIn(cs.getMenu());
                 pendingSince = now0;
             } else if (now0 - pendingSince >= SETTLE_MS && !anyUnopened(cs.getMenu())) {
-                tellPackage(cs, got, worthIn(cs.getMenu()));
+                tellPackage(cs, got, worthIn(cs.getMenu()), kindsIn(cs.getMenu()));
             }
         } else if (pendingFor != null && pendingFor != toldFor && open != pendingFor) {
             // closed before it settled: what it held last
-            tellPackage(pendingFor, pendingGot, pendingWorth);
+            tellPackage(pendingFor, pendingGot, pendingWorth, pendingInside);
         }
         long[] bait = new long[N];
         int boxes = 0;
@@ -307,7 +439,10 @@ public final class BaitboxHandler {
         long now = System.currentTimeMillis();
         if (lastBoxes >= 0 && boxes < lastBoxes && lastBait != null) {
             boxUsedAt = now;
-            if (baseline == null) baseline = lastBait.clone();
+            if (baseline == null) {
+                baseline = lastBait.clone();
+                had = kinds(java.util.Arrays.asList(lastStacks));
+            }
             opened += lastBoxes - boxes;
             until = now + WINDOW_MS;
         }
@@ -317,12 +452,15 @@ public final class BaitboxHandler {
             long[] got = new long[N];
             for (int r = 0; r < N; r++) got[r] = Math.max(0, bait[r] - baseline[r]);
             if (Configs.mainConfig.baitboxValueChat.get()) {
-                Component msg = message(got, prices(), opened);
+                Component msg = message(got, prices(), opened, openedRarity(),
+                        more(kinds(mc.player.getInventory().getNonEquipmentItems()), had));
                 if (msg != null) FoeChat.send(msg);
             }
             baseline = null;
+            had = List.of();
             opened = 0;
         }
+        for (int i = 0; i < 36; i++) lastStacks[i] = mc.player.getInventory().getItem(i);
         lastBait = bait;
         lastBoxes = boxes;
     }
@@ -347,36 +485,34 @@ public final class BaitboxHandler {
     }
 
     /// Package-private for tests: the chat line for what came out of `opened` boxes, or null when nothing did: the
-    /// box's total value and how much bait, the rarities on hover.
+    /// box's total value and how much bait, each bait on hover.
     /// <pre>
-    /// [FOE+] BAITBOX  $8,250  (33 bait)
+    /// [FOE+] [EPIC] Bait Pack $8,250 (33 bait)
     /// </pre>
-    static Component message(long[] got, long[] prices, int opened) {
+    static Component message(long[] got, long[] prices, int opened, int rarity, List<Inside> inside) {
         long[] worth = new long[N];
         for (int r = 0; r < Math.min(N, Math.min(got.length, prices.length)); r++) worth[r] = got[r] * prices[r];
-        return messageWorth(got, worth, opened);
+        return messageWorth(got, worth, opened, rarity, inside);
     }
 
     /// The same, with what each rarity's bait is worth worked out already (bait with your own prices).
-    static Component messageWorth(long[] got, long[] worthByRarity, int opened) {
+    static Component messageWorth(long[] got, long[] worthByRarity, int opened, int rarity, List<Inside> inside) {
         long total = 0, count = 0;
-        MutableComponent breakdown = Component.literal("What was inside").withStyle(net.minecraft.ChatFormatting.GOLD);
-        int[] colors = {dannypx.foe.helper.FoeLocations.rarityColor("common"), dannypx.foe.helper.FoeLocations.rarityColor("rare"), dannypx.foe.helper.FoeLocations.rarityColor("epic"), dannypx.foe.helper.FoeLocations.rarityColor("legendary"), dannypx.foe.helper.FoeLocations.rarityColor("mythical")};
-        String[] names = {"Common", "Rare", "Epic", "Legendary", "Mythical"};
         for (int r = 0; r < Math.min(N, got.length); r++) {
             if (got[r] <= 0) continue;
             long worth = worthByRarity[r];
-            breakdown.append(Component.literal("\n" + String.format(Locale.ROOT, "%,d ", got[r])).withStyle(net.minecraft.ChatFormatting.WHITE))
-                    .append(Component.literal(names[r]).withColor(colors[r]))
-                    .append(Component.literal("  " + money(worth)).withStyle(net.minecraft.ChatFormatting.GRAY));
             total += worth;
             count += got[r];
         }
         if (count <= 0) return null;
-        MutableComponent line = FoeChat.line(opened > 1 ? "BAITBOXES ×" + opened : "BAITBOX", FoeChat.GOLD)
+        // the pack's rarity as its badge, written as its word: a copied line reads "Mythical Bait Pack $248,000 (248 bait)"
+        Component badge = FoeChat.rarityWord(rarityName(rarity));
+        MutableComponent line = FoeChat.prefix();
+        if (badge != null) line.append(badge).append(Component.literal(" "));
+        line.append(Component.literal(opened > 1 ? opened + "x Bait Packs " : "Bait Pack ").withColor(FoeChat.GOLD).withStyle(net.minecraft.ChatFormatting.BOLD))
                 .append(Component.literal(money(total)).withStyle(net.minecraft.ChatFormatting.GREEN, net.minecraft.ChatFormatting.BOLD))
-                .append(Component.literal(String.format(Locale.ROOT, "  (%,d bait)", count)).withStyle(net.minecraft.ChatFormatting.GRAY));
-        Component hover = breakdown;
+                .append(Component.literal(String.format(Locale.ROOT, " (%,d bait)", count)).withStyle(net.minecraft.ChatFormatting.GRAY));
+        Component hover = insideList(inside);
         return line.withStyle(style -> style.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hover)));
     }
 }

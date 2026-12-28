@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * beside it how bright. Below, a few ready colours, the colour as hex ("#FF77CC") to type in, Default (the setting's
  * own colour) and Done. The colour is used as you pick it, so you see it on the HUD straight away.
  */
-public class ColorPickerScreen extends Screen {
+public class ColorPickerScreen extends Screen implements MenuScale.Fits {
     private static final int WHEEL = 100, TEX = 128, BAR_W = 10, PANEL_W = 236, PANEL_H = 176;
     private static final Identifier WHEEL_TEX = Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "color_wheel");
     private static boolean made = false;
@@ -79,7 +79,7 @@ public class ColorPickerScreen extends Screen {
                 img.setPixel(x, y, Math.max(0, Math.min(255, a)) << 24 | c);
             }
         }
-        net.minecraft.client.Minecraft.getInstance().getTextureManager().register(WHEEL_TEX, new DynamicTexture(() -> "FOE+ colour wheel", img));
+        net.minecraft.client.Minecraft.getInstance().getTextureManager().register(WHEEL_TEX, new DynamicTexture(() -> "FOE+ color wheel", img));
         made = true;
     }
 
@@ -114,6 +114,12 @@ public class ColorPickerScreen extends Screen {
         if (updateHex && hex != null) hex.setValue(hexOf(rgb()));
     }
 
+    /// As the menu behind it, which it draws.
+    @Override
+    public boolean fits() {
+        return MenuScale.of(parent);
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         parent.render(g, -1, -1, delta);
@@ -130,14 +136,14 @@ public class ColorPickerScreen extends Screen {
         int mx = wx + WHEEL / 2 + (int) Math.round(Math.cos(ang) * s * WHEEL / 2);
         int my = wy + WHEEL / 2 + (int) Math.round(Math.sin(ang) * s * WHEEL / 2);
         g.renderOutline(mx - 3, my - 3, 7, 7, 0xFF000000);
-        g.renderOutline(mx - 2, my - 2, 5, 5, 0xFFFFFFFF);
+        g.renderOutline(mx - 2, my - 2, 5, 5, 0xFFFEFEFE);
 
         // the brightness: the colour at full brightness down to black
         int full = java.awt.Color.HSBtoRGB(h, s, 1f) | 0xFF000000;
         g.fillGradient(bx, wy, bx + BAR_W, wy + WHEEL, full, 0xFF000000);
         g.renderOutline(bx - 1, wy - 1, BAR_W + 2, WHEEL + 2, 0xFF22405E);
         int ky = wy + Math.round((1 - v) * WHEEL);
-        g.fill(bx - 2, ky - 1, bx + BAR_W + 2, ky + 1, 0xFFFFFFFF);
+        g.fill(bx - 2, ky - 1, bx + BAR_W + 2, ky + 1, 0xFFFEFEFE);
 
         // what it looks like, and its hex
         int sx = bx + BAR_W + 12;
@@ -154,7 +160,7 @@ public class ColorPickerScreen extends Screen {
         for (int i = 0; i < PRESETS.length; i++) {
             int x = wx + i * 18;
             boolean hot = mouseX >= x && mouseX < x + 14 && mouseY >= ry && mouseY < ry + 14;
-            g.fill(x - 1, ry - 1, x + 15, ry + 15, hot ? 0xFFFFFFFF : 0xFF22405E);
+            g.fill(x - 1, ry - 1, x + 15, ry + 15, hot ? 0xFFFEFEFE : 0xFF22405E);
             g.fill(x, ry, x + 14, ry + 14, dannypx.foe.helper.Swatch.solid(PRESETS[i]));
         }
 
@@ -193,7 +199,7 @@ public class ColorPickerScreen extends Screen {
         int by = py + PANEL_H - 22;
         if (my >= by && my < by + 16) {
             if (mx >= px + 10 && mx < px + 80) {
-                ConfirmReset.restore(this, "this colour", () -> {
+                ConfirmReset.restore(this, "this color", () -> {
                     isDefault = true;
                     set.accept("");
                     fromRgb(own);

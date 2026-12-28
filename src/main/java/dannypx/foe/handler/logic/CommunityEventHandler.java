@@ -277,7 +277,7 @@ public class CommunityEventHandler {
             Last l = new Last();
             l.kind = kind; l.total = total; l.goal = goal; l.contribution = contribution; l.savedAt = System.currentTimeMillis();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, GSON.toJson(l));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(l));
         } catch (Throwable ignored) {
             // shown from the next answer instead
         }

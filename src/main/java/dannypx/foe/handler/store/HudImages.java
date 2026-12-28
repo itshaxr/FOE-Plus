@@ -105,6 +105,7 @@ public final class HudImages {
         if (l != null) return l;
         Long f = failed.get(name);
         if (f != null && System.currentTimeMillis() - f < 10_000L) return null;
+        List<Identifier> made = new ArrayList<>();
         try {
             File file = folder().resolve(name).toFile();
             if (!file.isFile()) { failed.put(name, System.currentTimeMillis()); return null; }
@@ -125,6 +126,7 @@ public final class HudImages {
                 for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) ni.setPixel(x, y, img.getRGB(x, y));
                 ids[i] = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, base + "/" + i);
                 Minecraft.getInstance().getTextureManager().register(ids[i], new DynamicTexture(() -> "FOE+ HUD image " + name, ni));
+                made.add(ids[i]);
                 ds[i] = Math.max(20, delays.get(i));
                 total += ds[i];
             }
@@ -133,6 +135,8 @@ public final class HudImages {
             return l;
         } catch (Exception e) {
             LoggerHandler.error(e);
+            // the frames that did load aren't kept: it's tried again from the start
+            for (Identifier id : made) Minecraft.getInstance().getTextureManager().release(id);
             failed.put(name, System.currentTimeMillis());
             return null;
         }

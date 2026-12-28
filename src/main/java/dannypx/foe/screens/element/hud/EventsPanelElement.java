@@ -58,7 +58,7 @@ public class EventsPanelElement extends PanelElement {
     static final List<String> EVENT_BOOSTERS = List.of("money", "xp", "luck", "scale", "event");
 
     /// "$ Money Booster 2x · 59:12" (or "$ Booster 2x · 59:12"): a global booster and its time left, counting down.
-    static Component booster(String kind, double multiplier, long msLeft) {
+    static Line booster(String kind, double multiplier, long msLeft) {
         String name = switch (kind) {
             case "luck" -> "Luck";
             case "scale" -> "Scale";
@@ -71,29 +71,69 @@ public class EventsPanelElement extends PanelElement {
             case "luck" -> 0x00AAAA;
             case "scale" -> 0x5555FF;
             case "xp" -> 0x55FFFF;
-            case "event" -> 0xFF5555;
+            case "event" -> 0xFFFF55;
             default -> 0x55FF55;
         };
         String times = multiplier <= 0 ? "" : " " + (multiplier == Math.rint(multiplier)
                 ? String.valueOf((long) multiplier) : String.valueOf(multiplier)) + "x";
-        // its own picture, as on the server's profile: ♣ Luck, ⚓ Scale, the flask for XP, $ for Money
+        // its own picture, as on the server's profile: ♣ Luck, ⚓ Scale, the flask for XP, $ for Money; a bell for Event
         Component icon = switch (kind) {
             case "luck" -> dannypx.foe.helper.NameTagMarker.club(color);
             case "scale" -> dannypx.foe.helper.NameTagMarker.anchor(color);
             case "xp" -> Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS).withColor(color));
-            case "event" -> Component.literal("✦").withColor(color);
+            case "event" -> Component.literal("\uE01F").withStyle(st -> st.withFont(STAT_ICONS).withColor(color));
             default -> Component.literal("$").withColor(color);
         };
-        // the five pictures aren't the same width: each padded to the widest (the event's ✦ too), so the names line up
-        int col = dannypx.foe.helper.NameTagMarker.widest(dannypx.foe.helper.NameTagMarker.club(color),
-                dannypx.foe.helper.NameTagMarker.anchor(color), Component.literal("$"),
-                Component.literal("\uE01D").withStyle(st -> st.withFont(STAT_ICONS)), Component.literal("✦"));
-        icon = dannypx.foe.helper.NameTagMarker.padIcon(icon, col);
         String title = Configs.hudConfig.eventsShortBoosters.get() ? "Booster" : name + " Booster";
-        return join(icon, Component.literal(" " + title).withColor(color),
+        return line(icon, Component.literal(title).withColor(color),
                 Component.literal(times).withStyle(ChatFormatting.WHITE),
                 Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY),
                 Component.literal(StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD));
+    }
+
+    /// One event: its symbol, and the words after it.
+    record Line(Component icon, Component words) {}
+
+    private static Line line(Component icon, Component... words) {
+        return new Line(icon, join(words));
+    }
+
+    /// A plain text symbol in one color.
+    private static Component sign(String text, int color) {
+        return Component.literal(text).withColor(color);
+    }
+
+    /// One of FOE+'s own pictures that has its own colors, so it's drawn white.
+    private static Component pic(String glyph) {
+        return Component.literal(glyph).withStyle(st -> st.withFont(STAT_ICONS).withColor(0xFFFFFF));
+    }
+
+    /// A rain cloud, the server's bolt, or a tornado for a supercell.
+    private static Component weatherIcon(dannypx.foe.handler.logic.WeatherEventHandler.Kind kind) {
+        return switch (kind) {
+            case RAIN -> pic("\uE022");
+            case THUNDERSTORM -> sign(kind.icon, kind.color);
+            case SUPERCELL -> pic("\uE023");
+        };
+    }
+
+    /// The moon with its craters, in that moon's color.
+    private static Component moonIcon(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon) {
+        return pic(switch (moon) {
+            case FULL -> "\uE024";
+            case BLUE -> "\uE025";
+            case SUPER -> "\uE026";
+            case BLOOD -> "\uE027";
+        });
+    }
+
+    /// The lines as shown: every symbol padded to the widest one that's on now, so all the names start at the same place.
+    private static List<Component> aligned(List<Line> lines) {
+        int widest = 0;
+        for (Line l : lines) widest = Math.max(widest, dannypx.foe.helper.NameTagMarker.widest(l.icon()));
+        List<Component> out = new ArrayList<>(lines.size());
+        for (Line l : lines) out.add(join(dannypx.foe.helper.NameTagMarker.padIcon(l.icon(), widest), Component.literal(" "), l.words()));
+        return out;
     }
 
     /// " · Shards 1 in 25": what the event does, unless descriptions are turned off.
@@ -138,39 +178,39 @@ public class EventsPanelElement extends PanelElement {
     }
 
     /// "🐟 Fish Frenzy at Hawaii 33:37"
-    static Component frenzy(String location, long msLeft) {
-        return join(Component.literal("\uE01C").withStyle(st -> st.withFont(STAT_ICONS).withColor(FRENZY_COLOR)),
-                Component.literal(" Fish Frenzy").withColor(FRENZY_COLOR),
+    static Line frenzy(String location, long msLeft) {
+        return line(Component.literal("\uE01C").withStyle(st -> st.withFont(STAT_ICONS).withColor(FRENZY_COLOR)),
+                Component.literal("Fish Frenzy").withColor(FRENZY_COLOR),
                 at(location),
                 Component.literal((Configs.hudConfig.eventsShowPlaces.get() ? " " : " · ") + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD));
     }
 
-    /// "♣ Blooming Oasis · +100% Pet Luck · 14:30" (the description can be turned off)
-    static Component oasis(long msLeft, boolean exact) {
-        return join(Component.literal("♣ Blooming Oasis").withColor(OASIS_COLOR),
+    /// "(flower) Blooming Oasis · +100% Pet Luck · 14:30" (the description can be turned off)
+    static Line oasis(long msLeft, boolean exact) {
+        return line(pic("\uE020"), Component.literal("Blooming Oasis").withColor(OASIS_COLOR),
                 description("+100% Pet Luck"),
                 msLeft > 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD)
                         : Component.empty());
     }
 
-    /// "⚠ Gold Rush · Shards 1 in 25 · 14:30" (the description can be turned off)
-    static Component goldRush(long msLeft, boolean exact) {
-        return join(Component.literal("⚠ Gold Rush").withColor(GOLD_RUSH_COLOR),
+    /// "(pickaxe) Gold Rush · Shards 1 in 25 · 14:30" (the description can be turned off)
+    static Line goldRush(long msLeft, boolean exact) {
+        return line(pic("\uE021"), Component.literal("Gold Rush").withColor(GOLD_RUSH_COLOR),
                 description("Shards 1 in 25"),
                 msLeft > 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD)
                         : Component.empty());
     }
 
     /// "🦶 Witching Hour at Cypress Lake · 2:10"
-    static Component cryptid(AlertHandler.Alert alert, String location, long msLeft) {
-        return join(alert.iconText(), Component.literal(alert.displayName).withColor(alert.color),
+    static Line cryptid(AlertHandler.Alert alert, String location, long msLeft) {
+        return line(alert.iconPic(), Component.literal(alert.displayName).withColor(alert.color),
                 at(location),
                 msLeft > 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
     }
 
     /// "★ Fabled Fish at Danube River · up 12:03"
-    static Component fabled(String location, long msSince) {
-        return join(Component.literal("★ Fabled Fish").withColor(FABLED_COLOR),
+    static Line fabled(String location, long msSince) {
+        return line(sign("★", FABLED_COLOR), Component.literal("Fabled Fish").withColor(FABLED_COLOR),
                 at(location.isEmpty() ? "Unknown location" : location),
                 msSince >= 0
                         ? Component.literal(" · up " + StoreTimerHandler.clock(msSince)).withStyle(ChatFormatting.GOLD)
@@ -179,37 +219,37 @@ public class EventsPanelElement extends PanelElement {
 
     /// "⚡ Thunderstorm · +100 Bite Speed · 4:12" (or "· up 3:12" while how long it lasts isn't
     /// known yet). The weather is the same everywhere, so no place. The description can be turned off.
-    static Component weather(dannypx.foe.handler.logic.WeatherEventHandler.Kind kind, long msLeft, long msSince) {
-        return join(Component.literal(kind.icon + " " + kind.displayName).withColor(kind.color),
+    static Line weather(dannypx.foe.handler.logic.WeatherEventHandler.Kind kind, long msLeft, long msSince) {
+        return line(weatherIcon(kind), Component.literal(kind.displayName).withColor(kind.color),
                 description(kind.description),
                 msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD)
                         : Component.literal(" · up " + StoreTimerHandler.clock(Math.max(0L, msSince))).withStyle(ChatFormatting.GOLD));
     }
 
-    /// "⌒ Rainbow · +500 Luck · 4:12" in the rainbow's colours (or "· up 3:12", or nothing, while its time isn't known).
-    static Component rainbow(long msLeft, long msSince) {
+    /// "(arch) Rainbow · +500 Luck · 4:12" in the rainbow's colours (or "· up 3:12", or nothing, while its time isn't known).
+    static Line rainbow(long msLeft, long msSince) {
         int[] colours = {0xFF5555, 0xFFAA00, 0xFFFF55, 0x55FF55, 0x55FFFF, 0x5599FF, 0xD27BFF};
-        String word = "⌒ Rainbow";
+        String word = "Rainbow";
         net.minecraft.network.chat.MutableComponent name = Component.empty();
-        for (int i = 0; i < word.length(); i++) name.append(Component.literal(String.valueOf(word.charAt(i))).withColor(colours[i % colours.length]));
-        return join(name, description("+500 Luck"),
+        for (int i = 0; i < word.length(); i++) name.append(Component.literal(String.valueOf(word.charAt(i))).withColor(colours[(i + 2) % colours.length]));
+        return line(pic("\uE01E"), name, description("+500 Luck"),
                 msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD)
                         : msSince >= 0 ? Component.literal(" · up " + StoreTimerHandler.clock(msSince)).withStyle(ChatFormatting.GOLD)
                         : Component.empty());
     }
 
-    /// "○ Full Moon 🌊 🌙 · 1:04": the moon with the icons of the cryptids out with it, on one line.
-    static Component moonWith(Component moonName, List<AlertHandler.Alert> cryptids, long msLeft) {
+    /// "(moon) Full Moon 🌊 🌙 · 1:04": the moon with the icons of the cryptids out with it, on one line.
+    static Line moonWith(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon, List<AlertHandler.Alert> cryptids, long msLeft) {
         net.minecraft.network.chat.MutableComponent icons = Component.empty();
         if (!cryptids.isEmpty()) icons.append(Component.literal(" "));
         for (AlertHandler.Alert a : cryptids) icons.append(a.iconText());     // each icon has its space after it
-        return join(moonName, icons,
+        return line(moonIcon(moon), Component.literal(moon.displayName).withColor(moon.color), icons,
                 msLeft >= 0 ? Component.literal((cryptids.isEmpty() ? " · " : "· ") + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
     }
 
-    /// "○ Blood Moon · 5:10" (or just the name while how long moons last isn't known).
-    static Component moon(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon, long msLeft) {
-        return join(Component.literal("○ " + moon.displayName).withColor(moon.color),
+    /// "(moon) Blood Moon · 5:10" (or just the name while how long moons last isn't known).
+    static Line moon(dannypx.foe.handler.logic.MoonTimerHandler.Moon moon, long msLeft) {
+        return line(moonIcon(moon), Component.literal(moon.displayName).withColor(moon.color),
                 msLeft >= 0 ? Component.literal(" · " + StoreTimerHandler.clock(msLeft)).withStyle(ChatFormatting.GOLD) : Component.empty());
     }
 
@@ -228,7 +268,7 @@ public class EventsPanelElement extends PanelElement {
     @Override
     protected List<Component> lines() {
         combinedMoon = false;
-        List<Component> lines = new ArrayList<>();
+        List<Line> lines = new ArrayList<>();
         EventTimesHandler events = EventTimesHandler.instance();
         var c = Configs.hudConfig;
         if (c.eventsShowFrenzy.get() && events.frenzyActive()) lines.add(frenzy(events.frenzyLocation(), events.frenzyRemainingMs()));
@@ -253,13 +293,13 @@ public class EventsPanelElement extends PanelElement {
             if (!c.eventsShowMoon.get()) { /* moons off */ }
             else if (moon != null && c.eventsCombineMoon.get()) {
                 // the moon's cryptids (Bessie, Rougarou) on its line, as icons; they're left out below
-                lines.add(moonWith(Component.literal("○ " + moon.displayName).withColor(moon.color), moonCryptids(c), AlertHandler.instance().moonMsLeft()));
+                lines.add(moonWith(moon, moonCryptids(c), AlertHandler.instance().moonMsLeft()));
                 combinedMoon = true;
             }
             else if (moon != null) lines.add(moon(moon, AlertHandler.instance().moonMsLeft()));
             // up by the schedule, chat not in yet (which moon it is comes with that line)
             else if (dannypx.foe.handler.logic.MoonTimerHandler.instance().scheduledUp())
-                lines.add(join(Component.literal("○ Moon").withColor(0xDDDDDD),
+                lines.add(line(moonIcon(dannypx.foe.handler.logic.MoonTimerHandler.Moon.FULL), Component.literal("Moon").withColor(0xDDDDDD),
                         Component.literal(" · " + StoreTimerHandler.clock(AlertHandler.instance().moonMsLeft())).withStyle(ChatFormatting.GOLD)));
         }
         StoreTimerHandler boosters = StoreTimerHandler.instance();
@@ -282,17 +322,17 @@ public class EventsPanelElement extends PanelElement {
             for (AlertHandler.Active a : alerts.active()) if (a.alert() == AlertHandler.Alert.FABLED) since = a.msSince();
             lines.add(fabled(alerts.fabledLocationName(), since));
         }
-        return lines;
+        return aligned(lines);
     }
 
     @Override
     protected List<Component> previewLines() {
-        return List.of(frenzy("Hawaii", 33 * 60_000L + 37_000L), oasis(14 * 60_000L + 30_000L, false),
+        return aligned(List.of(frenzy("Hawaii", 33 * 60_000L + 37_000L), oasis(14 * 60_000L + 30_000L, false),
                 goldRush(11 * 60_000L + 12_000L, false),
                 weather(dannypx.foe.handler.logic.WeatherEventHandler.Kind.THUNDERSTORM, 4 * 60_000L + 12_000L, 0L),
                 moon(dannypx.foe.handler.logic.MoonTimerHandler.Moon.BLOOD, 5 * 60_000L + 10_000L),
                 booster("money", 2, 59 * 60_000L + 12_000L),
                 booster("luck", 2, 41 * 60_000L + 8_000L),
-                fabled("Danube River", 12 * 60_000L + 3_000L));
+                fabled("Danube River", 12 * 60_000L + 3_000L)));
     }
 }

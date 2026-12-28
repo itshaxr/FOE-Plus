@@ -186,6 +186,7 @@ public class CatchingHandler extends Handler {
     /// for here (that looks back from the catch's title, which never came).
     private void countCatch(FishTagObject found, boolean late) {
         Pair<Boolean, FishTagObject> foundFish = Pair.ofTrue(found);
+        if (!late) SnappedFish.onCatch();
         safely("variant tracker", () -> dannypx.foe.handler.store.VariantTracker.instance().onCatch(found));
         {
             {
@@ -265,8 +266,13 @@ public class CatchingHandler extends Handler {
             } else {
                 // a quest's, event's, contest's or strongbox's shard that came in with the catch: counted as a reward
                 String type = validatedItem.value2().getType();
-                if (type != null && type.toLowerCase(java.util.Locale.ROOT).contains("shard") && RewardShards.isReward(type, count)) return;
-                Pair<String, Integer> prevStats = dannypx.foe.helper.Safe.get("caught item", () -> StatsDataHandler.instance().setOtherItem(validatedItem.value2(), count), null);
+                if (type != null && type.toLowerCase(java.util.Locale.ROOT).contains("shard")) {
+                    count -= RewardShards.rewardPart(itemStack.getHoverName().getString(), count);
+                }
+                // (all of it a reward, or a stack that got smaller: nothing was caught)
+                if (count <= 0) return;
+                final int caught = count;
+                Pair<String, Integer> prevStats = dannypx.foe.helper.Safe.get("caught item", () -> StatsDataHandler.instance().setOtherItem(validatedItem.value2(), caught), null);
                 if (prevStats == null) return;
                 lastCaughtItems.add(Triplet.of(validatedItem.value2(), count, prevStats));
                 DailyQuestHandler.instance().onItemCaught(validatedItem.value2(), count);
@@ -460,6 +466,8 @@ public class CatchingHandler extends Handler {
     }
 
     public void scanFishListener(Component title) {
+        // (a title is sent to you alone; a catch summary can be anyone's near you)
+        if (title.getString().length() == 1 && title.getString().charAt(0) > 0xE000 && title.getString().charAt(0) < 0xE999) SnappedFish.onCatch();
         if(scanDone
                 && System.currentTimeMillis() - startScanTime > Configs.handlerConfig.catchingFishCheckWindow.get()
         ) {

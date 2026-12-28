@@ -1,0 +1,23 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "A": 0,
+        "E": 0,
+        "B": 0,
+        "D": 0,
+        "L": 0
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "fishonmcextras:font/tag/fabled_badge.png",
+      "ascent": 6,
+      "height": 7,
+      "chars": [
+        "F"
+      ]
+    }
+  ]
+}

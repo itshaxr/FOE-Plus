@@ -120,21 +120,25 @@ public final class RewardShards {
         }
     }
 
-    /// A shard item just turned up (`type`, `count`): it's a reward's (and taken off the list) rather than fished.
-    public static boolean isReward(String type, int count) {
-        if (type == null) return false;
-        String t = type.toLowerCase(Locale.ROOT);
+    /// `count` of a shard just turned up in your inventory: how many of them are a reward's (and taken off the list)
+    /// rather than fished. By the item's name ("Arid Shard"): its type is the same for every shard, and going by that
+    /// none ever matched, so a reward that came in with a catch was counted as fished too.
+    public static int rewardPart(String itemName, int count) {
+        String name = CatchingHandler.letters(clean(itemName));
+        if (name.isEmpty() || count <= 0) return 0;
         long now = System.currentTimeMillis();
         recent.removeIf(r -> now - (long) r[2] > ITEM_MS);
-        for (var it = recent.iterator(); it.hasNext(); ) {
+        int left = count;
+        for (var it = recent.iterator(); it.hasNext() && left > 0; ) {
             Object[] r = it.next();
-            String name = (String) r[0];
-            if (!name.isEmpty() && (t.contains(name) || name.contains(t)) && (int) r[1] == count) {
-                it.remove();
-                return true;
-            }
+            if (!name.equals(CatchingHandler.letters((String) r[0]))) continue;
+            int took = Math.min(left, (int) r[1]);
+            left -= took;
+            // (the rest of it can be in another slot)
+            if (took == (int) r[1]) it.remove();
+            else r[1] = (int) r[1] - took;
         }
-        return false;
+        return count - left;
     }
 
     static String clean(String raw) {

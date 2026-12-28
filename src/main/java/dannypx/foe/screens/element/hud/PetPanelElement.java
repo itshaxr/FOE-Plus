@@ -191,6 +191,7 @@ public class PetPanelElement extends PanelElement {
     protected List<Component> lines() {
         List<Component> lines = new ArrayList<>();
         if (!hasPet()) {
+            shows("");
             lines.add(Component.literal("No pet equipped").withStyle(ChatFormatting.RED));
             return lines;
         }
@@ -200,6 +201,7 @@ public class PetPanelElement extends PanelElement {
         float needed = pet.contains(PetTagObject.XP_NEED) ? pet.getFloat(PetTagObject.XP_NEED) : 0f;
         Component rating = pet.getRatingComponent();
         ItemStack held = PetHeldItem.of(pet);
+        shows(pet.getName() + "/" + held.getHoverName().getString());
         List<Component> out = petLines(pet.getRarityComponent(), pet.getName(), pet.getLevel(), current, needed,
                 rating.getString().isBlank() ? null : rating, pet.getTotalPercent(),
                 held.isEmpty() || !dannypx.foe.config.Configs.hudConfig.petPanelItemLine.get() ? null : held.getHoverName(), xpStyle());

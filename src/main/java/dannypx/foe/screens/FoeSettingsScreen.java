@@ -33,13 +33,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * FOE+'s settings: every option of every FOE+ config, laid out by category (General, HUD, Inventory, Visuals,
- * Controls, Auto Tip, and the developer pages behind a link), in the O menu's look. The HUD page lists every HUD on
- * the left and shows the one picked on the right. Each option gets the control that fits it: a switch, a ‹ › picker,
- * a slider with its value, a text box, a key. The settings themselves are still FOE+'s Fzzy Config ones (read from
- * them as they are, saved the same way), so nothing is lost; the classic screen is one click away for anything else.
+ * FOE+'s settings, in the O menu's window and look. Down the left: a search over all of them, and the topics (HUDs,
+ * Catches, Chat...). A topic shows its pages as cards, a HUD's with its switch; a page shows its options under short
+ * headings, with the HUD as it looks now beside them. Where each option sits and what it's called is written in
+ * data/settings_map.txt ({@link SettingsMap}). The settings themselves are still FOE+'s Fzzy Config ones (read from them
+ * as they are, saved the same way), so nothing is lost.
  */
-public class FoeSettingsScreen extends Screen {
+public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     //region Model
     /// One option, or a group of them.
     static final class Node {
@@ -124,9 +124,9 @@ public class FoeSettingsScreen extends Screen {
 
     /// Options no longer used (kept in the file so old settings load).
     public static final java.util.Set<String> HIDDEN = java.util.Set.of("petPriceSheetUrl", "maxLuckGreenClub",
-            // circles or squares: picked with the rarity mark itself (one option, "Rarity marks behind items")
-            "rarityCircleShape", "rarityCircleGradient",
-            // moved to O → Customize → Sounds (only set what the sound started as)
+            // no longer does anything
+            "rarityCircleGradient",
+            // moved to O → Settings → Sounds (only set what the sound started as)
             "inventoryWarningSoundType",
             // set with the dismiss key (default -) at each place, not typed in
             "gearWarningHiddenAt");
@@ -248,6 +248,7 @@ public class FoeSettingsScreen extends Screen {
         }
         String s = v.toString();
         if (v instanceof Enum<?> e && s.equals(e.name())) {
+            if (s.equals("FOE")) return s;
             String w = s.replace('_', ' ').toLowerCase(Locale.ROOT);
             return Character.toUpperCase(w.charAt(0)) + w.substring(1);
         }
@@ -262,6 +263,8 @@ public class FoeSettingsScreen extends Screen {
             // "1:30" for 90 seconds
             s = String.format(Locale.ROOT, "%d:%02d", i / 60, i % 60);
         } else s = String.valueOf(v);
+        // (a variant's own pulse strength at 0: as strong as the rest)
+        if (n.fieldName.startsWith("variantPulse") && n.fieldName.endsWith("Strength") && s.equals("0")) return "Same";
         return n.name.contains("%") ? s + "%" : s;
     }
 
@@ -315,11 +318,6 @@ public class FoeSettingsScreen extends Screen {
         if (entry == c.catchRingReelColor) return 0x7CF07C;
         if (entry == c.profileElementBorderColor) return 0xE8B54A;
         var rc = dannypx.foe.config.Configs.rendererConfig;
-        if (entry == rc.amuletMoonColor) return 0xB0F9D5;
-        if (entry == rc.amuletFlaskColor) return 0x00A8A8;
-        if (entry == rc.amuletPetLuckColor) return 0xFA93F3;
-        if (entry == rc.amuletProspectColor) return 0xF3B64A;
-        if (entry == rc.amuletWaitColor || entry == rc.amuletTitanColor) return 0xFCFC54;
         if (entry == c.petElementBorderColor) return 0x55FFFF;
         if (entry == c.locationElementBorderColor) return 0x55AAFF;
         if (entry == c.foeRHotbarBorderColor) return 0x6B4A2B;
@@ -348,53 +346,88 @@ public class FoeSettingsScreen extends Screen {
     //endregion
 
     //region Look (the O menu's)
-    static final int RIM = 0xFF2B4E6E, RIM_LIGHT = 0xFF3E6C94, SIDEBAR = 0xC0081320, RULE = 0xFF1E3550,
-            ACCENT = 0xFF3FA9F5, TILE = 0xFF14263A, TILE_EDGE = 0xFF22405E, TILE_HOT = 0xFF1B3450,
-            TITLE = 0xFFEAF4FF, TEXT = 0xFFC9D7E6, DIM = 0xFF7F95AB, OFF = 0xFF55687B, GOLD = 0xFFFFC23A, GREEN = 0xFF6BE37A,
-            SEL_EDGE = 0xFF24496C, SEL_FILL = 0xFF17304A, WELL = 0xFF0B1724;
+    static final int RIM = 0xFF2B4E6E, SIDEBAR = 0xFF071220, RULE = 0xFF1D3650, ACCENT = 0xFF3FA9F5, TITLE = 0xFFEAF4FF,
+            TEXT = 0xFFC9D7E6, SOFT = 0xFFB0C3D5, DIM = 0xFF8AA0B6, OFF = 0xFF55687B, PANEL = 0xFF101F32, HOT = 0xFF172C45,
+            WELL = 0xFF0B1724, EDGE = 0xFF2D4C6A;
+    private static final int GAP = FoeMainScreen.GAP, PAD = FoeMainScreen.PAD, SIDE_W = FoeMainScreen.SIDE_W, FOOT = FoeMainScreen.FOOT, HEADER = 44;
+
+    /// The topics' banners, one under the other (drawn for this height): HUDs, catches, chat, items, world, money, keys, game.
+    private static final net.minecraft.resources.Identifier SCENES = net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/settings_scenes.png");
+    private static final int SCENE_W = 572, SCENE_ROWS = 8;
 
     static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
         FoeMainScreen.box(g, x, y, w, h, edge, fill);
     }
+
+    private static Component bold(String s) {
+        return Component.literal(s).withStyle(ChatFormatting.BOLD);
+    }
     //endregion
 
-    private static final String VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(dannypx.foe.FishOnMCExtras.MOD_ID)
-            .map(m -> "v" + m.getMetadata().getVersion().getFriendlyString().replaceAll("\\+.*", "")).orElse("");
     private final Screen parent;
-    private final List<Category> cats = categories();
-    private int cat = 0;
-    private Node hud;              // the HUD picked on the HUD page
-    private boolean dev = false;
-    private int scroll = 0, listScroll = 0;
+    private final SettingsMap map = new SettingsMap(categories());
+    /// The topic open last, kept while the game runs.
+    private static String lastTopic = "HUDs";
+    private SettingsMap.Topic topic;
+    /// The page open, or null: its topic's cards.
+    private SettingsMap.Page page;
+    /// Opened straight on a page (from another screen): Esc closes it, rather than going to its topic's cards.
+    private boolean direct = false;
+    private int scroll = 0;
     private String search = "";
     private EditBox find;
-    private boolean resetArmed = false;
     /// Set to jump to (and flash) one option once laid out.
-    private Node jumpTo;
+    private SettingsMap.Line jumpTo, flash;
     private long flashUntil = 0L;
-    private Node flash;
 
-    // layout
-    private int wx, wy, ww, wh, side, listW, cx, cr, top, bottom, paneX;
+    // the window, the rail, the right side (left edge, width) and its body
+    private int wx, wy, ww, wh, rail, cx, cw, bodyY, bodyH, rowsW;
+    private boolean narrow;
 
-    /// One line of the right pane.
-    private record Item(int type, Node node, int y, int h, String text) {}
+    /// A heading in the body. `to`: the page it opens (over what a search found on it).
+    private record Head(String text, int x, int y, int w, int colour, List<String> cols, int[][] colAt, SettingsMap.Page to) {}
 
-    private static final int HEAD = 0, SUB = 1, OPTION = 2, DESC = 3, POSITION = 4, EMPTY = 5;
-    private final List<Item> items = new ArrayList<>();
+    /// A card: a page of the topic.
+    private record Card(SettingsMap.Page page, int x, int y, int w, int h, boolean words) {}
+
+    /// One line as laid out: where it is (y from the top of what scrolls), its words, and its controls' {x, w}.
+    private record Cell(SettingsMap.Line line, int x, int y, int w, int h, boolean grid, List<FormattedCharSequence> words, int[][] at) {}
+
+    private final List<Head> heads = new ArrayList<>();
+    private final List<Card> cards = new ArrayList<>();
+    private final List<Cell> cells = new ArrayList<>();
+    /// The boxes behind a section's lines: {x, y, w, h}.
+    private final List<int[]> panels = new ArrayList<>();
+    /// The lines between columns: {x, y, h}.
+    private final List<int[]> rules = new ArrayList<>();
     private int contentH = 0;
     private final Map<Node, EditBox> boxes = new HashMap<>();
+    /// The slider being dragged, and where it is: {x, w}.
     private Node dragging;
+    private int[] dragAt;
+    /// The key setting waiting for you to press its key (clicked), or null.
+    private Node listening;
 
     public FoeSettingsScreen(Screen parent) {
         super(Component.literal("FOE+ Settings"));
         this.parent = parent;
+        topic = map.topic(lastTopic);
+        if (topic == null) topic = map.topics.getFirst();
+        settle();
     }
 
+    //region Opening it somewhere
     /// The settings, opened on the option (or group) holding `entry`: a setting, a config, or null for the start.
     public static FoeSettingsScreen at(Screen parent, Object entry) {
         FoeSettingsScreen s = new FoeSettingsScreen(parent);
         if (entry != null) s.select(entry);
+        return s;
+    }
+
+    /// The settings with this typed in their search.
+    static FoeSettingsScreen searching(Screen parent, String text) {
+        FoeSettingsScreen s = new FoeSettingsScreen(parent);
+        s.search = text;
         return s;
     }
 
@@ -403,255 +436,315 @@ public class FoeSettingsScreen extends Screen {
         mc.setScreen(at(mc.screen, entry));
     }
 
-    /// Opens on the category `name` ("HUD", "Inventory"...), or the first page.
+    /// Opens on the topic `name` ("HUDs", "Items"...), or the first one.
     public static void openCategory(String name) {
         Minecraft mc = Minecraft.getInstance();
         FoeSettingsScreen s = new FoeSettingsScreen(mc.screen);
-        for (int i = 0; i < s.cats.size(); i++) if (s.cats.get(i).name().equalsIgnoreCase(name)) s.cat = i;
+        SettingsMap.Topic t = s.map.topic(name.equalsIgnoreCase("HUD") ? "HUDs" : name);
+        s.topic = t == null ? s.map.topics.getFirst() : t;
+        s.page = null;
+        s.settle();
         mc.setScreen(s);
     }
 
-    /// Opens on the group `fieldName` of `config` (a HUD on the HUD page).
+    /// Opens on the page with the group `fieldName` of `config` (a HUD's).
     public void group(Config config, String fieldName) {
-        for (int i = 0; i < cats.size(); i++) {
-            Category c = cats.get(i);
-            if (c.root().config != config) continue;
-            cat = i;
-            for (Node n : c.list() ? hudList() : c.root().children) {
-                if (n.group() && n.fieldName.equals(fieldName)) {
-                    if (c.list()) hud = n;
-                    else jumpTo = n;
-                }
-            }
-        }
+        SettingsMap.Page p = map.pageOfGroup(fieldName);
+        if (p != null) straight(p);
     }
 
     private void select(Object entry) {
-        for (int i = 0; i < cats.size(); i++) {
-            Category c = cats.get(i);
-            if (c.root().config == entry) { cat = i; if (c.dev()) dev = true; return; }
-            Node n = find(c.root(), entry);
-            if (n != null) {
-                cat = i;
-                if (c.dev()) dev = true;
-                if (c.list()) hud = topGroup(n);
-                jumpTo = n;
-                return;
-            }
+        Object start = map.startOf(entry);
+        if (start instanceof SettingsMap.Topic t) {
+            topic = t;
+            page = null;
+            settle();
+            return;
         }
+        SettingsMap.Page p = start instanceof SettingsMap.Page q ? q : map.pageOf(entry);
+        if (p == null) return;
+        straight(p);
+        jumpTo = SettingsMap.lineOf(p, entry);
     }
 
-    private static Node find(Node in, Object entry) {
-        for (Node c : in.children) {
-            if (c.entry == entry) return c;
-            Node f = find(c, entry);
-            if (f != null) return f;
-        }
-        return null;
+    private void straight(SettingsMap.Page p) {
+        topic = p.topic;
+        page = p;
+        direct = true;
     }
 
-    private static Node topGroup(Node n) {
-        Node g = n;
-        while (g.parent != null && g.parent.parent != null) g = g.parent;
-        return g.group() ? g : null;
+    /// A topic with one page opens on it.
+    private void settle() {
+        if (page == null && topic.pages().size() == 1) page = topic.pages().getFirst();
+        lastTopic = topic.name;
     }
 
-    private Category category() {
-        return cats.get(cat);
-    }
-
-    /// The HUDs of the HUD page: "General" (the options outside any HUD) first, then each HUD.
-    private List<Node> huds() {
-        List<Node> out = new ArrayList<>();
-        Node root = cats.get(1).root();
-        Node general = new Node("General", "The look of every HUD, and options for them all", null, root.config, "");
-        for (Node c : root.children) if (!c.group()) general.children.add(c);
-        out.add(general);
-        for (Node c : root.children) if (c.group()) out.add(c);
-        // (the FOE-R pet box has its own "Colour around the pet" now: the pet panel's isn't copied onto it any more)
-        return out;
-    }
-
-    private List<Node> hudsCache;
-
-    private List<Node> hudList() {
-        if (hudsCache == null) hudsCache = huds();
-        return hudsCache;
-    }
-
-    /// Whether a HUD is on: its first "Show…" switch.
-    private static Boolean hudOn(Node g) {
-        for (Node c : g.children) {
-            if (!c.group() && c.entry instanceof ValidatedBoolean b && c.name.startsWith("Show")) return b.get();
-            if (!c.group()) break;
-        }
-        return null;
-    }
-
-    @Override
-    protected void init() {
-        ww = Math.min(width - 16, 640);
-        wh = Math.min(height - 16, 420);
-        wx = (width - ww) / 2;
-        wy = (height - wh) / 2;
-        side = ww < 480 ? 86 : 104;
-        listW = ww < 480 ? 96 : 124;
-        cx = wx + side + 12;
-        cr = wx + ww - 12;
-        top = wy + 38;
-        bottom = wy + wh - 30;
-        int searchW = Math.min(140, (cr - cx) / 3);
-        String keep = find == null ? search : find.getValue();
-        find = new EditBox(font, cr - searchW, wy + 8, searchW, 16, Component.literal("Search"));
-        find.setHint(Component.literal("Search settings…").withColor(OFF));
-        find.setValue(keep);
-        find.setResponder(t -> {
-            if (t.equals(search)) return;
-            search = t;
-            scroll = 0;
-            layout();
-        });
-        addRenderableWidget(find);
-        if (category().list() && hud == null) hud = hudList().getFirst();
+    private void show(SettingsMap.Topic t, SettingsMap.Page p) {
+        topic = t;
+        page = p;
+        direct = false;
+        scroll = 0;
+        listening = null;
+        settle();
+        clearSearch();
+        setFocused(null);
         layout();
     }
+
+    private void clearSearch() {
+        search = "";
+        if (find != null && !find.getValue().isEmpty()) find.setValue("");
+    }
+
+    private boolean alone() {
+        return topic.pages().size() == 1;
+    }
+    //endregion
 
     private boolean searching() {
         return !search.isBlank();
     }
 
-    private boolean listPage() {
-        return category().list() && !searching();
+    @Override
+    protected void init() {
+        int[] win = FoeMainScreen.windowAt(width, height);
+        wx = win[0]; wy = win[1]; ww = win[2]; wh = win[3];
+        rail = ww < 420 ? 96 : 112;
+        cx = wx + rail + PAD;
+        cw = ww - rail - 2 * PAD;
+        narrow = cw < 480;
+        bodyY = wy + PAD + HEADER + PAD;
+        bodyH = wy + wh - 6 - FOOT - PAD - bodyY;
+        preview = null;
+        previewId = null;
+
+        int y = wy + 9 + (logoH() > 0 ? logoH() + 6 : 0);
+        boolean typing = find != null && find.isFocused();
+        find = new EditBox(font, wx + 22, y + 6, rail - 32, 10, Component.literal("Search"));
+        find.setBordered(false);
+        find.setMaxLength(60);
+        find.setHint(Component.literal("Search").withColor(DIM));
+        find.setTextColor(TITLE);
+        find.setValue(search);
+        find.setResponder(t -> {
+            if (t.equals(search)) return;
+            search = t;
+            scroll = 0;
+            listening = null;
+            layout();
+        });
+        addRenderableWidget(find);
+        if (typing) setFocused(find);
+        layout();
+    }
+
+    private int logoH() {
+        return wh >= 300 ? (rail - 20) * FoeMainScreen.LOGO_H / FoeMainScreen.LOGO_W : 0;
     }
 
     //region Layout
     private void layout() {
-        for (EditBox b : boxes.values()) removeWidget(b);
-        boxes.clear();
-        items.clear();
-        paneX = listPage() ? cx + listW + 14 : cx;
-        int y = 0;
-        if (searching()) {
-            String q = search.trim().toLowerCase(Locale.ROOT);
-            int found = 0;
-            for (Category c : cats) {
-                if (c.dev() && !dev) continue;
-                List<Node> all = new ArrayList<>();
-                c.root().options(all);
-                String last = null;
-                for (Node n : all) {
-                    String where = n.parent == null || n.parent == c.root() ? c.name() : c.name() + "  ›  " + path(n.parent, c.root());
-                    if (!(n.name.toLowerCase(Locale.ROOT).contains(q) || n.desc.toLowerCase(Locale.ROOT).contains(q)
-                            || where.toLowerCase(Locale.ROOT).contains(q))) continue;
-                    if (!where.equals(last)) {
-                        items.add(new Item(HEAD, null, y, 15, where.toUpperCase(Locale.ROOT)));
-                        y += 15;
-                        last = where;
-                    }
-                    y = option(n, y);
-                    found++;
-                }
-            }
-            if (found == 0) items.add(new Item(EMPTY, null, y, 20, "Nothing matches \"" + search.trim() + "\""));
-        } else if (listPage()) {
-            Node g = hud;
-            items.add(new Item(HEAD, g, y, 13, hudName(g).toUpperCase(Locale.ROOT)));
-            y += 13;
-            if (!g.desc.isEmpty()) {
-                for (FormattedCharSequence line : font.split(Component.literal(g.desc), cr - paneX)) {
-                    items.add(new Item(DESC, null, y, 10, null));
-                    descLines.put(items.size() - 1, line);
-                    y += 10;
-                }
-            }
-            y += 6;
-            y = groupBody(g, y, true);
-        } else {
-            Node root = category().root();
-            boolean loose = false;
-            for (Node c : root.children) if (!c.group()) { loose = true; break; }
-            if (loose && hasGroups(root)) {
-                items.add(new Item(HEAD, null, y, 15, "GENERAL"));
-                y += 15;
-            }
-            for (Node c : root.children) if (!c.group()) y = option(c, y);
-            for (Node c : root.children) {
-                if (!c.group()) continue;
-                y += 6;
-                items.add(new Item(HEAD, c, y, 15, c.name.toUpperCase(Locale.ROOT)));
-                y += 15;
-                y = groupBody(c, y, false);
-            }
-            if (root.children.isEmpty()) items.add(new Item(EMPTY, null, y, 20, "Nothing to set here"));
-        }
-        contentH = y;
-        int view = bottom - top;
+        int flows = flow(narrow ? cw : hasPreview() ? cw - SIDE_W - PAD : cw);
+        // it doesn't all fit: again, with room for the scroll bar
+        if (flows > bodyH) flow((narrow || !hasPreview() ? cw : cw - SIDE_W - PAD) - 7);
         if (jumpTo != null) {
-            for (Item it : items) if (it.node() == jumpTo) { scroll = Math.max(0, it.y() - view / 3); flash = jumpTo; flashUntil = System.currentTimeMillis() + 1600L; break; }
+            for (Cell c : cells) if (c.line() == jumpTo) {
+                scroll = Math.max(0, c.y() - bodyH / 3);
+                flash = jumpTo;
+                flashUntil = System.currentTimeMillis() + 2600L;
+            }
             jumpTo = null;
         }
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, contentH - view)));
+        scroll = Math.max(0, Math.min(scroll, contentH - bodyH));
         placeBoxes();
     }
 
-    private final Map<Integer, FormattedCharSequence> descLines = new HashMap<>();
-
-    private static boolean hasGroups(Node n) {
-        for (Node c : n.children) if (c.group()) return true;
-        return false;
+    private int flow(int w) {
+        for (EditBox b : boxes.values()) removeWidget(b);
+        boxes.clear();
+        heads.clear();
+        cards.clear();
+        cells.clear();
+        panels.clear();
+        rules.clear();
+        rowsW = w;
+        int y = searching() ? found(w) : page == null ? cardsOf(w) : sections(page.sections, w, 0, null);
+        contentH = Math.max(0, y);
+        return contentH;
     }
 
-    private static String path(Node g, Node root) {
-        List<String> parts = new ArrayList<>();
-        for (Node x = g; x != null && x != root; x = x.parent) parts.addFirst(x.name);
-        return String.join("  ›  ", parts);
-    }
-
-    /// A group's options, its own groups under subheadings. On the HUD page its X and Y become one Position line.
-    private int groupBody(Node g, int y, boolean hudPage) {
-        // each X with its Y ("catchPopupXPosition" with "catchPopupYPosition"): a group can have more than one pair
-        Map<String, Node[]> pairs = new java.util.LinkedHashMap<>();
-        if (hudPage) for (Node c : g.children) {
-            if (c.group()) continue;
-            if (c.fieldName.endsWith("XPosition")) pairs.computeIfAbsent(c.fieldName.substring(0, c.fieldName.length() - 9), k -> new Node[2])[0] = c;
-            if (c.fieldName.endsWith("YPosition")) pairs.computeIfAbsent(c.fieldName.substring(0, c.fieldName.length() - 9), k -> new Node[2])[1] = c;
+    /// The topic's cards, under their headings.
+    private int cardsOf(int w) {
+        // the ones for the other HUD style stay out of the way (the search still finds them)
+        List<Object> all = new ArrayList<>(topic.cards);
+        if (!dannypx.foe.screens.element.hud.FoeRBoxes.on()) all.removeIf(o -> o instanceof SettingsMap.Page p && p.foeR);
+        else all.removeIf(o -> o instanceof SettingsMap.Page p && (p.id.equals("pet") || p.id.equals("topbar")));   // (FOE-R has its own boxes for these)
+        if (!dannypx.foe.handler.store.HudStylePopups.fishFloats()) all.removeIf(o -> o instanceof SettingsMap.Page p && p.id.equals("fishpopup"));
+        if (!dannypx.foe.handler.store.HudStylePopups.petFloats()) all.removeIf(o -> o instanceof SettingsMap.Page p && p.id.equals("petpopup"));
+        List<Object> show = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) if (all.get(i) instanceof SettingsMap.Page || i + 1 < all.size() && all.get(i + 1) instanceof SettingsMap.Page) show.add(all.get(i));
+        int pages = 0, titles = 0, rows = 0, run = 0;
+        for (Object o : show) if (o instanceof SettingsMap.Page) pages++;
+        boolean many = pages > 14;
+        int cols = many || pages > 10 ? (w >= 500 ? 3 : 2) : w >= 340 ? 2 : 1;
+        for (Object o : show) {
+            if (o instanceof SettingsMap.Page) { if (run++ % cols == 0) rows++; }
+            else { titles++; run = 0; }
         }
-        java.util.Set<String> placed = new java.util.HashSet<>();
-        for (Node c : g.children) {
-            if (c.group()) continue;
-            String prefix = c.fieldName.endsWith("XPosition") || c.fieldName.endsWith("YPosition")
-                    ? c.fieldName.substring(0, c.fieldName.length() - 9) : null;
-            Node[] pair = prefix == null ? null : pairs.get(prefix);
-            if (pair != null && pair[0] != null && pair[1] != null) {
-                if (placed.add(prefix)) {
-                    items.add(new Item(POSITION, c, y, 25, pair[0].fieldName + "|" + pair[1].fieldName));
-                    positions.put(c, new Node[]{pair[0], pair[1]});
-                    if (pairs.size() > 1) namedPositions.add(c);
-                    y += 25;
-                }
+        int h = many ? 30 : Math.max(38, Math.min(62, (bodyH - titles * 18 + GAP) / Math.max(1, rows) - GAP));
+        int cardW = (w - (cols - 1) * GAP) / cols, y = 0, at = 0;
+        for (Object o : show) {
+            if (o instanceof String s) {
+                if (at % cols != 0) y += h + GAP;
+                at = 0;
+                if (y > 0) y += 2;
+                heads.add(new Head(s, 0, y, w, topic.colour, null, null, null));
+                y += 14;
                 continue;
             }
-            y = option(c, y);
+            // (one on its own before the headings: all the way across)
+            if (many && at == 0 && y == 0 && show.size() > 1 && show.get(1) instanceof String) {
+                cards.add(new Card((SettingsMap.Page) o, 0, y, w, 34, true));
+                y += 34 + GAP;
+                continue;
+            }
+            cards.add(new Card((SettingsMap.Page) o, at % cols * (cardW + GAP), y, cardW, h, !many));
+            if (++at % cols == 0) y += h + GAP;
         }
-        for (Node c : g.children) {
-            if (!c.group()) continue;
-            y += 4;
-            items.add(new Item(SUB, c, y, 14, c.name));
-            y += 14;
-            y = groupBody(c, y, false);
+        if (at % cols != 0) y += h + GAP;
+        return y - GAP;
+    }
+
+    /// What the search finds: the pages, then the options, each under the page it's on.
+    private int found(int w) {
+        String[] words = search.trim().toLowerCase(Locale.ROOT).replace("colour", "color").split("\\s+");   // (found by either spelling)
+        List<SettingsMap.Page> pages = new ArrayList<>();
+        for (int pass = 0; pass < 2; pass++) for (SettingsMap.Topic t : map.topics) for (SettingsMap.Page p : t.pages())
+            if (!pages.contains(p) && (pass == 0 ? in(words, p.name) : in(words, p.name + " " + p.words + " " + p.blurb))) pages.add(p);
+        // sections with a line named so first, then the ones only their words or page say it
+        List<SettingsMap.Section> first = new ArrayList<>(), then = new ArrayList<>();
+        java.util.Set<Object> seen = new java.util.HashSet<>();
+        for (int pass = 0; pass < 2; pass++) for (SettingsMap.Topic t : map.topics) for (SettingsMap.Page p : t.pages()) for (SettingsMap.Section s : p.sections) {
+            SettingsMap.Section some = new SettingsMap.Section();
+            some.name = s.name;
+            some.page = p;
+            some.heads = s.heads;
+            for (SettingsMap.Line l : s.lines) {
+                StringBuilder all = new StringBuilder(l.name);
+                if (pass == 1) {
+                    all.append(' ').append(l.desc).append(' ').append(s.name).append(' ').append(p.name).append(' ').append(t.name);
+                    for (Node n : l.all()) all.append(' ').append(n.name).append(' ').append(n.desc);
+                }
+                Object key = l.nodes.isEmpty() ? l.name : l.nodes.getFirst();
+                if (in(words, all.toString()) && seen.add(key)) some.lines.add(s.cols > 1 ? under(l, s.name) : l);
+            }
+            if (some.lines.isEmpty()) continue;
+            // more of a page that's there already: with it
+            SettingsMap.Section same = null;
+            for (SettingsMap.Section o : pass == 0 ? first : then) if (o.page == p && o.heads == null && some.heads == null) same = o;
+            if (same != null) same.lines.addAll(some.lines);
+            else (pass == 0 ? first : then).add(some);
+        }
+        first.addAll(then);
+        foundLines = seen.size();
+        int y = 0;
+        if (!pages.isEmpty()) {
+            int cols = w >= 500 ? 3 : 2, cardW = (w - (cols - 1) * GAP) / cols, n = Math.min(pages.size(), cols * 2);
+            for (int i = 0; i < n; i++) cards.add(new Card(pages.get(i), i % cols * (cardW + GAP), i / cols * (30 + GAP), cardW, 30, false));
+            y = (n + cols - 1) / cols * (30 + GAP) + 2;
+        }
+        // (a word found nearly everywhere: the first of them, the rest once more is typed)
+        int room = 60;
+        List<SettingsMap.Section> some = new ArrayList<>();
+        for (SettingsMap.Section s : first) {
+            if (room <= 0) break;
+            some.add(s);
+            room -= s.lines.size();
+        }
+        return sections(some, w, y, words);
+    }
+
+    /// A line as the search shows it, away from its heading ("Moon"): the heading under its name ("Timers").
+    private static SettingsMap.Line under(SettingsMap.Line l, String heading) {
+        if (heading.isEmpty()) return l;
+        SettingsMap.Line out = new SettingsMap.Line();
+        out.nodes.addAll(l.nodes);
+        out.placeY = l.placeY;
+        out.name = l.name;
+        out.desc = heading;
+        out.link = l.link;
+        out.button = l.button;
+        return out;
+    }
+
+    private int foundLines = 0;
+
+    private static boolean in(String[] words, String text) {
+        String t = text.toLowerCase(Locale.ROOT).replace("colour", "color");
+        for (String w : words) if (!t.contains(w)) return false;
+        return true;
+    }
+
+    private int sections(List<SettingsMap.Section> all, int w, int y, String[] words) {
+        for (SettingsMap.Section s : all) {
+            int cols = words != null || s.heads != null ? 1 : s.cols;
+            // (a narrow window: fewer side by side)
+            boolean switches = true;
+            for (SettingsMap.Line l : s.lines) if (l.nodes.size() != 1 || kind(l.nodes.getFirst().entry) != Kind.TOGGLE) switches = false;
+            if (cols > 1) cols = Math.max(1, Math.min(cols, w / (switches ? s.cols == 3 ? 112 : 140 : 172)));
+            int[][] at = columns(s, w, cols > 1 ? w / cols : w);
+            String name = words != null ? s.page.topic.name + "  ›  " + s.page.name : s.name;
+            if (!name.isEmpty() || s.heads != null) {
+                if (y > 0) y += 9;
+                heads.add(new Head(name, 0, y, w, words != null ? s.page.topic.colour : topic.colour, s.heads, at, words != null ? s.page : null));
+                y += 13;
+            } else if (y > 0) y += 3;
+            int from = y;
+            if (cols > 1) {
+                y += 3;
+                int cellW = (w - 6) / cols, rowH = 20;
+                // all switches: each before its name, so it's clear whose it is; else a line between the columns
+                if (!switches) for (int i = 1; i < cols; i++) rules.add(new int[]{3 + i * cellW, y + 2, (s.lines.size() + cols - 1 - i) / cols * rowH - 4});
+                for (int i = 0; i < s.lines.size(); i++) {
+                    SettingsMap.Line l = s.lines.get(i);
+                    int x = 3 + i % cols * cellW;
+                    cells.add(cell(l, x, y + i / cols * rowH, cellW, rowH, true, List.of(), switches ? new int[][]{{x + 6, 24}} : columnsOf(l, x + cellW - 9, true, cellW)));
+                }
+                y += (s.lines.size() + cols - 1) / cols * rowH + 3;
+            } else {
+                for (SettingsMap.Line l : s.lines) {
+                    int[][] mine = s.heads != null && l.link == null ? at : columnsOf(l, w - 8, false, w);
+                    int left = w;
+                    for (int[] c : mine) if (c != null) left = Math.min(left, c[0]);
+                    // (side by side on a wider window: just the names here too, the rest when pointed at)
+                    int room = Math.max(60, left - 8 - 22);
+                    List<FormattedCharSequence> desc = l.desc.isEmpty() || words == null && s.cols > 1 ? List.of() : font.split(Component.literal(l.desc), room);
+                    if (desc.size() > 2) desc = List.of(desc.getFirst(), Component.literal(fit(rest(desc, 1), room)).getVisualOrderText());
+                    int h = desc.isEmpty() ? 22 : 21 + desc.size() * 10;
+                    cells.add(cell(l, 0, y, w, h, false, desc, mine));
+                    y += h;
+                }
+            }
+            panels.add(new int[]{0, from, w, y - from});
         }
         return y;
     }
 
-    private final Map<Node, Node[]> positions = new HashMap<>();
-    /// Position lines in a group with more than one: each says whose it is ("Pet popup position").
-    private final java.util.Set<Node> namedPositions = new java.util.HashSet<>();
+    /// The words of these lines from the `from`th on, as one.
+    private static String rest(List<FormattedCharSequence> lines, int from) {
+        StringBuilder b = new StringBuilder();
+        for (int i = from; i < lines.size(); i++) {
+            if (i > from && !b.isEmpty() && b.charAt(b.length() - 1) != ' ') b.append(' ');
+            lines.get(i).accept((at, st, cp) -> { b.appendCodePoint(cp); return true; });
+        }
+        return b.toString();
+    }
 
-    private int option(Node n, int y) {
-        items.add(new Item(OPTION, n, y, 25, null));
-        if (kind(n.entry) == Kind.TEXT) {
-            EditBox b = new EditBox(font, 0, 0, 120, 14, Component.literal(n.name));
+    private Cell cell(SettingsMap.Line l, int x, int y, int w, int h, boolean grid, List<FormattedCharSequence> words, int[][] at) {
+        for (Node n : l.nodes) if (n != null && kind(n.entry) == Kind.TEXT && !boxes.containsKey(n)) {
+            EditBox b = new EditBox(font, 0, 0, 60, 14, Component.literal(l.name));
             b.setMaxLength(4096);
+            b.setBordered(false);
             Object v = get(n.entry);
             b.setValue(v == null ? "" : String.valueOf(v));
             b.moveCursorToStart(false);
@@ -659,7 +752,55 @@ public class FoeSettingsScreen extends Screen {
             boxes.put(n, b);
             addRenderableWidget(b);
         }
-        return y + 25;
+        return new Cell(l, x, y, w, h, grid, words, at);
+    }
+
+    /// How wide an option's control is.
+    private int controlW(Node n, SettingsMap.Line l, boolean grid, int room) {
+        return switch (kind(n.entry)) {
+            case TOGGLE -> pulseVariant(n.entry) != null ? 40 : 24;
+            case SLIDER -> l.placeY != null ? font.width("100%, 100%") + 52 : grid ? Math.min(104, room / 2 + 4) : l.nodes.size() > 1 ? (room < 340 ? 66 : 84) : 118;
+            case CYCLE -> {
+                int most = 40;
+                for (Object c : choices(n.entry)) most = Math.max(most, font.width(choiceName(c)));
+                yield Math.min(grid ? room / 2 : 150, most + 28);
+            }
+            case TEXT -> get(n.entry) instanceof Number ? 66 : 150;
+            case KEY -> grid ? Math.min(110, room / 2) : 110;
+            case COLOR -> grid || room < 340 ? 70 : 78;
+            case OPEN -> 50;
+        };
+    }
+
+    /// A line's controls from the right: each {x, w}, or null for a gap.
+    private int[][] columnsOf(SettingsMap.Line l, int right, boolean grid, int room) {
+        if (l.link != null) {
+            int bw = Math.max(64, font.width(l.button) + 16);
+            return new int[][]{{right - bw, bw}};
+        }
+        int[][] out = new int[l.nodes.size()][];
+        for (int i = l.nodes.size() - 1; i >= 0; i--) {
+            Node n = l.nodes.get(i);
+            if (n == null) continue;
+            int cwid = controlW(n, l, grid, room);
+            out[i] = new int[]{right - cwid, cwid};
+            right -= cwid + 10;
+        }
+        return out;
+    }
+
+    /// The columns of a section with headings: each as wide as its heading or widest control.
+    private int[][] columns(SettingsMap.Section s, int w, int room) {
+        if (s.heads == null) return null;
+        int n = s.heads.size(), right = w - 8;
+        int[][] out = new int[n][];
+        for (int i = n - 1; i >= 0; i--) {
+            int most = font.width(s.heads.get(i));
+            for (SettingsMap.Line l : s.lines) if (i < l.nodes.size() && l.nodes.get(i) != null) most = Math.max(most, controlW(l.nodes.get(i), l, false, room));
+            out[i] = new int[]{right - most, most};
+            right -= most + 14;
+        }
+        return out;
     }
 
     private void typed(Node n, EditBox b, String t) {
@@ -687,117 +828,152 @@ public class FoeSettingsScreen extends Screen {
 
     /// Puts each text box on its line (hidden when its line is scrolled out of view).
     private void placeBoxes() {
-        for (Item it : items) {
-            if (it.type() != OPTION) continue;
-            EditBox b = boxes.get(it.node());
+        for (Cell c : cells) for (int i = 0; i < c.line().nodes.size(); i++) {
+            EditBox b = c.line().nodes.get(i) == null ? null : boxes.get(c.line().nodes.get(i));
             if (b == null) continue;
-            int y = top + it.y() - scroll;
-            b.setX(cr - 136);
-            b.setY(y + 4);
-            b.setWidth(128);
-            b.visible = y + 2 >= top && y + 20 <= bottom;
+            int[] at = middle(c, i);
+            int y = bodyY + c.y() - scroll + (c.h() - 14) / 2;
+            // (its own words only: the box round them is drawn with the other controls)
+            b.setX(cx + at[0] + 4);
+            b.setY(y + 3);
+            b.setWidth(at[1] - 8);
+            b.setHeight(9);
+            b.visible = y + 3 >= bodyY && y + 12 <= bodyY + bodyH;
         }
+    }
+
+    /// Where a control is in its column: in its middle, as wide as it wants.
+    private int[] middle(Cell c, int i) {
+        int[] at = c.at()[i];
+        Node n = c.line().nodes.get(i);
+        int w = Math.min(at[1], controlW(n, c.line(), c.grid(), c.w()));
+        return new int[]{at[0] + (at[1] - w) / 2, w};
     }
     //endregion
 
-    //region Drawing
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
-        g.fill(0, 0, width, height, 0x50000000);
+    //region The HUD's own look, beside its options
+    private dannypx.foe.screens.element.Element preview;
+    private String previewId;
+
+    private boolean hasPreview() {
+        return !searching() && page != null && (page.id.equals("pulse") || element(page.id, true) != null);
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        box(g, wx - 1, wy - 1, ww + 2, wh + 2, RIM, 0xFF0D1A28);
-        g.fill(wx, wy, wx + ww, wy + 1, RIM_LIGHT);
-        g.fill(wx, wy + 1, wx + side, wy + wh, SIDEBAR);
-        g.fill(wx + side, wy + 1, wx + side + 1, wy + wh, RULE);
-
-        // sidebar
-        g.drawString(font, "FOE+", wx + 12, wy + 12, GOLD, true);
-        g.drawString(font, "Settings", wx + 12 + font.width("FOE+ "), wy + 12, TITLE, true);
-        g.fill(wx + 10, wy + 26, wx + side - 10, wy + 27, RULE);
-        int y = wy + 34;
-        for (int i = 0; i < cats.size(); i++) {
-            Category c = cats.get(i);
-            if (c.dev()) continue;
-            y = drawCategory(g, i, y, mouseX, mouseY);
+    /// A page's HUD, as the HUD Editor shows it (only `there`: whether it has one, without making it).
+    private static dannypx.foe.screens.element.Element element(String id, boolean there) {
+        java.util.function.Supplier<dannypx.foe.screens.element.Element> make = switch (id) {
+            case "stats" -> () -> new dannypx.foe.screens.element.hud.StatsPanelElement(true);
+            case "session" -> () -> new dannypx.foe.screens.element.hud.SessionStatsPanelElement(true);
+            case "lastcaught" -> () -> new dannypx.foe.screens.element.hud.LastCaughtPanelElement(true);
+            case "contest" -> () -> new dannypx.foe.screens.element.hud.ContestPanelElement(true);
+            case "quests" -> () -> new dannypx.foe.screens.element.hud.QuestPanelElement(true);
+            case "daily" -> () -> new dannypx.foe.screens.element.hud.DailyQuestPanelElement(true);
+            case "pet" -> () -> new dannypx.foe.screens.element.hud.PetPanelElement(true);
+            case "bait" -> () -> new dannypx.foe.screens.element.hud.BaitPanelElement(true);
+            case "luck" -> () -> new dannypx.foe.screens.element.hud.LuckScalePanelElement(true);
+            case "power" -> () -> new dannypx.foe.screens.element.hud.PowerPanelElement(true);
+            case "events" -> () -> new dannypx.foe.screens.element.hud.EventsPanelElement(true);
+            case "alerts" -> () -> new dannypx.foe.screens.element.hud.AlertPanelElement(true);
+            case "timers" -> () -> new dannypx.foe.screens.element.hud.TimersPanelElement(true);
+            case "christmas" -> () -> new dannypx.foe.screens.element.hud.SeasonEventPanelElement(true);
+            case "candycanes" -> () -> new dannypx.foe.screens.element.hud.CandyCanePanelElement(true);
+            case "minievent" -> () -> new dannypx.foe.screens.element.hud.MiniEventPanelElement(true);
+            case "community" -> () -> new dannypx.foe.screens.element.hud.CommunityPanelElement(true);
+            case "social" -> () -> new dannypx.foe.screens.element.hud.CrewPanelElement(true);
+            case "chummer" -> () -> new dannypx.foe.screens.element.hud.ChummerPanelElement(true);
+            case "fps" -> () -> new dannypx.foe.screens.element.hud.FpsPanelElement(true);
+            case "instance" -> () -> new dannypx.foe.screens.element.hud.InstancePanelElement(true);
+            case "gear" -> () -> new dannypx.foe.screens.element.hud.GearWarningPanelElement(true);
+            case "invwarning" -> () -> new dannypx.foe.screens.element.hud.InventoryWarningPanelElement(true);
+            case "notices" -> () -> new dannypx.foe.screens.element.hud.NotifierElement(true);
+            case "fishpopup" -> () -> new dannypx.foe.screens.element.hud.CatchPopupElement(true);
+            case "petpopup" -> () -> new dannypx.foe.screens.element.hud.PetPopupElement(true);
+            default -> null;
+        };
+        if (make == null) return null;
+        if (there) return NONE;
+        try {
+            return make.get();
+        } catch (RuntimeException e) {
+            dannypx.foe.handler.logic.LoggerHandler.info("Settings: no preview of " + id + ": " + e);
+            return null;
         }
-        int devY = wy + wh - 44 - (dev ? 3 * 20 : 0);
-        g.fill(wx + 10, devY, wx + side - 10, devY + 1, RULE);
-        boolean devHot = mouseX >= wx + 6 && mouseX < wx + side - 6 && mouseY >= devY + 4 && mouseY < devY + 18;
-        g.drawString(font, "Developer " + (dev ? "-" : "+"), wx + 16, devY + 8, devHot ? TEXT : OFF, false);
-        if (dev) {
-            int dy = devY + 24;
-            for (int i = 0; i < cats.size(); i++) if (cats.get(i).dev()) dy = drawCategory(g, i, dy, mouseX, mouseY);
+    }
+
+    private static final dannypx.foe.screens.element.Element NONE = new dannypx.foe.screens.element.Element(0, 0, 0f, 0f, dannypx.foe.type.Alignment.TOP_LEFT, Component.empty(), true) {};
+
+    private void drawPreview(GuiGraphics g, int mouseX, int mouseY) {
+        int x = cx + cw - SIDE_W, w = SIDE_W, h = bodyH;
+        g.fill(x, bodyY, x + w, bodyY + h, PANEL);
+        g.fill(x, bodyY, x + w, bodyY + 2, topic.colour);
+        g.drawString(font, bold("How it looks"), x + 9, bodyY + 9, TITLE, false);
+        int ax = x + 6, ay = bodyY + 24, aw = w - 12, ah = h - 30;
+        // a lake at dusk behind it, as it'd sit over the game
+        g.enableScissor(ax, ay, ax + aw, ay + ah);
+        g.fillGradient(ax, ay, ax + aw, ay + ah * 3 / 5, 0xFF2A4C72, 0xFF6F8FA0);
+        g.fillGradient(ax, ay + ah * 3 / 5, ax + aw, ay + ah, 0xFF2C6377, 0xFF17384C);
+        if (page.id.equals("pulse")) {
+            var v = pulsed == null ? dannypx.foe.handler.renderer.VariantPulse.Variant.CANDY_CANE : pulsed;
+            int ph = aw * 9 / 16;
+            dannypx.foe.handler.renderer.VariantPulse.preview(g, v, ax, ay + 8, aw, ph);
+            String name = switch (v) {
+                case ALBINO -> "Albino"; case MELANISTIC -> "Melanistic"; case TROPHY -> "Trophy";
+                case FABLED -> "Fabled"; case CANDY_CANE -> "Candy Cane";
+            };
+            g.drawCenteredString(font, name + " · " + dannypx.foe.handler.renderer.VariantPulse.strength(v) + "%", ax + aw / 2, ay + ph + 16, TITLE);
+            g.drawCenteredString(font, "Point at another", ax + aw / 2, ay + ph + 30, SOFT);
+            g.drawCenteredString(font, "to see its pulse", ax + aw / 2, ay + ph + 40, SOFT);
+            g.disableScissor();
+            return;
         }
-        g.drawString(font, VERSION, wx + 16, wy + wh - 16, OFF, false);
-
-        // header
-        String crumb = searching() ? "Search" : listPage() ? "HUD  ›  " + hudName(hud) : category().name();
-        g.drawString(font, font.plainSubstrByWidth(crumb, Math.max(40, find.getX() - cx - 8)), cx, wy + 12, TITLE, true);
-        g.fill(cx, wy + 30, cr, wy + 31, RULE);
-        g.fill(cx, wy + 30, cx + 32, wy + 31, ACCENT);
-
-        // the HUD list
-        if (listPage()) drawHudList(g, mouseX, mouseY);
-
-        // the options
-        g.enableScissor(paneX - 2, top - 4, cr + 2, bottom);
-        Node hotNode = null;
-        for (int i = 0; i < items.size(); i++) {
-            Item it = items.get(i);
-            int iy = top + it.y() - scroll;
-            if (iy + it.h() < top - 4 || iy > bottom) continue;
-            switch (it.type()) {
-                case HEAD -> g.drawString(font, font.plainSubstrByWidth(it.text(), cr - paneX), paneX, iy + 2, GOLD, true);
-                case SUB -> {
-                    g.drawString(font, it.text(), paneX + 2, iy + 3, TITLE, false);
-                    g.fill(paneX + 4 + font.width(it.text()), iy + 7, cr, iy + 8, RULE);
-                }
-                case DESC -> {
-                    FormattedCharSequence line = descLines.get(i);
-                    if (line != null) g.drawString(font, line, paneX, iy, DIM, false);
-                }
-                case EMPTY -> g.drawString(font, it.text(), paneX, iy + 6, DIM, false);
-                case POSITION -> drawPosition(g, it, iy, mouseX, mouseY);
-                default -> {
-                    if (drawOption(g, it.node(), iy, mouseX, mouseY)) hotNode = it.node();
-                }
-            }
+        if (!page.id.equals(previewId)) {
+            previewId = page.id;
+            preview = element(page.id, false);
+        }
+        boolean off = page.on != null && !Boolean.TRUE.equals(get(page.on.entry));
+        int pw = 0;
+        if (preview != null) try {
+            preview.alignment = dannypx.foe.type.Alignment.TOP_LEFT;
+            if (preview instanceof dannypx.foe.screens.element.hud.PanelElement p) p.showAlone = true;
+            preview.xPos = 0;
+            preview.yPos = 0;
+            int ew = Math.max(1, preview.width), eh = Math.max(1, preview.height);
+            float s = Math.min(1f, Math.min((aw - 6) / (float) ew, (ah - 6) / (float) eh));
+            // (whole pixels where that isn't much smaller)
+            float gui = (float) MenuScale.gui(), whole = (float) Math.floor(s * gui + 0.001f) / gui;
+            if (whole >= s * 0.86f) s = whole;
+            g.pose().pushMatrix();
+            g.pose().translate(Math.round(ax + (aw - ew * s) / 2f), Math.round(ay + (ah - eh * s) / 2f));
+            g.pose().scale(s, s);
+            // (one that isn't there now doesn't say how big it is)
+            boolean panel = preview instanceof dannypx.foe.screens.element.hud.PanelElement;
+            if (panel) preview.width = 0;
+            // (the pop-ups are drawn round their middle)
+            if (page.id.endsWith("popup")) g.pose().translate(ew / 2f, 0);
+            preview.render(g);
+            g.pose().popMatrix();
+            pw = preview.width;
+            if (pw == 0) preview.width = ew;
+        } catch (RuntimeException e) {
+            dannypx.foe.handler.logic.LoggerHandler.info("Settings: couldn't draw " + page.id + ": " + e);
+            preview = null;
+        }
+        if (off) {
+            g.fill(ax, ay, ax + aw, ay + ah, 0xF0071220);
+            g.drawCenteredString(font, bold("It's off"), ax + aw / 2, ay + ah / 2 - 18, TITLE);
+            int[] r = turnOnAt();
+            boolean hot = over(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+            StudioScreen.paint(g, font, r[0], r[1], r[2], r[3], "Turn it on", false, true, true, hot);
+        } else if (pw <= 0) {
+            boolean in = page.id.equals("invwarning");
+            g.drawCenteredString(font, in ? "It shows in the" : "Nothing on it", ax + aw / 2, ay + ah / 2 - 9, SOFT);
+            g.drawCenteredString(font, in ? "Wrong Gear box now" : "right now", ax + aw / 2, ay + ah / 2 + 1, SOFT);
         }
         g.disableScissor();
-        // scroll bar
-        int view = bottom - top;
-        if (contentH > view) {
-            int bh = Math.max(16, view * view / contentH);
-            int by = top + (view - bh) * scroll / Math.max(1, contentH - view);
-            g.fill(cr + 4, top, cr + 6, bottom, WELL);
-            g.fill(cr + 4, by, cr + 6, by + bh, RIM_LIGHT);
-        }
-
-        // footer
-        g.fill(cx, bottom + 2, cr, bottom + 3, RULE);
-        int fx = cx;
-        fx = footerButton(g, fx, resetLabel(), mouseX, mouseY, false) + 6;
-        if (category().list() || searching()) fx = footerButton(g, fx, "HUD Editor", mouseX, mouseY, false) + 6;
-        footerButton(g, fx, "Classic view", mouseX, mouseY, false);
-        drawDone(g, mouseX, mouseY);
-
-        super.render(g, mouseX, mouseY, delta);   // the search and text boxes
-
-        if (previewOf != null) {
-            drawPulsePreview(g, previewOf, previewX, previewY);
-            previewOf = null;
-        } else if (hotNode != null && !hotNode.desc.isEmpty() && mouseX < cr - 140)
-            g.setTooltipForNextFrame(font, font.split(Component.literal(hotNode.desc), 240), mouseX, mouseY);
     }
 
-    //region The variant pulse previews (the ⓘ on Albino, Melanistic, Trophy, Fabled and Candy Cane)
-    private dannypx.foe.handler.renderer.VariantPulse.Variant previewOf = null;
-    private int previewX, previewY;
-    static final int PREVIEW_W = 192, PREVIEW_H = 108;
+    /// The variant whose line the mouse is on, for the pulse's preview.
+    private dannypx.foe.handler.renderer.VariantPulse.Variant pulsed;
 
     private static dannypx.foe.handler.renderer.VariantPulse.Variant pulseVariant(Object entry) {
         var c = dannypx.foe.config.Configs.hudConfig;
@@ -808,220 +984,429 @@ public class FoeSettingsScreen extends Screen {
         if (entry == c.variantPulseCandyCane) return dannypx.foe.handler.renderer.VariantPulse.Variant.CANDY_CANE;
         return null;
     }
-
-    /// A little circle with an i in it (11 across).
-    private void infoCircle(GuiGraphics g, int x, int y, boolean hot) {
-        int rim = hot ? ACCENT : 0xFF5F7A96, fill = hot ? 0xFF1E3A56 : WELL;
-        g.fill(x + 3, y, x + 8, y + 1, rim);
-        g.fill(x + 3, y + 10, x + 8, y + 11, rim);
-        g.fill(x, y + 3, x + 1, y + 8, rim);
-        g.fill(x + 10, y + 3, x + 11, y + 8, rim);
-        g.fill(x + 1, y + 1, x + 3, y + 2, rim); g.fill(x + 8, y + 1, x + 10, y + 2, rim);
-        g.fill(x + 1, y + 9, x + 3, y + 10, rim); g.fill(x + 8, y + 9, x + 10, y + 10, rim);
-        g.fill(x + 1, y + 2, x + 2, y + 3, rim); g.fill(x + 9, y + 2, x + 10, y + 3, rim);
-        g.fill(x + 1, y + 8, x + 2, y + 9, rim); g.fill(x + 9, y + 8, x + 10, y + 9, rim);
-        g.fill(x + 3, y + 1, x + 8, y + 10, fill);
-        g.fill(x + 1, y + 3, x + 10, y + 8, fill);
-        g.fill(x + 2, y + 2, x + 9, y + 9, fill);
-        int ic = hot ? TITLE : 0xFFB8C8D8;
-        g.fill(x + 5, y + 2, x + 6, y + 3, ic);
-        g.fill(x + 5, y + 4, x + 6, y + 9, ic);
-        g.fill(x + 4, y + 4, x + 5, y + 5, ic);
-        g.fill(x + 4, y + 8, x + 7, y + 9, ic);
-    }
-
-    /// The preview beside the pointer, kept on screen.
-    private void drawPulsePreview(GuiGraphics g, dannypx.foe.handler.renderer.VariantPulse.Variant v, int mx, int my) {
-        int w = PREVIEW_W, h = PREVIEW_H, pad = 4, head = 12;
-        int bw = w + 2 * pad, bh = h + 2 * pad + head;
-        int x = mx - bw - 8, y = my - bh / 2;
-        if (x < 4) x = mx + 12;
-        y = Math.max(4, Math.min(height - bh - 4, y));
-        g.nextStratum();
-        box(g, x, y, bw, bh, RIM, 0xF00D1A28);
-        String name = switch (v) {
-            case ALBINO -> "Albino"; case MELANISTIC -> "Melanistic"; case TROPHY -> "Trophy";
-            case FABLED -> "Fabled"; case CANDY_CANE -> "Candy Cane";
-        };
-        var c = dannypx.foe.config.Configs.hudConfig;
-        String style = c.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE ? "Chase" : "Heartbeat";
-        g.drawString(font, name + " pulse", x + pad, y + pad + 1, TITLE, false);
-        String right = style + " · " + dannypx.foe.handler.renderer.VariantPulse.strength(v) + "%";
-        g.drawString(font, right, x + bw - pad - font.width(right), y + pad + 1, DIM, false);
-        dannypx.foe.handler.renderer.VariantPulse.preview(g, v, x + pad, y + pad + head, w, h);
-    }
     //endregion
 
-    private int drawCategory(GuiGraphics g, int i, int y, int mouseX, int mouseY) {
-        Category c = cats.get(i);
-        boolean sel = i == cat && !searching();
-        boolean hot = mouseX >= wx + 6 && mouseX < wx + side - 6 && mouseY >= y - 4 && mouseY < y + 12;
-        if (sel) {
-            box(g, wx + 6, y - 4, side - 12, 16, SEL_EDGE, SEL_FILL);
-            g.fill(wx + 7, y - 1, wx + 9, y + 9, ACCENT);
-        } else if (hot) g.fill(wx + 7, y - 3, wx + side - 7, y + 11, 0x301B3450);
-        g.drawString(font, c.name(), wx + 16, y, sel ? TITLE : hot ? TITLE : TEXT, false);
-        return y + 20;
+    //region Drawing
+    private boolean over(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    private void drawHudList(GuiGraphics g, int mouseX, int mouseY) {
-        List<Node> list = hudList();
-        g.enableScissor(cx - 4, top - 4, cx + listW + 2, bottom);
-        int y = top - listScroll;
-        for (Node n : list) {
-            boolean sel = n == hud;
-            boolean hot = mouseX >= cx - 2 && mouseX < cx + listW && mouseY >= y - 3 && mouseY < y + 12 && mouseY >= top && mouseY < bottom;
-            if (sel) box(g, cx - 2, y - 3, listW, 15, SEL_EDGE, SEL_FILL);
-            else if (hot) g.fill(cx - 1, y - 2, cx + listW - 3, y + 11, 0x301B3450);
-            Boolean on = hudOn(n);
-            if (on != null) g.fill(cx + 3, y + 2, cx + 7, y + 6, on ? GREEN : OFF);
-            String name = hudName(n);
-            g.drawString(font, font.plainSubstrByWidth(name, listW - 16), cx + 12, y, sel ? TITLE : on == Boolean.FALSE ? DIM : TEXT, false);
-            y += 17;
-        }
+    private boolean inBody(double mx, double my) {
+        return over(mx, my, cx, bodyY, rowsW, bodyH);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        g.fill(0, 0, width, height, 0x50000000);
+        for (int i = 1; i <= 5; i++) box(g, wx - 2 - i, wy - i, ww + 4 + 2 * i, wh + 4 + 2 * i, ((int) (0x30 * (1 - i / 6f))) << 24, 0);
+        box(g, wx - 2, wy - 2, ww + 4, wh + 4, FoeMainScreen.EDGE, RIM);
+        box(g, wx - 1, wy - 1, ww + 2, wh + 2, RIM, 0xFF0B1828);
+        g.fill(wx, wy, wx + rail, wy + wh, SIDEBAR);
+        drawRail(g, mouseX, mouseY);
+        drawHeader(g, mouseX, mouseY);
+
+        pulsed = null;
+        tip = null;
+        g.enableScissor(cx - 1, bodyY, cx + rowsW + 1, bodyY + bodyH);
+        int off = bodyY - scroll;
+        for (int[] p : panels) if (seen(p[1], p[3])) g.fill(cx + p[0], off + p[1], cx + p[0] + p[2], off + p[1] + p[3], PANEL);
+        for (int[] p : rules) g.fill(cx + p[0], off + p[1], cx + p[0] + 1, off + p[1] + p[2], RULE);
+        for (Head h : heads) if (seen(h.y(), 12)) drawHead(g, h, off + h.y(), mouseX, mouseY);
+        for (Card c : cards) if (seen(c.y(), c.h())) drawCard(g, c, off + c.y(), mouseX, mouseY);
+        for (Cell c : cells) if (seen(c.y(), c.h())) drawCell(g, c, off + c.y(), mouseX, mouseY);
         g.disableScissor();
-        g.fill(cx + listW + 4, top - 4, cx + listW + 5, bottom, RULE);
-    }
-
-    /// A HUD's name in the list: "Pet Panel" → "Pet", "Pet Element" (the FOE-R box) → "Pet box".
-    static String hudName(Node n) {
-        String s = n.name.replaceAll(" Panel$", "");
-        if (s.endsWith(" Element")) {
-            s = s.substring(0, s.length() - " Element".length());
-            if (s.equals("Profile") || s.equals("Location") || s.equals("Pet")) s += " box";
+        if (searching() && cards.isEmpty() && cells.isEmpty()) {
+            g.drawCenteredString(font, "Nothing here is called that", cx + cw / 2, bodyY + bodyH / 2 - 10, TEXT);
+            g.drawCenteredString(font, "Try one word, like moon, badge or tip", cx + cw / 2, bodyY + bodyH / 2 + 2, DIM);
         }
-        return s;
+        if (contentH > bodyH) {
+            int x = cx + rowsW + 4, th = Math.max(16, bodyH * bodyH / contentH), ty = bodyY + (bodyH - th) * scroll / (contentH - bodyH);
+            g.fill(x, bodyY, x + 3, bodyY + bodyH, SIDEBAR);
+            g.fill(x, ty, x + 3, ty + th, 0xFF3E6C94);
+        }
+        if (hasPreview() && !narrow) drawPreview(g, mouseX, mouseY);
+        drawFooter(g, mouseX, mouseY);
+        super.render(g, mouseX, mouseY, delta);   // the search and text boxes
+        // (once the mouse has rested on something, so words don't jump over what you're reading)
+        long now = net.minecraft.util.Util.getMillis();
+        if (Math.abs(mouseX - tipX) + Math.abs(mouseY - tipY) > 2) {
+            tipX = mouseX;
+            tipY = mouseY;
+            tipFrom = now;
+        }
+        if (tip != null && now - tipFrom > 550) g.setTooltipForNextFrame(font, tip, mouseX, mouseY);
     }
 
-    private int listHeight() {
-        return hudList().size() * 17;
+    private List<FormattedCharSequence> tip;
+    private int tipX, tipY;
+    private long tipFrom = 0L;
+
+    private void tip(String title, String text) {
+        tip = new ArrayList<>();
+        if (!title.isEmpty()) tip.add(bold(title).getVisualOrderText());
+        if (!text.isEmpty()) tip.addAll(font.split(Component.literal(text), 230));
     }
 
-    private String label(Node n) {
-        // on the HUD page, a HUD's own on/off switch reads "Shown"
-        if (listPage() && n.entry instanceof ValidatedBoolean && n.parent == hud && n.name.startsWith("Show ") && hud.children.indexOf(n) == 0)
-            return "Shown";
-        if (n.name.equals("Anchor point")) return "Anchor";
-        return n.name;
+    private boolean seen(int y, int h) {
+        return y + h > scroll && y < scroll + bodyH;
     }
 
-    /// One option's line; true when the mouse is over its name.
-    private boolean drawOption(GuiGraphics g, Node n, int y, int mouseX, int mouseY) {
-        boolean hot = mouseX >= paneX && mouseX < cr && mouseY >= y && mouseY < y + 22 && mouseY >= top && mouseY < bottom;
-        boolean flashing = n == flash && System.currentTimeMillis() < flashUntil;
-        box(g, paneX, y, cr - paneX, 22, flashing ? ACCENT : hot ? 0xFF2F5A80 : TILE_EDGE, hot ? TILE_HOT : TILE);
-        Kind k = kind(n.entry);
-        int controlX = cr - 136;
-        int labelW = (k == Kind.TOGGLE ? cr - 36 : controlX - 6) - (paneX + 8);
-        String text = label(n);
-        String shown = font.width(text) > labelW ? font.plainSubstrByWidth(text, labelW - font.width("…")) + "…" : text;
-        g.drawString(font, shown, paneX + 8, y + 7, TEXT, false);
-        Object v = get(n.entry);
-        switch (k) {
-            case TOGGLE -> {
-                toggle(g, cr - 30, y + 6, Boolean.TRUE.equals(v));
-                // the variant pulse's own lines: an ⓘ to hover for a preview
-                dannypx.foe.handler.renderer.VariantPulse.Variant pv = pulseVariant(n.entry);
-                if (pv != null) {
-                    int ix = cr - 48, iy = y + 5;
-                    boolean ih = mouseX >= ix - 1 && mouseX < ix + 12 && mouseY >= iy - 1 && mouseY < iy + 12 && mouseY >= top && mouseY < bottom;
-                    infoCircle(g, ix, iy, ih);
-                    if (ih) { previewOf = pv; previewX = mouseX; previewY = mouseY; }
-                }
+    private void drawRail(GuiGraphics g, int mouseX, int mouseY) {
+        int lh = logoH(), y = wy + 9;
+        if (lh > 0) {
+            FoeMainScreen.logo(g, wx + 10, y, rail - 20, lh);
+            y += lh + 6;
+        }
+        box(g, wx + 6, y, rail - 12, 20, find.isFocused() ? ACCENT : EDGE, 0xFF12263B);
+        FoeMainScreen.lens(g, wx + 11, y + 6, DIM);
+        if (wh >= 300) {
+            g.drawString(font, "Settings", wx + 8, wy + wh - 14, DIM, false);
+            String v = FoeMainScreen.version();
+            g.drawString(font, v, wx + rail - 8 - font.width(v), wy + wh - 14, DIM, false);
+        }
+        for (int i = 0; i < map.topics.size(); i++) {
+            SettingsMap.Topic t = map.topics.get(i);
+            int[] r = tabAt(i);
+            boolean on = t == topic && !searching(), hot = over(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+            if (on) {
+                g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], t.dark);
+                g.fill(r[0], r[1], r[0] + 2, r[1] + r[3], t.colour);
+            } else if (hot) g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xFF12263B);
+            int room = Math.min(24, r[3] - 2);
+            FoeMainScreen.picture(g, t.icon, r[0] + 5, r[1] + (r[3] - room) / 2, room);
+            g.drawString(font, on ? bold(t.name) : Component.literal(t.name), r[0] + 10 + room, r[1] + (r[3] - 8) / 2 + 1, on ? 0xFFFFFFFF : hot ? TITLE : TEXT, false);
+        }
+    }
+
+    /// A topic's tab: {x, y, w, h}.
+    private int[] tabAt(int i) {
+        int y = wy + 9 + (logoH() > 0 ? logoH() + 6 : 0) + 28, n = map.topics.size();
+        int h = Math.max(14, Math.min(30, (wy + wh - (wh >= 300 ? 18 : 4) - y) / n - 3));
+        return new int[]{wx + 6, y + i * (h + 3), rail - 12, h};
+    }
+
+    private boolean back() {
+        return page != null && !searching() && !alone();
+    }
+
+    private void drawHeader(GuiGraphics g, int mouseX, int mouseY) {
+        int y = wy + PAD;
+        SettingsMap.Topic t = searching() ? null : topic;
+        int colour = t == null ? ACCENT : t.colour;
+        // (its right end, on a narrower window)
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SCENES, cx, y, SCENE_W - cw, (t == null ? SCENE_ROWS - 1 : t.scene) * HEADER, cw, HEADER, SCENE_W, SCENE_ROWS * HEADER);
+        g.fill(cx, y + HEADER - 2, cx + cw, y + HEADER, colour);
+
+        int tx = cx + 10, right = cx + cw - 10;
+        if (back()) tx = cx + 32;
+        String title = searching() ? "Search" : page != null ? page.name : topic.name;
+        String blurb = searching() ? foundLines == 0 ? "No settings for \"" + search.trim() + "\"" : foundLines + (foundLines == 1 ? " setting for \"" : " settings for \"") + search.trim() + "\""
+                : page != null ? page.blurb : topic.blurb;
+        if (page != null && !searching()) {
+            tx += 36;
+        }
+        Node sw = searching() || page == null ? null : page.on;
+        if (sw != null) {
+            int[] r = switchAt();
+            right = r[0] - 8;
+        }
+        int room = right - tx;
+        // the words keep left of the picture (its first 250 are left empty for them), on two lines when they need it
+        int clear = Math.min(room, Math.max(190, cx + cw - SCENE_W + 250 - tx));
+        List<FormattedCharSequence> says = font.split(Component.literal(blurb), clear);
+        if (says.size() > 2) says = font.split(Component.literal(blurb), room);
+        int wide = 0;
+        for (FormattedCharSequence line : says) wide = Math.max(wide, font.width(line));
+        // dark behind them, fading out after them
+        int words = tx - cx + Math.min(room, Math.max(wide, font.width(bold(title)) * 2)) + 6;
+        g.fill(cx, y, cx + words, y + HEADER - 2, 0xB0050D18);
+        for (int i = 0; i < 80 && words + i < cw; i += 4) g.fill(cx + words + i, y, cx + Math.min(cw, words + i + 4), y + HEADER - 2, (int) (0xB0 * (1 - i / 80f)) << 24 | 0x050D18);
+        if (page != null && !searching()) FoeMainScreen.picture(g, page.icon, tx - 36, y + 7, 28);
+        if (back()) {
+            boolean hot = over(mouseX, mouseY, cx, y, 24, HEADER - 2);
+            g.fill(cx, y, cx + 24, y + HEADER - 2, hot ? 0xC03E6C94 : 0x90071220);
+            for (int i = 0; i < 5; i++) for (int d = -1; d <= 1; d += 2) g.fill(cx + 9 + i, y + 20 + d * i, cx + 11 + i, y + 22 + d * i, hot ? 0xFFFEFEFE : TEXT);
+            if (hot) tip("", "Back to " + topic.name);
+        }
+        if (sw != null) {
+            int[] r = switchAt();
+            boolean on = Boolean.TRUE.equals(get(sw.entry)), hot = over(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+            // a button of its own, so it stands out from the picture
+            for (int i = 1; i <= 3; i++) g.fill(r[0] - i, r[1] - i, r[0] + r[2] + i, r[1] + r[3] + i, 0x50050D18);
+            g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], hot ? 0xFFFEFEFE : on ? 0xFF4CC46A : 0xFFB9C8D8);
+            g.fill(r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1, hot ? 0xFF1D3A5A : 0xFF0B1828);
+            String word = on ? "On" : "Off";
+            g.drawString(font, bold(word), r[0] + 9, r[1] + 8, on ? 0xFF8FF0A8 : TEXT, false);
+            ToggleSwitch.draw(g, r[0] + r[2] - 36, r[1] + 5, 28, 14, on, "head:" + page.name);
+        }
+        boolean big = font.width(bold(title)) * 2 <= room;
+        if (big) {
+            g.pose().pushMatrix();
+            g.pose().translate(tx, says.size() > 1 ? y + 3 : y + 6);
+            g.pose().scale(2f, 2f);
+            g.drawString(font, bold(title), 0, 0, 0xFFFFFFFF, true);
+            g.pose().popMatrix();
+        } else g.drawString(font, bold(font.plainSubstrByWidth(title, room - 10)), tx, says.size() > 1 ? y + 7 : y + 10, 0xFFFFFFFF, true);
+        for (int i = 0; i < Math.min(2, says.size()); i++) {
+            int ly = y + (says.size() > 1 ? 21 + i * 10 : 27);
+            if (i == 1 && says.size() > 2) g.drawString(font, fit(rest(says, 1), room), tx, ly, TITLE, true);
+            else g.drawString(font, says.get(i), tx, ly, TITLE, true);
+        }
+        if (says.size() > 2 && over(mouseX, mouseY, tx, y + 4, room, HEADER - 8)) tip("", blurb);
+    }
+
+    /// The button on the preview of a page that's switched off.
+    private int[] turnOnAt() {
+        int w = font.width("Turn it on") + 24, x = cx + cw - SIDE_W, h = bodyH;
+        return new int[]{x + (SIDE_W - w) / 2, bodyY + 24 + (h - 30) / 2 - 4, w, 18};
+    }
+
+    private int[] switchAt() {
+        int w = 74;
+        return new int[]{cx + cw - 8 - w, wy + PAD + 9, w, 24};
+    }
+
+    private String fit(String s, int room) {
+        return font.width(s) <= room ? s : font.plainSubstrByWidth(s, Math.max(0, room - font.width("…"))).stripTrailing() + "…";
+    }
+
+    private void drawHead(GuiGraphics g, Head h, int y, int mouseX, int mouseY) {
+        int x = cx + h.x();
+        boolean hot = h.to() != null && over(mouseX, mouseY, x, y, font.width(bold(h.text())), 11) && inBody(mouseX, mouseY);
+        int room = h.w();
+        if (h.cols() != null) for (int i = 0; i < h.cols().size(); i++) {
+            int[] at = h.colAt()[i];
+            String s = h.cols().get(i);
+            g.drawString(font, s, cx + at[0] + (at[1] - font.width(s)) / 2, y + 2, DIM, false);
+            room = Math.min(room, at[0] - 6);
+        }
+        Component name = bold(h.text());
+        if (font.width(name) > room) name = Component.literal(fit(h.text(), room));
+        g.drawString(font, name, x, y + 2, hot ? 0xFFFFFFFF : h.colour(), false);
+        if (hot) {
+            g.fill(x, y + 11, x + font.width(name), y + 12, 0xFFFEFEFE);
+            tip("", "Open this page");
+        }
+    }
+
+    private void drawCard(GuiGraphics g, Card c, int y, int mouseX, int mouseY) {
+        SettingsMap.Page p = c.page();
+        int x = cx + c.x(), w = c.w(), h = c.h(), colour = p.topic.colour;
+        boolean hot = over(mouseX, mouseY, x, y, w, h) && inBody(mouseX, mouseY);
+        boolean on = p.on == null || Boolean.TRUE.equals(get(p.on.entry));
+        int[] sw = p.on == null ? null : cardSwitch(c, y);
+        boolean overSwitch = sw != null && hot && over(mouseX, mouseY, sw[0] - 4, sw[1] - 5, sw[2] + 8, sw[3] + 10);
+        box(g, x, y, w, h, hot && !overSwitch ? colour : 0xFF23425F, hot && !overSwitch ? 0xFF1B3450 : on ? 0xFF14283F : 0xFF0F1D2E);
+        int well = h >= 48 ? 38 : h >= 38 ? 30 : 24, pic = h >= 48 ? 28 : 24, in = (h - well) / 2;
+        if (h >= 38) {
+            g.fill(x + in, y + in, x + in + well, y + in + well, p.topic.dark);
+            g.fill(x + in, y + in + well - 2, x + in + well, y + in + well, colour);
+        }
+        FoeMainScreen.picture(g, p.icon, x + in + (well - pic) / 2, y + in + (well - (h >= 38 ? 2 : 0) - pic) / 2, pic);
+        int tx = x + in + well + 7, room = (sw == null ? x + w - 6 : sw[0] - 6) - tx;
+        Component name = bold(p.name);
+        if (font.width(name) > room) name = Component.literal(fit(p.name, room));
+        List<FormattedCharSequence> lines = c.words() ? font.split(Component.literal(p.blurb), room) : List.of();
+        int fits = Math.min(lines.size(), Math.max(0, (h - 8 - 11) / 10));
+        int ty = y + (h - 9 - fits * 10) / 2 + 1;
+        g.drawString(font, name, tx, ty, on ? TITLE : DIM, false);
+        for (int i = 0; i < fits; i++) {
+            if (i == fits - 1 && fits < lines.size()) {
+                // the last line there's room for, with more to come
+                g.drawString(font, fit(rest(lines, i), room), tx, ty + 11 + i * 10, on ? SOFT : DIM, false);
+            } else g.drawString(font, lines.get(i), tx, ty + 11 + i * 10, on ? SOFT : DIM, false);
+        }
+        if (sw != null) {
+            ToggleSwitch.draw(g, sw[0], sw[1], sw[2], sw[3], on, "card:" + p.name);
+            if (overSwitch) tip("", on ? "Click to turn it off" : "Click to turn it on");
+        }
+        if (hot && !overSwitch && fits < Math.max(1, lines.size())) tip(p.name, p.blurb);
+    }
+
+    private int[] cardSwitch(Card c, int y) {
+        return new int[]{cx + c.x() + c.w() - 32, y + c.h() / 2 - 6, 24, 12};
+    }
+
+    private static final String[] RESET = {"..###..", ".#...##", "#....##", "#...###", "#......", ".#...#.", "..###.."};
+
+    /// Whether anything on a line isn't what FOE+ starts with.
+    private static boolean changed(SettingsMap.Line l) {
+        for (Node n : l.all()) {
+            Object d = defaultOf(n.entry);
+            if (d != null && !d.equals(get(n.entry))) return true;
+        }
+        return false;
+    }
+
+    /// Where a line's put-back button is (left of its controls), or null: no room, or nothing to put back.
+    private int[] resetAt(Cell c, int y) {
+        if (c.line().link != null || !changed(c.line())) return null;
+        int left = cx + c.x() + c.w();
+        for (int i = 0; i < c.at().length; i++) if (c.at()[i] != null && i < c.line().nodes.size() && c.line().nodes.get(i) != null) left = Math.min(left, cx + middle(c, i)[0]);
+        if (left - 14 < cx + c.x() + 8 + font.width(c.line().name)) return null;
+        return new int[]{left - 14, y + c.h() / 2 - 5, 11, 11};
+    }
+
+    private void drawCell(GuiGraphics g, Cell c, int y, int mouseX, int mouseY) {
+        SettingsMap.Line l = c.line();
+        int x = cx + c.x(), w = c.w(), h = c.h();
+        boolean live = inBody(mouseX, mouseY), hot = live && over(mouseX, mouseY, x, y, w, h);
+        if (!c.grid()) for (int[] p : panels) if (c.y() > p[1] && c.y() < p[1] + p[3]) g.fill(x + 6, y, x + w - 6, y + 1, RULE);
+        if (hot) g.fill(x, y + (c.grid() ? 0 : 1), x + w, y + h, HOT);
+        if (l == flash && System.currentTimeMillis() < flashUntil) box(g, x, y, w, h, 0xFFFFD23F, 0x30FFD23F);
+        int left = x + w;
+        for (int[] a : c.at()) if (a != null) left = Math.min(left, cx + a[0]);
+        // (a switch before its name: the name after it)
+        boolean first = c.grid() && c.at()[0] != null && c.at()[0][0] == c.x() + 6;
+        int tx = first ? x + 37 : x + 8, room = first ? x + w - 4 - tx : left - 6 - tx;
+        String name = fit(l.name, room);
+        int ty = y + (h - 9 - c.words().size() * 10) / 2 + 1;
+        g.drawString(font, name, tx, ty, TITLE, false);
+        for (int i = 0; i < c.words().size(); i++) g.drawString(font, c.words().get(i), tx, ty + 11 + i * 10, DIM, false);
+
+        if (hot) {
+            for (Node n : l.all()) if (pulseVariant(n.entry) != null) pulsed = pulseVariant(n.entry);
+            int[] r = resetAt(c, y);
+            if (r != null) {
+                boolean on = over(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+                for (int j = 0; j < RESET.length; j++) for (int i = 0; i < 7; i++)
+                    if (RESET[j].charAt(i) == '#') g.fill(r[0] + 2 + i, r[1] + 2 + j, r[0] + 3 + i, r[1] + 3 + j, on ? 0xFFFEFEFE : 0xFF6F8AA5);
+                if (on) tip("", "Reset it");
             }
-            case CYCLE -> cycler(g, controlX, y + 7, 128, choiceName(v), mouseX, mouseY);
+            // what there's no room to say on the line
+            if (first || mouseX < left - 16) {
+                String more = c.grid() || narrow ? l.desc.length() >= l.more().length() ? l.desc : l.more() : l.more();
+                if (!more.isEmpty() || !name.equals(l.name)) tip(name.equals(l.name) ? "" : l.name, more);
+            }
+        }
+        if (l.link != null) {
+            int[] at = c.at()[0];
+            button(g, cx + at[0], y + h / 2 - 8, at[1], 16, l.button, live, mouseX, mouseY);
+            return;
+        }
+        for (int i = 0; i < l.nodes.size(); i++) if (l.nodes.get(i) != null) {
+            int[] at = middle(c, i);
+            control(g, l, l.nodes.get(i), cx + at[0], y + h / 2, at[1], live, mouseX, mouseY);
+        }
+    }
+
+    /// An option's control, `w` wide with its middle at `mid`.
+    private void control(GuiGraphics g, SettingsMap.Line l, Node n, int x, int mid, int w, boolean live, int mouseX, int mouseY) {
+        Object v = get(n.entry);
+        boolean hot = live && over(mouseX, mouseY, x, mid - 8, w, 16);
+        if (l.placeY != null) {
+            String at = v + "%, " + get(l.placeY.entry) + "%";
+            g.drawString(font, at, x + w - 48 - font.width(at), mid - 4, DIM, false);
+            button(g, x + w - 44, mid - 8, 44, 16, "Move", live, mouseX, mouseY);
+            return;
+        }
+        switch (kind(n.entry)) {
+            case TOGGLE -> ToggleSwitch.draw(g, x + (w - 24) / 2, mid - 6, 24, 12, Boolean.TRUE.equals(v), n.entry);
+            case CYCLE -> {
+                box(g, x, mid - 7, w, 14, hot ? ACCENT : EDGE, WELL);
+                boolean back = hot && mouseX < x + w / 2;
+                for (int i = 0; i < 3; i++) for (int d = -1; d <= 1; d += 2) {
+                    g.fill(x + 5 + i, mid + d * i, x + 6 + i, mid + 1 + d * i, back ? 0xFFFEFEFE : SOFT);
+                    g.fill(x + w - 6 - i, mid + d * i, x + w - 5 - i, mid + 1 + d * i, hot && !back ? 0xFFFEFEFE : SOFT);
+                }
+                g.drawCenteredString(font, fit(choiceName(v), w - 24), x + w / 2, mid - 4, TITLE);
+            }
             case SLIDER -> {
                 double lo = min(n.entry), hi = max(n.entry), d = ((Number) v).doubleValue();
-                float frac = hi > lo ? (float) ((d - lo) / (hi - lo)) : 0f;
-                slider(g, controlX, y + 6, 86, frac, number(v, n));
+                float frac = hi > lo ? (float) Math.max(0, Math.min(1, (d - lo) / (hi - lo))) : 0f;
+                int t = w - 32, k = Math.round(t * frac);
+                g.fill(x, mid - 1, x + t, mid + 1, 0xFF34506C);
+                g.fill(x, mid - 1, x + k, mid + 1, ACCENT);
+                box(g, x + k - 3, mid - 5, 6, 10, hot || dragging == n ? 0xFFFEFEFE : 0xFF7CC8FF, 0xFF3A92D6);
+                String s = number(v, n);
+                g.drawString(font, s, x + w - font.width(s), mid - 4, TITLE, false);
             }
             case KEY -> {
-                Component key = v instanceof me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybind kb ? kb.keybind() : Component.literal("?");
-                boolean kh = mouseX >= controlX && mouseX < controlX + 128 && mouseY >= y + 4 && mouseY < y + 18;
                 boolean waiting = listening == n;
-                box(g, controlX, y + 4, 128, 14, waiting || kh ? ACCENT : TILE_EDGE, WELL);
+                box(g, x, mid - 7, w, 14, waiting || hot ? ACCENT : EDGE, WELL);
                 if (waiting) {
-                    // blinking while it waits for the key
-                    boolean on = (net.minecraft.util.Util.getMillis() / 400) % 2 == 0;
-                    g.drawCenteredString(font, Component.literal(on ? "> Press a key <" : "  Press a key  ").withStyle(net.minecraft.ChatFormatting.YELLOW), controlX + 64, y + 7, TITLE);
-                } else g.drawCenteredString(font, key, controlX + 64, y + 7, TITLE);
+                    if ((net.minecraft.util.Util.getMillis() / 400) % 2 == 0) g.drawCenteredString(font, Component.literal("> Press a key <").withStyle(ChatFormatting.YELLOW), x + w / 2, mid - 4, TITLE);
+                } else {
+                    boolean none = v instanceof me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound;
+                    String key = none ? "Not set" : v instanceof me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybind kb ? kb.keybind().getString() : "?";
+                    g.drawCenteredString(font, fit(key, w - 6), x + w / 2, mid - 4, none ? OFF : TITLE);
+                }
             }
-            case OPEN -> smallButton(g, cr - 70, y + 3, 64, "Open…", mouseX, mouseY);
             case COLOR -> {
-                // the colour (or the bar's own, marked Default) and a button for the wheel
                 int rgb = dannypx.foe.screens.element.hud.GameXpBar.parse(String.valueOf(v));
                 boolean own = rgb < 0;
                 if (own) rgb = ownColour(n.entry);
-                boolean ch = mouseX >= controlX && mouseX < cr - 6 && mouseY >= y + 3 && mouseY < y + 19;
-                box(g, controlX, y + 4, 28, 14, ch ? ACCENT : TILE_EDGE, dannypx.foe.helper.Swatch.solid(rgb));
-                g.drawString(font, own ? (n.entry == dannypx.foe.config.Configs.hudConfig.catchPopupBorderColor || n.entry == dannypx.foe.config.Configs.hudConfig.petPopupBorderColor ? "No box" : "Default") : String.format(java.util.Locale.ROOT, "#%06X", rgb), controlX + 34, y + 7, own ? DIM : TEXT, false);
-                smallButton(g, cr - 50, y + 3, 44, "Pick…", mouseX, mouseY);
+                boolean none = own && (n.entry == dannypx.foe.config.Configs.hudConfig.catchPopupBorderColor || n.entry == dannypx.foe.config.Configs.hudConfig.petPopupBorderColor);
+                box(g, x, mid - 7, w, 14, hot ? ACCENT : EDGE, WELL);
+                g.fill(x + 2, mid - 5, x + 18, mid + 5, none ? WELL : dannypx.foe.helper.Swatch.solid(rgb));
+                g.drawString(font, fit(none ? "No box" : own ? "Default" : String.format(Locale.ROOT, "#%06X", rgb), w - 23), x + 22, mid - 4, own ? DIM : TITLE, false);
             }
+            case TEXT -> box(g, x, mid - 7, w, 14, boxes.get(n) != null && boxes.get(n).isFocused() || hot ? ACCENT : EDGE, WELL);
+            case OPEN -> button(g, x, mid - 8, w, 16, "Open", live, mouseX, mouseY);
             default -> { }
         }
-        return hot && mouseX < controlX;
     }
 
-    private void drawPosition(GuiGraphics g, Item it, int y, int mouseX, int mouseY) {
-        Node[] xy = positions.get(it.node());
-        boolean hot = mouseX >= paneX && mouseX < cr && mouseY >= y && mouseY < y + 22;
-        box(g, paneX, y, cr - paneX, 22, hot ? 0xFF2F5A80 : TILE_EDGE, hot ? TILE_HOT : TILE);
-        // "Pet popup X position" → "Pet popup position"; a plain "X position" → "Position"
-        String what = !namedPositions.contains(it.node()) || xy[0].name == null ? "" : xy[0].name.replaceFirst("(?i)\\s*X position( in %)?$", "").trim();
-        g.drawString(font, what.isEmpty() ? "Position" : what + " position", paneX + 8, y + 7, TEXT, false);
-        g.drawString(font, get(xy[0].entry) + "%, " + get(xy[1].entry) + "%", cr - 136, y + 7, DIM, false);
-        smallButton(g, cr - 70, y + 3, 64, "Move…", mouseX, mouseY);
+    private void button(GuiGraphics g, int x, int y, int w, int h, String s, boolean live, int mouseX, int mouseY) {
+        boolean hot = live && over(mouseX, mouseY, x, y, w, h);
+        box(g, x, y, w, h, hot ? 0xFF7CC8FF : 0xFF33597D, hot ? 0xFF2D5984 : 0xFF1E3D5E);
+        g.drawCenteredString(font, s, x + w / 2, y + (h - 8) / 2 + 1, hot ? 0xFFFFFFFF : TITLE);
     }
 
-    private void toggle(GuiGraphics g, int x, int y, boolean on) {
-        box(g, x, y, 22, 10, on ? 0xFF2F8A4A : 0xFF34506C, on ? 0xFF1F6A36 : WELL);
-        int k = on ? x + 12 : x + 2;
-        box(g, k, y + 2, 8, 6, on ? 0xFFB8F5C8 : DIM, on ? GREEN : OFF);
+    /// The buttons along the bottom: {name, x, w}, left to right (Done is on its own at the right).
+    private List<Object[]> footer() {
+        List<Object[]> out = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        if (!searching() && page != null) names.add("Reset this page");
+        if (!searching() && topic.name.equals("HUDs")) {
+            names.add("Move HUDs");
+            if (cw >= 330 || page == null) names.add("HUD Editor");
+        }
+        int x = cx;
+        for (String s : names) {
+            int w = font.width(s) + 16;
+            if (x + w > cx + cw - 70) break;
+            out.add(new Object[]{s, x, w});
+            x += w + GAP;
+        }
+        return out;
     }
 
-    private void cycler(GuiGraphics g, int x, int y, int w, String val, int mouseX, int mouseY) {
-        boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y - 3 && mouseY < y + 11;
-        box(g, x, y - 3, w, 14, hot ? ACCENT : TILE_EDGE, WELL);
-        g.drawString(font, "‹", x + 4, y, hot && mouseX < x + w / 2 ? TITLE : DIM, false);
-        g.drawString(font, "›", x + w - 8, y, hot && mouseX >= x + w / 2 ? TITLE : DIM, false);
-        g.drawCenteredString(font, font.plainSubstrByWidth(val, w - 22), x + w / 2, y, TITLE);
-    }
-
-    private void slider(GuiGraphics g, int x, int y, int w, float frac, String val) {
-        frac = Math.max(0f, Math.min(1f, frac));
-        g.fill(x, y + 4, x + w, y + 6, WELL);
-        g.fill(x, y + 4, x + Math.round(w * frac), y + 6, ACCENT);
-        int k = x + Math.round(w * frac);
-        box(g, k - 2, y + 1, 5, 8, 0xFF7CC8FF, 0xFF3A92D6);
-        g.drawString(font, val, cr - 8 - font.width(val), y + 1, TITLE, false);
-    }
-
-    private void smallButton(GuiGraphics g, int x, int y, int w, String s, int mouseX, int mouseY) {
-        boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 16;
-        box(g, x, y, w, 16, hot ? ACCENT : TILE_EDGE, hot ? TILE_HOT : TILE);
-        g.drawCenteredString(font, s, x + w / 2, y + 4, hot ? TITLE : TEXT);
-    }
-
-    private int footerW(String s) {
-        return Math.max(64, font.width(s) + 16);
-    }
-
-    private int footerButton(GuiGraphics g, int x, String s, int mouseX, int mouseY, boolean accent) {
-        int w = footerW(s);
-        smallButton(g, x, bottom + 8, w, s, mouseX, mouseY);
-        return x + w;
-    }
-
-    private void drawDone(GuiGraphics g, int mouseX, int mouseY) {
-        int x = cr - 70, y = bottom + 8;
-        boolean hot = mouseX >= x && mouseX < cr && mouseY >= y && mouseY < y + 16;
-        box(g, x, y, 70, 16, hot ? 0xFF7CC8FF : ACCENT, hot ? 0xFF3A92D6 : 0xFF2A78B8);
-        g.fill(x + 1, y + 1, x + 69, y + 2, 0x40FFFFFF);
-        g.drawCenteredString(font, "Done", x + 35, y + 4, 0xFFFFFFFF);
+    private void drawFooter(GuiGraphics g, int mouseX, int mouseY) {
+        int y = wy + wh - 6 - FOOT;
+        int x = cx;
+        for (Object[] b : footer()) {
+            button(g, (int) b[1], y, (int) b[2], FOOT, (String) b[0], true, mouseX, mouseY);
+            x = (int) b[1] + (int) b[2] + 8;
+        }
+        String hint = searching() ? "Esc clears the search" : page != null ? "" : "Click a card to open it";
+        if (!hint.isEmpty() && x + font.width(hint) < cx + cw - 70) g.drawString(font, hint, x, y + 6, DIM, false);
+        boolean hot = over(mouseX, mouseY, cx + cw - 64, y, 64, FOOT);
+        box(g, cx + cw - 64, y, 64, FOOT, hot ? 0xFF7CC8FF : ACCENT, hot ? 0xFF3A92D6 : 0xFF2A78B8);
+        g.fill(cx + cw - 63, y + 1, cx + cw - 1, y + 2, 0x40FFFFFF);
+        g.drawCenteredString(font, "Done", cx + cw - 32, y + 6, 0xFFFFFFFF);
     }
     //endregion
 
     //region Input
+    private void click() {
+        net.minecraft.client.gui.components.AbstractWidget.playButtonClickSound(minecraft.getSoundManager());
+    }
+
+    private void flip(Node n) {
+        click();
+        // all of FOE+ off: asks first
+        if (n.entry == dannypx.foe.config.Configs.mainConfig.enableMod && Boolean.TRUE.equals(get(n.entry))) {
+            minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+                if (yes) set(n, false);
+                minecraft.setScreen(this);
+            }, Component.literal("Turn all of FOE+ off?"), Component.literal("Nothing of it works until you turn it back on here (/foe config)."),
+                    Component.literal("Turn it off").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
+            return;
+        }
+        set(n, !Boolean.TRUE.equals(get(n.entry)));
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
@@ -1029,160 +1414,226 @@ public class FoeSettingsScreen extends Screen {
         // waiting for a key: a mouse side button is the key; any other click puts it down
         if (listening != null) {
             Node n = listening;
+            listening = null;
             if (button >= 2) {
-                listening = null;
                 set(n, new me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindSimple(button, me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.MOUSE,
                         false, false, false));
                 return true;
             }
-            listening = null;
         }
         // the text boxes and the search first
-        if (super.mouseClicked(event, doubleClick)) {
-            resetArmed = false;
-            return true;
-        }
-        if (getFocused() instanceof EditBox e && e != find) e.setFocused(false);
+        if (super.mouseClicked(event, doubleClick)) return true;
+        if (getFocused() instanceof EditBox e) e.setFocused(false);
         setFocused(null);
-        // sidebar
-        int y = wy + 34;
-        for (int i = 0; i < cats.size(); i++) {
-            if (cats.get(i).dev()) continue;
-            if (mx >= wx + 6 && mx < wx + side - 6 && my >= y - 4 && my < y + 12) { pick(i); return true; }
-            y += 20;
-        }
-        int devY = wy + wh - 44 - (dev ? 3 * 20 : 0);
-        if (mx >= wx + 6 && mx < wx + side - 6 && my >= devY + 4 && my < devY + 18) {
-            dev = !dev;
-            if (!dev && category().dev()) pick(0);
-            return true;
-        }
-        if (dev) {
-            int dy = devY + 24;
-            for (int i = 0; i < cats.size(); i++) {
-                if (!cats.get(i).dev()) continue;
-                if (mx >= wx + 6 && mx < wx + side - 6 && my >= dy - 4 && my < dy + 12) { pick(i); return true; }
-                dy += 20;
-            }
-        }
-        // footer
-        int fy = bottom + 8;
-        if (my >= fy && my < fy + 16) {
-            if (mx >= cr - 70 && mx < cr) { onClose(); return true; }
-            int fx = cx;
-            String reset = resetLabel();
-            if (mx >= fx && mx < fx + footerW(reset)) {
-                confirmReset();
-                return true;
-            }
-            fx += footerW(reset) + 6;
-            if (category().list() || searching()) {
-                if (mx >= fx && mx < fx + footerW("HUD Editor")) { minecraft.setScreen(new HudEditorScreen(this)); return true; }
-                fx += footerW("HUD Editor") + 6;
-            }
-            if (mx >= fx && mx < fx + footerW("Classic view")) {
-                ConfigApiJava.INSTANCE.openScreen(category().root().config.translationKey());
+        for (int i = 0; i < map.topics.size(); i++) {
+            int[] r = tabAt(i);
+            if (over(mx, my, r[0], r[1], r[2], r[3])) {
+                click();
+                show(map.topics.get(i), null);
                 return true;
             }
         }
-        resetArmed = false;
-        // HUD list
-        if (listPage() && mx >= cx - 2 && mx < cx + listW && my >= top && my < bottom) {
-            int ly = top - listScroll;
-            for (Node n : hudList()) {
-                if (my >= ly - 3 && my < ly + 14) {
-                    if (n != hud) { hud = n; scroll = 0; layout(); }
-                    return true;
-                }
-                ly += 17;
+        if (over(mx, my, wx + 6, tabAt(0)[1] - 28, rail - 12, 20)) {
+            setFocused(find);
+            return true;
+        }
+        // the header: back, and the page's switch
+        int hy = wy + PAD;
+        if (back() && over(mx, my, cx, hy, 24, HEADER)) {
+            click();
+            show(topic, null);
+            return true;
+        }
+        if (!searching() && page != null && page.on != null) {
+            int[] r = switchAt();
+            if (over(mx, my, r[0], r[1], r[2], r[3])) {
+                flip(page.on);
+                return true;
+            }
+            int[] t = turnOnAt();
+            if (hasPreview() && !narrow && !Boolean.TRUE.equals(get(page.on.entry)) && over(mx, my, t[0], t[1], t[2], t[3])) {
+                flip(page.on);
+                return true;
+            }
+        }
+        // the footer
+        int fy = wy + wh - 6 - FOOT;
+        if (over(mx, my, cx + cw - 64, fy, 64, FOOT)) {
+            click();
+            onClose();
+            return true;
+        }
+        for (Object[] b : footer()) if (over(mx, my, (int) b[1], fy, (int) b[2], FOOT)) {
+            click();
+            switch ((String) b[0]) {
+                case "Move HUDs" -> minecraft.setScreen(new MoveElementScreen(this));
+                case "HUD Editor" -> minecraft.setScreen(new HudEditorScreen(this));
+                default -> confirmReset();
             }
             return true;
         }
-        // options
-        if (my >= top && my < bottom && mx >= paneX && mx < cr) {
-            for (Item it : items) {
-                int iy = top + it.y() - scroll;
-                if (my < iy || my >= iy + 22) continue;
-                if (it.type() == POSITION) {
-                    if (mx >= cr - 70) minecraft.setScreen(new MoveElementScreen(this));
-                    return true;
-                }
-                if (it.type() != OPTION) continue;
-                return clickOption(it.node(), mx, my, iy, button);
-            }
+        if (contentH > bodyH && over(mx, my, cx + rowsW + 1, bodyY, 9, bodyH)) {
+            barDrag = true;
+            barTo(my);
+            return true;
         }
+        if (!inBody(mx, my)) return false;
+        int off = bodyY - scroll;
+        for (Head h : heads) if (h.to() != null && over(mx, my, cx + h.x(), off + h.y(), font.width(bold(h.text())), 11)) {
+            click();
+            show(h.to().topic, h.to());
+            return true;
+        }
+        for (Card c : cards) if (over(mx, my, cx + c.x(), off + c.y(), c.w(), c.h())) {
+            int[] sw = cardSwitch(c, off + c.y());
+            if (c.page().on != null && over(mx, my, sw[0] - 4, sw[1] - 5, sw[2] + 8, sw[3] + 10)) flip(c.page().on);
+            else {
+                click();
+                show(c.page().topic, c.page());
+            }
+            return true;
+        }
+        for (Cell c : cells) if (over(mx, my, cx + c.x(), off + c.y(), c.w(), c.h())) return clickCell(c, off + c.y(), mx, my, button);
         return false;
     }
 
-    private boolean clickOption(Node n, double mx, double my, int y, int button) {
-        int controlX = cr - 136;
-        switch (kind(n.entry)) {
-            case TOGGLE -> {
-                // the ⓘ (variant pulse preview) is only for hovering: a click on it doesn't switch the line
-                if (pulseVariant(n.entry) != null && mx >= cr - 49 && mx < cr - 36 && my >= y + 4 && my < y + 17) return true;
-                set(n, !Boolean.TRUE.equals(get(n.entry)));
+    private boolean clickCell(Cell c, int y, double mx, double my, int button) {
+        SettingsMap.Line l = c.line();
+        if (l.link != null) {
+            int[] at = c.at()[0];
+            if (mx >= cx + at[0]) {
+                click();
+                follow(l.link);
             }
-            case CYCLE -> {
-                List<Object> all = choices(n.entry);
-                if (all.isEmpty()) return true;
-                int i = Math.max(0, all.indexOf(get(n.entry)));
-                boolean back = button == 1 || (mx >= controlX && mx < controlX + 64);
-                set(n, all.get(Math.floorMod(i + (back ? -1 : 1), all.size())));
-            }
-            case SLIDER -> {
-                if (mx >= controlX - 4 && mx < controlX + 92) {
-                    dragging = n;
-                    slide(n, mx);
+            return true;
+        }
+        int[] r = resetAt(c, y);
+        if (r != null && over(mx, my, r[0], r[1], r[2], r[3])) {
+            click();
+            putBack(l.all());
+            return true;
+        }
+        // one switch: anywhere on its line
+        if (l.nodes.size() == 1 && kind(l.nodes.getFirst().entry) == Kind.TOGGLE) {
+            flip(l.nodes.getFirst());
+            return true;
+        }
+        for (int i = 0; i < l.nodes.size(); i++) {
+            Node n = l.nodes.get(i);
+            if (n == null) continue;
+            int[] at = middle(c, i), col = c.at()[i];
+            int x = cx + at[0], w = at[1];
+            if (l.placeY != null) {
+                if (mx >= x + w - 44) {
+                    click();
+                    minecraft.setScreen(new MoveElementScreen(this));
                 }
+                return true;
             }
-            case KEY -> {
-                // set right here: click, then press the key (Esc: never mind, Backspace: no key); right-click: no key
-                if (mx >= controlX) {
-                    if (button == 1) { set(n, me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound.INSTANCE); listening = null; }
-                    else listening = listening == n ? null : n;
-                }
+            // (a switch: anywhere in its column)
+            boolean on = kind(n.entry) == Kind.TOGGLE ? mx >= cx + col[0] - 4 && mx < cx + col[0] + col[1] + 4 : mx >= x - 4 && mx < x + w + 4;
+            if (on) {
+                use(n, l, x, w, mx, button);
+                return true;
             }
-            case OPEN -> {
-                if (mx >= cr - 70) ConfigApiJava.INSTANCE.openScreen(n.config.translationKey());
-            }
-            case COLOR -> {
-                if (mx >= controlX) {
-                    String hudTitle = n.parent != null ? hudName(n.parent) : "";
-                    minecraft.setScreen(new ColorPickerScreen(this, (hudTitle.isEmpty() ? "" : hudTitle + ": ") + label(n),
-                            String.valueOf(get(n.entry)), ownColour(n.entry), c -> setQuiet(n, c), () -> n.config.save()));
-                }
-            }
-            default -> { }
         }
         return true;
     }
 
-    private void slide(Node n, double mx) {
-        int controlX = cr - 136;
-        double lo = min(n.entry), hi = max(n.entry);
-        double frac = Math.max(0, Math.min(1, (mx - controlX) / 86.0));
-        double step = step(n.entry);
+    private void use(Node n, SettingsMap.Line l, int x, int w, double mx, int button) {
+        switch (kind(n.entry)) {
+            case TOGGLE -> flip(n);
+            case CYCLE -> {
+                List<Object> all = choices(n.entry);
+                if (all.isEmpty()) return;
+                click();
+                int i = Math.max(0, all.indexOf(get(n.entry)));
+                boolean back = button == 1 || mx < x + w / 2.0;
+                set(n, all.get(Math.floorMod(i + (back ? -1 : 1), all.size())));
+            }
+            case SLIDER -> {
+                dragging = n;
+                dragAt = new int[]{x, w - 32};
+                slide(mx);
+            }
+            case KEY -> {
+                // set right here: click, then press the key (Esc: never mind, Backspace: no key); right-click: no key
+                click();
+                if (button == 1) set(n, me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound.INSTANCE);
+                else listening = n;
+            }
+            case TEXT -> setFocused(boxes.get(n));
+            case OPEN -> ConfigApiJava.INSTANCE.openScreen(n.config.translationKey());
+            case COLOR -> {
+                click();
+                String of = searching() || page == null ? "" : page.name + ": ";
+                minecraft.setScreen(new ColorPickerScreen(this, of + l.name, String.valueOf(get(n.entry)), ownColour(n.entry), c -> setQuiet(n, c), () -> n.config.save()));
+            }
+            default -> { }
+        }
+    }
+
+    /// A line's button: another screen, or another page here.
+    private void follow(String to) {
+        Screen s = switch (to) {
+            case "movehuds" -> new MoveElementScreen(this);
+            case "hudeditor" -> new HudEditorScreen(this);
+            case "hudpresets" -> new HudPresetsScreen(this);
+            case "customhuds" -> new CustomHudMakerScreen(this);
+            case "sounds" -> new SoundsScreen(this);
+            case "amuletstars" -> new AmuletStarsScreen(this);
+            case "bobbermodel" -> BobberScreen.figures(this);
+            case "bobber" -> new BobberScreen(this);
+            case "rodeditor" -> new RodEditorScreen(this);
+            case "hateditor" -> new PlayerHatEditorScreen(this);
+            case "plus" -> new PlusColorScreen(this);
+            case "nevertip" -> FoeMainScreen.atTips(this);
+            case "baitprices" -> FoeMainScreen.atPrices(this);
+            case "petprices" -> FoeMainScreen.atPets(this);
+            case "pets3d" -> FoeMainScreen.atPets3D(this);
+            case "share" -> new ShareSetupScreen(this);
+            default -> null;
+        };
+        if (s != null) minecraft.setScreen(s);
+        else if (to.equals("classic")) ConfigApiJava.INSTANCE.openScreen(dannypx.foe.FishOnMCExtras.MOD_ID);
+        else if (map.page(to) != null) show(map.page(to).topic, map.page(to));
+    }
+
+    private void slide(double mx) {
+        double lo = min(dragging.entry), hi = max(dragging.entry);
+        double frac = Math.max(0, Math.min(1, (mx - dragAt[0]) / Math.max(1, dragAt[1])));
+        double step = step(dragging.entry);
         double v = lo + Math.round((hi - lo) * frac / step) * step;
         v = Math.max(lo, Math.min(hi, v));
-        Object cur = get(n.entry);
+        Object cur = get(dragging.entry);
         Object value;
         if (cur instanceof Integer) value = (int) Math.round(v);
         else if (cur instanceof Short) value = (short) Math.round(v);
         else if (cur instanceof Float) value = (float) (Math.round(v * 1000) / 1000.0);
         else value = Math.round(v * 1000) / 1000.0;
-        if (!value.equals(cur)) {
-            try {
-                ((ValidatedField) n.entry).accept(value);
-            } catch (Throwable ignored) {
-                // a bad value: left as it was
-            }
-        }
+        if (!value.equals(cur)) setQuiet(dragging, value);
+    }
+
+    private boolean barDrag = false;
+
+    private void barTo(double my) {
+        int th = Math.max(16, bodyH * bodyH / contentH);
+        scrollTo((int) ((my - bodyY - th / 2.0) / Math.max(1, bodyH - th) * (contentH - bodyH)));
+    }
+
+    private void scrollTo(int to) {
+        scroll = Math.max(0, Math.min(to, contentH - bodyH));
+        placeBoxes();
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (dragging != null) {
-            slide(dragging, event.x());
+            slide(event.x());
+            return true;
+        }
+        if (barDrag) {
+            barTo(event.y());
             return true;
         }
         return super.mouseDragged(event, dx, dy);
@@ -1190,6 +1641,7 @@ public class FoeSettingsScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        barDrag = false;
         if (dragging != null) {
             dragging.config.save();
             dragging = null;
@@ -1200,21 +1652,9 @@ public class FoeSettingsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double h, double v) {
-        if (listPage() && mx >= cx - 2 && mx < cx + listW && my >= top && my < bottom) {
-            listScroll = (int) Math.max(0, Math.min(Math.max(0, listHeight() - (bottom - top)), listScroll - v * 17));
-            return true;
-        }
-        int view = bottom - top;
-        int next = (int) Math.max(0, Math.min(Math.max(0, contentH - view), scroll - v * 25));
-        if (next != scroll) {
-            scroll = next;
-            placeBoxes();
-        }
+        if (contentH > bodyH && dragging == null) scrollTo((int) (scroll - v * 28));
         return true;
     }
-
-    /// The key setting waiting for you to press its key (clicked), or null.
-    private Node listening;
 
     private static boolean modifier(int key) {
         return key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT
@@ -1244,55 +1684,45 @@ public class FoeSettingsScreen extends Screen {
             find.setFocused(true);
             return true;
         }
-        return super.keyPressed(event);
-    }
-
-    private void pick(int i) {
-        cat = i;
-        scroll = 0;
-        resetArmed = false;
-        if (searching()) {
-            search = "";
-            find.setValue("");
+        // Esc steps back: out of the search, to the topic's cards, then out
+        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            if (searching()) {
+                clearSearch();
+                scroll = 0;
+                layout();
+                return true;
+            }
+            if (back() && !direct) {
+                show(topic, null);
+                return true;
+            }
         }
-        if (category().list() && hud == null) hud = hudList().getFirst();
-        layout();
-    }
-
-    /// The footer's restore button: for the HUD picked on a HUD page, else the whole page.
-    private String resetLabel() {
-        return listPage() ? "Restore " + hudName(hud) : "Restore defaults";
+        return super.keyPressed(event);
     }
 
     /// Asks first (a window of its own, so it can't be clicked by mistake), then puts this page's settings back.
     private void confirmReset() {
-        String what = listPage() ? "every " + hudName(hud) + " setting" : "every setting on this page";
+        SettingsMap.Page p = page;
         minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
-            if (yes) resetShown();
+            if (yes) {
+                List<Node> all = new ArrayList<>();
+                if (p.on != null) all.add(p.on);
+                for (SettingsMap.Section s : p.sections) for (SettingsMap.Line l : s.lines) all.addAll(l.all());
+                putBack(all);
+            }
             minecraft.setScreen(this);
-        }, Component.literal("Restore defaults?"),
-                Component.literal("This puts " + what + " back to how FOE+ starts. It can't be undone."),
-                Component.literal("Restore").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
+        }, Component.literal("Reset " + p.name + "?"),
+                Component.literal("Every setting on this page goes back to how FOE+ starts. It can't be undone."),
+                Component.literal("Reset").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
     }
 
-    /// Every option shown puts back its starting value.
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void resetShown() {
+    private void putBack(List<Node> nodes) {
         java.util.Set<Config> touched = new java.util.HashSet<>();
-        for (Item it : items) {
-            List<Node> ns = new ArrayList<>();
-            if (it.type() == OPTION) ns.add(it.node());
-            if (it.type() == POSITION) ns.addAll(List.of(positions.get(it.node())));
-            for (Node n : ns) {
-                Object d = defaultOf(n.entry);
-                if (d == null) continue;
-                try {
-                    ((ValidatedField) n.entry).accept(d);
-                    touched.add(n.config);
-                } catch (Throwable ignored) {
-                    // kept
-                }
-            }
+        for (Node n : nodes) {
+            Object d = defaultOf(n.entry);
+            if (d == null) continue;
+            setQuiet(n, d);
+            touched.add(n.config);
         }
         for (Config c : touched) c.save();
         layout();

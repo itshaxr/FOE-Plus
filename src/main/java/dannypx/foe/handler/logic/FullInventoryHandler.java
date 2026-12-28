@@ -94,7 +94,7 @@ public class FullInventoryHandler {
         long now = System.currentTimeMillis();
         if (!Configs.hudConfig.inventoryWarningSound.get() || now - lastSound < 1_000L) return;
         lastSound = now;
-        // which sound: O → Sounds
+        // which sound: O → Settings → Sounds
         dannypx.foe.handler.store.NotifySounds.play("inventory_full");
     }
 }

@@ -47,7 +47,12 @@ public final class BaitPictures {
     /// Package-private for tests: a bait's name as it's matched: lower case, letters and numbers only, single
     /// spaces ("§6Small Cut Squid " → "small cut squid"; the server's icons dropped).
     static String key(String name) {
-        if (name == null) return "";
+        return name == null ? "" : KEYS.get(name);
+    }
+
+    private static final dannypx.foe.helper.Remembered<String> KEYS = new dannypx.foe.helper.Remembered<>(BaitPictures::makeKey);
+
+    private static String makeKey(String name) {
         String t = ChatFormatting.stripFormatting(name);
         if (t == null) return "";
         t = t.replaceAll("[\\uE000-\\uF8FF]", " ").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
@@ -261,11 +266,11 @@ public final class BaitPictures {
     public static String rarityFor(String baitName) {
         load();
         String k = match(baitName, saved.keySet());
-        if (k == null) {
-            // not seen yet: the wiki's rarity for it
-            dannypx.foe.helper.WikiBaits.Bait wiki = dannypx.foe.helper.WikiBaits.find(baitName);
+        dannypx.foe.helper.WikiBaits.Bait wiki = dannypx.foe.helper.WikiBaits.find(baitName);
+        // not seen yet: the wiki's rarity for it. Nor is one with a name that's only near a bait on the wiki's list that
+        // bait: a plain "Roostertail" you've had is rare, but "Roostertail (Black Shimmer)" is mythical
+        if (k == null || !k.equals(key(baitName)) && wiki != null && !wiki.rarity().isEmpty() && key(wiki.name()).equals(key(baitName)))
             return wiki == null ? "" : wiki.rarity();
-        }
         JsonElement e = saved.get(k);
         return e.isJsonObject() && e.getAsJsonObject().has("rarity") ? e.getAsJsonObject().get("rarity").getAsString() : "";
     }
@@ -382,7 +387,7 @@ public final class BaitPictures {
             saved.forEach(root::add);
             Path f = file();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

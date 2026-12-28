@@ -151,7 +151,7 @@ public final class QuestQuickStart {
         try {
             java.nio.file.Path f = FILE.get();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, new com.google.gson.Gson().toJson(places()));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.Gson().toJson(places()));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }
@@ -219,7 +219,7 @@ public final class QuestQuickStart {
         try {
             java.nio.file.Path f = PICKS_FILE.get();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, new com.google.gson.Gson().toJson(picks()));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.Gson().toJson(picks()));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }
@@ -323,7 +323,7 @@ public final class QuestQuickStart {
         try {
             java.nio.file.Path f = FILE.get();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, new com.google.gson.Gson().toJson(places()));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.Gson().toJson(places()));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

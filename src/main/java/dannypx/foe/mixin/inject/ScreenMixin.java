@@ -2,7 +2,12 @@ package dannypx.foe.mixin.inject;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import dannypx.foe.screens.MenuScale;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,4 +25,45 @@ public abstract class ScreenMixin {
             dannypx.foe.helper.Safe.report("ScreenMixin.renderWithTooltipAndSubtitles", foe$t);
         }
     }
+
+    //region FOE+'s menus at their own scale (MenuScale)
+    @Shadow public int width;
+    @Shadow public int height;
+
+    @Inject(method = "init(II)V", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/screens/Screen;height:I", opcode = org.objectweb.asm.Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    private void foe$menuRoom(int w, int h, CallbackInfo ci) {
+        foe$room();
+    }
+
+    @Inject(method = "resize", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/screens/Screen;height:I", opcode = org.objectweb.asm.Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    private void foe$menuResized(int w, int h, CallbackInfo ci) {
+        foe$room();
+    }
+
+    @Unique
+    private void foe$room() {
+        if (!MenuScale.of((Screen) (Object) this)) return;
+        width = MenuScale.width();
+        height = MenuScale.height();
+    }
+
+    /// The whole of it at its scale: what's behind it, the menu, and its tooltip.
+    @WrapMethod(method = "renderWithTooltipAndSubtitles")
+    private void foe$menuScale(GuiGraphics g, int mouseX, int mouseY, float delta, Operation<Void> draw) {
+        if (!MenuScale.of((Screen) (Object) this)) {
+            draw.call(g, mouseX, mouseY, delta);
+            return;
+        }
+        float f = MenuScale.factor();
+        g.pose().pushMatrix();
+        g.pose().scale(f, f);
+        MenuScale.begin();
+        try {
+            draw.call(g, mouseX, mouseY, delta);
+        } finally {
+            MenuScale.end();
+            g.pose().popMatrix();
+        }
+    }
+    //endregion
 }

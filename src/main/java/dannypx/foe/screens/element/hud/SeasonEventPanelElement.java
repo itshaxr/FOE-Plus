@@ -26,7 +26,7 @@ public class SeasonEventPanelElement extends PanelElement {
         super(dannypx.foe.helper.HudFine.get(Configs.hudConfig.seasonEventPanelXPosition),
                 dannypx.foe.helper.HudFine.get(Configs.hudConfig.seasonEventPanelYPosition),
                 Configs.hudConfig.seasonEventPanelAlignment.get(),
-                Component.literal("Event"),
+                Component.literal("Christmas Event"),
                 isCopy);
     }
 
@@ -64,16 +64,28 @@ public class SeasonEventPanelElement extends PanelElement {
     /// The bar's fill now (0..1).
     private float barFill = 0f;
 
-    /// "Tier 2/7 ⇥ 820 pts", the bar, and "Tier 3 at 1.3K ⇥ 480 to go".
+    /// 7720 → "7.72K": as fine as the server says it (/event has no more digits), never rounded up.
+    static String finePoints(long v) {
+        long unit = v >= 1_000_000 ? 1_000_000 : v >= 1_000 ? 1_000 : 0;
+        if (unit == 0) return String.valueOf(v);
+        return String.format(java.util.Locale.ROOT, "%d.%02d%s", v / unit, v % unit * 100 / unit, unit == 1_000 ? "K" : "M");
+    }
+
+    /// "Tier 2/7 ⇥ 820 pts", the bar, and "Tier 3 at 1.3K ⇥ 480 to go". With every tier reached, only your points
+    /// ("Total Points 7.72K"): there's nothing left to fill.
     static List<Component> head(int tier, int tiers, long points, long start, long next) {
         List<Component> out = new ArrayList<>();
+        if (next < 0) {
+            out.add(join(Component.literal("Total Points ").withStyle(ChatFormatting.GRAY),
+                    Component.literal(finePoints(points)).withStyle(ChatFormatting.GOLD)));
+            return out;
+        }
         out.add(join(Component.literal("Tier ").withStyle(ChatFormatting.GRAY),
-                Component.literal(String.valueOf(tier)).withStyle(tier >= tiers ? ChatFormatting.GREEN : ChatFormatting.GOLD),
+                Component.literal(String.valueOf(tier)).withStyle(ChatFormatting.GOLD),
                 Component.literal("/" + tiers).withStyle(ChatFormatting.GRAY), TAB,
                 Component.literal(shortNum(points) + " pts").withStyle(ChatFormatting.GOLD)));
         if (Configs.hudConfig.seasonEventTierBar.get()) out.add(Component.literal(BAR));
-        if (next < 0) out.add(Component.literal("Every tier reached ✔").withStyle(ChatFormatting.GREEN));
-        else out.add(join(Component.literal("Tier " + (tier + 1) + " at ").withStyle(ChatFormatting.GRAY),
+        out.add(join(Component.literal("Tier " + (tier + 1) + " at ").withStyle(ChatFormatting.GRAY),
                 Component.literal(shortNum(next)).withStyle(ChatFormatting.GOLD), TAB,
                 Component.literal(shortNum(next - points) + " to go").withStyle(ChatFormatting.GRAY)));
         return out;
@@ -132,13 +144,13 @@ public class SeasonEventPanelElement extends PanelElement {
 
     /// Both Candy Cane lines.
     static List<Component> candyLines(long total) {
-        int[] u = dannypx.foe.helper.Safe.get("unique candy canes", dannypx.foe.screens.VariantTrackerScreen::uniqueCandyCanes, new int[]{0, 0});
+        int[] u = dannypx.foe.helper.Safe.get("unique candy canes", dannypx.foe.screens.VariantBook::uniqueCandyCanes, new int[]{0, 0});
         return List.of(candy(total), unique(u[0], u[1]));
     }
 
     /// "Total Candy Canes 36 ⇥ Unique 20/355", on one line (the Event panel).
     static Component candyRow(long total) {
-        int[] u = dannypx.foe.helper.Safe.get("unique candy canes", dannypx.foe.screens.VariantTrackerScreen::uniqueCandyCanes, new int[]{0, 0});
+        int[] u = dannypx.foe.helper.Safe.get("unique candy canes", dannypx.foe.screens.VariantBook::uniqueCandyCanes, new int[]{0, 0});
         return candyRow(total, u[0], u[1]);
     }
 
@@ -253,7 +265,8 @@ public class SeasonEventPanelElement extends PanelElement {
         barFill = fill(e.points(), e.tierStart(), e.nextNeed());
         lines.addAll(head(e.tier(), e.tiers(), e.points(), e.tierStart(), e.nextNeed()));
         if (Configs.hudConfig.seasonEventCandy.get() && !Configs.hudConfig.seasonEventCandyOwnPanel.get()) {
-            lines.add(Component.empty());
+            // (right under your points when they're all there is above it)
+            if (e.nextNeed() >= 0) lines.add(Component.empty());
             lines.add(candyRow(e.candyCanes()));
         }
         lines.addAll(missionLines(e.missions()));

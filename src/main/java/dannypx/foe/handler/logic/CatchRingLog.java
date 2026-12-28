@@ -31,6 +31,9 @@ public final class CatchRingLog {
     private static double ringDist = -1, ringSaidMs = -1;
     private static int others, starts, lost;
     private static boolean ringOn, reeledEarly;
+    private static int stops;
+    private static long stopMs;
+    private static float stopRing;
     private static String place = "";
 
     // totals (this game)
@@ -69,7 +72,9 @@ public final class CatchRingLog {
         castAt = System.currentTimeMillis();
         ringAt = fullAt = biteAt = flagAt = 0L;
         ringDist = ringSaidMs = -1;
-        starts = lost = 0;
+        starts = lost = stops = 0;
+        stopMs = 0L;
+        stopRing = 0f;
         ringOn = false;
         others = 0;
         reeledEarly = false;
@@ -101,6 +106,14 @@ public final class CatchRingLog {
                 + (trail != null ? String.format(Locale.ROOT, ", fish %.1f blocks out (now %.1f, %.3f blocks/tick, measured %.3f)", trail[0], trail[1], trail[2], trail[3]) : "")
                 + (left >= 0 ? ", said " + secs((long) (left * 1000)) + " to the bite" : "")
                 + ", " + others + " other bobber" + (others == 1 ? "" : "s") + " within 8 blocks");
+    }
+
+    /// The fish stood still for `ms` (its splashes stopped) with the ring `at` full (from CatchRing).
+    public static void fishStopped(long ms, float at) {
+        if (!on() || castHook == Integer.MIN_VALUE || ms < 250L) return;
+        stops++;
+        stopMs += ms;
+        stopRing = at;
     }
 
     /// The ring got nearly full (from CatchRing; the first time each cast).
@@ -141,6 +154,7 @@ public final class CatchRingLog {
             }
             if (fullAt != 0L) sb.append(", nearly full ").append(secs(biteAt - fullAt)).append(" before it");
             else sb.append(", not yet nearly full");
+            if (stops > 0) sb.append(String.format(Locale.ROOT, ", the fish stopped %dx on the way for %.2fs (the ring waited at %.0f%%)", stops, stopMs / 1000.0, stopRing * 100));
         }
         if (flagAt != 0L) sb.append(", server's biting flag ").append(secs(biteAt - flagAt)).append(" before it");
         log(sb.toString());

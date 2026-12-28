@@ -69,8 +69,16 @@ public final class History {
         if (d.pets.size() != before) { dirty = true; changedAt = 0L; }
         d.events.removeIf(e -> e == null);
         d.contests.removeIf(c -> c == null);
+        // chat lines once read from old logs as if a contest had paid them
+        for (Contest c : d.contests) if (c.items != null && c.items.keySet().removeIf(k -> !prize(k))) { dirty = true; changedAt = 0L; }
         data = d;
         return d;
+    }
+
+    /// Something a contest can pay, not another chat line that came right after its rewards ("3x item(s) did not fit and
+    /// were sent to /overflow", "PETS » Equipped your ...").
+    static boolean prize(String name) {
+        return name != null && !name.isBlank() && !name.contains("»") && !name.contains("/") && !name.toLowerCase(java.util.Locale.ROOT).contains("did not fit");
     }
 
     private static void changed() {
@@ -136,6 +144,7 @@ public final class History {
             for (var q : d.contests) if (Math.abs(q.at - c.at) <= 30_000L) { dup = true; break; }
             if (dup) continue;
             if (c.items == null) c.items = new LinkedHashMap<>();
+            c.items.keySet().removeIf(k -> !prize(k));
             if (c.type == null) c.type = "";
             if (c.location == null) c.location = "";
             d.contests.add(c); n++;

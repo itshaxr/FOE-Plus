@@ -92,24 +92,24 @@ public class CommandRegistry {
                         )
                         // the Session Summary card: this session, or your last one (its chat lines' [Open card])
                         .then(command("session").executes(context -> {
-                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, false)));
+                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, false)));
                                     return 1;
                                 })
                                 .then(command("last").executes(context -> {
-                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, true)));
+                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, true)));
                                     return 1;
                                 })
                                         // the mini event weekend's own page (its summary's [Open card])
                                         .then(command("mini").executes(context -> {
                                             var e = dannypx.foe.handler.logic.MiniWeekend.lastEnded();
                                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(e == null
-                                                    ? new dannypx.foe.screens.SessionSummaryScreen(null, false).onEvents()
-                                                    : new dannypx.foe.screens.SessionSummaryScreen(null, false).onEventPage(e)));
+                                                    ? dannypx.foe.screens.FoeMainScreen.atSessionEvents(null, false)
+                                                    : dannypx.foe.screens.FoeMainScreen.atSessionEvent(null, e)));
                                             return 1;
                                         }))
                                         // its Events tab (the chat line's events)
                                         .then(command("events").executes(context -> {
-                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.SessionSummaryScreen(null, true).onEvents()));
+                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atSessionEvents(null, true)));
                                             return 1;
                                         }))))
                         .then(command("setup").executes(context -> {
@@ -117,7 +117,7 @@ public class CommandRegistry {
                             return 1;
                         }))
                         .then(command("trades").executes(context -> {
-                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.TradeHistoryScreen(null)));
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atTrades(null)));
                             return 1;
                         }))
                         .then(command("friend").executes(Command.Friend::open)
@@ -153,6 +153,13 @@ public class CommandRegistry {
                                     dannypx.foe.handler.logic.CodeExecuterHandler.runLater(1, () -> dannypx.foe.handler.renderer.TravelMapHandler.instance().travelTo(go));
                                     return 1;
                                 })))
+                        // the [Teleport] on the Tackle Shop's restock line
+                        .then(command("spawn").executes(ctx -> {
+                            var player = Minecraft.getInstance().player;
+                            if (player == null) return 0;
+                            player.connection.sendCommand("spawn");
+                            return 1;
+                        }))
                         .then(command("showpet").executes(ctx -> {
                             // the pet popup, to show a pet off: the one in your hand, else the one you have out
                             var mc = Minecraft.getInstance();
@@ -222,7 +229,7 @@ public class CommandRegistry {
                                 .executes(ctx -> {
                                     dannypx.foe.handler.logic.ItemDumpHandler.instance().arm();
                                     dannypx.foe.helper.FoeChat.send(dannypx.foe.helper.FoeChat.line("ITEMS", dannypx.foe.helper.FoeChat.GOLD)
-                                            .append(dannypx.foe.helper.FoeChat.text("Now hover each kind of item (a pet, a fish, a bait, a piece of armour...): each is saved as you go. /foe item dump stop when done.")));
+                                            .append(dannypx.foe.helper.FoeChat.text("Now hover each kind of item (a pet, a fish, a bait, a piece of armor...): each is saved as you go. /foe item dump stop when done.")));
                                     return 1;
                                 })
                                 .then(command("stop").executes(ctx -> {
@@ -434,7 +441,10 @@ public class CommandRegistry {
             }
 
             public static int cancelStats(CommandContext<FabricClientCommandSource> context) {
-                return executeCommand(() -> ProfileDataHandler.instance().updateImportStats(true));
+                return executeCommand(() -> {
+                    ProfileDataHandler.instance().updateImportStats(true);
+                    dannypx.foe.helper.FoeChat.info("Okay, FOE+ won't ask again. /foe stats import does it any time", 0xAAAAAA);
+                });
             }
 
             public static int resetStats(CommandContext<FabricClientCommandSource> context) {
@@ -444,7 +454,7 @@ public class CommandRegistry {
 
         static class Friend {
             public static int open(CommandContext<FabricClientCommandSource> context) {
-                return executeCommand(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.FriendsScreen(null)));
+                return executeCommand(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atFriends(null)));
             }
 
             private static void say(Component line) {

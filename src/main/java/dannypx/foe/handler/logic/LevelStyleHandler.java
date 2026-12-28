@@ -163,7 +163,7 @@ public final class LevelStyleHandler {
             List<Saved> arr = new ArrayList<>();
             for (Style st : styles) arr.add(Saved.of(st));
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(arr));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(arr));
         } catch (Throwable ignored) {
             // kept for this session only
         }

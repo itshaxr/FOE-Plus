@@ -130,6 +130,7 @@ public final class TradeLog {
         if (loaded.icons == null) loaded.icons = new java.util.HashMap<>();
         loaded.trades.removeIf(t -> t == null || t.partner == null);
         for (Trade t : loaded.trades) {
+            t.partner = withoutCountdown(t.partner);
             if (t.gave == null) t.gave = new ArrayList<>();
             if (t.got == null) t.got = new ArrayList<>();
             t.gave.removeIf(e -> e == null);
@@ -178,7 +179,7 @@ public final class TradeLog {
             try {
                 String json = GSON.toJson(copy);
                 Files.createDirectories(f.getParent());
-                Files.writeString(f, json);
+                dannypx.foe.helper.WholeFile.write(f, json);
             } catch (Throwable ignored) {
                 // kept for this game
             }
@@ -201,9 +202,15 @@ public final class TradeLog {
     /// What the menu held last time it was looked at, to look again only when something changes.
     private static long lastSignature;
 
+    /// "Aidanqt - 3s" → "Aidanqt": the trade's countdown is in its title while it finishes. (It used to be kept with the
+    /// name, and made the last look, both sides just emptied, seem like someone else's trade: that one wasn't saved.)
+    static String withoutCountdown(String partner) {
+        return partner == null ? null : partner.replaceFirst("\\s+-\\s+\\d+\\s*s?$", "");
+    }
+
     public static void tick(Minecraft mc) {
         if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return;
-        String partner = TradeValueBox.partner(screen.getTitle().getString());
+        String partner = withoutCountdown(TradeValueBox.partner(screen.getTitle().getString()));
         if (partner == null) return;
         long sig = signature(screen);
         // the same partner and nothing changed: still the same look, just newer

@@ -85,7 +85,7 @@ public final class MiniWeekend {
         if (d == null) return;
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(d));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(d));
             dirty = false;
             lastSave = System.currentTimeMillis();
         } catch (Exception e) {
@@ -210,7 +210,7 @@ public final class MiniWeekend {
             d.bestFish = SessionStatsHandler.catchName(fish);
             d.bestFishRarity = fish.getRarity() == null ? "" : fish.getRarity().toLowerCase(Locale.ROOT);
             d.bestFishIcon = dannypx.foe.helper.Safe.get("mini fish icon", () -> dannypx.foe.helper.ItemIcons.encode(dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack())), null);
-            d.bestFishColor = dannypx.foe.helper.Safe.get("mini fish colour", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
+            d.bestFishColor = dannypx.foe.helper.Safe.get("mini fish color", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
         }
         changed();
     }
@@ -340,9 +340,12 @@ public final class MiniWeekend {
             int fc = d.bestFishColor != 0 ? d.bestFishColor & 0xFFFFFF : SessionSummary.rarityColor(d.bestFishRarity);
             MutableComponent fish = Component.literal("  Best catch  ").withStyle(ChatFormatting.GRAY);
             if (pic != null) fish.append(FoeChat.itemIcon(pic));
-            MutableComponent fname = Component.literal(d.bestFish).withColor(fc);
+            SessionSummary.FishName bn = SessionSummary.fishName(d.bestFish);
+            MutableComponent fname = Component.literal(bn.fish()).withColor(fc);
             if (pic != null) fname.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(pic)));
-            fish.append(fname).append(Component.literal(" ")).append(EventStats.rarityBadge(d.bestFishRarity))
+            fish.append(fname).append(Component.literal(" "));
+            for (String k : bn.kinds()) fish.append(SessionSummary.kindBadge(k)).append(Component.literal(" "));
+            fish.append(EventStats.rarityBadge(d.bestFishRarity))
                     .append(Component.literal("  " + SessionSummary.money(Math.max(0, d.bestFishValue))).withColor(0xFFD34F));
             out.add(fish);
         }
@@ -360,13 +363,15 @@ public final class MiniWeekend {
     /// "Last variant  [fish] Barramundi  ALBINO  EPIC  · Sun 4:12 PM"
     static Component variantLine(SessionSummary.LastVariant lv) {
         MutableComponent line = Component.literal("  Last variant  ").withStyle(ChatFormatting.GRAY);
+        SessionSummary.FishName ln = SessionSummary.fishName(lv.fish());
         ItemStack pic = lv.icon() == null ? null : dannypx.foe.helper.Safe.get("variant pic", () -> dannypx.foe.helper.ItemIcons.decode(lv.icon()), null);
         if (pic != null) line.append(FoeChat.itemIcon(pic));
-        MutableComponent name = Component.literal(lv.fish()).withColor(lv.color() != 0 ? lv.color() & 0xFFFFFF : SessionSummary.rarityColor(lv.rarity()));
+        MutableComponent name = Component.literal(ln.fish()).withColor(lv.color() != 0 ? lv.color() & 0xFFFFFF : SessionSummary.rarityColor(lv.rarity()));
         if (pic != null) name.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(pic)));
-        line.append(name).append(Component.literal(" "))
-                .append("gigantic".equals(lv.kind()) ? EventStats.sizeBadge("gigantic") : EventStats.variantBadge(lv.kind()))
-                .append(Component.literal(" ")).append(EventStats.rarityBadge(lv.rarity()))
+        line.append(name).append(Component.literal(" "));
+        for (String k : ln.kinds()) line.append(SessionSummary.kindBadge(k)).append(Component.literal(" "));
+        if (!ln.kinds().contains(lv.kind())) line.append(SessionSummary.kindBadge(lv.kind())).append(Component.literal(" "));
+        line.append(EventStats.rarityBadge(lv.rarity()))
                 .append(Component.literal("  " + new java.text.SimpleDateFormat("EEE h:mm a", Locale.ENGLISH).format(new java.util.Date(lv.at()))).withStyle(ChatFormatting.DARK_GRAY));
         return line;
     }

@@ -57,7 +57,7 @@ public class ChatHandler extends Handler {
     }
 
     public void onReceiveMessage(Component component) {
-        // your own sound triggers (O → Customize → Sounds), on every line
+        // your own sound triggers (O → Settings → Sounds), on every line
         dannypx.foe.handler.store.NotifySounds.onChat(component);
         // Auto Tip needs REACTIONS lines, which the blacklist below skips.
         dannypx.foe.handler.logic.AutotipHandler.instance().onReceiveMessage(component);

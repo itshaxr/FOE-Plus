@@ -12,8 +12,8 @@ import java.util.Locale;
 /**
  * The big catch moment, from tacklebox by landofif (MIT, used with permission): when you catch a big one, a soft glow
  * in its colour fades in and out at the screen edges. Nothing moves, shakes or flashes. Its sounds are in
- * O → Sounds (Catches), with FOE+'s other sounds.
- * Settings: O → HUD → Big Catch Moment.
+ * O → Settings → Sounds (Catches), with FOE+'s other sounds.
+ * Settings: Catches → Big Catch Glow.
  */
 public final class BigCatchMoment {
     private BigCatchMoment() {}

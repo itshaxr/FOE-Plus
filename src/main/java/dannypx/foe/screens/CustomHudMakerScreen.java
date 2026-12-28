@@ -43,10 +43,26 @@ public class CustomHudMakerScreen extends Screen implements ScreenConstants {
         this.parentScreen = parent;
     }
 
+    /// The one to open at, once (from Move HUDs' Settings).
+    private String openAt;
+
+    public static CustomHudMakerScreen on(Screen parent, String id) {
+        CustomHudMakerScreen s = new CustomHudMakerScreen(parent);
+        s.openAt = id;
+        return s;
+    }
+
     @Override
     protected void init() {
         super.init();
         this.renderWidgets();
+        CustomHudDataHandler.CustomHud hud = openAt == null ? null : CustomHudDataHandler.instance().getCustomHudData().customHudRawDataList.get(openAt);
+        if (hud != null) {
+            selectedHudId = openAt;
+            editCustomHUDWidget.selectHud(openAt, hud);
+            buttonList.setSelected(buttonEntryMap.get(openAt));
+        }
+        openAt = null;
     }
 
     @Override

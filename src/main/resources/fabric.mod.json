@@ -5,16 +5,20 @@
 	"name": "FOE+",
 	"description": "FOE+: FishOnMC-Extras-R with the features of FOECollab and FishOnAutotip merged in. A quality-of-life mod for play.fishonmc.net.",
 	"authors": [
-		"DannyPX"
+		"phckd",
+		"DannyPX (FishOnMC-Extras-R, the base of FOE+)"
 	],
 	"contributors": [
+		"cceddie: Tralalero, Tung, Penguin, Sleepy Tov, Blue Can and Green Can bobber models",
+		"keywester: Rock Flower Buddy bobber model",
 		"FOECollab contributors (Kimberlyow)",
-		"landofif (dofi): bait sorter, and the big catch moment, water rings and line colour from tacklebox (MIT)",
+		"landofif (dofi): bait sorter, and the big catch moment, water rings and line color from tacklebox (MIT)",
 		"FishOnAutotip (Kimberlyow)"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/itshaxr/FOE-Plus",
+		"issues": "https://github.com/itshaxr/FOE-Plus/issues",
+		"sources": "https://github.com/itshaxr/FOE-Plus"
 	},
 	"license": "AGPL-3.0",
 	"icon": "assets/fishonmcextras/icon.png",

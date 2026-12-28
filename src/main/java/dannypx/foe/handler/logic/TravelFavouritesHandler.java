@@ -77,7 +77,7 @@ public final class TravelFavouritesHandler {
         try {
             Path f = fileLocation.get();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, new Gson().toJson(all()));
+            dannypx.foe.helper.WholeFile.write(f, new Gson().toJson(all()));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

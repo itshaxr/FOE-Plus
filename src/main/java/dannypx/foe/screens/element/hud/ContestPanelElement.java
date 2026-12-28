@@ -146,7 +146,7 @@ public class ContestPanelElement extends PanelElement {
 
         // the top three, with the server's medals
         for (int i = 0; i < top.length; i++) lines.add(place(MEDALS[Math.min(i, MEDALS.length - 1)] + " ", top[i][0] == null ? "" : top[i][0], top[i][1] == null ? "" : top[i][1]));
-        // Experimental: each player's head between their medal and their name (when their skin is known here)
+        // each player's head between their medal and their name (when their skin is known here)
         if (headsOn()) for (int i = 0; i < top.length; i++) {
             String name = top[i][0] == null ? "" : top[i][0];
             Component face = name.isEmpty() ? null : inlineHead(name);
@@ -518,7 +518,7 @@ public class ContestPanelElement extends PanelElement {
 
     private static boolean headsOn() {
         try {
-            return Configs.hudConfig.experimentalContestHeads.get();
+            return Configs.hudConfig.contestHeads.get();
         } catch (Throwable t) {
             return false;   // (the tests run without the settings)
         }

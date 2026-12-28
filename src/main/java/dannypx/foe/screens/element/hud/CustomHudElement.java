@@ -8,7 +8,6 @@ import dannypx.foe.helper.GuiGraphicsHelper;
 import dannypx.foe.helper.TextHelper;
 import dannypx.foe.placeholder.evaluator.PlaceholderResult;
 import dannypx.foe.handler.logic.PlaceholderHandler;
-import dannypx.foe.type.Alignment;
 import dannypx.foe.type.StringStyle;
 import dannypx.foe.type.tuple.Pair;
 import dannypx.foe.type.tuple.Triplet;
@@ -34,6 +33,8 @@ public class CustomHudElement extends Element implements ScreenConstants {
     private int boxHeight = 0;
 
     private CustomHudDataHandler.CustomHud customHud;
+    /// The one in Move HUDs: there even with nothing to say right now (its name stands in), so it can be moved.
+    private final boolean moving;
 
     private static final Identifier BOX_TEXTURE = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/sprites/elements/sidebar_atlas.png");
     private static final int TEXTURE_WIDTH = 17;
@@ -44,95 +45,73 @@ public class CustomHudElement extends Element implements ScreenConstants {
     //endregion
 
     public CustomHudElement(CustomHudDataHandler.CustomHud customHud, Component message) {
+        this(customHud, message, false);
+    }
+
+    public CustomHudElement(CustomHudDataHandler.CustomHud customHud, Component message, boolean moving) {
         super(75,
                 50,
-                customHud.getxPos() / 100f,
-                customHud.getyPos() / 100f,
+                customHud.xAt(),
+                customHud.yAt(),
                 customHud.getAlignment(),
                 message,
                 false);
         this.customHud = customHud;
+        this.moving = moving;
+        // (its box in Move HUDs is as big as it is from the start)
+        if (moving) measure();
     }
 
     //region Methods
+    private float scale() {
+        return dannypx.foe.utils.HudScale.crisp(customHud.getScale());
+    }
+
+    /// Reads its lines and how big they make it; false when there's nothing to show.
+    private boolean measure() {
+        contentDimensions = this.assembleHud();
+        if (componentLines.isEmpty()) return false;
+        boxWidth = contentDimensions.value1() + BOX_PADDING * 2 + PADDING * 2;
+        boxHeight = contentDimensions.value2() + BOX_PADDING * 2 + PADDING_QUART * 2;
+        width = Math.round(boxWidth * scale());
+        height = Math.round(boxHeight * scale());
+        return true;
+    }
+
+    /// The top left of a custom HUD on the screen: from where it's held, kept on the screen.
+    static int[] corner(Element e) {
+        int sw = Minecraft.getInstance().getWindow().getGuiScaledWidth(), sh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int across = Math.round(sw * e.xPos), down = Math.round(sh * e.yPos);
+        int x = switch (e.alignment) {
+            case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> sw - across - e.width;
+            case TOP, BOTTOM, CENTER -> across - e.width / 2;
+            default -> across;
+        };
+        int y = switch (e.alignment) {
+            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> sh - down - e.height;
+            case LEFT, RIGHT, CENTER -> down - e.height / 2;
+            default -> down;
+        };
+        return new int[]{Math.max(0, Math.min(x, sw - e.width)), Math.max(0, Math.min(y, sh - e.height))};
+    }
+
     @Override
     public void render(GuiGraphics guiGraphics) {
-        if(!customHud.isShowElement()) { return; }
-
-        int scaledWidth = (int) (Minecraft.getInstance().getWindow().getGuiScaledWidth() * (1 / dannypx.foe.utils.HudScale.crisp(customHud.getScale())));
-        int scaledHeight = (int) (Minecraft.getInstance().getWindow().getGuiScaledHeight() * (1 / dannypx.foe.utils.HudScale.crisp(customHud.getScale())));
-
+        if (!customHud.isShowElement()) return;
+        if (!moving && !(LoadingHandler.instance().isLoadingDone() && TabOverlayHandler.instance().isInInstance())) return;
+        if (!measure()) return;
+        int[] at = corner(this);
         guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().scale(dannypx.foe.utils.HudScale.crisp(customHud.getScale()), dannypx.foe.utils.HudScale.crisp(customHud.getScale()));
-        if(LoadingHandler.instance().isLoadingDone()
-                && TabOverlayHandler.instance().isInInstance()
-        ) {
-            contentDimensions = this.assembleHud();
-            boxWidth = contentDimensions.value1() + BOX_PADDING * 2 + PADDING * 2;
-            boxHeight = contentDimensions.value2() + BOX_PADDING * 2 + PADDING_QUART * 2;
-
-            int x = switch (customHud.getAlignment()) {
-                case TOP_LEFT, BOTTOM_LEFT, LEFT -> Math.round(scaledWidth * xPos);
-                case TOP, BOTTOM -> Math.round(scaledWidth * xPos) - boxWidth / 2;
-                case TOP_RIGHT, BOTTOM_RIGHT, RIGHT -> scaledWidth
-                        - Math.round(scaledWidth * xPos);
-                default -> 0;
-            };
-
-            int y = switch (customHud.getAlignment()) {
-                case TOP_LEFT, TOP_RIGHT, TOP -> Math.round(scaledHeight * yPos);
-                case LEFT, RIGHT -> Math.round(scaledHeight * yPos) - boxHeight / 2;
-                case BOTTOM_LEFT, BOTTOM_RIGHT, BOTTOM -> scaledHeight
-                        - Math.round(scaledHeight * yPos);
-                default -> 0;
-            };
-
-            if(!componentLines.isEmpty()) {
-                x = switch (customHud.getAlignment()) {
-                    case TOP_LEFT, BOTTOM_LEFT, LEFT -> x;
-                    case TOP, BOTTOM -> x - boxWidth / 2;
-                    case TOP_RIGHT, BOTTOM_RIGHT, RIGHT -> x - boxWidth;
-                    default -> 0;
-                };
-
-                y = switch (customHud.getAlignment()) {
-                    case TOP_LEFT, TOP_RIGHT, TOP -> y;
-                    case BOTTOM_LEFT, BOTTOM_RIGHT, BOTTOM -> y - boxHeight;
-                    case LEFT, RIGHT -> y - boxHeight / 2;
-                    default -> 0;
-                };
-
-                // Same as the FOE panels: kept on screen, otherwise exactly where you put it.
-                float scale = dannypx.foe.utils.HudScale.crisp(customHud.getScale());
-                dannypx.foe.helper.HudLayout.Rect wanted = new dannypx.foe.helper.HudLayout.Rect(
-                        Math.round(x * scale), Math.round(y * scale), Math.round(boxWidth * scale), Math.round(boxHeight * scale));
-                dannypx.foe.helper.HudLayout.Rect placed = dannypx.foe.helper.HudLayout.clamp(wanted,
-                        Minecraft.getInstance().getWindow().getGuiScaledWidth(), Minecraft.getInstance().getWindow().getGuiScaledHeight());
-                x = Math.round(placed.x() / scale);
-                y = Math.round(placed.y() / scale);
-
-                this.renderBox(guiGraphics, x, y);
-                this.renderComponent(guiGraphics, x, y);
-            }
-        }
+        guiGraphics.pose().translate(at[0], at[1]);
+        guiGraphics.pose().scale(scale(), scale());
+        this.renderBox(guiGraphics, 0, 0);
+        this.renderComponent(guiGraphics, 0, 0);
         guiGraphics.pose().popMatrix();
     }
 
     private void renderComponent(GuiGraphics guiGraphics, int x, int y) {
-        int componentX;
-        int componentY;
-
-        if(customHud.getAlignment() == Alignment.TOP || customHud.getAlignment() == Alignment.BOTTOM) {
-            componentX = x + PADDING + BOX_PADDING + boxWidth / 2;
-        } else {
-            componentX = x + PADDING + BOX_PADDING;
-        }
-
-        if(customHud.getAlignment() == Alignment.LEFT || customHud.getAlignment() == Alignment.RIGHT) {
-            componentY = y + PADDING_QUART + BOX_PADDING + boxHeight / 2;
-        } else {
-            componentY = y + PADDING_QUART + BOX_PADDING;
-        }
+        int componentX = x + PADDING + BOX_PADDING;
+        int componentY = y + PADDING_QUART + BOX_PADDING;
 
         AtomicInteger line = new AtomicInteger(0);
         componentLines.forEach(componentParts -> {
@@ -171,14 +150,6 @@ public class CustomHudElement extends Element implements ScreenConstants {
     private void renderBox(GuiGraphics guiGraphics, int x, int y) {
         int boxX = x;
         int boxY = y;
-
-        if(customHud.getAlignment() == Alignment.TOP || customHud.getAlignment() == Alignment.BOTTOM) {
-            boxX = boxX + boxWidth / 2;
-        }
-
-        if(customHud.getAlignment() == Alignment.LEFT || customHud.getAlignment() == Alignment.RIGHT) {
-            boxY = boxY + boxHeight / 2;
-        }
 
         int ATLAS_CORNER = 8;
         int ATLAS_BAR_WIDTH = 1;
@@ -269,6 +240,7 @@ public class CustomHudElement extends Element implements ScreenConstants {
 
         if(!hasData.get()) {
             componentLines.clear();
+            if (moving) componentLines.add(Triplet.of(false, false, Component.literal(shortName(message.getString()))));
         }
 
         return Pair.of(
@@ -278,6 +250,11 @@ public class CustomHudElement extends Element implements ScreenConstants {
                         ).max().orElse(0)),
                 LINE_HEIGHT * componentLines.size()
         );
+    }
+
+    /// Its name, with the long number a new one is given cut to its start ("Custom Hud #6e3f").
+    public static String shortName(String id) {
+        return id.replaceFirst("^(Custom Hud(?: Icon)? #[0-9a-f]{4})[0-9a-f]{4}-[0-9a-f-]{27}$", "$1");
     }
     //endregion
 }

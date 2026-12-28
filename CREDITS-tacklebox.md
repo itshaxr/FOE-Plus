@@ -8,7 +8,7 @@ From tacklebox:
   (`handler/renderer/BigCatchMoment.java`, HUD settings → Big Catch Moment) and the big catch sounds
   (`handler/store/NotifySounds.java`).
 - The water rings at your bobber and on a catch (`handler/renderer/WaterRings.java`, Renderer → Water Rings).
-- The see-through fishing line colour (`helper/LineColour.java`).
+- The see-through fishing line color (`helper/LineColour.java`).
 - The rarity circles behind items (`handler/renderer/ItemRendererHandler.java`, Visuals → Item Markers → Rarity circles behind items).
 - The idea for the dry streak lines in chat (shards, Prospecting Amulets).
 

@@ -165,7 +165,7 @@ public final class PetNameColours {
         }
         try {
             Files.createDirectories(headsFile().getParent());
-            Files.writeString(headsFile(), out);
+            dannypx.foe.helper.WholeFile.write(headsFile(), out);
         } catch (Exception ignored) {
         }
     }
@@ -210,7 +210,7 @@ public final class PetNameColours {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
             if (s.isEmpty()) continue;
-            dannypx.foe.helper.Safe.run("pet name colour", () -> {
+            dannypx.foe.helper.Safe.run("pet name color", () -> {
                 var pet = dannypx.foe.item.ValidateItem.isPet(s);
                 if (pet.value1() && !isSkin(pet.value2())) {
                     learn(s, dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(pet.value2()));
@@ -218,7 +218,7 @@ public final class PetNameColours {
                 }
             });
         }
-        dannypx.foe.helper.Safe.run("pet name colour", () -> {
+        dannypx.foe.helper.Safe.run("pet name color", () -> {
             var cur = dannypx.foe.handler.logic.InventoryHandler.instance().getCurrentPet();
             if (cur != null && !isSkin(cur)) {
                 learn(cur.getItemStack(), dannypx.foe.screens.element.hud.PetPanelElement.rarityOf(cur));
@@ -261,7 +261,7 @@ public final class PetNameColours {
         for (var slot : screen.getMenu().slots) {
             ItemStack s = slot.getItem();
             if (s.isEmpty()) continue;
-            dannypx.foe.helper.Safe.run("pet name colour", () -> {
+            dannypx.foe.helper.Safe.run("pet name color", () -> {
                 var pet = dannypx.foe.item.ValidateItem.isPet(s);
                 if (pet.value1() && !isSkin(pet.value2())) {
                     learn(s, null);
@@ -298,7 +298,7 @@ public final class PetNameColours {
             String json;
             synchronized (PetNameColours.class) { json = GSON.toJson(map()); }
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), json);
+            dannypx.foe.helper.WholeFile.write(file(), json);
         } catch (Exception ignored) {
         }
     }

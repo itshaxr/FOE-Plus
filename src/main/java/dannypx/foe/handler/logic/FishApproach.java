@@ -56,6 +56,20 @@ public final class FishApproach {
             diag[5] = Math.max(diag[5], tracker.stats(myHook)[0]);
             lastNearMine = toMineNow;
         }
+        long now = System.currentTimeMillis();
+        if (mine != null && myHook != followHook) {
+            follow.clear();
+            followHook = myHook;
+        }
+        double turn = mine == null ? 0 : Math.toDegrees(Math.atan2(x - mine.getX(), z - mine.getZ()));
+        if (mine != null && owner == myHook) {
+            splashAt = swamAt = now;
+            follow.here(toMineNow, turn, now);
+        } else if (mine != null && toMineNow != null) {
+            int is = follow.offer(toMineNow, turn, now);
+            if (is == FishFollow.HERE) splashAt = swamAt = now;
+            else if (is == FishFollow.SWIMS || tracker.expected(myHook, toMineNow, tick)) swamAt = now;
+        }
         if (mine != null && owner == mine.getId()) dannypx.foe.handler.renderer.WaterRings.onWake(x, y, z);
         // other players' bobbers: their splashes (casts, bites, catches) hidden
         if (Configs.hudConfig.hideOtherBobberParticles.get() && nearHook >= 0 && nearHook != myHook && near < 1.5
@@ -80,6 +94,46 @@ public final class FishApproach {
         }
         return hide;
     }
+
+    /// Your fish itself, told from others' by where its splashes are.
+    private static final FishFollow follow = new FishFollow();
+    private static int followHook = Integer.MIN_VALUE;
+
+    /// Whether no splash means your fish has stopped. Not when it isn't known where it is, nor when it's swimming under
+    /// something that isn't water (a dock, the shore): it doesn't splash there.
+    public static boolean wouldSplash() {
+        Minecraft mc = Minecraft.getInstance();
+        long now = System.currentTimeMillis();
+        if (mc.level == null || mc.player == null || mc.player.fishing == null || mc.player.fishing.getId() != followHook || !follow.on(now)) return false;
+        FishingHook mine = mc.player.fishing;
+        double d = follow.distance(now), a = Math.toRadians(follow.direction());
+        return mc.level.getBlockState(net.minecraft.core.BlockPos.containing(mine.getX() + Math.sin(a) * d, Math.floor(mine.getY()), mine.getZ() + Math.cos(a) * d))
+                .is(net.minecraft.world.level.block.Blocks.WATER);
+    }
+
+    private static long crowdTick = Long.MIN_VALUE;
+    private static boolean crowd;
+
+    /// Whether anyone else's bobber is near enough yours for their fish's splashes to get mixed up with yours.
+    public static boolean crowded() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.player.fishing == null) return false;
+        long tick = mc.level.getGameTime();
+        if (tick != crowdTick) {
+            crowdTick = tick;
+            crowd = false;
+            FishingHook mine = mc.player.fishing;
+            for (Entity e : mc.level.entitiesForRendering())
+                if (e instanceof FishingHook hook && hook != mine && hook.distanceToSqr(mine) < 32 * 32) { crowd = true; break; }
+        }
+        return crowd;
+    }
+
+    /// When your fish's trail last came nearer, and when a splash last showed it still swimming (for the catch ring).
+    private static long splashAt = 0L, swamAt = 0L;
+
+    public static long splashAt() { return splashAt; }
+    public static long swamAt() { return swamAt; }
 
     /// For the accuracy log, this cast: splashes near your bobber, kept off it (crowd), on your sure trail, on someone
     /// else's, right at someone else's bobber, the most steps a trail to yours got.
@@ -189,7 +243,20 @@ public final class FishApproach {
     /// so under cover the ring was full a second or two before the bite.
     public static float secondsLeft() {
         TrailTracker.Trail t = current();
-        return t == null ? -1f : (float) secondsLeft(t.last, steadySpeed(t.speed(), t.lastTick - t.startTick));
+        if (t != null) {
+            speed = steadySpeed(t.speed(), t.lastTick - t.startTick);
+            // (its trail lost, and the fish itself found nearer since)
+            if (!following() || follow.last() > t.last - 0.05) return (float) secondsLeft(t.last, speed);
+        }
+        return following() ? (float) secondsLeft(follow.last(), speed) : -1f;
+    }
+
+    private static double speed = 0.1;
+
+    /// Whether your fish is followed, its trail lost or not.
+    public static boolean following() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && mc.player.fishing != null && mc.player.fishing.getId() == followHook && follow.on(System.currentTimeMillis());
     }
 
     /// The speed to count on. The fish swims a tenth of a block for each tick of the server's wait; measured over the

@@ -228,7 +228,7 @@ public class TextDisplayHandler extends Handler {
             this.FOE_PLUS_COLORS.forEach((id, c) -> { if (this.FOE_PLUS_USERS.containsKey(id)) k.colors.put(id.toString(), c); });
             java.nio.file.Path f = KNOWN_FILE.get();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(k));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(k));
         } catch (Throwable ignored) {
             // remembered for this session
         }

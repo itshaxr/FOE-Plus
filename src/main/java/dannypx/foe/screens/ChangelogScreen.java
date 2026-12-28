@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * FOE+'s changelog in a solid window like the FOE+ menu: every version down the left (newest first), and the chosen
  * version's notes on the right, split into New, Changed and Fixed, each item a bold title with its details under it.
  */
-public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.Listener {
+public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.Listener, MenuScale.Fits {
     static final int EDGE = 0xFF34506C, RIM = 0xFF162638, WIN = 0xFF0D1A28, LIST = 0xFF0B1724, SEL = 0xFF1B3450,
             ACCENT = 0xFFFFC83C, GOLD = 0xFFFFD966, DIM = 0xFF96AABE, BODY = 0xFFB9C3D0, WELL = 0xFF08121C, WARN = 0xFFFF5C5C;
     static final int HEAD = 40, FOOT = 30, P = 12, LIST_W = 104, ROW_H = 24;
@@ -224,7 +224,7 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
         g.enableScissor(cx, top, cx + cw, bottom - 4);
         int oy = top - (int) scroll;
         g.drawString(font, Component.literal("FOE+ " + version(e)).withStyle(st -> st.withBold(true)), cx, oy + 4, GOLD, true);
-        g.drawString(font, e.datePublished(), cx + font.width("FOE+ " + version(e)) + 12, oy + 4, DIM, false);
+        g.drawString(font, e.datePublished(), cx + font.width(Component.literal("FOE+ " + version(e)).withStyle(net.minecraft.ChatFormatting.BOLD)) + 8, oy + 4, DIM, false);
         int bar = 0;
         for (Line l : lines) {
             int y = oy + l.y();

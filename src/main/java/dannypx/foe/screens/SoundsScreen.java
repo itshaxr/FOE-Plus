@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * O → Tools → Sounds: every sound FOE+ plays, and your own sound triggers. Groups down the left (with On / Changed /
+ * O → Settings → Sounds: every sound FOE+ plays, and your own sound triggers. Groups down the left (with On / Changed /
  * Muted to narrow them), the group's sounds in the middle (each with ▶ and an on/off switch, and one switch for the
  * whole group), and the open sound on the right: its sound picked from FOE+'s, Minecraft's, your own files or every
  * sound, its volume and pitch, Test, Mute and Reset. The search at the top finds a sound by its name or by the sound it
@@ -26,7 +26,7 @@ import java.util.Locale;
  * The quick-pick lists and the picker's idea come from ChatNotify by TerminalMC
  * (https://github.com/TerminalMC/ChatNotify, Apache-2.0).
  */
-public class SoundsScreen extends Screen {
+public class SoundsScreen extends Screen implements MenuScale.Fits {
     /// The quick picks (by group), with names to read: FOE+'s own sounds, then ChatNotify's.
     static final String[][] QUICK = {
             // FOE+'s own sounds, all made from scratch for FOE+ and shipped with it (assets/foeplus/sounds, made by tools/foe_sounds.py)
@@ -152,10 +152,6 @@ public class SoundsScreen extends Screen {
 
     public static final int TOGGLE_W = 22, TOGGLE_H = 12;
 
-    /// Each switch's knob, 0 (off) to 1 (on), and when it was last drawn: it slides to where it should be.
-    private static final java.util.Map<Object, float[]> KNOBS = new java.util.HashMap<>();
-    private static final java.util.Map<Object, Long> KNOB_AT = new java.util.HashMap<>();
-
     /// A switch: green with the knob on the right when on, grey with it on the left when off.
     static void toggle(GuiGraphics g, int x, int y, boolean on) {
         toggle(g, x, y, on, x + ":" + y);
@@ -164,28 +160,7 @@ public class SoundsScreen extends Screen {
     /// A switch whose knob slides (and colour fades) when it's flipped; `key` is what it's the switch of, so the
     /// slide follows it when the list scrolls.
     public static void toggle(GuiGraphics g, int x, int y, boolean on, Object key) {
-        long now = System.nanoTime();
-        float target = on ? 1f : 0f;
-        float[] k = KNOBS.get(key);
-        Long last = KNOB_AT.get(key);
-        if (k == null || last == null || now - last > 250_000_000L) {
-            // not drawn just now (first time, or the screen was away): where it should be, no slide
-            k = new float[]{target};
-            KNOBS.put(key, k);
-        } else {
-            float dt = (now - last) / 1_000_000_000f;
-            // eased: quick at first, settling in (about 0.15 s)
-            k[0] += (target - k[0]) * Math.min(1f, dt * 18f);
-            if (Math.abs(target - k[0]) < 0.01f) k[0] = target;
-        }
-        KNOB_AT.put(key, now);
-        if (KNOBS.size() > 512) { KNOBS.clear(); KNOB_AT.clear(); }
-        float t = k[0];
-        card(g, x, y, TOGGLE_W, TOGGLE_H, mix(OFF, GREEN, t));
-        int kx = x + 1 + Math.round(t * (TOGGLE_W - 12));
-        // the knob: white, with a darker edge so it stands out on either colour
-        card(g, kx, y + 1, 10, 10, 0xFF0B0F15);
-        card(g, kx + 1, y + 2, 8, 8, 0xFFFFFFFF);
+        ToggleSwitch.draw(g, x, y, TOGGLE_W, TOGGLE_H, on, key);
     }
 
     /// Between two colours (ARGB), `t` of the way.
@@ -725,13 +700,13 @@ public class SoundsScreen extends Screen {
         int x = rx + 8, w = rw - 16;
         labels.add(new Object[]{x, y, "IN CHAT"});
         y += 10;
-        addRenderableWidget(new SwitchRow(x, y, w, "Colour the words it found", () -> c.colorWords,
+        addRenderableWidget(new SwitchRow(x, y, w, "Color the words it found", () -> c.colorWords,
                 b -> { c.colorWords = !c.colorWords; NotifySounds.save(); rebuildWidgets(); }));
         y += 20;
         if (c.colorWords) {
             int bw = (w - 8) / 3;
-            addRenderableWidget(new Flat(x, y, bw, 16, Component.literal("■ Colour").withColor(c.wordColor & 0xFFFFFF), Look.NORMAL, b ->
-                    minecraft.setScreen(new ColorPickerScreen(this, "Colour of the words in chat", String.format(java.util.Locale.ROOT, "#%06X", c.wordColor & 0xFFFFFF), 0xFFD866,
+            addRenderableWidget(new Flat(x, y, bw, 16, Component.literal("■ Color").withColor(c.wordColor & 0xFFFFFF), Look.NORMAL, b ->
+                    minecraft.setScreen(new ColorPickerScreen(this, "Color of the words in chat", String.format(java.util.Locale.ROOT, "#%06X", c.wordColor & 0xFFFFFF), 0xFFD866,
                             hex -> {
                                 int col = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
                                 c.wordColor = col < 0 ? 0xFFD866 : col;
@@ -1013,7 +988,7 @@ public class SoundsScreen extends Screen {
             card(g, r[0], r[1], r[2], r[3], LINE);
             int fx = r[0] + Math.round(r[2] * frac[i]);
             card(g, r[0], r[1], Math.max(3, fx - r[0]), r[3], ACC);
-            card(g, Math.max(r[0], Math.min(r[0] + r[2] - 8, fx - 4)), r[1] - 2, 8, 8, 0xFFFFFFFF);
+            card(g, Math.max(r[0], Math.min(r[0] + r[2] - 8, fx - 4)), r[1] - 2, 8, 8, 0xFFFEFEFE);
         }
         String plays = "Volume channel: " + sourceName(s.source) + "  ›";
         boolean hot = mys >= controlsTop() + 63 && mys < controlsTop() + 73 && mxs >= ix && mxs < ix + font.width(plays);

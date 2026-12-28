@@ -198,7 +198,7 @@ public final class EventStats {
             if (v > b.bestFishValue) {
                 b.bestFishValue = v; b.bestFish = name; b.bestFishRarity = rarity;
                 b.bestFishIcon = dannypx.foe.helper.Safe.get("event fish icon", () -> dannypx.foe.helper.ItemIcons.encode(dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack())), null);
-                b.bestFishColor = dannypx.foe.helper.Safe.get("event fish colour", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
+                b.bestFishColor = dannypx.foe.helper.Safe.get("event fish color", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
             }
         }
     }
@@ -316,11 +316,11 @@ public final class EventStats {
             MutableComponent vs = Component.literal("  ");
             boolean got = false;
             if (b.gigantic > 0) { vs.append(sizeBadge("gigantic")).append(Component.literal(" ")).append(FoeChat.number(b.gigantic)); got = true; }
-            for (String v : new String[]{"albino", "melanistic", "trophy", "fabled"}) {
+            for (String v : new String[]{"albino", "melanistic", "trophy", "fabled", "candycane"}) {
                 int n = b.variantNames.getOrDefault(SessionSummary.rarityName(v), 0);
                 if (n <= 0) continue;
                 if (got) vs.append(FoeChat.sep());
-                vs.append(variantBadge(v)).append(Component.literal(" ")).append(FoeChat.number(n));
+                vs.append(SessionSummary.kindBadge(v)).append(Component.literal(" ")).append(FoeChat.number(n));
                 got = true;
             }
             if (b.kind == Kind.FRENZY && b.cryptids > 0) {
@@ -419,7 +419,7 @@ public final class EventStats {
             o.addProperty("goldRushBestShards", shards);
             o.addProperty("goldRushBestAt", System.currentTimeMillis());
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(o));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(o));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

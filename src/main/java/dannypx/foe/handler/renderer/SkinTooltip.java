@@ -130,7 +130,7 @@ public final class SkinTooltip {
                 });
                 return java.util.Optional.empty();
             }, Style.EMPTY);
-            dump.append("SKIN COLOURS ").append(c == null ? "none" : java.util.Arrays.toString(c)).append('\n');
+            dump.append("SKIN COLORS ").append(c == null ? "none" : java.util.Arrays.toString(c)).append('\n');
             dump.append(itemInfo(hovered)).append(baitModels());
             writeDump();     // saved now too, in case the game's frame drawing never runs for it
         }
@@ -248,6 +248,9 @@ public final class SkinTooltip {
             int[] now = textColours(cpList(sb), was, colour, c);
             for (int k = 0; k < chars.size(); k++)
                 if (now[k] >= 0) { chars.set(k, new Object[]{((Style) chars.get(k)[0]).withColor(now[k]), chars.get(k)[1]}); changed[0] = true; }
+            int[] party = festive(cpList(sb), was);
+            for (int k = 0; k < chars.size(); k++)
+                if (party[k] >= 0) { chars.set(k, new Object[]{((Style) chars.get(k)[0]).withColor(party[k]), chars.get(k)[1]}); changed[0] = true; }
             if (!changed[0]) continue;
             out.set(i, new net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip(sink -> {
                 for (int k = 0; k < chars.size(); k++)
@@ -317,6 +320,24 @@ public final class SkinTooltip {
                     for (int k = open; k <= close; k++) out[k] = cps[k] == '(' || cps[k] == ')' || cps[k] == '/' ? GREY : row;
             }
         }
+        return out;
+    }
+
+    private static final String FESTIVE = "Christmas ";
+
+    /// Package-private for tests: a Christmas skin's name has its first word in many colours and the rest ("Lynx Pet")
+    /// in one: the rest runs through the first word's colours too. -1 where a character stays.
+    static int[] festive(int[] cps, int[] was) {
+        int[] out = new int[cps.length];
+        java.util.Arrays.fill(out, -1);
+        int at = indexOf(cps, FESTIVE), from = at + FESTIVE.length();
+        if (at < 0 || from >= cps.length || was[from] < 0) return out;
+        int[] stops = java.util.Arrays.copyOfRange(was, at, from - 1);
+        if (java.util.Arrays.stream(stops).anyMatch(c -> c < 0) || java.util.Arrays.stream(stops).distinct().count() < 4) return out;
+        int to = from;
+        while (to < cps.length && (cps[to] == ' ' || was[to] == was[from])) to++;
+        while (to > from && cps[to - 1] == ' ') to--;
+        for (int k = from; k < to; k++) if (cps[k] != ' ') out[k] = along(stops, to - from <= 1 ? 0f : (k - from) / (float) (to - from - 1));
         return out;
     }
 
@@ -403,6 +424,8 @@ public final class SkinTooltip {
                 return Optional.empty();
             }, Style.EMPTY);
             if (cols.isEmpty()) return null;
+            // (a Christmas skin's: only its first word's colours, which the rest of the name takes too)
+            if (rest.startsWith(FESTIVE) && cols.size() > 4) cols.removeLast();
             int[] out = new int[cols.size()];
             for (int i = 0; i < out.length; i++) out[i] = cols.get(i);
             return out;

@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -122,9 +121,7 @@ public final class VariantTracker {
         Path f = compFile(loadedFor);
         try {
             Files.createDirectories(f.getParent());
-            try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) {
-                GSON.toJson(comp, w);
-            }
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(comp));
         } catch (Exception e) {
             LoggerHandler.info("Variant tracker: couldn't save " + f + ": " + e);
         }
@@ -135,9 +132,7 @@ public final class VariantTracker {
         Path f = file(loadedFor);
         try {
             Files.createDirectories(f.getParent());
-            try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) {
-                GSON.toJson(counts, w);
-            }
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(counts));
         } catch (Exception e) {
             LoggerHandler.info("Variant tracker: couldn't save " + f + ": " + e);
         }
@@ -150,11 +145,19 @@ public final class VariantTracker {
         return variant == null ? "" : variant.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
     }
 
-    /// A catch: counted when it's one of the tracked variants.
+    /// A catch: counted when it's one of the tracked variants, or gigantic; and held against your personal best.
     public void onCatch(FishTagObject fish) {
         if (fish == null) return;
         String variant = key(fish.getVariant());
-        if (!TRACKED.contains(variant)) return;
+        if (TRACKED.contains(variant)) count(fish, variant);
+        if (GIGANTIC.equals(key(fish.getFishSize()))) count(fish, GIGANTIC);
+        dannypx.foe.helper.Safe.run("personal best", () -> best(fish));
+    }
+
+    /// The size /comp has a filter for, like a variant's.
+    public static final String GIGANTIC = "gigantic";
+
+    private void count(FishTagObject fish, String variant) {
         String id = fish.getFish() == null ? "" : fish.getFish().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         if (id.isEmpty()) return;
         String location = locationNow();
@@ -164,13 +167,15 @@ public final class VariantTracker {
         // new: a variant of a species you didn't have at this location yet (only where FOE+ knows what you have:
         // /comp read there, or a variant /comp doesn't show, counted from your catches)
         boolean known = !location.equals("unknown") && (!FROM_COMP.contains(variant) || fromComp(variant, location));
+        // (and only while /comp's read here is up to date, see stale())
+        if (FROM_COMP.contains(variant)) known = known && isScanned(location);
         boolean isNew = known && !caught(variant, location, id);
         synchronized (this) {
             counts.computeIfAbsent(variant, k -> new LinkedHashMap<>())
                     .computeIfAbsent(location, k -> new LinkedHashMap<>())
                     .merge(id, 1, Integer::sum);
             // between reads of /comp your catches keep its numbers current: the species is ticked here and its total goes up
-            if (FROM_COMP.contains(variant) && comp.species.containsKey(location)) {
+            if (read(variant, location)) {
                 comp.caught.computeIfAbsent(variant, k -> new LinkedHashMap<>()).computeIfAbsent(location, k -> new java.util.LinkedHashSet<>()).add(id);
                 comp.totals.computeIfAbsent(variant, k -> new LinkedHashMap<>()).merge(id, 1, Integer::sum);
             }
@@ -196,6 +201,88 @@ public final class VariantTracker {
 
     public static final List<String> TRACKED = List.of("albino", "melanistic", "trophy", "fabled", "frozen", "spooky", "candycane");
 
+    //region Personal bests
+    /// A catch against your best of its species: a line when it's heavier or longer, by how much. Only where /comp has been
+    /// read (and is up to date): a best FOE+ doesn't know about would make a wrong line. The first of a species is
+    /// just noted.
+    private void best(FishTagObject fish) {
+        String id = fish.getFish() == null ? "" : fish.getFish().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        float lb = hundredths(fish.getWeight()), in = hundredths(fish.getLength());
+        if (id.isEmpty() || lb <= 0f && in <= 0f) return;
+        String location = locationNow();
+        ensureLoaded();
+        float[] had;
+        synchronized (this) {
+            had = comp.best.get(id);
+            if (had != null && had.length != 2) had = null;
+            if (had != null && lb <= had[0] && in <= had[1]) return;
+            comp.best.put(id, had == null ? new float[]{lb, in} : new float[]{Math.max(lb, had[0]), Math.max(in, had[1])});
+        }
+        saveComp();
+        if (had == null || location == null || !isScanned(location)) return;
+        float[] was = had;
+        dannypx.foe.helper.Safe.run("personal best line", () -> dannypx.foe.handler.logic.NewVariantMessage.onBest(fish, was[0], was[1], lb, in));
+    }
+
+    /// As the server shows a weight or length: two decimals.
+    static float hundredths(float v) {
+        return Float.isFinite(v) ? Math.round(v * 100.0) / 100f : 0f;
+    }
+
+    private boolean seenChecked = false;
+    private long seenAt = 0L;
+
+    /// Joined: how many fish the server says you've caught is looked at again.
+    public void onJoin() {
+        seenChecked = false;
+    }
+
+    /// Now and then: the server's count of your catches (the sidebar's). More than when FOE+ last saw it means you
+    /// fished without FOE+ (another computer, FOE+ off): your bests and gigantics from then aren't known here, so /comp
+    /// is read again, and until it has been nothing is called new.
+    public void tick(String shown) {
+        long now = System.currentTimeMillis();
+        if (now - seenAt < 5_000L) return;
+        seenAt = now;
+        long[] n = catches(shown);
+        if (n == null) return;
+        ensureLoaded();
+        if (loadedFor == null) return;
+        boolean save = false;
+        synchronized (this) {
+            if (!seenChecked) {
+                seenChecked = true;
+                if (comp.seen > 0L && comp.readAt != 0L && n[0] - comp.seen > Math.max(10L, n[1] * 2)) {
+                    LoggerHandler.info("Variant tracker: " + (n[0] - comp.seen) + " fish caught without FOE+: /comp is read again");
+                    comp.scanned.clear();
+                    comp.readAt = 0L;
+                    save = true;
+                }
+            }
+            if (n[0] != comp.seen) {
+                save |= n[0] - comp.seen >= Math.max(5L, n[1]) || n[0] < comp.seen;
+                if (save) comp.seen = n[0];
+            }
+        }
+        if (save) saveComp();
+    }
+
+    /// "1,234", "125.4K": {how many, the step it's shown in}; null when it isn't a number.
+    static long[] catches(String shown) {
+        if (shown == null) return null;
+        var m = java.util.regex.Pattern.compile("^\\s*([\\d,]+)(?:\\.(\\d+))?\\s*([KkMm]?)\\s*$").matcher(shown);
+        if (!m.find()) return null;
+        try {
+            long unit = m.group(3).isEmpty() ? 1L : m.group(3).equalsIgnoreCase("k") ? 1_000L : 1_000_000L;
+            int decimals = m.group(2) == null ? 0 : m.group(2).length();
+            double v = Double.parseDouble(m.group(1).replace(",", "") + (decimals == 0 ? "" : "." + m.group(2)));
+            return new long[]{Math.round(v * unit), Math.max(1L, Math.round(unit / Math.pow(10, decimals)))};
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+    //endregion
+
     private static String locationNow() {
         try {
             String shown = dannypx.foe.handler.fetch.BossEventHandler.instance().getLocation().getString();
@@ -220,11 +307,11 @@ public final class VariantTracker {
     }
 
     //region The server's compendium (/comp)
-    /// The variants /comp shows (it has no Frozen, Spooky or Candy Cane).
-    public static final List<String> FROM_COMP = List.of("albino", "melanistic", "trophy", "fabled");
-    /// What a full scan reads: 2 = with Fabled. A scan saved before that is read again once (only Albino,
-    /// Melanistic and Trophy had been read).
-    static final int SCAN_VERSION = 3;
+    /// What /comp shows (it has no Frozen, Spooky or Candy Cane): variants, and the Gigantic size.
+    public static final List<String> FROM_COMP = List.of("albino", "melanistic", "trophy", "fabled", GIGANTIC);
+    /// What a full scan reads: 2 = with Fabled, 4 = with Gigantic and your personal bests. A scan saved before that is
+    /// read again once.
+    static final int SCAN_VERSION = 4;
 
     /// What /comp said, saved in {@code variants-comp.json}: each location's species (the server's list), which
     /// species are ticked there per variant, and each species' total per variant over every location.
@@ -232,6 +319,10 @@ public final class VariantTracker {
         Map<String, List<List<String>>> species = new LinkedHashMap<>();
         Map<String, Map<String, java.util.Set<String>>> caught = new LinkedHashMap<>();
         Map<String, Map<String, Integer>> totals = new LinkedHashMap<>();
+        /// Your best of each species (its id): {weight in lb, length in inches}.
+        Map<String, float[]> best = new LinkedHashMap<>();
+        /// The server's count of your catches when FOE+ last looked.
+        long seen = 0L;
         long readAt = 0L;
         int version = 0;
         /// Locations read in full (every variant filter): a scan that was stopped carries on after these.
@@ -247,6 +338,7 @@ public final class VariantTracker {
             if (species == null) species = new LinkedHashMap<>();
             if (caught == null) caught = new LinkedHashMap<>();
             if (totals == null) totals = new LinkedHashMap<>();
+            if (best == null) best = new LinkedHashMap<>();
             return this;
         }
     }
@@ -269,8 +361,15 @@ public final class VariantTracker {
     public boolean fromComp(String variant, String location) {
         ensureLoaded();
         synchronized (this) {
-            return FROM_COMP.contains(variant) && comp.species.containsKey(location);
+            return read(variant, location);
         }
+    }
+
+    /// Whether /comp has been read for `variant` at `location`. (Gigantic came later than the variants: a location read
+    /// before that has its species, but nothing on its gigantics.)
+    private boolean read(String variant, String location) {
+        return FROM_COMP.contains(variant) && comp.species.containsKey(location)
+                && (!variant.equals(GIGANTIC) || comp.caught.getOrDefault(GIGANTIC, Map.of()).containsKey(location));
     }
 
     /// When /comp was last read in full (0 = never).
@@ -285,7 +384,7 @@ public final class VariantTracker {
     public boolean caught(String variant, String location, String id) {
         ensureLoaded();
         synchronized (this) {
-            if (FROM_COMP.contains(variant) && comp.species.containsKey(location))
+            if (read(variant, location))
                 return comp.caught.getOrDefault(variant, Map.of()).getOrDefault(location, java.util.Set.of()).contains(id);
         }
         return count(variant, location, id) > 0;
@@ -295,7 +394,7 @@ public final class VariantTracker {
     public int shown(String variant, String location, String id) {
         ensureLoaded();
         synchronized (this) {
-            if (FROM_COMP.contains(variant) && comp.species.containsKey(location))
+            if (read(variant, location))
                 return comp.totals.getOrDefault(variant, Map.of()).getOrDefault(id, 0);
         }
         return count(variant, location, id);
@@ -325,9 +424,11 @@ public final class VariantTracker {
 
     /// One location read from /comp: its species in the server's order, the ticked ones per variant, and each
     /// species' totals per variant. Replaces what was there.
-    public void applyComp(String location, List<Species> list, Map<String, java.util.Set<String>> ticked, Map<String, Map<String, Integer>> totals) {
+    public void applyComp(String location, List<Species> list, Map<String, java.util.Set<String>> ticked, Map<String, Map<String, Integer>> totals,
+                          Map<String, float[]> bests) {
         ensureLoaded();
         synchronized (this) {
+            comp.best.putAll(bests);
             List<List<String>> l = new ArrayList<>();
             for (Species s : list) l.add(List.of(s.name(), s.id()));
             comp.species.put(location, l);
@@ -374,10 +475,11 @@ public final class VariantTracker {
     /// The location's species list is only taken when the page shows them all (`of`); before that, the page's
     /// species are only added once the location has a list.
     public void fromPage(String location, String filter, List<Species> shown, java.util.Set<String> ticked,
-                         Map<String, Map<String, Integer>> totals, int of) {
+                         Map<String, Map<String, Integer>> totals, Map<String, float[]> bests, int of) {
         ensureLoaded();
         boolean changed = false;
         synchronized (this) {
+            for (var b : bests.entrySet()) if (!java.util.Arrays.equals(b.getValue(), comp.best.put(b.getKey(), b.getValue()))) changed = true;
             List<List<String>> list = comp.species.get(location);
             if (list == null && of > 0 && shown.size() == of) {
                 list = new ArrayList<>();
@@ -414,12 +516,16 @@ public final class VariantTracker {
         ensureLoaded();
         boolean fromComp;
         synchronized (this) {
-            fromComp = FROM_COMP.contains(variant) && comp.species.containsKey(location);
+            fromComp = read(variant, location);
             if (fromComp) {
                 Map<String, Integer> t = comp.totals.computeIfAbsent(variant, k -> new LinkedHashMap<>());
                 Set<String> here = comp.caught.computeIfAbsent(variant, k -> new LinkedHashMap<>()).computeIfAbsent(location, k -> new LinkedHashSet<>());
                 int was = t.getOrDefault(id, 0);
-                if (delta > 0 && !here.contains(id)) {
+                if (variant.equals(GIGANTIC)) {
+                    // (/comp doesn't say how many: just whether you have one)
+                    if (delta > 0) here.add(id);
+                    else here.remove(id);
+                } else if (delta > 0 && !here.contains(id)) {
                     // the first + on an unticked species ticks it here (counting it if the total had none)
                     here.add(id);
                     if (was == 0) t.put(id, 1);

@@ -21,6 +21,19 @@ public abstract class FishingHookRenderStateMixin implements IFishingHookRenderS
     @Unique
     private java.util.UUID owner = null;
 
+    @Unique
+    private float turn = 0f;
+
+    @Override
+    public float foe$turn() {
+        return turn;
+    }
+
+    @Override
+    public void foe$setTurn(float turn) {
+        this.turn = turn;
+    }
+
     @Override
     public java.util.UUID foe$getOwner() {
         return owner;

@@ -253,7 +253,7 @@ public final class ItemPrices {
             saved.forEach(root::add);
             Path f = file();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, root.toString());
+            dannypx.foe.helper.WholeFile.write(f, root.toString());
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

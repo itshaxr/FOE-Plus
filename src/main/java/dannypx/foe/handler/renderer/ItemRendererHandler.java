@@ -198,47 +198,6 @@ public class ItemRendererHandler extends Handler {
         }
     }
 
-    /// Each pet's amulet icon (null: none, the star), cached per pet stack like its colour.
-    private final java.util.Map<ItemStack, java.util.Optional<Identifier>> amuletIcons = new java.util.IdentityHashMap<>();
-    { dannypx.foe.handler.logic.MemoryGuard.register("amuletIcons", amuletIcons::size, amuletIcons::clear); }
-
-    private Identifier amuletIcon(ItemStack petStack, PetTagObject pet) {
-        var cached = amuletIcons.get(petStack);
-        if (cached != null) return cached.orElse(null);
-        if (amuletIcons.size() >= 512) amuletIcons.clear();
-        ItemStack held = dannypx.foe.item.PetHeldItem.decodeUncached(pet);
-        Identifier icon = amuletIconFor(held.getHoverName().getString().replaceAll("[\\uE000-\\uF8FF]", ""));
-        amuletIcons.put(petStack, java.util.Optional.ofNullable(icon));
-        return icon;
-    }
-
-    /// Package-private for tests: the icon for an amulet by its name, or null for one that keeps the star.
-    static Identifier amuletIconFor(String name) {
-        String k = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT).replaceAll("['’]s\\b", "").replaceAll("[^a-z]+", " ").trim();
-        String icon = k.contains("moon") ? "amulet_moon"
-                : k.contains("bigfoot") && k.contains("necklace") ? "amulet_flask"
-                : k.contains("bigfoot") ? "amulet_petluck"
-                : k.contains("prospect") ? "amulet_prospect"
-                : k.contains("titan") ? "amulet_titan"
-                : k.contains("wade") ? "amulet_wait"
-                : null;
-        return icon == null ? null : Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/" + icon);
-    }
-
-    /// The colour picked for an amulet icon ("icons/amulet_moon"), or "" for its own.
-    static String amuletIconColour(String path) {
-        var r = Configs.rendererConfig;
-        return switch (path) {
-            case "icons/amulet_moon" -> r.amuletMoonColor.get();
-            case "icons/amulet_flask" -> r.amuletFlaskColor.get();
-            case "icons/amulet_petluck" -> r.amuletPetLuckColor.get();
-            case "icons/amulet_prospect" -> r.amuletProspectColor.get();
-            case "icons/amulet_wait" -> r.amuletWaitColor.get();
-            case "icons/amulet_titan" -> r.amuletTitanColor.get();
-            default -> "";
-        };
-    }
-
     private int amuletVersion = -1;
     /// The pets whose amulet has a star colour you picked (Amulet Stars).
     private final java.util.Set<ItemStack> amuletPicked = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
@@ -279,17 +238,8 @@ public class ItemRendererHandler extends Handler {
             int amulet = amuletColor(stack, validatedPet.value2());
             int custom = dannypx.foe.screens.element.hud.GameXpBar.parse(Configs.rendererConfig.petEquippedMarkerColor.get());
             int rgb = amuletPicked.contains(stack) ? amulet : custom >= 0 ? custom : amulet;
-            // Experimental: the amulet's own icon in place of the star, for the ones that have one
-            Identifier own = Configs.rendererConfig.experimentalAmuletIcons.get() ? amuletIcon(stack, validatedPet.value2()) : null;
-            if (own != null) {
-                // in the colour picked for it (its white copy, tinted), else its own
-                int pick = dannypx.foe.screens.element.hud.GameXpBar.parse(amuletIconColour(own.getPath()));
-                if (pick >= 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED,
-                        Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, own.getPath() + "_white"), x, y, 16, 16, 0xFF000000 | pick);
-                else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, own, x, y, 16, 16, CommonColors.WHITE);
-            }
             // the star (12×12 art) at 5px, flush in the top-right corner
-            else if (rgb < 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarker, x + 11, y, 5, 5, CommonColors.WHITE);
+            if (rgb < 0) guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarker, x + 11, y, 5, 5, CommonColors.WHITE);
             else guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, petItemMarkerTint, x + 11, y, 5, 5, 0xFF000000 | rgb);
         }
     }

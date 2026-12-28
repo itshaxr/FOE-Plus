@@ -68,6 +68,16 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
     //endregion
 
     //region Methods
+    /// Lets go of the last inventory's buttons (they hold on to it, and to the world you've left). Made anew with the next.
+    public void forget() {
+        widgets.clear();
+        buttons.clear();
+        buttonMenuToggle = null;
+        buttonMenuEditor = null;
+        addFriendButton = null;
+        offlineButton = null;
+    }
+
     /// The buttons and boxes need nothing the load scan finds, so they're there from the first time the inventory
     /// opens on the server, not only once loading is done.
     private static boolean ready() {

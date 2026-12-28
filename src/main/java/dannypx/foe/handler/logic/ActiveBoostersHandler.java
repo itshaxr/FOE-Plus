@@ -40,6 +40,8 @@ public final class ActiveBoostersHandler {
             "^\\s*Global (luck|scale|xp|money|event) booster\\s*[»>]\\s*([\\d.]+)\\s*x\\s+activated by\\s+\\S+\\s+with\\s+(.+?)\\s+remaining\\b",
             Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern NEWS = Pattern.compile("^\\s*BOOSTER\\s*[»>]", Pattern.CASE_INSENSITIVE);
+
     private long joinedAt = 0L, lastCheckAt = 0L, hideUntil = 0L;
     /// An extra check soon (after a booster's chat line, or when a booster timer runs out); 0 = none.
     private long checkAt = 0L;
@@ -79,6 +81,14 @@ public final class ActiveBoostersHandler {
                 listed.add(b.kind());
             }
             return ours;
+        }
+        // "BOOSTER » X has activated a Global Event Booster » 2x for 60m!" (or "... has expired!"): the server's news, never
+        // part of /active's answer. One popped just after we asked isn't in that answer: it was hidden from chat as a part
+        // of it, and then taken off the HUD for not being listed
+        if (NEWS.matcher(text).find()) {
+            StoreTimerHandler.Booster popped = StoreTimerHandler.parseBooster(text);
+            if (popped != null && answering) listed.add(popped.kind());
+            return false;
         }
         // The rest of our own answer: blank lines, or the line saying there's nothing on.
         if (ours && answering) {

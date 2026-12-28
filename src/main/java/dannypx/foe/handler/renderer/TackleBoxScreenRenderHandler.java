@@ -53,6 +53,10 @@ public class TackleBoxScreenRenderHandler extends ScreenHandler {
                 );
                 widgets.add(searchBarWidget);
             }
+            // the Sort panel beside it, as on the vault and chests: only the bait sorts, with its own Save layout
+            if (screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen box) {
+                SorterBoxes.addTackleBox(widgets, box.getMenu().getRowCount());
+            }
 
             widgets.forEach(Screens.getButtons(screen)::add);
         }

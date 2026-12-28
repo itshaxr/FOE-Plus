@@ -31,15 +31,42 @@ public final class BaitPriceOverrides {
 
     /// Package-private for tests: a bait's name as it's matched ("§6Small Cut Squid " → "small cut squid").
     static String key(String name) {
-        if (name == null) return "";
+        return name == null ? "" : KEYS.get(name);
+    }
+
+    private static final dannypx.foe.helper.Remembered<String> KEYS = new dannypx.foe.helper.Remembered<>(BaitPriceOverrides::makeKey);
+
+    private static String makeKey(String name) {
         String t = net.minecraft.ChatFormatting.stripFormatting(name);
         if (t == null) return "";
         // the Smokin' Shad crankbait is "Sexy Shad" to the server: one price for both names
         return t.replaceAll("[\\uE000-\\uF8FF]", " ").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim()
-                .replace("sexy shad", "smokin shad");
+                .replace("sexy shad", "smokin shad")
+                // the event's lure is a Roostertail in the colour Peppermint to the server
+                .replace("roostertail peppermint", "peppermint roostertail");
     }
 
-    /// Your price for this bait, or null when it goes by its rarity.
+    /// Whether it's an event's lure: it has no rarity's price to go by, only yours.
+    public static boolean isEvent(String baitName) {
+        return key(baitName).equals("peppermint roostertail");
+    }
+
+    /// Lures worth far more than their rarity's price: what they start at until you type your own.
+    private static final Map<String, Long> STARTS = Map.of("roostertail white shimmer", 250_000L,
+            "roostertail black shimmer", 400_000L, "roostertail golden shimmer", 1_500_000L);
+
+    /// What this bait starts at when that isn't its rarity's price, or null.
+    public static Long start(String baitName) {
+        return STARTS.get(key(baitName));
+    }
+
+    /// Your price for this bait, else what it starts at; null when it goes by its rarity.
+    public static Long price(String baitName) {
+        Long own = get(baitName);
+        return own != null ? own : start(baitName);
+    }
+
+    /// Your price for this bait, or null when it goes by its rarity (or what it starts at).
     public static Long get(String baitName) {
         load();
         String k = key(baitName);
@@ -86,7 +113,7 @@ public final class BaitPriceOverrides {
             JsonElement root = JsonParser.parseString(Files.readString(f));
             if (!root.isJsonObject()) return;
             for (var e : root.getAsJsonObject().entrySet()) {
-                try { prices.put(e.getKey(), e.getValue().getAsLong()); } catch (RuntimeException ignored) {}
+                try { prices.put(key(e.getKey()), e.getValue().getAsLong()); } catch (RuntimeException ignored) {}
             }
         } catch (Exception e) {
             LoggerHandler.error(e);
@@ -100,7 +127,7 @@ public final class BaitPriceOverrides {
             new java.util.TreeMap<>(prices).forEach(root::addProperty);
             Path f = file();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

@@ -71,7 +71,7 @@ public class AutotipHandler {
     private static void saveLifetime() {
         try {
             java.nio.file.Files.createDirectories(lifetimeFile().getParent());
-            java.nio.file.Files.writeString(lifetimeFile(), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(lifetime()));
+            dannypx.foe.helper.WholeFile.write(lifetimeFile(), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(lifetime()));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

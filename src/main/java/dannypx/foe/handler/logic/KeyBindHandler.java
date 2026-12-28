@@ -84,33 +84,32 @@ public class KeyBindHandler extends Handler {
         if(minecraft.screen == null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openAutotipKeybind)
         ) {
-            minecraft.setScreen(new dannypx.foe.screens.AutotipScreen(minecraft.screen));
+            minecraft.setScreen(dannypx.foe.screens.FoeMainScreen.atTips(minecraft.screen));
         }
 
-        if(dannypx.foe.screens.PetPriceScreen.ENABLED
-                && minecraft.screen == null
+        if(minecraft.screen == null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openPetPricesKeybind)
         ) {
-            minecraft.setScreen(new dannypx.foe.screens.PetPriceScreen(minecraft.screen));
+            minecraft.setScreen(dannypx.foe.screens.FoeMainScreen.atPets(minecraft.screen));
         }
 
         if(minecraft.screen == null
                 && minecraft.player != null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openSessionSummaryKeybind)
         ) {
-            minecraft.setScreen(new dannypx.foe.screens.SessionSummaryScreen(minecraft.screen, false));
+            minecraft.setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, false));
         }
 
         // the O menu's own screens, each on its own key (none set until you pick one)
         if (minecraft.screen == null) {
             var k = Configs.keyBindConfig;
             java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> open = null;
-            if (KeyBindHelper.isPressed(k.openBaitAbuseKeybind)) open = () -> new dannypx.foe.screens.BaitAbuseScreen(null);
-            else if (KeyBindHelper.isPressed(k.openBaitPricesKeybind)) open = () -> new dannypx.foe.screens.BaitPricesScreen(null);
-            else if (KeyBindHelper.isPressed(k.openTradeHistoryKeybind)) open = () -> new dannypx.foe.screens.TradeHistoryScreen(null);
+            if (KeyBindHelper.isPressed(k.openBaitAbuseKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atBaits(null);
+            else if (KeyBindHelper.isPressed(k.openBaitPricesKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atPrices(null);
+            else if (KeyBindHelper.isPressed(k.openTradeHistoryKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atTrades(null);
             else if (KeyBindHelper.isPressed(k.openSoundsKeybind)) open = () -> new dannypx.foe.screens.SoundsScreen(null);
-            else if (KeyBindHelper.isPressed(k.openSocialKeybind)) open = () -> new dannypx.foe.screens.FriendsScreen(null);
-            else if (KeyBindHelper.isPressed(k.openVariantTrackerKeybind)) open = () -> new dannypx.foe.screens.VariantTrackerScreen(null);
+            else if (KeyBindHelper.isPressed(k.openSocialKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atFriends(null);
+            else if (KeyBindHelper.isPressed(k.openVariantTrackerKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atTracker(null);
             else if (KeyBindHelper.isPressed(k.openMoveHudKeybind)) open = () -> new dannypx.foe.screens.MoveElementScreen(null);
             else if (KeyBindHelper.isPressed(k.openHudEditorKeybind)) open = () -> new dannypx.foe.screens.HudEditorScreen(null);
             else if (KeyBindHelper.isPressed(k.openShareSetupKeybind)) open = () -> new dannypx.foe.screens.ShareSetupScreen(null);

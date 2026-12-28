@@ -69,6 +69,19 @@ public final class EventTeleport {
         });
     }
 
+    /// The server's "TACKLE SHOP » » Tackle items restocked!" line.
+    static final Pattern RESTOCKED = Pattern.compile("^\\s*TACKLE SHOP\\s*[»>][\\s»>]*Tackle items restocked");
+
+    /// That line with a [Teleport] at its end: to spawn, where the Fish Pro Shop is.
+    public static Component withShop(Component message) {
+        if (!Configs.hudConfig.eventTeleportButton.get()) return message;
+        String text = ChatFormatting.stripFormatting(message.getString());
+        if (text == null || !RESTOCKED.matcher(text).find()) return message;
+        return Component.empty().append(message).append(Component.literal(" ")).append(Component.literal("[Teleport]").withStyle(st -> st
+                .withColor(0x55FF55).withBold(true).withClickEvent(new ClickEvent.RunCommand("foe spawn"))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Takes you to /spawn, where the Fish Pro Shop is")))));
+    }
+
     static MutableComponent line(FoeLocations.Location place) {
         return dannypx.foe.helper.FoeChat.prefix().append(button(place, "[Teleport to " + FoeLocations.displayName(place) + "]"));
     }
@@ -91,7 +104,7 @@ public final class EventTeleport {
         try {
             fav = dannypx.foe.handler.renderer.TravelMapHandler.favouriteAt(place);
         } catch (RuntimeException ignored) {}
-        String where = fav == null || fav.isBlank() ? "its first spot" : "your favourite, " + fav;
+        String where = fav == null || fav.isBlank() ? "its first spot" : "your favorite, " + fav;
         return Component.literal(label).withStyle(st -> st.withColor(0x55FF55).withBold(true)
                 .withClickEvent(new ClickEvent.RunCommand("foe travel " + place.id))
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal("Opens /travel and takes you to "

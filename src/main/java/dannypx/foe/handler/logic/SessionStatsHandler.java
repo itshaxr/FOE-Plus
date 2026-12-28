@@ -200,9 +200,9 @@ public final class SessionStatsHandler {
         float pct = dannypx.foe.helper.Safe.get("pet percent", pet::getTotalPercent, 0f) * 100f;
         var loc = PetLocationHandler.currentLocation();
         String place = loc == null ? "" : dannypx.foe.helper.FoeLocations.displayName(loc);
-        int nameColour = dannypx.foe.helper.Safe.get("pet name colour",
+        int nameColour = dannypx.foe.helper.Safe.get("pet name color",
                 () -> dannypx.foe.handler.store.PetNameColours.colourOf(pet.getItemStack().getHoverName()), 0);
-        dannypx.foe.helper.Safe.run("pet name colour learn", () -> dannypx.foe.handler.store.PetNameColours.learn(pet.getItemStack(), rarity));
+        dannypx.foe.helper.Safe.run("pet name color learn", () -> dannypx.foe.handler.store.PetNameColours.learn(pet.getItemStack(), rarity));
         boolean maxLuck = dannypx.foe.helper.Safe.get("pet max luck", () -> pet.getClimatePercentMaxLuck() >= 1.0f && pet.getLocationPercentMaxLuck() >= 1.0f, false);
         boolean maxScale = dannypx.foe.helper.Safe.get("pet max scale", () -> pet.getClimatePercentMaxScale() >= 1.0f && pet.getLocationPercentMaxScale() >= 1.0f, false);
         return new PetPull(name, rarity == null ? "" : rarity, rating.getString().trim(), colour, pct, System.currentTimeMillis(), place == null ? "" : place, source, nameColour,

@@ -39,6 +39,12 @@ public final class ContainerBoxes {
     private static boolean cachedPkg;
     private static java.util.List<ValuePanel.Section> cached = java.util.List.of();
 
+    /// Lets go of the last menu read (it holds on to the world you've left).
+    public static void forget() {
+        cachedMenu = null;
+        cached = java.util.List.of();
+    }
+
     private static java.util.List<ValuePanel.Section> sections(AbstractContainerScreen<?> screen, boolean[] w, boolean pkg) {
         var menu = screen.getMenu();
         long now = System.currentTimeMillis();

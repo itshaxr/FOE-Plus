@@ -29,6 +29,13 @@ public class ChummerPanelElement extends PanelElement {
     }
 
     @Override protected boolean enabled() { return Configs.hudConfig.showChummerPanel.get(); }
+    /// No box of its own to move while it goes in the top bar (but one for the HUDs inside it, when it has some).
+    @Override public boolean turnedOn() { return enabled() && (!TopBarElement.takesChummer() || holdsSome()); }
+
+    private boolean holdsSome() {
+        for (String id : HudCombine.members(lookId())) if (HudCombine.on(id)) return true;
+        return false;
+    }
     @Override protected float configX() { return dannypx.foe.helper.HudFine.get(Configs.hudConfig.chummerPanelXPosition); }
     @Override protected float configY() { return dannypx.foe.helper.HudFine.get(Configs.hudConfig.chummerPanelYPosition); }
     @Override protected Alignment configAlignment() { return Configs.hudConfig.chummerPanelAlignment.get(); }
@@ -47,12 +54,14 @@ public class ChummerPanelElement extends PanelElement {
         ChummerHandler.ChummerInfo c = handler.inRange();
         if (c == null) return List.of();
         // with the top bar on, it's in the bar (between your name and the location) instead, when it fits there
-        if (TopBarElement.shown() && TopBarElement.chummerInBar) return List.of();
+        if (Configs.hudConfig.chummerInTopBar.get() && TopBarElement.shown() && TopBarElement.chummerInBar) return List.of();
         return List.of(line(handler.icon(c), c.getRarity(), c.remainingMs()));
     }
 
     @Override
     protected List<Component> previewLines() {
+        // (its box is only there for the HUDs inside it: the chummer itself is in the bar)
+        if (!showAlone && TopBarElement.takesChummer()) return List.of();
         return List.of(line(dannypx.foe.handler.fetch.ChummerHandler.instance().lastIcon(), "epic", 4 * 60_000L + 32_000L));
     }
 

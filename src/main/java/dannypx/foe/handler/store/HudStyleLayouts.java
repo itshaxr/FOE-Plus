@@ -31,6 +31,9 @@ public final class HudStyleLayouts {
         return FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("hud_layouts.json");
     }
 
+    /// The exact places, in a style's copy.
+    private static final String EXACT = "exact";
+
     /// Package-private for tests: whether a HUD setting is part of where a HUD is (its corner and place).
     static boolean isPlace(String field) {
         return field.endsWith("XPosition") || field.endsWith("YPosition") || field.endsWith("Alignment");
@@ -41,14 +44,16 @@ public final class HudStyleLayouts {
     /// swapping in the places last kept for that style).
     public static void adopt() {
         last = Configs.hudConfig.hudStyle.get();
+        HudStylePopups.adopted(last);
     }
 
     public static void tick() {
         dannypx.foe.type.HudStyle now = Configs.hudConfig.hudStyle.get();
-        if (last == null) { last = now; return; }
+        if (last == null) { last = now; HudStylePopups.start(now); return; }
         if (now == last) return;
         dannypx.foe.type.HudStyle from = last;
         last = now;
+        HudStylePopups.changed(from, now);
         try {
             JsonObject all = read();
             all.add(from.name(), snapshot());
@@ -56,7 +61,7 @@ public final class HudStyleLayouts {
             if (saved != null) restore(saved);
             else if (now == dannypx.foe.type.HudStyle.FOE_R) dannypx.foe.screens.element.hud.FoeRBoxes.makeRoom();
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(all));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(all));
             Configs.hudConfig.save();
         } catch (Exception e) {
             LoggerHandler.error(e);
@@ -84,6 +89,8 @@ public final class HudStyleLayouts {
             if (v instanceof ValidatedInt i) out.add(f.getName(), new JsonPrimitive(i.get()));
             else if (v instanceof ValidatedChoice<?> c && c.get() instanceof Alignment a) out.add(f.getName(), new JsonPrimitive(a.name()));
         }
+        // to the pixel too (whole percents alone put them back a few pixels off)
+        out.add(EXACT, dannypx.foe.helper.HudFine.shareExport());
         return out;
     }
 
@@ -103,6 +110,7 @@ public final class HudStyleLayouts {
                 // a value this version can't take: that HUD stays where it is
             }
         }
+        if (saved.has(EXACT)) dannypx.foe.helper.HudFine.shareImport(saved.get(EXACT));
     }
 
     /// For a share code: the places kept for the HUD Styles you're not using now, each only where it differs from
@@ -116,7 +124,7 @@ public final class HudStyleLayouts {
                 if (e.getKey().equals(current) || !e.getValue().isJsonObject()) continue;
                 JsonObject diff = new JsonObject();
                 for (var f : e.getValue().getAsJsonObject().entrySet())
-                    if (full || !f.getValue().equals(now.get(f.getKey()))) diff.add(f.getKey(), f.getValue());
+                    if (!f.getKey().equals(EXACT) && (full || !f.getValue().equals(now.get(f.getKey())))) diff.add(f.getKey(), f.getValue());
                 out.add(e.getKey(), diff);
             }
         } catch (Exception e) {
@@ -138,7 +146,7 @@ public final class HudStyleLayouts {
                 all.add(e.getKey(), one);
             }
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(all));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(all));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }
@@ -158,7 +166,7 @@ public final class HudStyleLayouts {
             for (var e : places.entrySet()) one.add(e.getKey(), e.getValue());
             all.add(style.name(), one);
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(all));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(all));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

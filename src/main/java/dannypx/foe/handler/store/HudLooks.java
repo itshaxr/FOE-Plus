@@ -53,6 +53,8 @@ public final class HudLooks {
         /// With HUDs inside it: its pictures (the pet and its item) beside its text, as when it's on its own, instead
         /// of in a row under its title.
         public boolean iconsBeside = false;
+        /// On its own: its pictures in a row under its title, the narrow way, instead of beside its text.
+        public boolean iconsAbove = false;
         /// Your own picture in the box (a file in config/fishonmcextras/hud_images, "" for none): its size (percent of
         /// the box's width), where it sits (percent across and down the room left), how solid it is, whether it goes
         /// over the text or behind it, and whether it fills the whole box (a background).
@@ -63,6 +65,11 @@ public final class HudLooks {
         public int imageOpacity = 100;
         public boolean imageInFront = false;
         public boolean imageFill = false;
+        /// Which way it widens for a longer line: "AUTO" (by the side of the screen it's dropped on), or as picked in
+        /// Move HUDs: "RIGHT", "BOTH" or "LEFT".
+        public String widens = "AUTO";
+        /// The side its lines and pictures are on ("LEFT" or "RIGHT") when that isn't the side it's held by, or "".
+        public String side = "";
         /// The lines you've hidden, by their label (see {@link #key}).
         public List<String> hidden = new ArrayList<>();
         /// This HUD's own style ("DEFAULT": the one picked for every HUD in Customize, "FOE_PLUS" or "FOE_R"), and
@@ -90,9 +97,14 @@ public final class HudLooks {
         public boolean isDefault() {
             return lineSpacing == 2 && padding == 0 && boxColor == 0 && opacity == -1 && borderColor == 0xFFFFFF
                     && titleColor == -1 && "AUTO".equals(align) && picture.isEmpty() && hidden.isEmpty()
-                    && (title == null || title.isEmpty()) && !noTitle && !columns && !twoColumns && !iconsBeside && (image == null || image.isEmpty())
+                    && (title == null || title.isEmpty()) && !noTitle && !columns && !twoColumns && !iconsBeside && !iconsAbove && (image == null || image.isEmpty())
                 && (style == null || "DEFAULT".equals(style)) && "DEFAULT".equals(frameMode()) && !hasFlair()
-                && (badges == null || "DEFAULT".equals(badges));
+                && (badges == null || "DEFAULT".equals(badges)) && (widens == null || "AUTO".equals(widens)) && (side == null || side.isEmpty());
+        }
+
+        /// Whether its lines and pictures are on the right, for a HUD held by its right side (`held`) or not.
+        public boolean onRight(boolean held) {
+            return side == null || side.isEmpty() ? held : "RIGHT".equals(side);
         }
 
         public dannypx.foe.type.TextAlign textAlign() {
@@ -137,24 +149,52 @@ public final class HudLooks {
         return l == null ? DEFAULT : l;
     }
 
+    /// Whether which way it widens is left to FOE+ (not picked in Move HUDs).
+    public static boolean auto(String panel) {
+        String w = get(panel).widens;
+        return w == null || w.equals("AUTO");
+    }
+
+    /// Whether a HUD with pictures has them in a row under its title (narrow) rather than beside its text (wide):
+    /// `joined`, with HUDs inside it, and on its own each have their own say.
+    public static boolean narrow(String panel, boolean joined) {
+        return joined ? !get(panel).iconsBeside : get(panel).iconsAbove;
+    }
+
     /// The look to edit for a panel: made (and remembered) when needed.
     public static Look edit(String panel) {
         return all().computeIfAbsent(panel, p -> new Look());
     }
 
+    public static void setNarrow(String panel, boolean joined, boolean narrow) {
+        Look l = edit(panel);
+        if (joined) l.iconsBeside = !narrow;
+        else l.iconsAbove = narrow;
+        // (its few lines in two columns made it very long)
+        l.twoColumns = false;
+        save();
+    }
+
     public static void reset(String panel) {
         Look l = all().get(panel);
-        if (l != null) copyInto(new Look(), l);     // the same object, so the editor keeps editing what's shown
+        if (l != null) {
+            // the same object, so the editor keeps editing what's shown (which way it widens is Move HUDs' to say)
+            String widens = l.widens;
+            copyInto(new Look(), l);
+            l.widens = widens;
+        }
         save();
     }
 
     private static void copyInto(Look from, Look to) {
         to.lineSpacing = from.lineSpacing; to.padding = from.padding; to.boxColor = from.boxColor; to.opacity = from.opacity;
         to.borderColor = from.borderColor; to.titleColor = from.titleColor; to.align = from.align; to.picture = from.picture;
-        to.title = from.title; to.noTitle = from.noTitle; to.columns = from.columns; to.twoColumns = from.twoColumns; to.iconsBeside = from.iconsBeside; to.hidden = new ArrayList<>(from.hidden);
+        to.title = from.title; to.noTitle = from.noTitle; to.columns = from.columns; to.twoColumns = from.twoColumns; to.iconsBeside = from.iconsBeside; to.iconsAbove = from.iconsAbove; to.hidden = new ArrayList<>(from.hidden);
         to.image = from.image; to.imageSize = from.imageSize; to.imageX = from.imageX; to.imageY = from.imageY;
         to.imageOpacity = from.imageOpacity; to.imageInFront = from.imageInFront; to.imageFill = from.imageFill;
-        to.style = from.style; to.border = from.border; to.frame = from.frame; to.badges = from.badges;
+        to.style = from.style; to.border = from.border; to.frame = from.frame; to.badges = from.badges; to.widens = from.widens; to.side = from.side;
+        to.flairTopLeft = from.flairTopLeft; to.flairTopRight = from.flairTopRight;
+        to.flairBottomLeft = from.flairBottomLeft; to.flairBottomRight = from.flairBottomRight;
     }
 
     //region Share codes
@@ -212,13 +252,25 @@ public final class HudLooks {
     /// Writes the edited looks. Unedited ones are left out of the file but kept in memory: the HUD Editor holds on
     /// to the look it's changing, and dropping it here would leave its next changes (the name you're typing) going
     /// nowhere.
+    /// Goes up with every change you make to how a HUD looks or what's joined, so a box takes its new size at once.
+    private static int changes = 0;
+
+    public static int changes() {
+        return changes;
+    }
+
+    public static void changed() {
+        changes++;
+    }
+
     public static void save() {
+        changed();
         try {
             Map<String, Look> out = new java.util.TreeMap<>();
             all().forEach((k, v) -> { if (!v.isDefault()) out.put(k, v); });
             Path f = file();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(out));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(out));
         } catch (IOException e) {
             LoggerHandler.error(e);
         }

@@ -5,19 +5,16 @@ import net.minecraft.client.Minecraft;
 
 /**
  * FOE-style fish timer for the All-Time Stats panel's "fish time" and "fish/hour" lines.
- * Time only counts while you have a line out (and the few seconds between reeling in and casting again), so
- * time walking about, in menus or AFK in town doesn't count or drag fish/hour down. Saved with your stats (written every 30 seconds), so
+ * Time only counts while you have a line out, as the server's own "Time Fishing" does: it stops the moment your bobber is
+ * in, so time between casts, walking about, in menus or AFK in town doesn't count or drag fish/hour down. Saved with your stats (written every 30 seconds), so
  * it carries across restarts; it can be seeded from a previous FOE install.
  */
 public class FishSessionHandler {
     private static FishSessionHandler INSTANCE = new FishSessionHandler();
 
-    /// After your line comes in, time keeps counting this long (for casting again); after that it stops.
-    private static final long RECAST_GRACE_MS = 8_000L;
     private static final long FLUSH_MS = 30_000L;
 
     private long lastTickMs = 0L;
-    private long lastLineOutMs = 0L;
     private long lastFlushMs = 0L;
     private int lastFishTotal = -1;
     /// Not yet written to the stats file.
@@ -43,11 +40,7 @@ public class FishSessionHandler {
         }
         lastFishTotal = fishTotal; // an import or reset can move it backwards; just follow it
 
-        boolean fishing = lineOut(mc);
-        if (fishing) lastLineOutMs = now;
-        if (lastTickMs != 0L && (fishing || now - lastLineOutMs < RECAST_GRACE_MS)) {
-            pendingMs += Math.min(now - lastTickMs, 1000L);
-        }
+        if (lastTickMs != 0L && lineOut(mc)) pendingMs += Math.min(now - lastTickMs, 1000L);
         lastTickMs = now;
 
         if (now - lastFlushMs > FLUSH_MS && (pendingMs > 0 || pendingFish > 0)) {
@@ -73,8 +66,8 @@ public class FishSessionHandler {
         return StatsDataHandler.instance().getStatsData().fishTimeMs + pendingMs;
     }
 
-    /// Fish Time on All-Time Stats: the server's "Time Fishing" (your profile in /menu, read once
-    /// each login) plus the time FOE+ has counted you fishing since; FOE+'s own timer until the
+    /// Fish Time on All-Time Stats: the server's "Time Fishing" (your profile in /menu, at each login and every
+    /// time it's read after) plus the time FOE+ has counted you fishing since; FOE+'s own timer until the
     /// server's number has been read once.
     public long getFishTimeMs() {
         var stats = StatsDataHandler.instance().getStatsData();
@@ -87,9 +80,28 @@ public class FishSessionHandler {
         return serverMs + Math.max(0L, active - base);
     }
 
-    /// The server's "Time Fishing" was just read: count on from there.
+    /// How long you've fished since the server's number was last read.
+    public long sinceSyncMs() {
+        return Math.max(0L, getActiveTimeMs() - StatsDataHandler.instance().getStatsData().serverFishTimeBase);
+    }
+
+    /// The server's number as it was last read this session (-1: not yet).
+    private long lastServerMs = -1L;
+
+    /// Package-private for tests: the same number as last time, though you've fished a good while since, is one the server
+    /// hasn't brought up to date yet. It isn't counted back to.
+    static boolean stale(long serverMs, long lastServerMs, long fishedSince) {
+        return serverMs == lastServerMs && fishedSince > 60_000L;
+    }
+
+    /// The server's "Time Fishing" was just read: count on from there, whether FOE+ was ahead of it or behind.
     public void syncServerFishTime(long serverMs) {
         var stats = StatsDataHandler.instance().getStatsData();
+        long had = getFishTimeMs();
+        if (stale(serverMs, lastServerMs, sinceSyncMs())) return;
+        lastServerMs = serverMs;
+        if (stats.serverFishTimeMs > 0L && Math.abs(had - serverMs) >= 1_000L)
+            LoggerHandler.info("Fish Time: FOE+ had " + had / 1000L + "s, the server says " + serverMs / 1000L + "s (" + (serverMs - had) / 1000L + "s)");
         stats.serverFishTimeMs = serverMs;
         stats.serverFishTimeBase = getActiveTimeMs();
         StatsDataHandler.instance().markChanged();

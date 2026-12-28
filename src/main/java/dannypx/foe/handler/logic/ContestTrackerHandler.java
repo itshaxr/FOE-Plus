@@ -356,7 +356,7 @@ public class ContestTrackerHandler {
             o.addProperty("at", now);
             var f = offsetFile();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, o.toString());
+            dannypx.foe.helper.WholeFile.write(f, o.toString());
         } catch (Exception e) {
             LoggerHandler.error(e);
         }
@@ -532,6 +532,11 @@ public class ContestTrackerHandler {
         if (text.contains("FISHING CONTEST RANKINGS")) {
             this.lastUpdated = System.currentTimeMillis();
             this.isReset = false;
+            // a new list: forget the old places, or one with fewer entries (empty places are left out) would keep
+            // the 2nd/3rd place from an earlier read
+            this.firstName = ""; this.firstStat = "";
+            this.secondName = ""; this.secondStat = "";
+            this.thirdName = ""; this.thirdStat = "";
             return;
         }
 

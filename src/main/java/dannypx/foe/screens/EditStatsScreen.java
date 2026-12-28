@@ -24,7 +24,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 /**
- * Edit Stats (O → Tools, and ✎ Edit under the fishing stats beside your inventory): every count and dry streak on one
+ * Edit Stats (O → My stats, and ✎ Edit under the fishing stats beside your inventory): every count and dry streak on one
  * page, laid out like the fishing stats. FISH on the left (the total, each rarity, the variants and Gigantic, then the
  * rest: shards, the rare pulls, quests), PETS on the right (the total, each rarity, each quality). The numbers are plain
  * until you click one: it turns into a box right where it is. Enter or a click elsewhere keeps it, Tab goes on to the
@@ -32,7 +32,7 @@ import java.util.function.IntSupplier;
  * <p>
  * Only one box is ever open and nothing else is made again while you type, so typing is never cut off.
  */
-public class EditStatsScreen extends Screen {
+public class EditStatsScreen extends Screen implements MenuScale.Fits {
     static final int LINE = 13, GAP = 4, SUB = 14, HEAD = 14, CAUGHT_W = 56, WELL = 0xFF0F151D;
 
     private final Screen parent;

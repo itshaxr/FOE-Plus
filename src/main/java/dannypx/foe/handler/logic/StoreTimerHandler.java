@@ -84,7 +84,7 @@ public class StoreTimerHandler {
         try {
             Path file = fileLocation.get();
             Files.createDirectories(file.getParent());
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(saved()));
+            dannypx.foe.helper.WholeFile.write(file, new GsonBuilder().setPrettyPrinting().create().toJson(saved()));
         } catch (Exception | LinkageError e) {
             LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
         }

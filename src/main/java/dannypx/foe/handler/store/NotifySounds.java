@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 /// Every sound FOE+ plays, each with its own on/off, sound (any game or resource-pack sound), volume, pitch and
 /// which of Minecraft's volume sliders it plays under; and your own sound triggers (a sound when a chat line
-/// has some text). Set in O → Customize → Sounds. Saved in config/fishonmcextras/sounds.json.
+/// has some text). Set in O → Settings → Sounds. Saved in config/fishonmcextras/sounds.json.
 ///
 /// The sound picker's lists and the idea of a sound per notification come from ChatNotify by TerminalMC
 /// (https://github.com/TerminalMC/ChatNotify, Apache-2.0).
@@ -91,6 +91,7 @@ public final class NotifySounds {
             new Kind("albino_line", "Albino on your line", Group.CATCHES, 0xF2F2F2, true),
             new Kind("melanistic_line", "Melanistic on your line", Group.CATCHES, 0x8A8AA0, true),
             new Kind("candycane_line", "Candy Cane on your line", Group.CATCHES, 0xE8202A, true),
+            new Kind(dannypx.foe.handler.logic.SnappedFish.SOUND_ID, "Fish snapped", Group.CATCHES, 0xFF5555, true),
             new Kind("infusion_capsule", "Infusion Capsule", Group.CATCHES, 0xFF5555, false),
             new Kind("lightning_bottle", "Lightning Bottle", Group.CATCHES, 0xFFFF55, false),
             new Kind("prospecting_amulet", "Prospecting Amulet", Group.CATCHES, 0xB04CFF, false),
@@ -149,6 +150,7 @@ public final class NotifySounds {
         // never plays a sound
         String lower = text.replaceAll("[\\uE000-\\uF8FF]", " ").trim().toLowerCase(java.util.Locale.ROOT);
         if (!lower.startsWith("cryptid sighting")) return;
+        dannypx.foe.handler.logic.SnappedFish.onCryptid();
         for (String[] l : CRYPTID_LINES) if (lower.contains(l[0])) { play(l[1]); return; }
     }
 
@@ -423,6 +425,7 @@ public final class NotifySounds {
                         case "quest_complete" -> { s.sound = "minecraft:block.note_block.bell"; s.volume = 0.7f; s.pitch = 1.2f;
                             s.echoPitch = 1.5f; s.echoVolume = 1f; }
                         case "pet_level_100" -> { s.sound = "minecraft:ui.toast.challenge_complete"; s.volume = 0.8f; }
+                        case dannypx.foe.handler.logic.SnappedFish.SOUND_ID -> { s.sound = "foeplus:wah_wah_fail"; s.volume = 0.35f; s.pitch = 0.75f; }
                         case "gigantic" -> { s.sound = "minecraft:block.amethyst_block.chime"; s.pitch = 0.8f; }
                         // Fish caught and Fish bite: no sound of FOE+'s, the server's own plays (until you pick one)
                         // the Christmas event's: an 8-bit Jingle Bells of FOE+'s own
@@ -503,7 +506,7 @@ public final class NotifySounds {
         try {
             Path f = FILE.get();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(saved));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(saved));
         } catch (Throwable ignored) {
             // kept for this session
         }

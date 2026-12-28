@@ -28,8 +28,16 @@ public final class CompPage {
     public record Place(String name, int slot, Map<String, int[]> progress) {}
 
     /// A species on a location page: name ("Bluegill"), whether it's ticked under the page's filter, and how many of
-    /// each variant you have of it in total.
-    public record Tile(int slot, String name, boolean caught, Map<String, Integer> totals) {}
+    /// each variant you have of it in total, and your best ({lb, inches}; null when there's none yet).
+    public record Tile(int slot, String name, boolean caught, Map<String, Integer> totals, float[] best) {}
+
+    /// "ᴡᴇɪɢʜᴛ ᴘʙ: 1.21lb (0.55kg)", "ʟᴇɴɢᴛʜ ᴘʙ: 11.57in (29.39cm)".
+    private static final Pattern WEIGHT_BEST = Pattern.compile("^weight pb: ([\\d,]+(?:\\.\\d+)?) ?lb"), LENGTH_BEST = Pattern.compile("^length pb: ([\\d,]+(?:\\.\\d+)?) ?in");
+
+    private static float number(Pattern p, String line, float had) {
+        Matcher m = p.matcher(line);
+        return m.find() ? Float.parseFloat(m.group(1).replace(",", "")) : had;
+    }
 
     public Kind kind = Kind.OTHER;
     public final List<Place> places = new ArrayList<>();
@@ -90,6 +98,7 @@ public final class CompPage {
             boolean opens = false, isTile = false;
             Map<String, int[]> progress = new LinkedHashMap<>();
             Map<String, Integer> totals = new LinkedHashMap<>();
+            float lb = 0f, in = 0f;
             for (String raw : it.lore()) {
                 String l = plain(raw);
                 if (l.contains("click to view the compendium")) opens = true;
@@ -105,6 +114,8 @@ public final class CompPage {
                 if (l.endsWith(" compendium") && page.location == null && !l.startsWith("click"))
                     page.location = l.substring(0, l.length() - " compendium".length()).trim();
                 if (l.startsWith("total:")) isTile = true;
+                lb = number(WEIGHT_BEST, l, lb);
+                in = number(LENGTH_BEST, l, in);
                 for (var b : BADGES.entrySet()) {
                     if (raw.indexOf(b.getKey()) < 0) continue;
                     Matcher nm = NUMBER.matcher(raw);
@@ -115,7 +126,7 @@ public final class CompPage {
             if (isTile) page.itemsOf.put(it.slot(), it.itemId());
             if (isTile) {
                 boolean caught = !it.itemId().endsWith("gray_dye") && !it.name().trim().startsWith("\u2716");
-                page.tiles.add(new Tile(it.slot(), speciesName(it.name()), caught, totals));
+                page.tiles.add(new Tile(it.slot(), speciesName(it.name()), caught, totals, lb > 0f && in > 0f ? new float[]{lb, in} : null));
             }
         }
         if (!page.places.isEmpty()) page.kind = Kind.MAIN;

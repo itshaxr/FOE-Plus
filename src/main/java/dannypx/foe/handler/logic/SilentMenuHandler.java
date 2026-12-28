@@ -77,7 +77,7 @@ public class SilentMenuHandler {
     private long lastUserActivity = 0L;
     private long lastScreenSeen = 0L;
     private boolean sendingOwn = false;
-    /// You sent a command while we were waiting for our menu: the next menu may be yours.
+    /// You sent the same command while we were waiting for its menu: the next one may be yours.
     private boolean userCommandDuringWait = false;
 
     /// Called for every command or chat message sent; ours are ignored.
@@ -85,7 +85,13 @@ public class SilentMenuHandler {
         if (sendingOwn) return;
         CompSyncHandler.instance().onUserActivity();
         lastUserActivity = System.currentTimeMillis();
-        if (lastUserActivity <= expectMenuUntil) userCommandDuringWait = true;
+    }
+
+    /// You sent a command (called after the above): the very one FOE+ is waiting for the menu of means it's yours to see.
+    public void onCommandSent(String command) {
+        if (current == null || isOwn(command) || System.currentTimeMillis() > expectMenuUntil) return;
+        String word = command.trim().split(" ")[0];
+        if (word.substring(word.indexOf(':') + 1).equalsIgnoreCase(current.command)) userCommandDuringWait = true;
     }
 
     public static SilentMenuHandler instance() {
@@ -144,6 +150,7 @@ public class SilentMenuHandler {
         priority.remove(Target.QUESTS);
         bobberWait.remove(Target.QUESTS);
         if (current == Target.QUESTS) { current = null; expectMenuUntil = 0L; }
+        asked = null;
         return true;
     }
 
@@ -164,6 +171,8 @@ public class SilentMenuHandler {
         if (mc.player == null || mc.getConnection() == null || mc.screen != null) return false;
         if (now - lastScreenSeen < QUIET_AFTER_SCREEN_MS || now - lastUserActivity < QUIET_AFTER_ACTIVITY_MS) return false;
         if (now - lastBackgroundCommandAt < BACKGROUND_COMMAND_GAP_MS) return false;
+        // you've just clicked a chest or someone: what that opens is still on its way, and ours would take its place
+        if (YourClicks.justNow()) return false;
         return containerId == -1 && now > expectMenuUntil && !CompSyncHandler.instance().running();
     }
 
@@ -227,6 +236,7 @@ public class SilentMenuHandler {
         if (retry != null) {
             expectMenuUntil = 0L;
             current = null;
+            asked = null;
             schedule(retry, retryMs, true);
         } else if (lastBackgroundCommand.equals("contest")) {
             ContestTrackerHandler.instance().retryRefreshIn(retryMs);
@@ -273,6 +283,15 @@ public class SilentMenuHandler {
     /// and Scale just changed): it waits at most a few seconds for a moment between casts.
     public void requestSoon(long delayMs) {
         schedule(Target.MENU, delayMs, true);
+        bobberWait.merge(Target.MENU, PRIORITY_WAIT_FOR_BOBBER_MS, Math::min);
+    }
+
+    /// A /menu read in no hurry, for someone who fishes without a break: it goes the moment your line is in.
+    public void requestBetweenCasts() {
+        // (one that's waiting already, for something sooner, brings the same)
+        if (Boolean.TRUE.equals(priority.get(Target.MENU))) return;
+        schedule(Target.MENU, 0L, true);
+        bobberWait.put(Target.MENU, GIVE_UP_MS * 2);
     }
 
     /// A /menu read for a change you just made yourself (you equipped or unequipped a pet), so
@@ -311,7 +330,7 @@ public class SilentMenuHandler {
     /// You arrived somewhere new: read /menu (Luck & Scale, Daily Quests) and, if wanted,
     /// /quests (Quests panel) right away, without the usual waits.
     public void requestLocationRefresh(long delayMs, boolean menu, boolean quests) {
-        if (menu) schedule(Target.MENU, delayMs, true);
+        if (menu) requestSoon(delayMs);
         if (quests) schedule(Target.QUESTS, delayMs, true);
     }
 
@@ -332,6 +351,8 @@ public class SilentMenuHandler {
             bobberWait.clear();
             containerId = -1;
             current = null;
+            asked = null;
+            tookYours = false;
             lastArmor = null;
             return;
         }
@@ -375,6 +396,10 @@ public class SilentMenuHandler {
         if (target == Target.COLLECTIONS) CompSyncHandler.instance().noteOwnAction();
         expectMenuUntil = now + (target == Target.COLLECTIONS ? COLLECTIONS_ANSWER_MS : ANSWER_MS);
         userCommandDuringWait = false;
+        asked = target;
+        askedNumber = YourClicks.next();
+        askedAt = now;
+        answeredAt = 0L;
         sendingOwn = true;
         noteBackgroundCommand(target.command);
         try {
@@ -389,35 +414,54 @@ public class SilentMenuHandler {
     /// (the Auction House from an NPC, /s, a crate) always opens: hiding it left the server
     /// thinking it was open, so clicks, casting and NPCs stopped working until another opened.
     public boolean onOpenScreen(int id, String title) {
-        boolean held = shouldHold(title);
+        boolean ours = isOurs(title);
         // a menu shown while ours was still held (the loading screen) replaced it on the server: nothing to close now
-        if (!held && containerId != -1) {
+        if (!ours && containerId != -1) {
             containerId = -1;
             current = null;
+            tookYours = false;
         }
-        if (held) {
+        if (ours) {
+            if (current == null) current = asked;
+            answeredAt = System.currentTimeMillis();
+            tookYours |= YourClicks.takesYours(askedNumber);
             expectMenuUntil = 0L;
             containerId = id;
             openedAt = System.currentTimeMillis();
         }
-        return held;
+        return ours;
     }
 
-    private boolean shouldHold(String title) {
-        Minecraft mc = Minecraft.getInstance();
-        // a screen of FOE+'s (the O menu), chat or the pause menu opened while our read was on its way: the read stays
-        // quiet behind it (the server's /menu used to pop up over it). A server menu open (a chest, the Auction House):
-        // what comes next is shown, as it may be yours.
-        if (current == null || System.currentTimeMillis() > expectMenuUntil
-                || (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
-                    // your own inventory (E) is no server menu: the read stays hidden behind it
-                    && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
-                    && !(mc.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen))) return false;
+    /// The last read sent, its number (see YourClicks), and when its menu came (0: not yet).
+    private Target asked = null;
+    private long askedNumber = 0L, askedAt = 0L, answeredAt = 0L;
+    /// Our menu came while you had one of the server's open: that one's gone on the server.
+    private boolean tookYours = false;
+    /// The server can take longer than FOE+ waits, or open a menu twice (once more when it has loaded).
+    private static final long LATE_MS = 20_000L, TWICE_MS = 2_000L;
+
+    /// Whether a menu that's opening is the answer to a read of ours. It never shows then, whatever's on your screen: only
+    /// a /menu you asked for does (typed, or opened from someone or something you clicked).
+    private boolean isOurs(String title) {
+        long now = System.currentTimeMillis();
+        // the first one to come after we asked is ours: the server answers in order. Unless you've typed the very same.
+        if (current != null && now <= expectMenuUntil) return titled(current, title) && !userCommandDuringWait;
+        // /collections opens its own second menu after our click, above; past that it's never waited for
+        if (asked == null || asked == Target.COLLECTIONS || current != null && current != asked || !titled(asked, title)) return false;
+        boolean soon = answeredAt == 0L ? now - askedAt < LATE_MS : now - answeredAt < TWICE_MS;
+        return soon && YourClicks.nothingLost(askedNumber);
+    }
+
+    private static boolean titled(Target target, String title) {
         // /collections opens a chooser first (Fish Collections / Species Collections, "핐"): FOE+ clicks Fish
         // Collections in it, hidden, and the counts menu ("핒") opens. Both are held back.
-        if (current == Target.COLLECTIONS ? !(COLLECTIONS_CHOOSER.equals(title) || current.title.equals(title))
-                : !current.title.equals(title)) return false;
-        return !userCommandDuringWait; // you asked for it yourself: show it
+        return target.title.equals(title) || target == Target.COLLECTIONS && COLLECTIONS_CHOOSER.equals(title);
+    }
+
+    /// Whether this command is one FOE+ is sending by itself right now.
+    boolean isOwn(String command) {
+        return sendingOwn || FindHandler.instance().isSending()
+                || command.equals(lastBackgroundCommand) && System.currentTimeMillis() - lastBackgroundCommandAt < 100L;
     }
 
     /// From the packet listener: the silent menu's items arrived; hand them out and close it.
@@ -476,10 +520,27 @@ public class SilentMenuHandler {
         if (dannypx.foe.handler.fetch.CollectionsSync.readSilently(collectionSlots)) close(Minecraft.getInstance());
     }
 
+    /// When the last hidden menu was closed (its sounds can still come: HiddenSounds).
+    private long closedAt = 0L;
+
+    long lastClosedAt() {
+        return closedAt;
+    }
+
+    boolean readingCollections() {
+        return current == Target.COLLECTIONS;
+    }
+
     private void close(Minecraft mc) {
         if (containerId == -1) return;
+        closedAt = System.currentTimeMillis();
         if (mc.getConnection() != null) mc.getConnection().send(new ServerboundContainerClosePacket(containerId));
         containerId = -1;
         current = null;
+        if (tookYours) {
+            tookYours = false;
+            asked = null;   // (what opens now is yours)
+            YourClicks.openYoursAgain();
+        }
     }
 }

@@ -56,6 +56,8 @@ public final class InventoryStatsTab {
         for (String v : VARIANTS) add(out, badge(constants.fishData, FishTagObject.VARIANT, v), variant.get(v), fish);
         Map<String, Stat<Integer, Integer>> size = data.fishData.getOrDefault(FishTagObject.FISH_SIZE, Map.of());
         add(out, dannypx.foe.screens.element.hud.StatsPanelElement.GIGANTIC_BADGE, size.get("gigantic"), fish);
+        // Candy Cane, with the server's badge (its picture's glyph: the fish don't carry it as text)
+        add(out, ConstantDataHandler.knownBadge("candycane"), variant.get("candycane"), fish);
 
         out.add(new Row(Component.literal("ᴘᴇᴛꜱ"), "", "", true));
         // with "count reward pets" on, contest, quest, event and daily pets are added (their dry streaks stay the fished ones')
@@ -185,7 +187,7 @@ public final class InventoryStatsTab {
             int tw = font.width(title) + 10;
             g.fill(x + w / 2 - tw / 2, y - 5, x + w / 2 + tw / 2, y + 5, 0xFF000000);
             g.drawCenteredString(font, title, x + w / 2, y - 4, 0xFFFFFFFF);
-            innerTop = y + 8;
+            innerTop = y + 7;
         }
         int labelColor = foeR ? 0xFFD9C8B0 : 0xFFC9D7E6, headColor = foeR ? 0xFFC9A26B : 0xFFFFAA00, dim = 0xFF8A9AAA;
         int left = x + 6, right = x + w - 8;
@@ -193,7 +195,7 @@ public final class InventoryStatsTab {
         // the column names
         g.drawString(font, "ᴄᴀᴜɢʜᴛ", caughtRight - font.width("ᴄᴀᴜɢʜᴛ"), innerTop, dim, false);
         g.drawString(font, "ᴅʀʏ", dryRight - font.width("ᴅʀʏ"), innerTop, dim, false);
-        int listTop = innerTop + 11, listBottom = y + h - 18;
+        int listTop = innerTop + 11, listBottom = y + h - 17;
         // the Edit button along the bottom: add what you'd tracked before
         String ed = "✎ Edit";
         int ew = font.width(ed) + 10, ex = x + w - 6 - ew, ey = y + h - 15;
@@ -206,7 +208,7 @@ public final class InventoryStatsTab {
 
         List<Row> rows = rows();
         int total = 0;
-        for (Row r : rows) total += r.heading() ? ROW_H + 4 : ROW_H;
+        for (Row r : rows) total += !r.heading() ? ROW_H : r == rows.getFirst() ? ROW_H + 1 : ROW_H + 4;
         int max = Math.max(0, total - (listBottom - listTop));
         scroll = Math.max(0, Math.min(max, scroll));
         int labelMax = caughtRight - CAUGHT_W - left - 2;
@@ -215,7 +217,7 @@ public final class InventoryStatsTab {
         int yy = listTop - scroll;
         for (Row r : rows) {
             if (r.heading()) {
-                yy += 3;
+                if (r != rows.getFirst()) yy += 3;
                 g.drawString(font, r.label().copy().withStyle(ChatFormatting.BOLD).withColor(headColor & 0xFFFFFF), left, yy, -1, true);
                 int lx = left + font.width(r.label().copy().withStyle(ChatFormatting.BOLD)) + 4;
                 g.fill(lx, yy + 4, right, yy + 5, 0x40FFFFFF);

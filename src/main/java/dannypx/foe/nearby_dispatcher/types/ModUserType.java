@@ -30,6 +30,9 @@ public class ModUserType {
     /// preset ({@link #BOBBER_TYPE}), still see your colours (on the block).
     private static final int SHAPE_TYPE = 47;
     private static final Map<UUID, dannypx.foe.type.BobberShape> bobberShapes = new java.util.concurrent.ConcurrentHashMap<>();
+    /// The bobber model a FOE+ user has on. Sent in their shape's message, as a number no shape has: versions before
+    /// models read a shape they don't know and show the bobber.
+    private static final Map<UUID, dannypx.foe.type.BobberModel> bobberModels = new java.util.concurrent.ConcurrentHashMap<>();
     /// Your Custom bobber's colours ({'K', body r g b, stripe r g b}). Versions before it see Classic.
     private static final int CUSTOM_BOBBER_TYPE = 48;
     private static final Map<UUID, int[]> bobberCustoms = new java.util.concurrent.ConcurrentHashMap<>();
@@ -85,6 +88,7 @@ public class ModUserType {
             ticksInRange.clear();
             bobberStyles.clear();
             bobberShapes.clear();
+            bobberModels.clear();
             bobberCustoms.clear();
             bobberRecolours.clear();
             confirmed.clear();
@@ -274,7 +278,8 @@ public class ModUserType {
     }
 
     private static byte[] shapePayload() {
-        return new byte[]{'S', (byte) dannypx.foe.config.Configs.rendererConfig.bobberShape.get().ordinal()};
+        var model = dannypx.foe.config.Configs.rendererConfig.bobberModel.get();
+        return new byte[]{'S', (byte) (model != dannypx.foe.type.BobberModel.OFF ? model.shareId() : dannypx.foe.config.Configs.rendererConfig.bobberShape.get().ordinal())};
     }
 
     private static void onReceiveShape(UUID sender, byte[] payload) {
@@ -283,6 +288,14 @@ public class ModUserType {
         int i = payload[1] & 0xFF;
         if (i < all.length) bobberShapes.put(sender, all[i]);
         else bobberShapes.remove(sender);
+        dannypx.foe.type.BobberModel model = dannypx.foe.type.BobberModel.byShareId(i);
+        if (model == dannypx.foe.type.BobberModel.OFF) bobberModels.remove(sender);
+        else bobberModels.put(sender, model);
+    }
+
+    /// The bobber model another FOE+ user has on (OFF: none, or they haven't told us).
+    public static dannypx.foe.type.BobberModel bobberModelOf(UUID player) {
+        return player == null ? dannypx.foe.type.BobberModel.OFF : bobberModels.getOrDefault(player, dannypx.foe.type.BobberModel.OFF);
     }
 
     /// The bobber shape another FOE+ user picked, or null if they haven't told us one (the block, then).
@@ -359,6 +372,7 @@ public class ModUserType {
             unansweredTicks.remove(playerUuid);
             bobberStyles.remove(playerUuid);
             bobberShapes.remove(playerUuid);
+            bobberModels.remove(playerUuid);
             TextDisplayHandler.instance().removeModUser(playerUuid);
         });
     }

@@ -452,6 +452,12 @@ public final class PresetsPanelHandler {
     /// rod screen for a moment before the presets come back), and when it came up.
     private Screen bridging;
     private long bridgeSince;
+
+    /// Lets go of the menu last shown (it holds on to the world you've left).
+    public void forgetScreens() {
+        bridging = null;
+    }
+
     static final long BRIDGE_MS = 1000L;
 
     /// The presets screen to keep showing in place of this one, or null. Wearing a rod preset makes the server open

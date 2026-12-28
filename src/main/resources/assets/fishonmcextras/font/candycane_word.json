@@ -1,0 +1,24 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "A": 0,
+        "E": 0,
+        "N": 0,
+        "C": 0,
+        " ": 0,
+        "D": 0
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "fishonmcextras:font/tag/candycane_badge.png",
+      "ascent": 6,
+      "height": 7,
+      "chars": [
+        "Y"
+      ]
+    }
+  ]
+}

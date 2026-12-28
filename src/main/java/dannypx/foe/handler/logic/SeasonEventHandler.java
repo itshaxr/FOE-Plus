@@ -59,8 +59,9 @@ public class SeasonEventHandler {
     static final Pattern TIER_MSG = Pattern.compile("^\\s*[A-Z0-9 ]*EVENT THRESHOLD\\b.*?\\[\\s*([\\d.,]+[KkMm]?)\\s*pts\\s*\\|");
     static final Pattern TOTAL = Pattern.compile("Event Missions\\s*→\\s*([\\d.,]+[KkMm]?)\\s*pts", Pattern.CASE_INSENSITIVE);
 
+    /// Whether there's an event to show: read, and not over (once its end has passed, only if the server still has one).
     public boolean active() {
-        return points >= 0 && !missions.isEmpty();
+        return points >= 0 && !missions.isEmpty() && !ChristmasEvent.endedSince(readAt);
     }
 
     public List<Mission> missions() {
@@ -183,7 +184,7 @@ public class SeasonEventHandler {
         if (yourCandy >= 0) { candyCanes = yourCandy; candySince = 0; }
         readAt = System.currentTimeMillis();
         // where Unique missions stand now: the next new Candy Cane moves them
-        uniqueSeen = dannypx.foe.helper.Safe.get("unique at read", () -> dannypx.foe.screens.VariantTrackerScreen.uniqueCandyCanesNow()[0], -1);
+        uniqueSeen = dannypx.foe.helper.Safe.get("unique at read", () -> dannypx.foe.screens.VariantBook.uniqueCandyCanesNow()[0], -1);
         unanswered = 0;
         caughtSinceRead = false;
         LoggerHandler.info("Event: " + points + " pts, tier " + tier() + "/" + tiers() + ", " + missions.size() + " missions");
@@ -247,7 +248,7 @@ public class SeasonEventHandler {
         boolean candy = variant.equals("candycane");
         int unique = -1;
         if (candy) {
-            int[] u = dannypx.foe.helper.Safe.get("unique now", dannypx.foe.screens.VariantTrackerScreen::uniqueCandyCanesNow, new int[]{-1, 0});
+            int[] u = dannypx.foe.helper.Safe.get("unique now", dannypx.foe.screens.VariantBook::uniqueCandyCanesNow, new int[]{-1, 0});
             unique = u[0];
         }
         boolean newUnique = candy && uniqueSeen >= 0 && unique > uniqueSeen;

@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The Christmas event, as one thing from when FOE+ first sees it (/event read) until it ends (January 7, Eastern),
+ * The Christmas event, as one thing from when FOE+ first sees it (/event read) until it ends (2026: January 2 at 1 PM, Eastern),
  * across every time you play (kept in config/fishonmcextras/christmas_event.json). Like the mini event weekend, but
  * everywhere: your fish (by rarity, variants, Gigantic), what they were worth, your best catch, shards, pets pulled
  * with your best pulled and best quest pet, and your Candy Canes: how many in all, the different ones, and the last
@@ -57,6 +57,12 @@ public final class ChristmasEvent {
     /// listed starts when FOE+ first sees it.
     static long knownStart(int year) {
         if (year == 2026) return java.time.ZonedDateTime.of(2026, 12, 19, 13, 0, 0, 0, java.time.ZoneId.of("America/New_York")).toInstant().toEpochMilli();
+        return 0L;
+    }
+
+    /// When each year's Christmas event ends (as the server gave it), Eastern; 0 for a year not listed.
+    static long knownEnd(int year) {
+        if (year == 2026) return java.time.ZonedDateTime.of(2027, 1, 2, 13, 0, 0, 0, java.time.ZoneId.of("America/New_York")).toInstant().toEpochMilli();
         return 0L;
     }
 
@@ -129,6 +135,12 @@ public final class ChristmasEvent {
                 if (data.rarities == null || data.rarities.length != 5) data.rarities = new int[5];
                 if (data.variantNames == null) data.variantNames = new LinkedHashMap<>();
                 if (data.petQualities == null) data.petQualities = new LinkedHashMap<>();
+                // (older versions saved January 7, before the server gave its end)
+                long end = knownEnd(data.year);
+                if (!data.done && end > 0L && data.endsAt != end) {
+                    data.endsAt = end;
+                    dirty = true;
+                }
             }
         }
         return data;
@@ -139,7 +151,7 @@ public final class ChristmasEvent {
         if (d == null) return;
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(d));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(d));
             dirty = false;
             lastSave = System.currentTimeMillis();
         } catch (Exception e) {
@@ -147,12 +159,20 @@ public final class ChristmasEvent {
         }
     }
 
-    /// January 7, midnight Eastern, after `now` (the event's end).
+    /// The event's end: as the server gave it, else January 7, midnight Eastern, after `now`.
     static long endAfter(long now) {
+        long known = knownEnd(seasonYear(now));
+        if (known > 0L) return known;
         java.time.ZoneId et = java.time.ZoneId.of("America/New_York");
         java.time.ZonedDateTime t = java.time.Instant.ofEpochMilli(now).atZone(et);
         int year = t.getMonthValue() == 1 ? t.getYear() : t.getYear() + 1;
         return java.time.ZonedDateTime.of(year, 1, 7, 0, 0, 0, 0, et).toInstant().toEpochMilli();
+    }
+
+    /// Whether the event's end has passed since `at`.
+    static boolean endedSince(long at) {
+        long end = knownEnd(seasonYear(at));
+        return end > 0L && at < end && System.currentTimeMillis() >= end;
     }
 
     /// The season's year (December's), for telling one Christmas event from the next.
@@ -240,7 +260,7 @@ public final class ChristmasEvent {
             d.bestFish = SessionStatsHandler.catchName(fish);
             d.bestFishRarity = fish.getRarity() == null ? "" : fish.getRarity().toLowerCase(Locale.ROOT);
             d.bestFishIcon = dannypx.foe.helper.Safe.get("christmas fish icon", () -> dannypx.foe.helper.ItemIcons.encode(dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack())), null);
-            d.bestFishColor = dannypx.foe.helper.Safe.get("christmas fish colour", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
+            d.bestFishColor = dannypx.foe.helper.Safe.get("christmas fish color", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0);
         }
         dirty = true;
     }
@@ -293,7 +313,7 @@ public final class ChristmasEvent {
     }
 
     private static SessionSummary.EventLine line(Data d, boolean on) {
-        int[] unique = on ? dannypx.foe.helper.Safe.get("christmas unique", dannypx.foe.screens.VariantTrackerScreen::uniqueCandyCanes, new int[]{0, 0})
+        int[] unique = on ? dannypx.foe.helper.Safe.get("christmas unique", dannypx.foe.screens.VariantBook::uniqueCandyCanes, new int[]{0, 0})
                 : new int[]{d.uniqueEnd, d.uniqueOfEnd};
         SessionStatsHandler.PetPull best = d.bestPulled;
         if (d.bestQuest != null && (best == null || d.bestQuest.percent() > best.percent())) best = d.bestQuest;
@@ -309,7 +329,7 @@ public final class ChristmasEvent {
     }
 
     private static void finish(Data d) {
-        int[] unique = dannypx.foe.helper.Safe.get("christmas unique", dannypx.foe.screens.VariantTrackerScreen::uniqueCandyCanes, new int[]{0, 0});
+        int[] unique = dannypx.foe.helper.Safe.get("christmas unique", dannypx.foe.screens.VariantBook::uniqueCandyCanes, new int[]{0, 0});
         d.uniqueEnd = unique[0];
         d.uniqueOfEnd = unique[1];
         d.done = true;

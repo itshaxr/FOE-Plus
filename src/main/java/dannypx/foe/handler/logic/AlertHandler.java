@@ -62,8 +62,8 @@ public class AlertHandler {
         FABLED("Fabled Fish", 0xFC3E35, null, Kind.FABLED, 0, 0,
                 "Fabled 1/3000 (better with Variant Chance)", "Fabled Shard · 30x value");
 
-        /// The cryptid's own little icon (FOE+'s stat_icons font) and its colour: Bigfoot's footprints, Titan's fang,
-        /// the Rougarou's moon, the wizard's crystal, Bessie's waves. Null for the Fabled fish.
+        /// The cryptid's own little icon (FOE+'s stat_icons font) and its colour: Bigfoot's footprints, the Titanoboa's head,
+        /// the Rougarou's wolf head, the wizard's hat, Bessie in the lake. Null for the Fabled fish.
         public String icon() {
             return switch (this) {
                 case WITCHING_HOUR -> "\uE017";
@@ -75,26 +75,31 @@ public class AlertHandler {
             };
         }
 
+        /// White for the ones drawn in their own colors.
         public int iconColor() {
             return switch (this) {
                 case WITCHING_HOUR -> 0xE09A5B;
-                case TITANOBOA -> 0x7CD67C;
-                case ROUGAROU, ROUGAROU_NIGHT -> 0xB7A2EC;
-                case GARABONCIAS -> 0xD6A2EC;
-                case BESSIE_NIGHT, BESSIE_MOON -> 0x7FC4F0;
+                case TITANOBOA -> 0xFFFFFF;
+                case ROUGAROU, ROUGAROU_NIGHT -> 0xFFFFFF;
+                case GARABONCIAS -> 0xFFFFFF;
+                case BESSIE_NIGHT, BESSIE_MOON -> 0xFFFFFF;
                 case FABLED -> color;
             };
         }
 
-        /// The icon as text, ready to put before a name ("" for none).
-        public net.minecraft.network.chat.Component iconText() {
+        /// The icon by itself, as text (empty for none).
+        public net.minecraft.network.chat.Component iconPic() {
             String i = icon();
             if (i == null) return net.minecraft.network.chat.Component.empty();
             int c = iconColor();
-            return net.minecraft.network.chat.Component.empty()
-                    .append(net.minecraft.network.chat.Component.literal(i).withStyle(st -> st.withFont(
-                            new net.minecraft.network.chat.FontDescription.Resource(net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "stat_icons"))).withColor(c)))
-                    .append(net.minecraft.network.chat.Component.literal(" "));
+            return net.minecraft.network.chat.Component.literal(i).withStyle(st -> st.withFont(
+                    new net.minecraft.network.chat.FontDescription.Resource(net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "stat_icons"))).withColor(c));
+        }
+
+        /// The icon as text, ready to put before a name ("" for none).
+        public net.minecraft.network.chat.Component iconText() {
+            if (icon() == null) return net.minecraft.network.chat.Component.empty();
+            return net.minecraft.network.chat.Component.empty().append(iconPic()).append(net.minecraft.network.chat.Component.literal(" "));
         }
 
         /// The one kind of moon it comes in (moon cryptids), or null.
@@ -188,7 +193,7 @@ public class AlertHandler {
         try {
             Path file = learnedFile();
             Files.createDirectories(file.getParent());
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().create().toJson(learned()));
+            dannypx.foe.helper.WholeFile.write(file, new GsonBuilder().setPrettyPrinting().create().toJson(learned()));
         } catch (Exception | LinkageError e) {
             LoggerHandler.error(e instanceof Exception ex ? ex : new RuntimeException(e));
         }
@@ -799,7 +804,7 @@ public class AlertHandler {
                 else EventTeleport.offered(locationOf(active.alert()));     // no button, and no separate one either
                 dannypx.foe.helper.FoeChat.send(line);
             }
-            // its own sound (O → Customize → Sounds)
+            // its own sound (O → Settings → Sounds)
             dannypx.foe.handler.store.NotifySounds.play(soundId(active.alert()));
         }
         // the end sound of each that has just ended
@@ -848,7 +853,7 @@ public class AlertHandler {
         return out;
     }
 
-    /// The alert's sound in O → Customize → Sounds (both Bessies share one).
+    /// The alert's sound in O → Settings → Sounds (both Bessies share one).
     static String soundId(Alert alert) {
         return switch (alert) {
             case WITCHING_HOUR -> "witching_hour";

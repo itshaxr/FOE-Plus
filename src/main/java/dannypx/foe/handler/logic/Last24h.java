@@ -119,7 +119,7 @@ public final class Last24h {
     private static synchronized void save() {
         try {
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(store()));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(store()));
             lastSave = System.currentTimeMillis();
         } catch (Exception e) {
             LoggerHandler.error(e);

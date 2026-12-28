@@ -11,9 +11,9 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Your pet price table (O → Tools → Pet Prices, or U): what a pet sells for by its rating, as a Common's price (a low,
+ * Your pet price table (O → Money → Pet Prices, or U): what a pet sells for by its rating, as a Common's price (a low,
  * and a high when it's a range), times its rarity (×2 Rare, ×4 Epic, ×8 Legendary, ×16 Mythical), plus a bonus for
- * Max Luck and one for Max Scale (a Common's, times the rarity too). Every number can be changed in game; the starting ones are the community's prices
+ * Max Luck and one for Max Scale (a Common's, times the rarity too), but not on a Perfect: that's both, and its price has them. Every number can be changed in game; the starting ones are the community's prices
  * (they move with what people will pay). Saved in config/fishonmcextras/pet_prices.json.
  */
 public final class PetPrices {
@@ -131,7 +131,7 @@ public final class PetPrices {
         try {
             Path f = FILE.get();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(saved()));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(saved()));
         } catch (Throwable ignored) {
             // kept for this session
         }
@@ -178,10 +178,12 @@ public final class PetPrices {
     }
 
     /// {low, high} for a band and rarity, with the Max Luck / Max Scale bonuses (high equals low when it's no range).
-    /// The bonuses are a Common's, so they go up with the rarity like the price does (a Rare Max Luck: +100K).
+    /// The bonuses are a Common's, so they go up with the rarity like the price does (a Rare Max Luck: +100K). A Perfect
+    /// pet (100%, which is Max Luck and Max Scale both: a rating is the average of those rolls) has neither added.
     public static long[] price(int row, int rarity, boolean maxLuck, boolean maxScale) {
         Row r = rows().get(row);
         long m = multiplier(rarity);
+        if (r.from >= 100 || maxLuck && maxScale) maxLuck = maxScale = false;
         long bonus = ((maxLuck ? maxLuckBonus() : 0) + (maxScale ? maxScaleBonus() : 0)) * m;
         long low = r.low * m + bonus;
         long high = (r.high > 0 ? r.high : r.low) * m + bonus;
@@ -203,7 +205,27 @@ public final class PetPrices {
 
     private static String trim(double v) {
         String s = String.format(Locale.ROOT, "%.2f", v);
-        return s.replaceAll("\\.?0+$", "");
+        // (always two places: "1.50" is "1.5", "2.00" is "2")
+        return s.endsWith(".00") ? s.substring(0, s.length() - 3) : s.endsWith("0") ? s.substring(0, s.length() - 1) : s;
+    }
+
+    /// "850K" → {850000, 0}; "850K-900K", "850-900K" → {850000, 900000} (either way round); null for something else.
+    public static long[] parseRange(String text) {
+        if (text == null) return null;
+        String[] p = text.replace('–', '-').replace(" ", "").split("-", -1);
+        if (p.length > 2) return null;
+        long low = parse(p[0]);
+        if (p.length == 1 || p[1].isEmpty()) return low < 0 ? null : new long[]{low, 0};
+        long high = parse(p[1]);
+        if (low < 0 || high < 0) return null;
+        // "850-900K": the K is for both
+        char a = p[0].charAt(p[0].length() - 1), b = p[1].charAt(p[1].length() - 1);
+        if (Character.isDigit(a) && Character.isLetter(b)) {
+            long both = parse(p[0] + b);
+            if (both >= 0 && both <= high) low = both;
+        }
+        if (low == high) return new long[]{low, 0};
+        return new long[]{Math.min(low, high), Math.max(low, high)};
     }
 
     /// "1.2m", "450k", "3,000", "5M" → the number; -1 for something that isn't one. Package-private for tests.

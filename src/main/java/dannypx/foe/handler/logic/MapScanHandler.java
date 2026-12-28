@@ -458,7 +458,7 @@ public final class MapScanHandler {
                 g.fill(px, py, px + 2, py + 2, 0xFF4CD06A);
             }
         }
-        g.fill(x0 + span * 2, y0 + span * 2, x0 + span * 2 + 2, y0 + span * 2 + 2, 0xFFFFFFFF);
+        g.fill(x0 + span * 2, y0 + span * 2, x0 + span * 2 + 2, y0 + span * 2 + 2, 0xFFFEFEFE);
         String place = area == null ? locationName() : area.location;
         g.drawString(mc.font, place, x0, y0 + size + 2, 0xFFE8D8B8, false);
         g.drawString(mc.font, (area == null ? 0 : area.chunks.size()) + " chunks  " + pois.size() + " spots" + (lastRate > 0 ? "  ..." : ""), x0, y0 + size + 12, 0xFFB8A888, false);

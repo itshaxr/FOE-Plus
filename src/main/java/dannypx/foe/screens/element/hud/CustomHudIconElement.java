@@ -10,7 +10,6 @@ import dannypx.foe.placeholder.evaluator.PlaceholderResult;
 import dannypx.foe.handler.logic.PlaceholderHandler;
 import dannypx.foe.screens.element.Element;
 import dannypx.foe.screens.interfaces.ScreenConstants;
-import dannypx.foe.type.Alignment;
 import dannypx.foe.type.custom_value.ItemStackValue;
 import dannypx.foe.type.tuple.Pair;
 import net.minecraft.client.Minecraft;
@@ -29,6 +28,8 @@ public class CustomHudIconElement extends Element implements ScreenConstants {
     private int boxHeight = 0;
 
     private CustomHudIconDataHandler.CustomHudIcon customHudIcon;
+    /// The one in Move HUDs.
+    private final boolean moving;
 
     private static final Identifier BOX_TEXTURE = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/sprites/elements/sidebar_atlas.png");
     private static final int TEXTURE_WIDTH = 17;
@@ -40,85 +41,58 @@ public class CustomHudIconElement extends Element implements ScreenConstants {
     //endregion
 
     public CustomHudIconElement(CustomHudIconDataHandler.CustomHudIcon customHudIcon, Component message) {
+        this(customHudIcon, message, false);
+    }
+
+    public CustomHudIconElement(CustomHudIconDataHandler.CustomHudIcon customHudIcon, Component message, boolean moving) {
         super(MIN_WIDTH,
                 MIN_HEIGHT,
-                customHudIcon.getxPos() / 100f,
-                customHudIcon.getyPos() / 100f,
+                customHudIcon.xAt(),
+                customHudIcon.yAt(),
                 customHudIcon.getAlignment(),
                 message,
                 false);
         this.customHudIcon = customHudIcon;
+        this.moving = moving;
+        measure();
     }
 
     //region Methods
+    private float scale() {
+        return dannypx.foe.utils.HudScale.crisp(customHudIcon.getScale());
+    }
+
+    private void measure() {
+        boxWidth = MIN_WIDTH;
+        boxHeight = MIN_HEIGHT;
+        width = Math.round(boxWidth * scale());
+        height = Math.round(boxHeight * scale());
+    }
+
     @Override
     public void render(GuiGraphics guiGraphics) {
-        if(!customHudIcon.isShowElement()) { return; }
-
-        int scaledWidth = (int) (Minecraft.getInstance().getWindow().getGuiScaledWidth() * (1 / dannypx.foe.utils.HudScale.crisp(customHudIcon.getScale())));
-        int scaledHeight = (int) (Minecraft.getInstance().getWindow().getGuiScaledHeight() * (1 / dannypx.foe.utils.HudScale.crisp(customHudIcon.getScale())));
-
+        if (!customHudIcon.isShowElement()) return;
+        if (!moving && !(LoadingHandler.instance().isLoadingDone() && TabOverlayHandler.instance().isInInstance())) return;
+        measure();
+        int[] at = CustomHudElement.corner(this);
         guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().scale(dannypx.foe.utils.HudScale.crisp(customHudIcon.getScale()), dannypx.foe.utils.HudScale.crisp(customHudIcon.getScale()));
-        if(LoadingHandler.instance().isLoadingDone()
-                && TabOverlayHandler.instance().isInInstance()
-        ) {
-            boxWidth = MIN_WIDTH;
-            boxHeight = MIN_HEIGHT;
-
-            int x = switch (customHudIcon.getAlignment()) {
-                case TOP_LEFT, BOTTOM_LEFT, LEFT -> Math.round(scaledWidth * xPos);
-                case TOP, BOTTOM -> Math.round(scaledWidth * xPos) - boxWidth / 2;
-                case TOP_RIGHT, BOTTOM_RIGHT, RIGHT -> scaledWidth
-                        - Math.round(scaledWidth * xPos);
-                default -> 0;
-            };
-
-            int y = switch (customHudIcon.getAlignment()) {
-                case TOP_LEFT, TOP_RIGHT, TOP -> Math.round(scaledHeight * yPos);
-                case LEFT, RIGHT -> Math.round(scaledHeight * yPos) - boxHeight / 2;
-                case BOTTOM_LEFT, BOTTOM_RIGHT, BOTTOM -> scaledHeight
-                        - Math.round(scaledHeight * yPos);
-                default -> 0;
-            };
-
-            x = switch (customHudIcon.getAlignment()) {
-                case TOP_LEFT, BOTTOM_LEFT, LEFT -> x;
-                case TOP, BOTTOM -> x - boxWidth / 2;
-                case TOP_RIGHT, BOTTOM_RIGHT, RIGHT -> x - boxWidth;
-                default -> 0;
-            };
-
-            y = switch (customHudIcon.getAlignment()) {
-                case TOP_LEFT, TOP_RIGHT, TOP -> y;
-                case BOTTOM_LEFT, BOTTOM_RIGHT, BOTTOM -> y - boxHeight;
-                case LEFT, RIGHT -> y - boxHeight / 2;
-                default -> 0;
-            };
-
-            this.renderBox(guiGraphics, x, y);
-            this.renderComponent(guiGraphics, x, y);
-        }
+        guiGraphics.pose().translate(at[0], at[1]);
+        guiGraphics.pose().scale(scale(), scale());
+        this.renderBox(guiGraphics, 0, 0);
+        this.renderComponent(guiGraphics, 0, 0);
         guiGraphics.pose().popMatrix();
     }
 
     private void renderComponent(GuiGraphics guiGraphics, int x, int y) {
-        int componentX;
-        int componentY;
+        int componentX = x + PADDING + BOX_PADDING;
+        int componentY = y + PADDING_QUART + BOX_PADDING;
 
-        if(customHudIcon.getAlignment() == Alignment.TOP || customHudIcon.getAlignment() == Alignment.BOTTOM) {
-            componentX = x + PADDING + BOX_PADDING + boxWidth / 2;
-        } else {
-            componentX = x + PADDING + BOX_PADDING;
+        ItemStack itemStack;
+        try {
+            itemStack = getItemStack();
+        } catch (RuntimeException e) {
+            return;   // (a slot that isn't a number, an item that doesn't exist)
         }
-
-        if(customHudIcon.getAlignment() == Alignment.LEFT || customHudIcon.getAlignment() == Alignment.RIGHT) {
-            componentY = y + PADDING_QUART + BOX_PADDING + boxHeight / 2;
-        } else {
-            componentY = y + PADDING_QUART + BOX_PADDING;
-        }
-
-        ItemStack itemStack = getItemStack();
 
         if(!itemStack.isEmpty()) {
             guiGraphics.renderItem(itemStack, componentX, componentY);
@@ -161,14 +135,6 @@ public class CustomHudIconElement extends Element implements ScreenConstants {
     private void renderBox(GuiGraphics guiGraphics, int x, int y) {
         int boxX = x;
         int boxY = y;
-
-        if(customHudIcon.getAlignment() == Alignment.TOP || customHudIcon.getAlignment() == Alignment.BOTTOM) {
-            boxX = boxX + boxWidth / 2;
-        }
-
-        if(customHudIcon.getAlignment() == Alignment.LEFT || customHudIcon.getAlignment() == Alignment.RIGHT) {
-            boxY = boxY + boxHeight / 2;
-        }
 
         int ATLAS_CORNER = 8;
         int ATLAS_BAR_WIDTH = 1;

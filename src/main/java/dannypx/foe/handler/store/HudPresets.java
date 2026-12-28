@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * HUD presets: your whole HUD layout (where each HUD is, which are on, their sizes, which are combined) saved under a
- * name, to switch between with one click (O → HUD Presets) or the "Next HUD preset" key (not set until you pick one).
+ * name, to switch between with one click (O → HUDs → HUD Presets) or the "Next HUD preset" key (not set until you pick one).
  * Kept in config/fishonmcextras/hud_presets.json, apart from the settings, so resetting them leaves your presets.
  */
 public final class HudPresets {
@@ -57,7 +57,7 @@ public final class HudPresets {
             if (current != null) root.addProperty("current", current);
             root.add("presets", GSON.toJsonTree(all()));
             Files.createDirectories(file().getParent());
-            Files.writeString(file(), GSON.toJson(root));
+            dannypx.foe.helper.WholeFile.write(file(), GSON.toJson(root));
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
         }
@@ -84,6 +84,9 @@ public final class HudPresets {
     public static synchronized boolean load(String name) {
         JsonObject p = all().get(name);
         if (p == null) return false;
+        // (whether catches show in boxes goes with the HUD Style, not with a preset)
+        p = p.deepCopy();
+        if (p.has("cfg") && p.get("cfg").isJsonObject()) p.getAsJsonObject("cfg").remove("hud.showNotifierElement");
         SetupShare.putLayout(p);
         current = name;
         save();
@@ -110,7 +113,7 @@ public final class HudPresets {
     public static synchronized void next() {
         List<String> n = names();
         if (n.isEmpty()) {
-            dannypx.foe.helper.FoeChat.info("No HUD presets yet: save one in O → HUD Presets", dannypx.foe.helper.FoeChat.YELLOW);
+            dannypx.foe.helper.FoeChat.info("No HUD presets yet: save one in O → HUDs → HUD Presets", dannypx.foe.helper.FoeChat.YELLOW);
             return;
         }
         int i = current == null ? -1 : n.indexOf(current);

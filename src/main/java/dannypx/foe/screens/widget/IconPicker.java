@@ -36,7 +36,7 @@ public final class IconPicker {
     private static final int BG = 0xF0101820, CARD = 0xFF1B2733, LINE = 0xFF34506A, HOT = 0x604FC3F7, TXT = 0xFFE8EEF5, DIM = 0xFF8A9AAA;
     private static final int CELL = 22;
     /// The tabs: label, which tab, left edge from the picker's left (set in the constructor), width.
-    private static final String[] TAB_LABELS = {"Coloured", "Symbols", "Items"};
+    private static final String[] TAB_LABELS = {"Colored", "Symbols", "Items"};
     private static final int[] TAB_IDS = {1, 0, 2};
     private final int[] tabX = new int[3], tabW = new int[3];
 
@@ -155,7 +155,7 @@ public final class IconPicker {
             int ty = barTop + (barH - thumb) * scroll / Math.max(1, maxScroll());
             g.fill(barX, ty, barX + 4, ty + thumb, mx >= barX - 2 && mx < barX + 6 && my >= barTop && my < barTop + barH ? 0xFF8FB8DA : 0xFF4F6F8C);
         }
-        String what = tab == 2 ? n + " items" : tab == 1 ? n + " coloured, for everyone with FOE+" : n + " symbols";
+        String what = tab == 2 ? n + " items" : tab == 1 ? n + " colored, for everyone with FOE+" : n + " symbols";
         String where = totalRows > rows ? "  ·  rows " + (scroll + 1) + "–" + Math.min(totalRows, scroll + rows) + " of " + totalRows + "  ·  scroll for more" : "";
         g.drawString(font, what + where, x + 8, y + h - 15, DIM, false);
         if (hover != null) g.setTooltipForNextFrame(font, Component.literal(hover), mx, my);

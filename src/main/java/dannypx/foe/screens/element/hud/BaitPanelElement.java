@@ -37,15 +37,18 @@ public class BaitPanelElement extends PanelElement {
     /// The FOE-R look: no words, just the bait in a slot like the bottom bar's, how many are left under it.
     static final int SLOT_W = 28, SLOT_H = 30;
 
+    /// (as a slot it's only the bait: nothing is drawn inside or beside it)
+    @Override boolean carries() { return super.carries() && !foeR(); }
+
     @Override
     public void render(net.minecraft.client.gui.GuiGraphics g) {
         if (!foeR()) {
             super.render(g);
             return;
         }
-        if (!enabled()) return;
-        // inside another HUD that's showing it: it's there, not here too
-        if (!showAlone && HudCombine.shownInHost(lookId())) {
+        if (!enabled() && !showAlone) return;
+        // inside another HUD, or beside one, that's showing it: it's there, not here too
+        if (!showAlone && (HudCombine.shownInHost(lookId()) || HudCombine.shownBeside(lookId()))) {
             this.width = 0;
             this.height = 0;
             return;
@@ -83,6 +86,10 @@ public class BaitPanelElement extends PanelElement {
         int y = bottom ? ay - SLOT_H : ay;
         x = Math.max(0, Math.min(x, sw - SLOT_W));
         y = Math.max(0, Math.min(y, sh - SLOT_H));
+        // (where the slot itself is: what Move HUDs takes hold of)
+        int[] at = {Math.round(x * scale), Math.round(y * scale), width, height, bottom ? 1 : 0};
+        (isCopy ? COPY_DRAWN : DRAWN).put(lookId(), at);
+        (isCopy ? COPY_DRAWN_AT : DRAWN_AT).put(lookId(), System.nanoTime());
         g.pose().pushMatrix();
         g.pose().scale(scale, scale);
         // locked tacklebox: a red ring and the red padlock in its top corner, as the other styles show it
@@ -98,6 +105,25 @@ public class BaitPanelElement extends PanelElement {
         var font = mc.font;
         g.drawString(font, n, x + (SLOT_W - font.width(n) + 1) / 2, y + SLOT_H - 11, 0xFFFFFFFF, true);
         g.pose().popMatrix();
+    }
+
+    // the slot's own size, not that of the line of text the FOE+ style shows
+    @Override
+    public void measureWhole() {
+        if (!foeR()) { super.measureWhole(); return; }
+        if (!enabled()) return;
+        this.width = Math.round(SLOT_W * drawnScale());
+        this.height = Math.round(SLOT_H * drawnScale());
+    }
+
+    @Override
+    public int measuredHeight() {
+        return foeR() ? Math.round(SLOT_H * drawnScale()) : super.measuredHeight();
+    }
+
+    @Override
+    public int frameInset() {
+        return foeR() ? 0 : super.frameInset();
     }
 
     /// 950 → "950", 1,500 → "1.5K", 14,000 → "14K", 2,300,000 → "2.3M". Package-private for tests.
@@ -139,9 +165,14 @@ public class BaitPanelElement extends PanelElement {
     protected List<Component> lines() {
         List<Component> lines = new ArrayList<>();
         TagObject bait = activeBait();
-        if (bait == null) return lines;
+        if (bait == null) {
+            shows("");
+            return lines;
+        }
+        String name = bait.getItemStack().getHoverName().getString();
+        shows(locked() ? name + " locked" : name);
         lines.add(Component.empty()
-                .append(Component.literal(bait.getItemStack().getHoverName().getString()).withStyle(ChatFormatting.WHITE))
+                .append(Component.literal(name).withStyle(ChatFormatting.WHITE))
                 .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(String.valueOf(bait.getCount())).withStyle(ChatFormatting.WHITE))
                 .append(Component.literal("x").withStyle(ChatFormatting.GRAY))

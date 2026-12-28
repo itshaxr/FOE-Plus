@@ -61,7 +61,7 @@ public final class CompSyncHandler {
     private final java.util.Random random = new java.util.Random();
     /// Stopped because you did something: try again after this long.
     private static final long PAUSE_MS = 15_000L;
-    private static final int MAX_STEPS = 600;
+    private static final int MAX_STEPS = 900;
 
     private boolean running = false;
     private boolean manual = false;
@@ -94,6 +94,7 @@ public final class CompSyncHandler {
     private final Map<String, Set<String>> seenUnder = new HashMap<>();
     private final Map<String, Set<String>> tickedUnder = new HashMap<>();
     private final Map<String, Map<String, Integer>> totals = new HashMap<>();
+    private final Map<String, float[]> bests = new HashMap<>();
     private final Map<String, Integer> filterClicks = new HashMap<>();
     private final Map<String, Integer> pageClicks = new HashMap<>();
     private final Map<String, Integer> rereads = new HashMap<>();
@@ -104,10 +105,14 @@ public final class CompSyncHandler {
     private long ownActionAt = 0L;
     private static final long MUTE_MS = 1_500L;
 
-    /// The sounds the server plays for the hidden /comp (page turns, clicks): never heard. Only sounds coming within a
-    /// second and a half of FOE+'s own click are kept quiet, so nothing else you'd hear is lost.
-    public boolean muteSound() {
-        return ownActionAt != 0L && System.currentTimeMillis() - ownActionAt < MUTE_MS && (running || containerId == -1);
+    /// Whether a sound the server plays now is most likely for a click of FOE+'s in the hidden /comp (see HiddenSounds):
+    /// the answer to it is still to come, or it was just now.
+    boolean waitingForItsSounds() {
+        return running && (onItsWay() || System.currentTimeMillis() - ownActionAt < MUTE_MS);
+    }
+
+    long ownActionAt() {
+        return ownActionAt;
     }
 
     /// Another hidden read of FOE+'s (the one /collections read) clicking or opening a menu: its sounds are muted too.
@@ -130,6 +135,7 @@ public final class CompSyncHandler {
 
     public void onJoin() {
         joinedAt = System.currentTimeMillis();
+        VariantTracker.instance().onJoin();
         failedOpens = 0;
         giveUp = false;
         stop(false);
@@ -170,8 +176,10 @@ public final class CompSyncHandler {
             if (running) stop(false);
             return;
         }
+        dannypx.foe.helper.Safe.run("catches seen", () -> VariantTracker.instance().tick(dannypx.foe.handler.fetch.ScoreboardHandler.instance().getCatches().getString()));
         if (running) {
-            if (userBusy(mc)) { pause("you're playing"); return; }
+            // (not while it's still on its way: it would open for you to see once we'd stopped waiting for it)
+            if (userBusy(mc) && !onItsWay()) { pause("you're playing"); return; }
             if (containerId == -1) {
                 if (now > openUntil) {
                     if (++failedOpens >= 3) {
@@ -211,8 +219,20 @@ public final class CompSyncHandler {
         SilentMenuHandler silent = SilentMenuHandler.instance();
         if (silent.sinceFishing() < QUIET_AFTER_FISHING_MS) return false;
         if (silent.sinceUserActivity() < QUIET_AFTER_TYPING_MS) return false;
-        if (silent.sinceBackgroundCommand() < COMMAND_GAP_MS) return false;
+        if (silent.sinceBackgroundCommand() < COMMAND_GAP_MS || YourClicks.justNow()) return false;
         return !silent.readBusy();
+    }
+
+    /// Asked for, or a page of it clicked, and the server hasn't answered yet.
+    public boolean onItsWay() {
+        long now = System.currentTimeMillis();
+        if (!running) return false;
+        return containerId == -1 ? now <= openUntil : awaitingChange && changedAt <= clickedAt && now - clickedAt <= ANSWER_MS;
+    }
+
+    /// You're about to open something: the hidden /comp is closed first (closing it after would close yours).
+    public void makeRoom() {
+        if (running && containerId != -1) pause("you clicked something");
     }
 
     /// You're doing something the open /comp would get in the way of.
@@ -238,29 +258,46 @@ public final class CompSyncHandler {
         int had = VariantTracker.instance().scannedCount();
         LoggerHandler.info("Comp: reading /comp" + (had == 0 ? "" : " (carrying on, " + had + " locations read)"));
         ownActionAt = now;
+        ownNumber = YourClicks.next();
         SilentMenuHandler.instance().sendOwnCommand("comp");
     }
 
     //region Packets
     /// A menu opening: true when it's ours (kept from showing).
     public boolean onOpenScreen(int id, String title) {
-        if (!running) return false;
+        boolean comp = title != null && title.startsWith(TITLE_START);
         long now = System.currentTimeMillis();
-        boolean expecting = containerId == -1 ? now <= openUntil : awaitingChange;
-        if (!expecting || title == null || !title.startsWith(TITLE_START)) {
+        if (!running) {
+            // one the server took so long over that the read was given up: still ours, so it's closed unseen
+            if (!comp || ownActionAt == 0L || now - ownActionAt > LATE_MS || !YourClicks.nothingLost(ownNumber)) return false;
+            boolean took = YourClicks.takesYours(ownNumber);
+            ownNumber = 0L;   // (what opens now is yours)
+            ownActionAt = 0L;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getConnection() != null) mc.getConnection().send(new ServerboundContainerClosePacket(id));
+            if (took) YourClicks.openYoursAgain();
+            return true;
+        }
+        if (!comp || YourClicks.typedSince(ownNumber)) {
             // another menu replaced ours on the server: it's yours now, so nothing is closed
             containerId = -1;
+            tookYours = false;
             pause("another menu opened");
             return false;
         }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
+        tookYours |= YourClicks.takesYours(ownNumber);
         containerId = id;
         failedOpens = 0;
         slots = new ItemStack[0];
         changedAt = now;
         return true;
     }
+
+    /// The number of FOE+'s last action in /comp (see YourClicks); how long after it a /comp is still ours.
+    private long ownNumber = 0L;
+    private static final long LATE_MS = 20_000L;
+    /// Ours came while you had a server menu open: that one's gone on the server.
+    private boolean tookYours = false;
 
     public void onContent(int id, int state, List<ItemStack> items) {
         if (!running || id != containerId) return;
@@ -343,6 +380,7 @@ public final class CompSyncHandler {
             seenSpecies.putIfAbsent(t.name(), VariantTracker.idFor(t.name()));
             String id = seenSpecies.get(t.name());
             for (var e : t.totals().entrySet()) totals.computeIfAbsent(e.getKey(), k -> new HashMap<>()).put(id, e.getValue());
+            if (t.best() != null) bests.put(id, t.best());
             if (f != null) {
                 seenUnder.computeIfAbsent(f, k -> new LinkedHashSet<>()).add(t.name());
                 // the newest read of each species counts (a page read again corrects the last read)
@@ -404,7 +442,7 @@ public final class CompSyncHandler {
         for (String v : NEED) ticked.put(v, tickedUnder.getOrDefault(v, Set.of()));
         Map<String, Map<String, Integer>> sums = new HashMap<>();
         for (String v : NEED) sums.put(v, totals.getOrDefault(v, Map.of()));
-        VariantTracker.instance().applyComp(loc.id, list, ticked, sums);
+        VariantTracker.instance().applyComp(loc.id, list, ticked, sums, bests);
         VariantTracker.instance().markScanned(loc.id);
         StringBuilder b = new StringBuilder("Comp: " + target + " " + list.size() + " species");
         Map<String, int[]> exp = expected.getOrDefault(target, Map.of());
@@ -439,6 +477,7 @@ public final class CompSyncHandler {
         seenUnder.clear();
         tickedUnder.clear();
         totals.clear();
+        bests.clear();
         pageClicks.clear();
         rereads.clear();
         if (target != null) filterClicks.remove(target);
@@ -468,7 +507,7 @@ public final class CompSyncHandler {
         CompPage page = CompPage.parse(items, size);
         if (page.kind != CompPage.Kind.LOCATION || page.tiles.isEmpty()) return;
         StringBuilder key = new StringBuilder(page.location + "|" + page.filter);
-        for (CompPage.Tile t : page.tiles) key.append('|').append(t.name()).append(t.caught()).append(t.totals());
+        for (CompPage.Tile t : page.tiles) key.append('|').append(t.name()).append(t.caught()).append(t.totals()).append(java.util.Arrays.toString(t.best()));
         if (key.toString().equals(lastLookKey)) return;
         lastLookKey = key.toString();
         FoeLocations.Location loc = FoeLocations.fromName(page.location);
@@ -476,13 +515,15 @@ public final class CompSyncHandler {
         List<VariantTracker.Species> shown = new ArrayList<>();
         Set<String> ticked = new LinkedHashSet<>();
         Map<String, Map<String, Integer>> sums = new HashMap<>();
+        Map<String, float[]> best = new HashMap<>();
         for (CompPage.Tile t : page.tiles) {
             String id = VariantTracker.idFor(t.name());
             shown.add(new VariantTracker.Species(t.name(), id));
             if (t.caught()) ticked.add(id);
             for (var e : t.totals().entrySet()) sums.computeIfAbsent(e.getKey(), k -> new HashMap<>()).put(id, e.getValue());
+            if (t.best() != null) best.put(id, t.best());
         }
-        VariantTracker.instance().fromPage(loc.id, page.filter, shown, ticked, sums, page.of);
+        VariantTracker.instance().fromPage(loc.id, page.filter, shown, ticked, sums, best, page.of);
     }
 
     private static CompPage.Item item(int slot, ItemStack s) {
@@ -504,6 +545,7 @@ public final class CompSyncHandler {
                 ClickType.PICKUP, new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         clickedAt = System.currentTimeMillis();
         ownActionAt = clickedAt;
+        ownNumber = YourClicks.next();
         rechecks = 0;
         awaitingChange = true;
         clickGap = CLICK_GAP_MIN_MS + (long) (random.nextDouble() * (CLICK_GAP_MAX_MS - CLICK_GAP_MIN_MS));
@@ -531,6 +573,7 @@ public final class CompSyncHandler {
         Minecraft mc = Minecraft.getInstance();
         if (close && containerId != -1 && mc.getConnection() != null) {
             ownActionAt = System.currentTimeMillis();
+            ownNumber = YourClicks.next();
             mc.getConnection().send(new ServerboundContainerClosePacket(containerId));
         }
         containerId = -1;
@@ -538,6 +581,10 @@ public final class CompSyncHandler {
         awaitingChange = false;
         openUntil = 0L;
         target = null;
+        if (tookYours) {
+            tookYours = false;
+            YourClicks.openYoursAgain();
+        }
     }
     //endregion
 }

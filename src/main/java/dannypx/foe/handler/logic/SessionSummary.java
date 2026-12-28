@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Session Summary (O → Stats, or its key): this session at a glance, as a card (SessionSummaryScreen) and as a few
+ * The Session Summary (O → Fishing, or its key): this session at a glance, as a card (SessionPage, in the FOE+ menu) and as a few
  * chat lines. When you log out it's kept as your last session (config/fishonmcextras/last_session.json): its chat lines
  * come up when you're next in game, with a button for its card.
  */
@@ -121,7 +121,7 @@ public final class SessionSummary {
             return new LastVariant(SessionStatsHandler.catchName(fish), v,
                     fish.getRarity() == null ? "" : fish.getRarity().toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis(),
                     dannypx.foe.helper.Safe.get("variant icon", () -> dannypx.foe.helper.ItemIcons.encode(dannypx.foe.helper.ItemIcons.pictureOf(fish.getItemStack())), null),
-                    dannypx.foe.helper.Safe.get("variant colour", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0));
+                    dannypx.foe.helper.Safe.get("variant color", () -> dannypx.foe.handler.store.PetNameColours.colourOf(fish.getItemStack().getHoverName()), 0));
         }
     }
 
@@ -215,7 +215,7 @@ public final class SessionSummary {
         net.minecraft.util.Util.ioPool().execute(() -> {
             try {
                 Files.createDirectories(f.getParent());
-                Files.writeString(f, json);
+                dannypx.foe.helper.WholeFile.write(f, json);
             } catch (Throwable ignored) {
                 // kept in memory for this game
             }
@@ -319,7 +319,7 @@ public final class SessionSummary {
         }
         if (s.bestName != null) {
             out.add(indent().append(FoeChat.text("Best catch "))
-                    .append(Component.literal(s.bestName).withColor(rarityColor(s.bestRarity)))
+                    .append(badged(s.bestName, rarityColor(s.bestRarity)))
                     .append(Component.literal(" (" + money(s.bestValue) + ")").withStyle(ChatFormatting.DARK_GRAY)));
         }
         if (lastSession) {
@@ -349,6 +349,46 @@ public final class SessionSummary {
 
     private static MutableComponent indent() {
         return Component.literal("  ");
+    }
+
+    /// A catch's name taken apart: the size and variants said before it ("gigantic", "candycane"), and the fish.
+    public record FishName(List<String> kinds, String fish) {}
+
+    /// Its size and variants as they can start a name, and what each is called in FOE+.
+    private static final String[][] KINDS = {{"gigantic", "gigantic"}, {"albino", "albino"}, {"melanistic", "melanistic"}, {"trophy", "trophy"},
+            {"fabled", "fabled"}, {"candycane", "candycane"}, {"candy cane", "candycane"}};
+
+    /// "Gigantic Candycane Bluegill" → gigantic, candycane and "Bluegill".
+    public static FishName fishName(String name) {
+        List<String> kinds = new ArrayList<>();
+        String left = name == null ? "" : name.trim();
+        for (boolean again = true; again; ) {
+            again = false;
+            String lower = left.toLowerCase(java.util.Locale.ROOT);
+            for (String[] k : KINDS) {
+                if (!lower.startsWith(k[0] + " ")) continue;
+                if (!kinds.contains(k[1])) kinds.add(k[1]);
+                left = left.substring(k[0].length() + 1).trim();
+                again = true;
+                break;
+            }
+        }
+        return new FishName(kinds, left);
+    }
+
+    /// A size's or variant's badge for a chat line: copied, it reads as its word.
+    public static Component kindBadge(String kind) {
+        if ("gigantic".equals(kind)) return FoeChat.GIGANTIC_WORD;
+        Component word = FoeChat.variantWord(kind);
+        return word != null ? word : EventStats.variantBadge(kind);
+    }
+
+    /// A catch for a chat line: its size's and variants' badges, then the fish in `colour`.
+    private static Component badged(String name, int colour) {
+        FishName n = fishName(name);
+        MutableComponent out = Component.empty();
+        for (String k : n.kinds()) out.append(kindBadge(k)).append(Component.literal(" "));
+        return out.append(Component.literal(n.fish()).withColor(colour));
     }
 
     /// The session as plain text, for the clipboard.

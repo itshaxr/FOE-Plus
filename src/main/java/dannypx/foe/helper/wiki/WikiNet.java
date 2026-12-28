@@ -208,7 +208,7 @@ public final class WikiNet {
                     try {
                         NativeImage ni = new NativeImage(done.getWidth(), done.getHeight(), true);
                         for (int y = 0; y < done.getHeight(); y++) for (int x = 0; x < done.getWidth(); x++) ni.setPixel(x, y, done.getRGB(x, y));
-                        Identifier id = Identifier.fromNamespaceAndPath("foeplus", "wiki/" + Integer.toHexString(url.hashCode()) + "_" + pictures.size());
+                        Identifier id = Identifier.fromNamespaceAndPath("foeplus", "wiki/" + Integer.toHexString(url.hashCode()) + "_" + nextPicture++);
                         Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "FOE+ wiki picture", ni));
                         pictures.put(url, new Picture(id, done.getWidth(), done.getHeight()));
                         version++;
@@ -225,6 +225,21 @@ public final class WikiNet {
         });
         return null;
     }
+
+    /// Lets go of the pictures (the wiki is closed): over a thousand could pile up otherwise. They're read again when
+    /// a page needs them.
+    public static void releasePictures() {
+        for (Picture p : pictures.values()) {
+            try {
+                Minecraft.getInstance().getTextureManager().release(p.id());
+            } catch (RuntimeException ignored) {
+                // gone already
+            }
+        }
+        pictures.clear();
+    }
+
+    private static int nextPicture = 0;
 
     private static BufferedImage shrink(BufferedImage img, int max) {
         int w = img.getWidth(), h = img.getHeight();

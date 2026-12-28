@@ -1,0 +1,25 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "y": 0,
+        "t": 0,
+        "h": 0,
+        "i": 0,
+        "c": 0,
+        "a": 0,
+        "l": 0
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "fishonmcextras:font/tag/mythical_badge.png",
+      "ascent": 6,
+      "height": 7,
+      "chars": [
+        "M"
+      ]
+    }
+  ]
+}

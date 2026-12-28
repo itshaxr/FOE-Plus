@@ -64,7 +64,7 @@ public class RendererConfig extends Config {
     public ConfigGroup itemMarkerGroup = new ConfigGroup("item_marker_group");
 
     @Name("Item icon style")
-    @Desc("§7How the markers on items look: FOE+ (the rarity dot and the rating letter) or FOE (the rarity corner and a corner in the rating's colour, for players coming from FOE). The held-item star takes the amulet's colour in both. Also in O → Icons")
+    @Desc("§7How the markers on items look: FOE+ (the rarity dot and the rating letter) or FOE (the rarity corner and a corner in the rating's color, for players coming from FOE). The held-item star takes the amulet's color in both. Also in O → My look → Item Icons")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.IconStyle> iconStyle =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.IconStyle.FOE_PLUS, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
@@ -74,7 +74,7 @@ public class RendererConfig extends Config {
 
     // From tacklebox by landofif (MIT), with its permission.
     @Name("Rarity marks behind items")
-    @Desc("§7A see-through circle or square in the item's rarity colour behind it, in place of the rarity dot or corner. Circles or squares: Customize → Item Icons")
+    @Desc("§7A see-through circle or square in the item's rarity color behind it, in place of the rarity dot or corner. Circles or squares: the option below")
     public ValidatedBoolean rarityCircles = new ValidatedBoolean(false);
 
     @Name("Rarity circles: shape")
@@ -93,42 +93,14 @@ public class RendererConfig extends Config {
     @Desc("§7A star on a pet that's holding an item (an amulet)")
     public ValidatedBoolean showPetEquippedMarker = new ValidatedBoolean(true);
 
-    @Name("Experimental: alternate amulet icons")
-    @Desc("§7In place of the star, each amulet's own icon on a pet holding it: a ring for the Moon Amulet, a flask for Bigfoot's Necklace, + for the Prospecting Amulet, an hourglass for Wade's Amulet and Titan's Graceful Necklace, Pet Luck for Bigfoot's Amulet (the rest keep the star). Also in O → Experimental")
-    public ValidatedBoolean experimentalAmuletIcons = new ValidatedBoolean(false);
-
-    @Name("Amulet icon colour: Moon Amulet")
-    @Desc("§7The Moon Amulet's ring (Experimental: alternate amulet icons). Default is its own green")
-    public ValidatedString amuletMoonColor = new ValidatedString("");
-
-    @Name("Amulet icon colour: Bigfoot's Necklace")
-    @Desc("§7Bigfoot's Necklace's flask (Experimental: alternate amulet icons). Default is its own teal")
-    public ValidatedString amuletFlaskColor = new ValidatedString("");
-
-    @Name("Amulet icon colour: Bigfoot's Amulet")
-    @Desc("§7Bigfoot's Amulet's Pet Luck icon (Experimental: alternate amulet icons). Default is its own pink")
-    public ValidatedString amuletPetLuckColor = new ValidatedString("");
-
-    @Name("Amulet icon colour: Prospecting Amulet")
-    @Desc("§7The Prospecting Amulet's + (Experimental: alternate amulet icons). Default is its own gold")
-    public ValidatedString amuletProspectColor = new ValidatedString("");
-
-    @Name("Amulet icon colour: Wade's Amulet")
-    @Desc("§7Wade's Amulet's hourglass (Experimental: alternate amulet icons). Default is its own yellow")
-    public ValidatedString amuletWaitColor = new ValidatedString("");
-
-    @Name("Amulet icon colour: Titan's Graceful Necklace")
-    @Desc("§7Titan's Graceful Necklace's hourglass (Experimental: alternate amulet icons). Default is its own yellow")
-    public ValidatedString amuletTitanColor = new ValidatedString("");
-
-    @Name("Equipped pet item star colour")
-    @Desc("§7The star on a pet holding an item: Default is the held item's own colour (pink for a Bigfoot Amulet); pick one to use it for every pet")
+    @Name("Equipped pet item star color")
+    @Desc("§7The star on a pet holding an item: Default is the held item's own color (pink for a Bigfoot Amulet); pick one to use it for every pet")
     public ValidatedString petEquippedMarkerColor = new ValidatedString("");
 
     @Name("Gold ring on equipped pet")
     public ValidatedBoolean showEquippedPetHighlight = new ValidatedBoolean(true);
 
-    @Name("Equipped pet ring colour")
+    @Name("Equipped pet ring color")
     @Desc("§7The ring around your equipped pet in menus: Default is gold")
     public ValidatedString equippedPetRingColor = new ValidatedString("");
 
@@ -154,8 +126,8 @@ public class RendererConfig extends Config {
     @Desc("§7A small icon in the bottom-right of a rod part (and of a rod, for its parts) for what it's calibrated for: XP, money, luck, scale, prospect, albino, melanistic, trophy or bite/reel speed. All purple when rolled at its max")
     public ValidatedBoolean showRodPartRollIcon = new ValidatedBoolean(true);
 
-    @Name("Skin-coloured pet tooltips")
-    @Desc("§7A pet wearing a skin: its tooltip framed in the skin's colours")
+    @Name("Skin-colored pet tooltips")
+    @Desc("§7A pet wearing a skin: its tooltip framed in the skin's colors")
     public ValidatedBoolean skinTooltipFrames = new ValidatedBoolean(true);
 
     @ConfigGroup.Pop
@@ -165,7 +137,7 @@ public class RendererConfig extends Config {
             .withCorrector().build();
 
     @Name("FOE+ Players")
-    @Desc("§7How players who use FOE+ show up: the + and icon by their name, and your own + colour")
+    @Desc("§7How players who use FOE+ show up: the + and icon by their name, and your own + color")
     public ConfigGroup foePlusPlayersGroup = new ConfigGroup("foe_plus_players_group");
 
     @Name("+ above FOE+ users' heads")
@@ -185,8 +157,8 @@ public class RendererConfig extends Config {
     public ValidatedString foePlusCustomColor = new ValidatedString("");
 
     @ConfigGroup.Pop
-    @Name("Your + colour")
-    @Desc("§7The colour of the + after your name, for everyone with FOE+ (pick it in the O menu). -1 = default")
+    @Name("Your + color")
+    @Desc("§7The color of the + after your name, for everyone with FOE+ (pick it in the O menu). -1 = default")
     public ValidatedInt foePlusColor = new ValidatedInt(-1, 16, -1);
 
 
@@ -196,6 +168,15 @@ public class RendererConfig extends Config {
 
     @Name("Show pet")
     public ValidatedBoolean showPet = new ValidatedBoolean(true);
+
+    @Name("3D pets")
+    @Desc("§7The pets that follow players, in 3D: the same head with real ears and a nose, or the whole animal, which hops, trots or swims along. Only on your screen. A pet or skin with no 3D model yet stays as it is. Also in O → My look → 3D Pets")
+    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.Pet3DStyle> pets3d =
+            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.Pet3DStyle.ANIMAL, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("3D pets: only yours")
+    @Desc("§7On: only your own pet is in 3D. Off: everyone's")
+    public ValidatedBoolean pets3dMine = new ValidatedBoolean(false);
 
     @Name("Show pet names")
     public ValidatedBoolean showPetName = new ValidatedBoolean(true);
@@ -212,38 +193,47 @@ public class RendererConfig extends Config {
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.TextBackgroundMode> textDisplayBackground =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.TextBackgroundMode.AUTO, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("Fishing line colour")
-    @Desc("§7Your own fishing line in your colour (only on your screen). Default is the game's own")
+    @Name("Fishing line color")
+    @Desc("§7Your own fishing line in your color (only on your screen). Default is the game's own")
     public ValidatedString fishingLineColor = new ValidatedString("");
 
     @Name("Use the 3D fishing hook texture")
     public ValidatedBoolean showNewFishingHook = new ValidatedBoolean(true);
 
     @Name("3D bobber style")
-    @Desc("§7The colours of your 3D bobber. Also in O → Bobber")
+    @Desc("§7The colors of your 3D bobber. Also in O → My look → Bobber")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BobberStyle> bobberStyle =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.BobberStyle.CLASSIC, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
-    @Name("Custom bobber colour")
-    @Desc("§7The Custom bobber's body colour (#RRGGBB). Neon colours are toned down. Also in O → Bobber → Custom")
+    @Name("Custom bobber color")
+    @Desc("§7The Custom bobber's body color (#RRGGBB). Neon colors are toned down. Also in O → My look → Bobber")
     public ValidatedString bobberCustomBody = new ValidatedString("");
 
     @Name("Custom bobber stripe")
-    @Desc("§7The Custom bobber's stripe colour (#RRGGBB). Neon colours are toned down. Also in O → Bobber → Custom")
+    @Desc("§7The Custom bobber's stripe color (#RRGGBB). Neon colors are toned down. Also in O → My look → Bobber")
     public ValidatedString bobberCustomStripe = new ValidatedString("");
 
-    @Name("Bobber recolours")
-    @Desc("§7Your recoloured presets (PRESET:RRGGBB:RRGGBB;...). Set in O → Bobber → Recolour")
+    @Name("Bobber recolors")
+    @Desc("§7Your recolored presets (PRESET:RRGGBB:RRGGBB;...). Set in O → My look → Bobber")
     public ValidatedString bobberRecolours = new ValidatedString("");
 
     @Name("3D bobber shape")
-    @Desc("§7Classic (the block bobber) or Round (a round float, like a real one). Every colour preset works on both. Also in O → Bobber")
+    @Desc("§7Classic (the block bobber) or Round (a round float, like a real one). Every color preset works on both. Also in O → My look → Bobber")
     public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BobberShape> bobberShape =
             new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.BobberShape.CLASSIC, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("Bobber model")
+    @Desc("§7A figure in place of your 3D bobber. Off: your bobber, in your shape and colors. Also in O → My look → Bobber Model")
+    public me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<dannypx.foe.type.BobberModel> bobberModel =
+            new me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum<>(dannypx.foe.type.BobberModel.OFF, me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedEnum.WidgetType.CYCLING);
 
     @Name("Bobber size")
     @Desc("§7How big your own bobber is drawn (only you see it; other bobbers stay their size)")
     public ValidatedNumber<Float> bobberScale = new ValidatedFloat(1.00f, 50.00f, 0.50f, ValidatedNumber.WidgetType.SLIDER);
+
+    @Name("Bobber turns to face you")
+    @Desc("§7On: bobbers with a front (the animals and the figures) keep turning to whoever cast them. Off: they sit still, square with the blocks, looking your way as you cast")
+    public ValidatedBoolean bobberFacesYou = new ValidatedBoolean(false);
 
     @Name("Show other FOE+ users' bobber styles")
     @Desc("§7Other FOE+ users' bobbers show the preset they picked. Off, or for players without FOE+: Classic")
@@ -307,7 +297,7 @@ public class RendererConfig extends Config {
 
     // From tacklebox by landofif (MIT), with its permission.
     @Name("Water Rings")
-    @Desc("§7Flat rings on the water at your bobber: they come quicker as a fish swims in, a bigger one on the bite, a wake behind your fish, and one in the fish's rarity colour when you catch it")
+    @Desc("§7Flat rings on the water at your bobber: they come quicker as a fish swims in, a bigger one on the bite, a wake behind your fish, and one in the fish's rarity color when you catch it")
     public ConfigGroup waterRingsGroup = new ConfigGroup("water_rings_group");
 
     @Name("Water rings")
@@ -322,7 +312,7 @@ public class RendererConfig extends Config {
     public ValidatedBoolean waterRingsWake = new ValidatedBoolean(false);
 
     @Name("Ring when you catch a fish")
-    @Desc("§7One big ring where your bobber was, in the fish's rarity colour")
+    @Desc("§7One big ring where your bobber was, in the fish's rarity color")
     public ValidatedBoolean waterRingsCatch = new ValidatedBoolean(true);
 
     @Name("Sparkles on a legendary, mythical or special catch")

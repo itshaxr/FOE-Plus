@@ -10,7 +10,6 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.FishingHook;
 
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
@@ -69,11 +68,25 @@ public final class VariantPulse {
     private static Variant on;
     private static long since, endedAt;
     private static int hookId = -1;
-    private static final Set<Integer> seen = new HashSet<>();
+    /// The badges already looked at, the newest last. (By their own id, and never all forgotten at once: that made an
+    /// old one still floating there count as new.)
+    private static final Set<java.util.UUID> seen = new java.util.LinkedHashSet<>();
+    private static final int SEEN_MAX = 512;
+
+    /// Whether a text is only a badge. A catch summary (yours or someone else's) has the badge among its other lines, and
+    /// hangs over the water for ten seconds after the catch: with your next line there it set the pulse off again.
+    static boolean alone(String text) {
+        if (text.trim().indexOf('\n') >= 0) return false;
+        String plain = ChatFormatting.stripFormatting(text);
+        if (plain == null) return false;
+        boolean glyph = plain.codePoints().anyMatch(c -> c >= 0xE000 && c <= 0xF8FF);
+        // a badge's picture with no words by it; or no picture, and just the word (looked at below)
+        return !glyph || plain.codePoints().noneMatch(Character::isLetterOrDigit);
+    }
 
     /// Which variant a badge's text shows, or null: the server's badge glyphs, or the word itself.
     static Variant of(String text) {
-        if (text == null) return null;
+        if (text == null || !alone(text)) return null;
         if (text.indexOf('') >= 0) return Variant.ALBINO;
         if (text.indexOf('') >= 0) return Variant.MELANISTIC;
         if (text.indexOf('') >= 0) return Variant.TROPHY;
@@ -108,7 +121,8 @@ public final class VariantPulse {
         if (text == null) return;
         Variant v = of(text.getString());
         if (v == null) logUnknown(display, text.getString());
-        if (v == null || !seen.add(display.getId())) return;
+        if (v == null || !seen.add(display.getUUID())) return;
+        if (seen.size() > SEEN_MAX) seen.remove(seen.iterator().next());
         Minecraft mc = Minecraft.getInstance();
         FishingHook mine = mc.player == null ? null : mc.player.fishing;
         if (mine == null || mc.level == null) return;
@@ -152,7 +166,8 @@ public final class VariantPulse {
         Minecraft mc = Minecraft.getInstance();
         FishingHook mine = mc.player == null ? null : mc.player.fishing;
         long now = System.currentTimeMillis();
-        if (mine == null || text == null || text.isBlank() || flat(display, mine) > NEAR * NEAR || now - loggedAt < 2000) return;
+        // (a summary or a name tag is no badge)
+        if (mine == null || text == null || text.isBlank() || text.trim().indexOf('\n') >= 0 || flat(display, mine) > NEAR * NEAR || now - loggedAt < 2000) return;
         loggedAt = now;
         StringBuilder cps = new StringBuilder();
         text.codePoints().limit(24).forEach(cp -> cps.append(String.format(Locale.ROOT, "U+%04X ", cp)));
@@ -415,6 +430,5 @@ public final class VariantPulse {
         on = null;
         endedAt = 0;
         hookId = -1;
-        if (seen.size() > 256) seen.clear();
     }
 }

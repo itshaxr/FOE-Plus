@@ -121,6 +121,15 @@ public class ChummerHandler extends Handler {
         return rgb == null ? -1 : rgb;
     }
 
+    /// What one looks like, for Move HUDs.
+    public ChummerInfo sample() {
+        if (sample == null) sample = new ChummerInfo(Vec3.ZERO, "epic", 4, 32, "");
+        sample.icon = lastIcon();
+        sample.iconLookedAt = Long.MAX_VALUE;
+        return sample;
+    }
+    private ChummerInfo sample;
+
     /// The chummer whose range you're standing in (the nearest), or null.
     public ChummerInfo inRange() {
         ChummerInfo c = getChummer();

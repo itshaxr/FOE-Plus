@@ -1,0 +1,603 @@
+# Where every setting sits in FOE+'s settings screen, and what it's called there.
+#   T name|icon|scene|colour|dark colour|what's in it              a topic, down the left
+#   H heading                                                      a heading between a topic's cards
+#   P id|name|icon|its switch or -|its config groups or -|other words it's found by|what it is      a page (a card)
+#   S heading|columns (1, 2, 3), or =Head,Head,... for a row of controls under headings             a section of a page
+#   field|name|what it does          an option (field+field+...: several on one line, - for a gap). Nothing after a |:
+#                                    the option's own words; "." for none. (Any option of the page's groups that isn't
+#                                    written here still shows, under "More"; place, size and colours by themselves.)
+#   L screen|name|button|what it does                                                       a button to another screen
+#   X field,field                                                                           never shown
+X showHotbarElement,showHotbarArmor,showHotbarParts,showHotbarBait,hotbarElementXPosition,hotbarElementYPosition,hotbarElementAlignment,hotbarElementScale,alertSound,alertSoundType
+X bobberCustomBody,bobberCustomStripe,bobberRecolours,foePlusColor,bobberStyle,bobberModel,ignoredPlayers
+
+T HUDs|huds|0|5B95FF|1D3A7D|Turn panels on, and pick what they show.
+P look|Every HUD|hudstyle|-|-|theme style layout border xp bar badge|The look all of them share, and the screens to move and edit them.
+S Style|1
+hudStyle|HUD style|FOE+'s panels and top bar, or FOE-R's see-through boxes.
+panelTheme|Panel borders|The edge around the panels.
+foeXpBars|FOE+'s own XP bars|Off: they look like the game's.
+shortRarityBadges|Short badges|Just the first letter on the badge's color. A panel can have its own.
+S Move and edit|1
+L movehuds|Where they sit|Move HUDs|Drag every panel where you want it, and size it.
+L hudeditor|Colors, spacing and lines|HUD Editor|Each panel's own look, and which of its lines show.
+L hudpresets|Saved layouts|HUD Presets|Keep a layout under a name and switch between them.
+L customhuds|Your own HUDs|Custom HUDs|Make a panel with your own words and icons.
+
+H While you fish
+P topbar|Top Bar|topbar|showTopBar|topBarGroup|name level location weather time balance credits tps ping fps|The bar across the top of the screen.
+S On the bar|3
+topBarShowName|Your name|.
+topBarShowLevel|Level|.
+topBarShowLevelBar|Level progress|.
+topBarShowLocation|Place|
+topBarShowSpot|Spot|
+topBarShowRange|Level range|
+topBarShowClimate|Climate|.
+topBarShowWeather|Weather|.
+topBarShowTime|Time|.
+topBarShowBalance|Balance|.
+topBarShowCredits|Credits|.
+topBarShowCatches|Catches|
+topBarShowTpsPing|TPS & ping|
+topBarShowFps|FPS|
+topBarShowCommunity|Community event|
+S Keeping it current|1
+communityAutoRefresh|Check the community event for me|Every 10 minutes, never while a menu is open.
+P stats|All-Time Stats|stats|showStatsPanel|statsPanelGroup|catch rate dry streak percent rarities variants|Everything you've ever caught, with your dry streaks.
+S What it shows|2
+statsPanelShowCatchRate|Catch rate|
+statsPanelShowPercent|Percentages|
+statsPanelShowRarityDry|Rarity dry streaks|
+statsPanelShowVariantDry|Variant dry streaks|
+statsPanelShowGigantic|Gigantic fish|.
+statsPanelShowPetRarities|Pet rarities|
+statsPanelShowCapsules|Infusion Capsules|
+statsPanelShowBottles|Lightning Bottles|
+statsPanelShowValueXp|Fish value and XP|
+S How it counts|1
+statsCountRewardPets|Count reward pets|Pets from contests, quests, events and daily missions.
+statsCountRewardShards|Count reward shards|Shards from contests, quests, events and strongboxes.
+statsFromCollections|Take the server's counts|Opening /collections puts the server's numbers in. Your old ones are backed up first.
+S Text|1
+statsPanelTextAlign|Lined up|On the side the panel is on, or always one way.
+P session|Session Stats|session|showSessionStatsPanel|sessionStatsPanelGroup|this session|This session only. All-Time Stats picks what it shows.
+P lastcaught|Last Caught|lastcaught|showLastCaughtPanel|lastCaughtPanelGroup|size weight nature group|The last fish you caught.
+S What it shows|2
+lastCaughtPanelShowTags|Rarity and variant|.
+lastCaughtPanelShowSize|Size and weight|
+lastCaughtPanelShowGroup|Fish group|.
+lastCaughtPanelShowNature|Nature|
+P contest|Contest|heads|showContestPanel|contestPanelGroup|best bait top three rank refresh heads|The contest's timer, fish, place and top three.
+S What it shows|1
+showContestBestBait|Best bait|What to use for this contest's fish.
+contestBaitPictures|Baits as pictures|A row of icons in place of their names.
+contestAllBaits|Every good bait|Off: only the best one.
+contestHeads|Player heads for the top three|Their faces beside the medals.
+S Keeping it current|1
+contestAutoRefresh|Check it every minute|Runs /contest for you while one is on. Nothing shows in chat.
+contestRefreshOnBest|Check it on a new best|Runs /contest when you beat your own fish.
+S Where the baits come from|1
+contestBaitSheetUrl|Bait sheet link|A Google Sheet shared with anyone who has the link.
+P quests|Quests|quests|showQuestPanel|questPanelGroup|location badges|Your quests where you are.
+S What it shows|1
+questPanelShowLocation|Place name|The location at the top of the panel.
+questPanelBadges|Badges|Short, full, or like every other HUD.
+P daily|Daily Quests|daily|showDailyQuestPanel|dailyQuestPanelGroup|missions number warning anywhere|Your daily missions that aren't done yet.
+S What it shows|1
+dailyQuestNumbers|Number them|#1, #2 and so on before each mission.
+dailyQuestCenterPlaces|Place names in the middle|.
+dailyQuestBadges|Badges|Short, full, or like every other HUD.
+S Keeping it current|1
+dailyQuestAutoRefresh|Check after every catch|Reads your missions quietly, so the count is exact.
+S Warn me before one is done|1
+questWarningAnywhere|An Anywhere quest|Big red words when your next catch would finish it.
+questWarningLocation|A location's quest|The same, for quests at one place.
+
+H Your gear and pet
+P pet|Pet|pet|showPetPanel|petPanelGroup|xp luck scale rating item box|Your pet, its XP and rating, and the item it holds.
+S What it shows|2
+petPanelItemBox|The item it holds|
+petPanelItemLine|The item's name|
+petPanelMaxIconsOnly|Just ♣ and ⚓ for Max|
+petPanelGreenLuck|Green Max Luck|
+S Colors|1
+petPanelXp|XP|The bar, the bar with its numbers, or none.
+petPanelFrameColor|Color round the pet|Its rating's, or its rarity's.
+petPanelItemRarityColor|Color the item's box|In the rarity of the item it holds.
+S Sizes|2
+petPanelBoxSize|Boxes|
+petPanelBorderWidth|Border|
+petPanelPetPictureSize|Pet picture|
+petPanelItemPictureSize|Item picture|
+P bait|Bait|bait|showBaitPanel|baitPanelGroup|lure tacklebox lock|The bait or lure on your rod, and how many are left.
+S What it shows|1
+showBaitLock|Tacklebox lock|A lock on the bait while your rod isn't using any.
+P equipment|Equipment Bar|equipment|showEquipmentBar|equipmentBarGroup|armor rod parts hotbar|Your armor and rod parts above the hotbar.
+P luck|Luck & Scale|luck|showLuckScalePanel|luckScalePanelGroup|profile updated|Your Luck and Scale, boosters included.
+S What it shows|1
+luckScaleGreenLuck|Green Luck|The ♣ and its number in green.
+luckScalePanelBreakdown|When it was read|"Updated 43m ago via /menu" at the bottom.
+luckScaleUpdatedShort|Keep that short|Just "Updated 43m", up in the corner.
+S Keeping it current|1
+luckScaleAutoRefresh|Check when I change place|Reads your profile quietly a few seconds after you arrive.
+P power|Power|power|showPowerPanel|powerPanelGroup|tier|Your Power, and what you've gained this session.
+S Keeping it current|1
+powerRefreshMinutes|Check every (minutes)|How often it's read quietly while the panel is on.
+P hotbar|Hotbar|hotbar|-|gameHotbarGroup|size|The game's hotbar. Drag it in Move HUDs.
+
+H What's going on
+P events|Events|events|showEventsPanel|eventsPanelGroup|frenzy oasis gold rush rain storm supercell rainbow moon booster cryptid fabled weather|Everything that's on right now, and how long is left.
+S Show these|3
+eventsShowFrenzy|Fish Frenzy|.
+eventsShowOasis|Blooming Oasis|.
+eventsShowGoldRush|Gold Rush|.
+eventsShowFabled|Fabled Fish|.
+eventsShowCryptids|Cryptids|Each one has its own switch on the Alerts page.
+eventsShowBoosters|Boosters|
+S Weather and moons|3
+eventsShowWeather|All of these|Off: no weather and no moons.
+eventsShowMoon|Moons|.
+eventsShowRain|Rain Shower|.
+eventsShowThunderstorm|Thunderstorm|.
+eventsShowSupercell|Supercell|.
+eventsShowRainbow|Rainbow|
+S How they read|1
+eventsDescriptions|What each one does|"Shards 1 in 25" next to Gold Rush.
+eventsShowPlaces|Where each one is|"Witching Hour at Cypress Lake".
+eventsShortPlaces|Short place names|"Toledo" for Toledo Bend Reservoir.
+eventsShortBoosters|Short booster names|Just the picture and "Booster 2x".
+eventsCombineMoon|Moon and its cryptids together|One line for the moon and what comes out with it.
+S Keeping it current|1
+eventsAutoRefresh|Check /events for me|After you join and every 15 minutes, never while a menu is open.
+P alerts|Alerts|alerts|showAlertPanel|alertPanelGroup|witching hour titanoboa rougarou garaboncias bessie fabled cryptid moon|A heads-up when cryptids and Fabled fish come out.
+S Which ones|=On the HUD,In chat,Hide in a moon
+alertWitchingHour+alertChatWitchingHour+alertHideInMoonWitchingHour|Witching Hour|Cypress Lake, 12-3 AM
+alertTitanoboa+alertChatTitanoboa+alertHideInMoonTitanoboa|Titanoboa|Amazon, 2-4 AM
+alertRougarou+alertChatRougarou+alertHideInMoonRougarou|Rougarou|Toledo Bend, 10 PM-12 AM and Full Moons
+alertGaraboncias+alertChatGaraboncias+alertHideInMoonGaraboncias|Garaboncias|Danube, rainbows
+alertBessie+alertChatBessie+alertHideInMoonBessie|Bessie|Great Lakes, 4-6 AM and Blue Moons
+alertFabled+alertChatFabled+-|Fabled fish|Any location
+S When|1
+alertsOnlyHere|Only where I am|Skip alerts for other locations.
+alertUpcomingSeconds|Show it early|How long before it starts. 0 turns this off.
+S In chat|1
+alertChat|Chat lines|Off: none of them write in chat.
+alertChatTeleport|Teleport button on them|.
+L sounds|Alert sounds|Sounds|Every alert has its own sound there.
+P timers|Timers|timer|showTimersPanel|timersPanelGroup|moon tackle shop cosmetic store vote|Moon, shops and votes. Pick which ones in Items, under Inventory.
+P christmas|Christmas Event|christmas|showSeasonEventPanel|seasonEventPanelGroup|season event candy cane tier missions|Your points, rewards and missions from /event.
+S What it shows|1
+seasonEventCandy|Your Candy Canes|Unique and total, kept up as you catch.
+seasonEventCandyOwnPanel|Candy Canes in their own panel|Takes them out of this one.
+seasonEventTierBar|Tier bar|How far you are to the next one.
+seasonEventSections|Missions in groups|With a small heading over each.
+seasonEventHideDone|Hide finished missions|The ones you only do once.
+S Keeping it current|1
+seasonEventAutoRefresh|Check /event for me|After catches, and every 15 minutes. The menu stays hidden.
+P candycanes|Candy Canes|candycane|seasonEventCandyOwnPanel|candyCanePanelGroup|christmas event|Your Candy Canes in a small panel of their own.
+P minievent|Mini Event|minievent|showMiniEventPanel|miniEventPanelGroup|missions reroll|The mini event: its missions and when it ends.
+S When|1
+miniEventOnlyAtLocation|Only at its location|Hidden while you're somewhere else.
+miniEventAutoRefresh|Check /minievent for me|Every 10 minutes and after catches.
+P community|Community Catches|community|showCommunityPanel|communityPanelGroup|goal|The community goal, and when it'll be reached.
+
+H People and the server
+P social|Social|social|showCrewPanel|crewPanelGroup|friends crew online instance|Which friends and crew are on, and where.
+S Who's on it|1
+crewPanelMaxNames|Names at once|With more, open chat and scroll over it.
+crewPanelHideFriends|Leave friends out|Only your crew.
+crewPanelHideCrew|Leave crew out|Only your friends.
+P chummer|Chummer|chummer|showChummerPanel|chummerPanelGroup|range circle rarity top bar|The chummer you're standing in, and its time left.
+S Look|1
+chummerInTopBar|Show it in the top bar|FOE+ style. Off: in a box of its own you can move.
+chummerBarStyle|Look in the top bar|How its rarity shows there.
+chummerCircleRarityColour|Color its circle|The sparkles on the ground take its rarity's color.
+P fps|FPS|fps|showFpsPanel|fpsPanelGroup|frames|Your frames per second.
+S Look|1
+fpsPanelColour|Color by speed|Green from 60, yellow from 30, red below.
+P instance|Instance|instance|showInstancePanel|instancePanelGroup||The instance you're on.
+
+H Warnings
+P gear|Wrong Gear|warning|showGearWarning|gearWarningGroup|armor pet rod dismiss|Tells you when your gear doesn't suit the place.
+S What it warns about|1
+showWrongRodWarning|The wrong rod|A saltwater rod in fresh water, or the other way round.
+S Hiding it|1
+gearWarningDismissHint|Say which key hides it|A last line in the box.
+gearWarningAutoHide|Hide it by itself|It comes back when something else is wrong.
+gearWarningAutoHideSeconds|After (seconds)|.
+dismissWarningKeybind|The key that hides it|At the place you're at. Press it again to bring it back.
+P invwarning|Inventory Full|backpack|showInventoryWarning|inventoryWarningGroup|slots sound|Tells you when your inventory is nearly full.
+S When|1
+inventoryWarningThreshold|Slots left|Warn at this many or fewer.
+S How it looks|1
+inventoryWarningBig|Big red words at the top|Off: a line in the Wrong Gear box.
+showInventoryWarningPanel|Its own box|Move it wherever you like. Not while the big words are on.
+S Sound|1
+inventoryWarningSound|Play a sound|Which one: on the Sounds screen.
+inventoryWarningRepeat|Again on each catch|While it's still that full.
+
+H Only with the FOE-R style
+P rprofile|Profile box|profile|showProfileElement|profileElementGroup|name level balance|Your name, level, balance and face.
+P rlocation|Location box|map|showLocationElement|locationElementGroup|weather time climate|Where you are, the weather and the time.
+S What it shows|1
+locationElementShowSpot|Spot|The spot after the place: Amazon River · Big Bear Dock.
+P rpet|Pet box|pet|showPetElement|petElementGroup|xp rating|Your pet, its level and rating.
+S What it shows|1
+petElementXp|XP|The bar, the bar with its numbers, or none.
+petElementFrameColor|Color round the pet|Its rating's, or its rarity's.
+petElementGreenLuck|Green Max Luck|.
+petElementHeldItem|Held item bar|The item it holds, under the box.
+P rbar|Bottom bar|hotbar|showFoeRHotbar|foeRHotbarGroup|hotbar parts armor|The hotbar in FOE-R's frame.
+S Above it|2
+foeRHotbarParts|Rod parts|.
+foeRHotbarArmor|Armor|.
+
+T Catches|catch|1|35C9B4|0F4F52|When a fish bites, and when you land it.
+P fishpopup|Fish popup|catch|showCatchPopup|catchPopupGroup|weight length size bonus units icon|The words that float up when you catch a fish.
+S What it says|3
+catchPopupShowIcon|Catch picture|
+catchPopupShowName|Name|.
+catchPopupShowSize|Size|
+catchPopupShowWeight|Weight|.
+catchPopupShowLength|Length|.
+catchPopupShowSizeBonus|Size bonus|
+catchPopupShowInventoryFull|Inventory Full!|.
+S How it says it|1
+catchPopupUnits|Units|Pounds and inches, kilograms and centimeters, or both.
+catchPopupSizeBonusContestOnly|Size bonus only in contests|.
+S How long|2
+catchPopupTime|Seconds|.
+catchPopupFade|Fade away|
+P petpopup|Pet popup|petpopup|showPetPopup|petPopupGroup|stats rating level|The words that float up when you pull a pet.
+S What it says|3
+petPopupName|Name|.
+petPopupRarity|Rarity|.
+petPopupLevel|Level|
+petPopupRating|Rating|.
+petPopupStats|Stats|
+petPopupStatNames|Stat names|
+petPopupShowInventoryFull|Inventory Full!|.
+S How long|2
+petPopupTime|Seconds|.
+petPopupFade|Fade away|
+P notices|Notifications|notices|showNotifierElement|notifierElementGroup|dry streak dismiss crew quest inventory box style|Small boxes for catches, quests and your crew. Off while Catch Popups is Floating.
+S What gets one|=Show,Dry streak,Seconds
+showFishCatchNotification+showFishDrystreakNotification+fishDismissalTime|Fish|Off: no fish popup either
+showPetCatchNotification+showPetsDrystreakNotification+petDismissalTime|Pets|Off: no pet popup either
+showOtherItemCatchNotification+showOtherItemDrystreakNotification+otherDismissalTime|Other items|Shards, capsules and so on
+showQuestCompletionNotification+-+questDismissalTime|Finished quests|.
+showCrewStatusNotification+-+crewDismissalTime|Crew coming and going|.
+showEmptySlotsNotification+-+-|Inventory filling up|.
+S Fish and pets|1
+fishCatchStyle|A fish shows as|Floating words, or one of these boxes. Both at once: Catch Popups, on Home.
+petCatchStyle|A pet shows as|Floating words, or one of these boxes.
+showNotificationAtEmptySlots|Slots left for the inventory one|.
+P ring|Catch Ring|ring|catchRingOn|catchRingGroup|crosshair reel trail splash|A ring by your crosshair that fills as you reel in.
+S What it shows|=Show,Color
+catchRingApproach+catchRingComingColor|The fish coming|Fills as it swims to your bobber
+catchRingReel+catchRingReelColor|Reeling it in|Fills as you reel
+S Where|1
+catchRingOnCrosshair|Round the crosshair|Off: at the place below.
+S |2
+catchRingX|Across|.
+catchRingY|Down|.
+catchRingScale|Size|.
+S Other players|1
+hideOtherFishTrails|Hide their fish trails|Only your own fish's trail shows in the water.
+hideOtherBobberParticles|Hide their splashes|Casts, bites and catches at their bobbers.
+P bigcatch|Big Catch Glow|bigcatch|bigCatchOn|bigCatchGroup|edge fabled trophy mythical gigantic albino melanistic legendary|The edges of your screen glow when you land a good one.
+S Glow for|=Show,Color
+bigCatchFabled+bigCatchFabledColor|Fabled|.
+bigCatchCandyCane+-|Candy Cane|.
+bigCatchTrophy+bigCatchTrophyColor|Trophy|.
+bigCatchAlbino+bigCatchAlbinoColor|Albino|.
+bigCatchMelanistic+bigCatchMelanisticColor|Melanistic|.
+bigCatchGigantic+bigCatchGiganticColor|Gigantic|.
+bigCatchMythical+bigCatchMythicalColor|Mythical|.
+bigCatchLegendary+bigCatchLegendaryColor|Legendary|.
+S The glow|2
+bigCatchGlow|Edge glow|.
+bigCatchGlowOpacity|Strength|.
+bigCatchGlowLength|How long|.
+P pulse|Variant Pulse|pulse|variantPulseOn|variantPulseGroup|albino melanistic trophy fabled candy cane heartbeat chase bite|The screen pulses the moment a variant bites your line.
+S Pulse for|=Show,Color,Strength
+variantPulseAlbino+variantAlbinoColor+variantPulseAlbinoStrength|Albino|.
+variantPulseMelanistic+variantMelanisticColor+variantPulseMelanisticStrength|Melanistic|.
+variantPulseTrophy+variantTrophyColor+variantPulseTrophyStrength|Trophy|.
+variantPulseFabled+variantFabledColor+variantPulseFabledStrength|Fabled|.
+variantPulseCandyCane+-+variantPulseCandyCaneStrength|Candy Cane|.
+S The pulse|1
+variantPulseStyle|Style|Beating like a heart, or lights racing round the edge.
+variantPulseOpacity|Strength|For every variant whose own strength is 0.
+variantPulseKeep|Keep pulsing till it's caught|Off: once, when it bites.
+P rings|Water Rings|rings|waterRingsOn|waterRingsGroup|ripple sparkle wake|Rings on the water at your bobber.
+S Rings for|1
+waterRingsBite|A fish coming|Quicker as it gets near, and a bigger one on the bite.
+waterRingsWake|Its wake|Small rings along the trail as it swims in.
+waterRingsCatch|A catch|One big ring in the fish's rarity color.
+waterRingsSparkles|A special catch|Sparkles for legendary, mythical and variants.
+showRippleOnBite|The server's ripple on a bite|.
+S Look|2
+waterRingsOpacity|Strength|.
+waterRingsSize|Size|.
+waterRingsWidth|Thickness|.
+
+T Chat|tellchat|2|6FD97A|1C5437|What FOE+ writes in chat, and what it hides.
+P chatcatch|Your catches|chatcatch|-|chatLinesGroup|pb personal best record snapped lost pet variant gigantic shard capsule bottle amulet pull dry streak cryptid hide|Lines for good pulls, with your dry streak.
+S Write a line for|2
+showPetCatchChat|Pets|
+showVariantCatchChat|Variants|
+showGiganticCatchChat|Gigantic fish|
+showShardChat|Shards|
+showInfusionCapsuleChat|Infusion Capsules|
+showLightningBottleChat|Lightning Bottles|
+showProspectingAmuletChat|Prospecting Amulets|
+newOtherVariantMessage|New variants|
+newVariantMessage|New Candy Canes|
+newGiganticMessage|New gigantics|
+newVariantLocationDone|A finished location|
+personalBestMessage|Personal bests|
+snappedFishMessage|A snapped fish|
+S Hide the server's|1
+hideServerPullLines|Lines FOE+ writes too|"RARE CATCH!" and "PET DROP!", so nothing shows twice.
+hideCryptidChat|CRYPTID SIGHTING lines|Their sounds still play.
+S Shards, capsules, bottles and amulets|1
+rarePullChatMinStreak|Only after a dry streak of|0 writes every one.
+rarePullChatText|Your own words|Empty for FOE+'s. Use %item%, %count%, %streak% and & colors.
+P chatevents|Events|events|-|-|frenzy mini event christmas gold rush teleport recap|What you caught in an event, when it ends.
+S Your results after|1
+eventStatsFrenzyChat|A Fish Frenzy|If you fished in it.
+eventStatsMiniChat|A mini event|If you fished in it.
+eventStatsGoldRushChat|A Gold Rush|Your shards, and your best Gold Rush yet.
+eventStatsChristmasChat|The Christmas event|Your Candy Canes and your best pets.
+S While they're on|1
+eventTeleportButton|Teleport button|On the server's lines about events, and the Tackle Shop's restock.
+L alerts|Cryptids and Fabled fish|Alerts|Their chat lines are with the rest of their alerts.
+P chatpeople|Friends and crew|friends|-|chatRendererGroup|online offline join leave marker|When someone comes on or leaves.
+S Tell me when|1
+friendStatusChat|A friend comes or goes|.
+crewStatusChat|A crew member comes or goes|.
+S Crew chat|1
+showCrewChatMarker|Mark crew chat|A green badge on the chat box while you're in crew chat.
+P chatrest|Everything else|tellchat|-|-|join welcome baitbox bait pack update tackle shop badges|Badges, greetings and reminders.
+S Look|1
+chatShortRarityBadges|Short badges in chat|Just the first letter on the badge's color.
+S Lines|1
+lastSessionChat|Your last session when you join|With a button to open its summary.
+baitboxValueChat|What a bait pack is worth|When you open one, with its rarity.
+tackleShopResetWarning|Tackle Shop restocks in 5 minutes|.
+tackleShopUnvisitedWarning|Only if I haven't been|5 minutes before it restocks, if you haven't opened it.
+announceTips|What Auto Tip pays|A line after each tip.
+updateCheck|A new version of FOE+|When you join, or when it comes out.
+
+T Items|itemicons|3|F07AD0|5A2460|Marks on your items, and extras in menus.
+H On your items
+P marks|Rarity marks|itemicons|-|itemMarkerGroup|dot corner circle square rod part max calibration icon|A mark in each item's rarity color.
+S Rarity|1
+iconStyle|Icon style|A dot and a letter, or FOE's corners.
+showRarityMarker|Rarity mark|.
+rarityCircles|Color behind the item|A see-through shape in place of the mark.
+rarityCircleShape|Its shape|A circle, or a square filling the slot.
+rarityCircleOpacity|How strong that is|.
+S Rod parts|1
+showMaxRodPartMarker|Best possible roll|A purple dot on parts rolled as high as they go.
+showRodPartRollIcon|What it's calibrated for|A small icon for XP, luck and so on.
+S Leave these out|1
+blackListItems|Items with no mark|Item types, with commas between them.
+P petmarks|Pet marks|petmarks|-|-|star ring rating letter clover hundred amulet equipped|Ratings, rings and stars on your pets.
+S On the pet|2
+showPetRatingLetter|Rating letter|.
+showMaxPetStatsMarker|Max Luck and Scale|.
+perfectPetHundred|100 on perfect pets|
+S Your equipped pet|=Show,Color
+showEquippedPetHighlight+equippedPetRingColor|A ring round it|.
+S Pets holding an amulet|=Show,Color
+showPetEquippedMarker+petEquippedMarkerColor|A star|In the amulet's own color, unless you pick one
+L amuletstars|Star colors|Amulet Stars|A color for each amulet's star.
+P inspect|Inspect|inspect|-|inspectGroup|shift hold key fish size armor roll pet percent|See an item's real numbers.
+S The key|1
+inspectKeybind|Inspect key|Hold it over an item.
+inspectMode|How the key works|Hold it down, or press it once.
+S Without the key|1
+inspectAlways|Always show|Everything, or just pets or armor.
+inspectAlwaysFish|Fish size letters|On, whatever the setting above says.
+inspectAlwaysPets|Pet numbers|On, whatever the setting above says.
+inspectAlwaysArmor|Armor rolls|On, whatever the setting above says.
+P tooltips|Tooltips|tooltips|-|-|price stock skin frame worth|What an item says when you hover it.
+S Add to them|1
+petTooltipPrice|A pet's price|From your pet prices, at the top right.
+baitTooltipValue|What a stack of bait is worth|At your bait prices.
+skinTooltipFrames|A frame in the pet's skin colors|For pets wearing a skin.
+P stacks|Stack numbers|stacks|-|smallStackCountGroup|count small bait|The count in an item's corner.
+S Look|1
+useSmallStackCountNumber|Small numbers|So they cover less of the item.
+showStackCountOnBait|How many baits are left|On the bait itself.
+
+H In the server's menus
+P beside|Inventory|beside|showMoonTimer|aroundInventoryGroup,timersCrewGroup|stats tab search timers crew moon tackle vote offline instance|What's beside it: timers, crew, stats and a search.
+S Timers|2
+timersMoon|Moon|.
+timersTackleShop|Tackle Shop|
+timersCosmeticStore|Cosmetic Store|
+timersVote|Votes|
+S People|2
+timersCrew|Crew and friends|.
+timersOffline|Who's offline too|.
+timersInstances|Their instance|
+S Around it|1
+showFishingStatsList|Fishing stats|Opened and closed with the S tab too.
+fishingStatsCountRewardPets|Count reward pets in them|Pets from contests, quests, events and daily missions.
+showSearchBar|Search bar|Above your inventory. What matches gets a red outline.
+P chests|Chests & vault|chests|-|chestsGroup|value worth fish shard pet|What's in them is worth, beside them.
+S Show the worth of|1
+showFishValue|Fish|In the chest or vault, and in your inventory.
+showPetValue|Pets|From your pet prices.
+showItemValue|Shards and items|From your bait and item prices.
+S Pages|1
+scrollWheelScrolling|Turn pages with the mouse wheel|In the vault, auction house and presets.
+P trades|Trades|trades|woodTradeScreen|tradesGroup|money glow value|FOE+'s own trade screen.
+S On it|1
+showTradeValue|What each side is worth|And what you gain or lose.
+tradeMoneyGlow|Glow when money is in|The $ button turns green.
+P baitsort|Bait sorter|baitsort|-|baitSorterGroup|vault order key speed|Puts the baits in your vault in order.
+S Sorting|1
+sortBaitsKeybind|Sort key|Press it with your vault open.
+baitSortOrder|Order|By rarity, amount or name, or how you saved it.
+baitSortTopToBottom|Fill columns first|Off: row by row.
+baitSortClickSpeed|Speed|1 is safest, 8 is fastest.
+P questmenu|Quest menu|quests|-|questsGroup|right click restart|Start the same quest again with one click.
+S Quick start|1
+questRightClickStart|Right-click an empty slot|Starts a quest like the last one you did here.
+questRestartPanel|Panel to pick which|Difficulty and rarity, beside the menu.
+P presetmenu|Presets|presetmenu|presetsPanel|-|fishing presets style|All ten rod and armor presets on one screen.
+S Look|1
+presetsStyle|Style|How its rows look. Classic is the server's own menu.
+P travelmap|Travel map|map|travelMap|-|locations crew island home teleport|The Locations menu as a map you click.
+S Look|1
+travelMapView|Map|Realistic, painted, or the server's own menu.
+S Your crew island|1
+travelMapCrew|Show it on the map|Click it for /crew home.
+travelMapCrewStar|Star for your own home|Takes you on to /crew phome.
+
+T World|world|4|3FA9F5|12406A|Your rod, pets and other players.
+H Your rod
+P bobber|Your bobber|bobber|showNewFishingHook|entityModelGroup|3d model shape size timer style color|The 3D bobber on your line.
+S Which one|1
+L bobbermodel|A figure|Bobber Model|Tralalero, a penguin and more, in place of a bobber.
+L bobber|Colors|Bobber|Pick a style or make your own.
+bobberShape|Shape|Classic is a block, Round is a real float.
+bobberScale|Size|Only you see it.
+bobberFacesYou|Turn to face you|The animals and figures. Off: they keep still.
+S On it|1
+showBaitOnFishingHook|Your bait on the hook|.
+showBobberTimer|Timer|How long it's been out, over the bobber.
+bobberTimerSecondsSuffix|"s" after the time|.
+S Other players|1
+showOtherBobberStyles|Show their styles|For other FOE+ users. Off: all Classic.
+P line|Line and light|line|-|-|color hook glow radius|Your line's color, and the light at the hook.
+S Line|1
+fishingLineColor|Color|Only on your screen.
+S Light at the hook|1
+showLightFishingHook|Glow|The hook gives off light.
+lightRadiusFishingHook|How far|.
+maxLightLevelFishingHook|How bright|.
+P rod|Rods in hand|rod|showFishingRodPositions|rodGroup|scale position x y z|Where rods sit in players' hands.
+S Set it by eye|1
+L rodeditor|Move it on yourself|Rod Editor|Easier than the numbers below.
+S Rod|2
+rodScale|Size|.
+rodXPosition|Left / right|.
+rodYPosition|Up / down|.
+rodZPosition|Forward / back|.
+S Line|2
+lineXPosition|Left / right|.
+lineYPosition|Up / down|.
+lineZPosition|Forward / back|.
+
+H Players and pets
+P players|Players and pets|friends|-|fishHolding|nameplate armor hide floating text background pet name follow two hands holding fish|Name plates, armor, and the pets that follow along.
+S Pets|1
+showPet|Show pets|The ones following players around.
+showPetName|Their names|.
+pets3d+pets3dMine|In 3D|The whole animal, or just its head. The switch: only yours
+L pets3d|3D Pets|3D Pets|See them side by side, and pick.
+S Name plates|1
+showPlayerNamePlate|Show them on players|.
+hideOwnNamePlate|Hide your own|In third person. Others still see it.
+S Players|1
+hideArmor|Hide armor|.
+useBothHandsHoldingFishThirdPerson|Hold fish in both hands|In third person.
+useBothHandsHoldingFishFirstPerson|You too, on your own screen|In first person.
+S Signs|1
+textDisplayBackground|Box behind floating text|Some shaders draw it solid black. Auto hides it only then.
+P foeusers|FOE+ players|plus|-|foePlusPlayersGroup|plus marker icon tab color|How others with FOE+ show up.
+S Show|1
+showFoePlusMarker|+ over their head|.
+showFoePlusIcon|FOE+ icon over their head|.
+showFoePlusTabMarker|+ in the tab list|.
+S Yours|1
+L plus|Your + color|+ Color|What everyone with FOE+ sees after your name.
+P hats|Hats|hat|showHatPositions|hatGroup|height scale|How hats sit on players' heads.
+S Set it by eye|1
+L hateditor|Move it on yourself|Hat Editor|Easier than the numbers below.
+S Numbers|2
+hatHeight|Height|.
+hatScale|Size|.
+P tab|Tab list|tab|-|tabRendererGroup|crew tags|The list while you hold Tab.
+S Look|1
+cleanTabListTags|Tidy rank tags|Small lettered squares.
+showOnlineCrewMembers|Crew at the top|Everyone in your crew who's on, first in the list.
+
+T Money|money|5|F5B82E|5C3F0C|What you tip, and what things are worth.
+P autotip|Auto Tip|tip|enabled|config:autotip|pay chummer reaction never limit|Pays reaction winners and chummers for you.
+S Who, and how much|=Tip them,Amount
+tipReactions+reactionAmount|Reaction winners|.
+tipCommonChummer+commonChummerAmount|Common chummer|.
+tipRareChummer+rareChummerAmount|Rare chummer|.
+tipEpicChummer+epicChummerAmount|Epic chummer|.
+tipLegendaryChummer+legendaryChummerAmount|Legendary chummer|.
+tipMythicalChummer+mythicalChummerAmount|Mythical chummer|.
+S Limits|1
+sessionLimit|Stop after spending|In one session. 0 for no limit.
+L nevertip|People to skip|Never Tip|Names it never pays.
+S Tell me|1
+announceTips|In chat|A line after each tip.
+P baitprices|Bait prices|itemprices|-|-|worth value stock|What a bait of each rarity is worth to you.
+S One bait|2
+baitPriceCommon|Common|.
+baitPriceRare|Rare|.
+baitPriceEpic|Epic|.
+baitPriceLegendary|Legendary|.
+baitPriceMythical|Mythical|.
+S Other prices|1
+L baitprices|A price for one bait, shards and items|Bait & Item Prices|.
+L petprices|Pets|Pet Prices|By rating and rarity.
+
+T Keys|keybinds|6|FF9446|6B2F14|Every key FOE+ listens to. Click one, then press the key you want.
+P keys|Keys|keybinds|-|config:keys|bind controls button hotkey|Click one, then press the key you want. Right-click clears it.
+S Most used|2
+openMainKeybind|FOE+ menu|.
+inspectKeybind|Inspect|.
+sortBaitsKeybind|Sort baits|.
+dismissWarningKeybind|Hide the warning|
+S Fishing|2
+openVariantTrackerKeybind|Variant Tracker|
+openBaitAbuseKeybind|Bait Abuse|
+openSessionSummaryKeybind|Session Summary|
+openWikiKeybind|Wiki|
+openQuestsKeybind|Quests|
+openPresetsKeybind|Presets|
+S Money|2
+openAutotipKeybind|Auto Tip|.
+openPetPricesKeybind|Pet Prices|.
+openBaitPricesKeybind|Bait & Item Prices|
+openTradeHistoryKeybind|Trade History|
+S HUDs|2
+openMoveHudKeybind|Move HUDs|
+openHudEditorKeybind|HUD Editor|
+nextHudPresetKeybind|Next HUD preset|
+S More|2
+openSocialKeybind|Friends|
+openSoundsKeybind|Sounds|
+openShareSetupKeybind|Share Setup|
+
+T Game|settings|7|A9C2DA|34495F|Starting up, resource packs and the odd ones out.
+P start|Starting up|start|-|-|title screen loading main menu|The first things you see.
+S Screens|1
+useCustomTitleScreen|FOE+ title screen|With a button straight to FishOnMC and who's on.
+foeLoadingScreen|FOE+ loading screen|A lake at dusk in place of Mojang's red.
+P packs|Resource packs|packs|-|-|font force texture|Your own packs and the server's.
+S Order|1
+forceOwnResourcePacks|Put mine on top|Rejoin or press F3+T after. A pack that changes the font can hide the server's icons.
+P links|More places|share|-|-|sounds share wiki changelog|Screens of their own.
+S Open|1
+L sounds|Sounds|Sounds|Every FOE+ sound, and your own.
+L share|Your setup as a code|Share Setup|Copy yours, or use someone else's.
+wikiUrl|Wiki link|Where the wiki buttons go.
+L classic|Every option as one plain list|Classic view|The settings library's own screen.
+P developer|Developer|developer|-|config:dev|debug mixin handler log|For testing FOE+. Leave these alone unless you were asked.
+S Testing|1
+enableMod|All of FOE+|Off: nothing of it works.
+debugMode|Debug mode|For testing.
+catchRingAccuracyLog|Catch ring log|Writes each cast to logs/latest.log.

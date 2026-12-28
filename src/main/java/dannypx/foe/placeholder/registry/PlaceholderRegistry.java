@@ -1917,7 +1917,14 @@ public class PlaceholderRegistry {
 
         static MutableComponent getLastCaughtFishVariantIcon() {
             if(!CatchingHandler.instance().getLastCaughtFish().getItemStack().isEmpty()) {
-                return CatchingHandler.instance().getLastCaughtFish().getVariantComponent().copy();
+                var fish = CatchingHandler.instance().getLastCaughtFish();
+                Component c = fish.getVariantComponent();
+                if (c == null || c.getString().isEmpty()) {
+                    Component known = ConstantDataHandler.knownBadge(fish.getVariant());
+                    if (known != null) return known.copy();
+                    return Component.empty();
+                }
+                return c.copy();
             }
             return Component.empty();
 
@@ -2197,7 +2204,12 @@ public class PlaceholderRegistry {
         }
 
         static MutableComponent getFishVariant(List<String> indices) {
-            return ConstantDataHandler.instance().getConstantData().fishData.getOrDefault(FishTagObject.VARIANT, Map.of()).getOrDefault(indices.getFirst(), Component.empty()).copy();
+            Component c = ConstantDataHandler.instance().getConstantData().fishData.getOrDefault(FishTagObject.VARIANT, Map.of()).getOrDefault(indices.getFirst(), Component.empty());
+            if (c.getString().isEmpty()) {
+                Component known = ConstantDataHandler.knownBadge(indices.getFirst());
+                if (known != null) return known.copy();
+            }
+            return c.copy();
         }
 
         static MutableComponent getPetRarity(List<String> indices) {

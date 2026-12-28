@@ -16,7 +16,7 @@ public class FoeRGroupElement extends Element {
 
     public FoeRGroupElement(boolean armor) {
         super(FoeRHotbar.GROUP_W, FoeRHotbar.GROUP_H, 0f, 0f, Alignment.TOP_LEFT,
-                Component.literal(armor ? "Armour bar" : "Rod parts bar"), true);
+                Component.literal(armor ? "Armor bar" : "Rod parts bar"), true);
         this.armor = armor;
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();

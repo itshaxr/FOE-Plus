@@ -126,8 +126,12 @@ public class TopBarElement extends Element {
         middleX = Math.max(middleX, leftEnd + SIDE_GAP);
         middleX = Math.min(middleX, rightStart - SIDE_GAP - middleW);
         // The chummer you're in the range of goes between your name and the location (when it fits there).
-        dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo chummer = Configs.hudConfig.showChummerPanel.get()
+        dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo chummer = Configs.hudConfig.showChummerPanel.get() && Configs.hudConfig.chummerInTopBar.get()
                 ? dannypx.foe.handler.fetch.ChummerHandler.instance().inRange() : null;
+        // (in Move HUDs, what one looks like: it's where the chummer goes, so it has no box there)
+        if (chummer == null && Configs.hudConfig.showChummerPanel.get() && Configs.hudConfig.chummerInTopBar.get()
+                && Minecraft.getInstance().screen instanceof dannypx.foe.screens.MoveElementScreen) chummer = dannypx.foe.handler.fetch.ChummerHandler.instance().sample();
+        chummerRoom = middleX - leftEnd >= chummerWidth(font, dannypx.foe.handler.fetch.ChummerHandler.instance().sample()) + PADDING * 2;
         int chummerX = -1, chummerW = chummer == null ? 0 : chummerWidth(font, chummer);
         if (chummer != null && middleX - leftEnd >= chummerW + PADDING * 2) chummerX = leftEnd + (middleX - leftEnd - chummerW) / 2;
         chummerInBar = chummerX >= 0;
@@ -157,6 +161,13 @@ public class TopBarElement extends Element {
 
     /// The chummer was drawn in the bar this frame (so its own panel stays hidden).
     static boolean chummerInBar = false;
+    /// Whether the bar has room for one, as it is now.
+    private static boolean chummerRoom = true;
+
+    /// The chummer goes in the bar: its box isn't used.
+    static boolean takesChummer() {
+        return Configs.hudConfig.chummerInTopBar.get() && shown() && chummerRoom;
+    }
 
     /// The chummer's picture's size in the bar (bigger with the badge over the time), and the gap before its time.
     private static final int CHUMMER_ICON = 12, CHUMMER_ICON_BIG = 14, CHUMMER_GAP = 2;

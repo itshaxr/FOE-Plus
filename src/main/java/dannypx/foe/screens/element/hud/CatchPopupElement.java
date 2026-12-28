@@ -158,7 +158,7 @@ public class CatchPopupElement extends Element {
         }
         rememberIcon(fish, icon);
         lastFish = fish;
-        Component fIcon = icon, fName = name, fSize = fish.getFishSizeComponent();
+        Component fIcon = icon, fName = name, fSize = fish.getFishSizeBadge();
         float weight = fish.getWeight(), length = fish.getLength();
         boolean full = emptySlots() == 0;
         lines = fishLines(fIcon, fName, fSize, weight, length, bonus, full);
@@ -470,7 +470,7 @@ public class CatchPopupElement extends Element {
             var out = new com.google.gson.JsonObject();
             new java.util.TreeMap<>(icons()).forEach(out::addProperty);
             java.nio.file.Files.createDirectories(iconFile().getParent());
-            java.nio.file.Files.writeString(iconFile(), out.toString());
+            dannypx.foe.helper.WholeFile.write(iconFile(), out.toString());
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
         }
@@ -492,7 +492,7 @@ public class CatchPopupElement extends Element {
         String glyph = icons().get(fish.getFish());
         Component icon = glyph == null ? null : Component.literal(glyph);
         Component name = TextHelper.concat(fish.getRarityComponent(), Component.literal(" "), fish.getName());
-        lines = fishLines(icon, name, fish.getFishSizeComponent(), fish.getWeight(), fish.getLength(), null, false);
+        lines = fishLines(icon, name, fish.getFishSizeBadge(), fish.getWeight(), fish.getLength(), null, false);
         redrawFish = null;
         fishWantsBonus = false;
         shownIsPet = false;

@@ -51,7 +51,8 @@ public enum BobberStyle {
     WAVE("Wave", 33, 0xFFFFFF, 0x2F7FE0, 0x2C2D35),
     FOREST("Forest", 34, 0x2F7A3A, 0x154A20, 0x2C2D35),
     SNOWFLAKE("Snowflake", 35, 0x7FC4F0, 0xFFFFFF, 0x2C2D35),
-    // pictures on every side (animals, fruit, the seasons, sky and weather, flags, blocks and ores)
+    // pictures on every side (animals, fruit, the seasons, sky and weather, flags), most with 3D parts (BobberParts)
+    BEAR("Bear", 89, 0x8F5E38, 0xDDB88A, 0x2C2D35),
     PANDA("Panda", 36, 0xF4F4F4, 0x1E1E22, 0x2C2D35),
     CALICO_CAT("Calico Cat", 37, 0xF0E6D8, 0x5A3A22, 0x2C2D35),
     FOX("Fox", 38, 0xE8732A, 0xFFF4E6, 0x2C2D35),
@@ -91,22 +92,13 @@ public enum BobberStyle {
     ANCHOR("Anchor", 71, 0x1C2A5A, 0xFFFFFF, 0x2C2D35),
     NIGHT_SKY("Night Sky", 72, 0x141A40, 0xFFFFFF, 0x2C2D35),
     BEACH("Beach", 73, 0x4FA8E8, 0xF2D98A, 0x2C2D35),
-    GRASS_BLOCK("Grass Block", 74, 0x5AA83A, 0x5AA83A, 0x2C2D35),
-    STONE("Stone", 75, 0x8A8A8A, 0x6E6E6E, 0x2C2D35),
-    OAK_LOG("Oak Log", 76, 0xB48A4A, 0x7A5028, 0x2C2D35),
-    MAGMA("Magma", 77, 0x3A1010, 0xC8321A, 0x2C2D35),
-    OBSIDIAN("Obsidian", 78, 0x1A1028, 0x3A2060, 0x2C2D35),
-    AMETHYST("Amethyst", 79, 0x6A3CB0, 0x8A5AD8, 0x2C2D35),
-    COAL_ORE("Coal Ore", 80, 0x8A8A8A, 0x2A2A2A, 0x2C2D35),
-    IRON_ORE("Iron Ore", 81, 0x8A8A8A, 0xE0B898, 0x2C2D35),
-    REDSTONE_ORE("Redstone Ore", 82, 0x8A8A8A, 0xE0201A, 0x2C2D35),
-    LAPIS_ORE("Lapis Ore", 83, 0x8A8A8A, 0x2A4ABF, 0x2C2D35),
     SKULL("Skull", 84, 0xE6E6DA, 0x1E1E22, 0x2C2D35),
     WEB("Spider Web", 85, 0x1E1E22, 0xE6E6E6, 0x2C2D35),
     CANDY_CORN("Candy Corn", 86, 0xFFFFFF, 0xF28C1E, 0x2C2D35);
 
     private final String displayName;
-    /// Sent to other players. Never change or reuse one; give a new preset the next number.
+    /// Sent to other players. Never change or reuse one (74 to 83 were the block ones, gone since 1.1.17); give a new preset
+    /// the next number: 90.
     private final int id;
     private final int outer, band, dot;
     private RenderType renderType;

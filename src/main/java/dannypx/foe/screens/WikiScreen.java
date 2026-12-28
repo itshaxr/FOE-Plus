@@ -25,7 +25,7 @@ import java.util.Deque;
 import java.util.Locale;
 
 /**
- * The FishOnMC wiki, in game (O → Tools → Wiki): FOE+ reads its own copy of the wiki's pages, inside the mod (nothing
+ * The FishOnMC wiki, in game (O → Fishing → Wiki): FOE+ reads its own copy of the wiki's pages, inside the mod (nothing
  * is fetched from the internet), and lays them out itself (headings, text, tables, pictures, lists), so nothing opens in
  * your web browser. Links go to their page, ← and → go back and forward
  * (so do the mouse's side buttons), ⌂ goes to the start page, and the search box searches the whole wiki. A click on a
@@ -474,6 +474,7 @@ public class WikiScreen extends Screen {
     @Override
     public void onClose() {
         if (minecraft != null) minecraft.setScreen(parent);
+        dannypx.foe.helper.wiki.WikiNet.releasePictures();
     }
 
     @Override
@@ -569,7 +570,7 @@ public class WikiScreen extends Screen {
             int knobH = Math.max(16, viewH * viewH / Math.max(1, layout.height));
             int knobY = viewTop + (int) ((viewH - knobH) * (scroll / (double) max));
             g.fill(barX, viewTop, barX + 6, viewBottom, 0x40FFFFFF);
-            g.fill(barX, knobY, barX + 6, knobY + knobH, draggingBar ? 0xFFFFFFFF : 0xFFB0B0B0);
+            g.fill(barX, knobY, barX + 6, knobY + knobH, draggingBar ? 0xFFFEFEFE : 0xFFB0B0B0);
         }
 
         if (hover != null) {

@@ -70,6 +70,7 @@ public class LastCaughtPanelElement extends PanelElement {
         Component sizeLore = fish.getFishSizeComponent();
         String sizeWord = fish.getFishSize();
         Component size = sizeWord == null || sizeWord.isBlank() ? sizeLore
+                : sizeWord.trim().equalsIgnoreCase("gigantic") ? StatsPanelElement.GIGANTIC_BADGE
                 : Component.literal(words(sizeWord)).withStyle(st -> st.withColor(colourOf(sizeLore)));
         String group = fish.getString("group");
         if (group == null || group.isBlank()) group = LoreReader.valueAfter(LoreReader.findLine(lore, "group:"), "group:").getString();
@@ -87,7 +88,7 @@ public class LastCaughtPanelElement extends PanelElement {
             rarity = Component.literal("LEGENDARY").withColor(0xFFAA00);
         }
         return build(rarity, Component.empty(), Component.literal("Blue Marlin").withColor(0xFFAA00),
-                Component.literal("Gigantic").withColor(0xFF5555), 512.4f, 140.2f, "billfishes", "sassy");
+                StatsPanelElement.GIGANTIC_BADGE, 512.4f, 140.2f, "billfishes", "sassy");
     }
 
     private static List<Component> build(Component rarity, Component variant, Component name, Component size,

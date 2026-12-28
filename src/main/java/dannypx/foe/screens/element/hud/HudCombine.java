@@ -48,6 +48,8 @@ public final class HudCombine {
         PARTS.put("FpsPanelElement", FpsPanelElement::new);
         PARTS.put("InstancePanelElement", InstancePanelElement::new);
         PARTS.put("LastCaughtPanelElement", LastCaughtPanelElement::new);
+        PARTS.put("SeasonEventPanelElement", SeasonEventPanelElement::new);
+        PARTS.put("CandyCanePanelElement", CandyCanePanelElement::new);
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -118,13 +120,15 @@ public final class HudCombine {
         }
         groups = next;
         save();
+        if (tidyBeside(beside())) saveBeside();
     }
 
     private static void save() {
+        dannypx.foe.handler.store.HudLooks.changed();
         try {
             Path f = FILE.get();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(groups()));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(groups()));
         } catch (Throwable ignored) {
             // kept for this session
         }
@@ -156,10 +160,24 @@ public final class HudCombine {
 
     /// Puts `member` inside `host`, at the end (out of any other HUD first).
     public static void combine(String host, String member) {
+        combine(host, member, Integer.MAX_VALUE);
+    }
+
+    /// The same, under the first `at` you see in there (0: right under `host`'s own lines).
+    public static void combine(String host, String member, int at) {
         if (!canCombine(host, member)) return;
         split(member);
-        groups().computeIfAbsent(host, k -> new ArrayList<>()).add(member);
+        List<String> list = groups().computeIfAbsent(host, k -> new ArrayList<>());
+        list.add(among(list, at), member);
         save();
+        if (tidyBeside(beside())) saveBeside();
+    }
+
+    /// Where in `list` one goes to have `at` of those you see over it (at the end: after the ones switched off too).
+    private static int among(List<String> list, int at) {
+        int i = 0;
+        for (int seen = 0; i < list.size(); i++) if (on(list.get(i)) && seen++ >= at) break;
+        return i;
     }
 
     /// Puts `member` back in its own place.
@@ -171,12 +189,101 @@ public final class HudCombine {
         save();
     }
 
-    /// Moves `member` one up (-1) or down (+1) inside its host.
+    /// The HUDs inside `host` that are switched on, in order: the ones you see in its box.
+    public static List<String> membersOn(String host) {
+        List<String> out = new ArrayList<>(members(host));
+        out.removeIf(m -> !on(m));
+        return out;
+    }
+
+    /// The HUDs beside `host` that are switched on.
+    public static List<String> besideOn(String host) {
+        List<String> out = new ArrayList<>(besideOf(host));
+        out.removeIf(m -> !on(m));
+        return out;
+    }
+
+    /// Every HUD you see in `host`'s box: itself, the ones inside it and the ones beside it (with those stacked there).
+    public static List<String> box(String host) {
+        List<String> out = new ArrayList<>();
+        out.add(host);
+        out.addAll(membersOn(host));
+        for (String side : besideOn(host)) {
+            out.add(side);
+            out.addAll(membersOn(side));
+        }
+        return out;
+    }
+
+    /// Takes `id` out of the box it's in, whichever part of it that is: one inside another, one beside another, or the
+    /// top one (the next one then holds the rest, in the same place). It's back at its own place, or for the top one
+    /// still where the box is: Move HUDs then puts it somewhere clear. False when it wasn't in a box with others.
+    public static boolean takeOut(String id) {
+        // one with pictures keeps the shape it has in the box (the Pet went from narrow to wide as it came out):
+        // under another HUD that's narrow, as the top one it's as you set it
+        String host = hostOf(id);
+        java.util.Map<String, Boolean> shapes = new java.util.LinkedHashMap<>();
+        if (host != null) {
+            shapes.put(id, true);
+            if (membersOn(host).size() == 1) shapes.put(host, dannypx.foe.handler.store.HudLooks.narrow(host, true));
+        } else if (!membersOn(id).isEmpty()) {
+            shapes.put(id, dannypx.foe.handler.store.HudLooks.narrow(id, true));
+            // the one that was under it, on its own now
+            if (membersOn(id).size() == 1) shapes.put(membersOn(id).getFirst(), true);
+        }
+        if (!apart(id)) return false;
+        shapes.forEach((h, narrow) -> {
+            PanelElement p = part(h, true);
+            if (p != null && p.hasIcons() && (dannypx.foe.handler.store.HudLooks.narrow(h, false) != narrow || dannypx.foe.handler.store.HudLooks.get(h).twoColumns))
+                dannypx.foe.handler.store.HudLooks.setNarrow(h, false, narrow);
+        });
+        return true;
+    }
+
+    private static boolean apart(String id) {
+        if (hostOf(id) != null) { split(id); return true; }
+        List<String> in = membersOn(id), side = besideOn(id);
+        if (besideHost(id) != null) {
+            if (in.isEmpty()) { unsetBeside(id); return true; }
+            // the ones stacked under it stay at the side
+            String next = in.getFirst();
+            List<String> rest = new ArrayList<>(members(id));
+            rest.remove(next);
+            groups().remove(id);
+            if (!rest.isEmpty()) groups().put(next, rest);
+            beside().put(next, beside().remove(id));
+            save();
+            saveBeside();
+            return true;
+        }
+        if (in.isEmpty() && side.isEmpty()) return false;
+        String top = in.isEmpty() ? side.getFirst() : in.getFirst();
+        if (!in.isEmpty()) {
+            List<String> rest = new ArrayList<>(members(id));
+            rest.remove(top);
+            groups().remove(id);
+            if (!rest.isEmpty()) groups().put(top, rest);
+        }
+        beside().remove(top);
+        for (var e : beside().entrySet()) if (e.getValue()[0].equals(id)) {
+            String[] v = e.getValue().clone();
+            v[0] = top;
+            e.setValue(v);
+        }
+        copyPlace(id, top);
+        save();
+        tidyBeside(beside());
+        saveBeside();
+        return true;
+    }
+
+    /// Moves `member` one up (-1) or down (+1) inside its host (past any that are switched off: you don't see those).
     public static void move(String member, int by) {
         String host = hostOf(member);
         if (host == null) return;
         List<String> list = groups().get(host);
         int i = list.indexOf(member), j = i + by;
+        while (j >= 0 && j < list.size() && !on(list.get(j))) j += by;
         if (j < 0 || j >= list.size()) return;
         list.remove(i);
         list.add(j, member);
@@ -189,21 +296,26 @@ public final class HudCombine {
         String host = hostOf(member);
         if (host == null) return;
         List<String> list = groups().get(host);
-        if (list.indexOf(member) > 0) { move(member, -1); return; }
+        List<String> seen = membersOn(host);
+        if (seen.indexOf(member) > 0) { move(member, -1); return; }
         List<String> rest = new ArrayList<>(list);
         rest.remove(member);
         rest.addFirst(host);
         groups().remove(host);
         groups().put(member, rest);
-        copyPlace(host, member);
+        String[] side = beside().remove(host);
+        // stacked at another's side: it's the one at that side now
+        if (side != null) beside().put(member, side);
+        else copyPlace(host, member);
         save();
+        if (tidyBeside(beside()) || side != null) saveBeside();
     }
 
     /// Moves `id` one down; the top one (the HUD holding the others) swaps with the first under it.
     public static void down(String id) {
         if (hostOf(id) != null) { move(id, 1); return; }
-        List<String> list = groups().get(id);
-        if (list != null && !list.isEmpty()) up(list.getFirst());
+        List<String> seen = membersOn(id);
+        if (!seen.isEmpty()) up(seen.getFirst());
     }
 
     /// Puts HUD `to` where HUD `from` is (its spot, corner and size), when both have one in the settings.
@@ -217,6 +329,11 @@ public final class HudCombine {
                         || !(b instanceof me.fzzyhmstrs.fzzy_config.validation.ValidatedField<?> vb)) continue;
                 @SuppressWarnings("unchecked")
                 var into = (me.fzzyhmstrs.fzzy_config.validation.ValidatedField<Object>) vb;
+                // its exact place, not only the whole percent (the box moved a little)
+                if (va instanceof me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt ia && vb instanceof me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt ib) {
+                    dannypx.foe.helper.HudFine.set(ib, dannypx.foe.helper.HudFine.get(ia));
+                    continue;
+                }
                 Object v = va.get();
                 // a corner the other can't take (a centre one) is left as it was
                 try { into.accept(v); } catch (RuntimeException ignored) { }
@@ -284,10 +401,25 @@ public final class HudCombine {
         String host = hostOf(id);
         if (host == null) return false;
         PanelElement h = part(host, false);
-        if (h == null || !h.enabled()) return false;
+        if (h == null || !h.carries() || hostOf(host) != null || popsUp(host)) return false;
         if (shownInHost(id)) return true;
         PanelElement self = part(id, false);
         return self == null || !self.enabled() || self.partLines().isEmpty();
+    }
+
+    /// For Move HUD Elements: whether it's a column of another HUD's box there. Not when that one has no box itself (it's
+    /// off, in the top bar, or inside another HUD): then it's its own box to move.
+    public static boolean movesBeside(String id) {
+        String host = besideHost(id);
+        if (host == null || besideHost(host) != null || hostOf(host) != null || popsUp(host)) return false;
+        PanelElement h = part(host, false);
+        return h != null && h.carries();
+    }
+
+    /// One that's only there while something's wrong (Move HUDs has them under Pop-ups): what's joined to it is in its
+    /// own place the rest of the time, so that place is there to move too.
+    private static boolean popsUp(String id) {
+        return id.equals("GearWarningPanelElement") || id.equals("InventoryWarningPanelElement");
     }
 
     /// When each HUD was last drawn inside its host.
@@ -296,6 +428,13 @@ public final class HudCombine {
     /// A host drew `id` inside it just now.
     static void drawn(String id) {
         DRAWN.put(id, System.nanoTime());
+    }
+
+    /// `host` has no box right now: what's joined to it isn't drawn there any more.
+    static void boxGone(String host) {
+        if (DRAWN.isEmpty()) return;
+        for (String id : members(host)) DRAWN.remove(id);
+        for (var e : beside().entrySet()) if (e.getValue()[0].equals(host)) DRAWN.remove(e.getKey());
     }
 
     //region Side by side
@@ -321,14 +460,35 @@ public final class HudCombine {
         } catch (Throwable ignored) {
             // none then
         }
+        if (tidyBeside(beside)) saveBeside();
         return beside;
     }
 
+    /// A HUD beside one that's since gone inside another has nothing to sit beside: it goes beside the one holding it,
+    /// else back to its own place. One that's inside a HUD isn't beside one too. True when it changed.
+    private static boolean tidyBeside(Map<String, String[]> all) {
+        boolean changed = false;
+        for (String member : new ArrayList<>(all.keySet())) {
+            String[] v = all.get(member);
+            String top = hostOf(v[0]);
+            boolean lost = hostOf(member) != null || all.containsKey(v[0]);
+            if (!lost && top == null) continue;
+            changed = true;
+            all.remove(member);
+            if (lost || top.equals(member) || hostOf(top) != null || all.containsKey(top)) continue;
+            String[] moved = v.clone();
+            moved[0] = top;
+            all.put(member, moved);
+        }
+        return changed;
+    }
+
     private static void saveBeside() {
+        dannypx.foe.handler.store.HudLooks.changed();
         try {
             Path f = BESIDE_FILE.get();
             Files.createDirectories(f.getParent());
-            Files.writeString(f, GSON.toJson(beside()));
+            dannypx.foe.helper.WholeFile.write(f, GSON.toJson(beside()));
         } catch (Throwable ignored) {
             // kept for this session
         }
@@ -365,27 +525,81 @@ public final class HudCombine {
         return out;
     }
 
-    /// Whether `member` can go beside `host`: two text HUDs, neither already beside another, `member` not inside one.
+    /// The HUD holding the whole box `id` is in, whichever part of it that is (itself when it's on its own).
+    public static String topOf(String id) {
+        String at = id;
+        for (int i = 0; i < 3; i++) {
+            String up = hostOf(at) != null ? hostOf(at) : besideHost(at);
+            if (up == null || !on(up)) return at;
+            at = up;
+        }
+        return at;
+    }
+
+    /// The HUDs set at `host`'s left (or right) that you see there, each at its own height (and holding the ones stacked
+    /// under it).
+    public static List<String> sideOn(String host, boolean left) {
+        List<String> out = besideOn(host);
+        out.removeIf(s -> besideLeft(s) != left);
+        return out;
+    }
+
+    /// Whether `member` can go beside `host`: two text HUDs, neither already beside another, `member` not inside one
+    /// (that's showing).
     public static boolean canSetBeside(String host, String member) {
         if (!combinable(host) || !combinable(member) || host.equals(member)) return false;
-        if (besideHost(host) != null || hostOf(member) != null || hostOf(host) != null) return false;
+        if (besideHost(host) != null || hostOf(member) != null && on(hostOf(member)) || hostOf(host) != null) return false;
         if (!besideOf(member).isEmpty()) return false;
         return true;
     }
 
-    /// Puts `member` beside `host`, on its `left` or right (replacing whatever was on that side).
-    public static void setBeside(String host, String member, boolean left) {
-        setBeside(host, member, left, 0f);
-    }
-
-    /// The same, `down` of the way down the host (0 its top, 0.5 the middle, 1 its bottom) when it's shorter.
+    /// Puts `member` beside `host`, on its `left` or right, `down` of the way down it (0 its top, 0.5 the middle, 1 its
+    /// bottom) when it's shorter. A side takes as many as you like, each at its own height.
     public static void setBeside(String host, String member, boolean left, float down) {
         if (!canSetBeside(host, member)) return;
+        if (hostOf(member) != null) split(member);
         String side = left ? "left" : "right";
-        beside().entrySet().removeIf(e -> e.getValue()[0].equals(host) && e.getValue()[1].equals(side));
         float d = Float.isFinite(down) ? Math.max(0f, Math.min(1f, down)) : 0f;
+        beside().remove(member);
         beside().put(member, d <= 0f ? new String[]{host, side} : new String[]{host, side, String.valueOf(Math.round(d * 1000f) / 1000f)});
+        save();
         saveBeside();
+    }
+
+    /// Stacks `member` with `onto`, one that's beside a HUD: `at` of the way down the ones you see there (0: over them all).
+    public static void stackBeside(String onto, String member, int at) {
+        String host = besideHost(onto);
+        if (host == null || onto.equals(member) || !canSetBeside(host, member)) return;
+        if (hostOf(member) != null) split(member);
+        beside().remove(member);
+        String[] was = beside().remove(onto);
+        List<String> there = new ArrayList<>(members(onto));
+        there.addFirst(onto);
+        groups().remove(onto);
+        List<String> mine = new ArrayList<>(members(member));
+        mine.addFirst(member);
+        groups().remove(member);
+        there.addAll(among(there, at), mine);
+        // the first one you see holds the others
+        String top = there.stream().filter(HudCombine::on).findFirst().orElse(member);
+        there.remove(top);
+        if (!there.isEmpty()) groups().put(top, there);
+        beside().put(top, was);
+        save();
+        saveBeside();
+    }
+
+    /// How far down each of the ones at a side goes, from where each is set (`want`) and how tall it is, in order from the
+    /// top: none over another, and all inside `room` when they fit in it. No Minecraft in it, for tests.
+    static int[] settle(int[] want, int[] tall, int gap, int room) {
+        int n = want.length, total = -gap;
+        for (int h : tall) total += h + gap;
+        int[] out = new int[n];
+        int y = 0;
+        for (int i = 0; i < n; i++) { out[i] = Math.max(want[i], y); y = out[i] + tall[i] + gap; }
+        int end = Math.max(room, total);
+        for (int i = n - 1; i >= 0; i--) { out[i] = Math.max(0, Math.min(out[i], end - tall[i])); end = out[i] - gap; }
+        return out;
     }
 
     /// Takes `member` from beside its host (back to its own place).
@@ -410,6 +624,7 @@ public final class HudCombine {
         } catch (RuntimeException ignored) {
             // none then
         }
+        tidyBeside(next);
         beside = next;
         saveBeside();
     }
@@ -420,6 +635,12 @@ public final class HudCombine {
         if (host == null || !on(host)) return false;
         Long at = DRAWN.get(id);
         return at != null && System.nanoTime() - at < 1_500_000_000L;
+    }
+
+    /// The same, without making the HUD when there isn't one yet (safe while HUDs are being made).
+    static boolean onIfMade(String id) {
+        PanelElement p = LIVE.get(id);
+        return p == null || p.enabled();
     }
 
     /// Whether the HUD `id` is switched on (for the HUD mover).

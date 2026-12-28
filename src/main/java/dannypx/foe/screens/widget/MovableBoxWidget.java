@@ -1,19 +1,15 @@
 package dannypx.foe.screens.widget;
 
-import dannypx.foe.helper.TextHelper;
 import dannypx.foe.type.Alignment;
 import dannypx.foe.screens.element.Element;
-import dannypx.foe.helper.GuiGraphicsHelper;
 import dannypx.foe.screens.interfaces.ScreenConstants;
 import java.util.List;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.NotNull;
 
 public class MovableBoxWidget extends AbstractWidget implements ScreenConstants {
@@ -40,6 +36,8 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
 
     private void setup(Element element) {
         this.element = element;
+        // all of it: a HUD with others beside it is one box
+        if (element instanceof dannypx.foe.screens.element.hud.PanelElement p) p.measureWhole();
 
         switch (element.alignment) {
             case LEFT, TOP_LEFT, BOTTOM_LEFT -> {
@@ -80,7 +78,11 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
         this.width = element.width;
         this.height = element.height;
         keepOnScreen();
-        // where it starts from when dragged: the place it's shown at (moved on screen if it was off it)
+        startHere();
+    }
+
+    /// Where it starts from when it's next dragged: the place it's shown at.
+    private void startHere() {
         int sw = minecraft.getWindow().getGuiScaledWidth(), sh = minecraft.getWindow().getGuiScaledHeight();
         switch (element.alignment) {
             case LEFT, TOP_LEFT, BOTTOM_LEFT -> this.originalX = getX();
@@ -114,7 +116,7 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
     /// While set, the screen draws the boxes itself, in order ({@link #drawNow}); their usual drawing is skipped.
     public static boolean deferred = false;
 
-    static String keyOf(Element e) {
+    public static String keyOf(Element e) {
         return e.getClass().getName() + "|" + (e.message == null ? "" : e.message.getString());
     }
 
@@ -145,199 +147,130 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
         draw(guiGraphics, mouseX, mouseY);
     }
 
-    private void draw(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        // the middle line it snapped to
-        if (snappedX) {
-            int mx = minecraft.getWindow().getGuiScaledWidth() / 2;
-            guiGraphics.fill(mx, 0, mx + 1, minecraft.getWindow().getGuiScaledHeight(), 0x9955FF55);
+    /// Picked (clicked last): outlined.
+    public boolean picked = false;
+
+    private void draw(GuiGraphics g, int mouseX, int mouseY) {
+        int[] f = frame();
+        if (active && (picked || this.isHovered())) {
+            g.renderOutline(f[0] - 3, f[1] - 3, f[2] + 6, f[3] + 6, picked ? 0xFF3FA9F5 : 0x99FFFFFF);
         }
-        if (snappedY) {
-            int my = minecraft.getWindow().getGuiScaledHeight() / 2;
-            guiGraphics.fill(0, my, minecraft.getWindow().getGuiScaledWidth(), my + 1, 0x9955FF55);
-        }
-        this.renderBox(guiGraphics);
-        this.renderTooltip(guiGraphics, mouseX, mouseY);
-        this.renderAlignment(guiGraphics);
-        this.element.render(guiGraphics);
+        long before = System.nanoTime();
+        this.element.render(g);
+        follow(before);
+        // what it lines up with, while it's dragged
+        if (guideX >= 0) g.fill(guideX, 0, guideX + 1, minecraft.getWindow().getGuiScaledHeight(), 0xC07CC8FF);
+        if (guideY >= 0) g.fill(0, guideY, minecraft.getWindow().getGuiScaledWidth(), guideY + 1, 0xC07CC8FF);
     }
 
-    private void renderAlignment(GuiGraphics guiGraphics) {
-        int screenWidth = minecraft.getWindow().getGuiScaledWidth();
-        int screenHeight = minecraft.getWindow().getGuiScaledHeight();
-
-        switch (element.alignment) {
-            case TOP_LEFT -> {
-                guiGraphics.fill(
-                        getX() - 1,
-                        getY() - 1,
-                        getX() + 1,
-                        getY() + 1,
-                        CommonColors.RED
-                );
-
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() - 1, getY() - 1,
-                        0,0,
-                        CommonColors.RED
-                );
+    /// Its text changed length, or a HUD beside it came or went: the box is what was just drawn.
+    private void follow(long since) {
+        if (element.width <= 0) return;
+        if (!(element instanceof dannypx.foe.screens.element.hud.PanelElement p)) {
+            // the FOE-R boxes and the popups: as big as they were just drawn, from the edge they're held by
+            if (element.width == getWidth() && element.height == getHeight()) return;
+            int dw = getWidth() - element.width, dh = getHeight() - element.height;
+            switch (element.alignment) {
+                case RIGHT, TOP_RIGHT, BOTTOM_RIGHT -> setX(getX() + dw);
+                case TOP, BOTTOM, CENTER -> setX(getX() + getWidth() / 2 - element.width / 2);
+                default -> { }
             }
-            case TOP_RIGHT -> {
-                guiGraphics.fill(
-                        getX() - 1 + getWidth(),
-                        getY() - 1,
-                        getX() + 1 + getWidth(),
-                        getY() + 1,
-                        CommonColors.RED
-                );
-
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() + 1 + getWidth(), getY() - 1,
-                        screenWidth,0,
-                        CommonColors.RED
-                );
+            switch (element.alignment) {
+                case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> setY(getY() + dh);
+                case LEFT, RIGHT, CENTER -> setY(getY() + getHeight() / 2 - element.height / 2);
+                default -> { }
             }
-            case BOTTOM_LEFT -> {
-                guiGraphics.fill(
-                        getX() - 1,
-                        getY() - 1 + getHeight(),
-                        getX() + 1,
-                        getY() + 1 + getHeight(),
-                        CommonColors.RED
-                );
+            this.width = element.width;
+            this.height = element.height;
+            if (deltaX == 0 && deltaY == 0) startHere();
+            return;
+        }
+        // (drawn just now: a place from before, or from the other HUD Style, would put the box back there)
+        Long at = dannypx.foe.screens.element.hud.PanelElement.COPY_DRAWN_AT.get(p.lookId());
+        if (at == null || at - since < 0) return;
+        int[] r = dannypx.foe.screens.element.hud.PanelElement.COPY_DRAWN.get(p.lookId());
+        if (r == null || r[0] == getX() && r[1] == getY() && r[2] == getWidth() && r[3] == getHeight()) return;
+        setX(r[0]);
+        setY(r[1]);
+        this.width = r[2];
+        this.height = r[3];
+        if (deltaX == 0 && deltaY == 0) startHere();
+    }
 
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() - 1, getY() + 1 + getHeight(),
-                        0, screenHeight,
-                        CommonColors.RED
-                );
-            }
-            case BOTTOM_RIGHT -> {
-                guiGraphics.fill(
-                        getX() - 1 + getWidth(),
-                        getY() - 1 + getHeight(),
-                        getX() + 1 + getWidth(),
-                        getY() + 1 + getHeight(),
-                        CommonColors.RED
-                );
+    /// The box as you see it (x, y, width, height): a HUD has some empty room round its border.
+    public int[] frame() {
+        int in = element instanceof dannypx.foe.screens.element.hud.PanelElement p ? p.frameInset() : 0;
+        if (getWidth() <= 2 * in || getHeight() <= 2 * in) in = 0;
+        return new int[]{getX() + in, getY() + in, getWidth() - 2 * in, getHeight() - 2 * in};
+    }
 
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() + 1 + getWidth(), getY() + 1 + getHeight(),
-                        screenWidth, screenHeight,
-                        CommonColors.RED
-                );
-            }
-            case TOP -> {
-                guiGraphics.fill(
-                        getX() - 1 + (getWidth() / 2),
-                        getY() - 1,
-                        getX() + 1 + (getWidth() / 2),
-                        getY() + 1,
-                        CommonColors.RED
-                );
+    /// The corners and sides it can stay put by.
+    public List<Alignment> anchors() {
+        return alignmentList;
+    }
 
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() + (getWidth() / 2), getY() - 1,
-                        screenWidth / 2, 0,
-                        CommonColors.RED
-                );
-            }
-            case BOTTOM -> {
-                guiGraphics.fill(
-                        getX() - 1 + (getWidth() / 2),
-                        getY() - 1 + getHeight(),
-                        getX() + 1 + (getWidth() / 2),
-                        getY() + 1 + getHeight(),
-                        CommonColors.RED
-                );
+    /// Its settings.
+    public void openConfig() {
+        callback.onConfig();
+    }
 
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() + (getWidth() / 2), getY() + 1 + getHeight(),
-                        screenWidth / 2, screenHeight,
-                        CommonColors.RED
-                );
-            }
-            case LEFT -> {
-                guiGraphics.fill(
-                        getX() - 1,
-                        getY() - 1 + (getHeight() / 2),
-                        getX() + 1,
-                        getY() + 1 + (getHeight() / 2),
-                        CommonColors.RED
-                );
+    /// Set while a box is moved by the keys or the panel, not dropped with the mouse (never onto another HUD).
+    public static boolean placing = false;
 
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() - 1, getY() + (getHeight() / 2),
-                        0, screenHeight / 2,
-                        CommonColors.RED
-                );
-            }
-            case RIGHT -> {
-                guiGraphics.fill(
-                        getX() - 1 + getWidth(),
-                        getY() - 1 + (getHeight() / 2),
-                        getX() + 1 + getWidth(),
-                        getY() + 1 + (getHeight() / 2),
-                        CommonColors.RED
-                );
-
-                GuiGraphicsHelper.drawLine(guiGraphics,
-                        getX() + 1 + getWidth(), getY() + (getHeight() / 2),
-                        screenWidth, screenHeight / 2,
-                        CommonColors.RED
-                );
-            }
+    /// Puts it with its top left here, staying put by `a` from now on.
+    public void placeAt(int left, int top, Alignment a) {
+        float sw = minecraft.getWindow().getGuiScaledWidth(), sh = minecraft.getWindow().getGuiScaledHeight();
+        left = Math.round(Math.max(0, Math.min(sw - element.width, left)));
+        top = Math.round(Math.max(0, Math.min(sh - element.height, top)));
+        element.alignment = a;
+        element.setXPercent(switch (a) {
+            case TOP_RIGHT, RIGHT, BOTTOM_RIGHT -> (sw - (left + element.width)) / sw;
+            case TOP, BOTTOM, CENTER -> Math.abs(left + element.width / 2f - sw / 2) <= 1 ? 0.5f : (left + element.width / 2) / sw;   // (just on the middle)
+            default -> left / sw;
+        });
+        element.setYPercent(switch (a) {
+            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> (sh - (top + element.height)) / sh;
+            case LEFT, RIGHT, CENTER -> (top + element.height / 2) / sh;
+            default -> top / sh;
+        });
+        setup(element);
+        placing = true;
+        try {
+            callback.onReleaseExact(element.xPos, element.yPos, element.alignment);
+        } finally {
+            placing = false;
         }
     }
 
-    private void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        if(this.isHovered()) {
-            List<Component> componentList = List.of(
-                    Component.literal(element.message.getString()).withStyle(ChatFormatting.BOLD, ChatFormatting.GOLD),
-                    TextHelper.concat(Component.literal("X Position: ").withStyle(ChatFormatting.GRAY),
-                            Component.literal(String.valueOf(Math.round(element.xPos * 100f)))),
-                    TextHelper.concat(Component.literal("Y Position: ").withStyle(ChatFormatting.GRAY),
-                            Component.literal(String.valueOf(Math.round(element.yPos * 100f)))),
-                    TextHelper.concat(Component.literal("Grows: ").withStyle(ChatFormatting.GRAY),
-                            Component.literal(growsUp(element.alignment) ? "Up (new lines push it up)" : "Down (new lines go below)")),
-                    TextHelper.concat(Component.literal("Wider lines: ").withStyle(ChatFormatting.GRAY),
-                            Component.literal(widens(element.alignment))),
-                    Component.empty(),
-                    Component.literal("Hold Left Click and Drag to change position").withStyle(ChatFormatting.ITALIC),
-                    Component.literal(flipVertical(element.alignment) != null && alignmentList.contains(flipVertical(element.alignment))
-                            ? "Right Click to make it grow " + (growsUp(element.alignment) ? "down" : "up")
-                            : "Right Click to cycle Alignment").withStyle(ChatFormatting.ITALIC),
-                    nextSide(element.alignment) != null
-                            ? Component.literal("Shift + Right Click to make it widen " + widens(nextSide(element.alignment)).toLowerCase(java.util.Locale.ROOT)).withStyle(ChatFormatting.ITALIC)
-                            : Component.empty(),
-                    Component.literal("Middle Click to open " + element.message.getString() + " config")
-                            .withStyle(ChatFormatting.ITALIC)
+    /// The other boxes' frames to line up with (null: don't).
+    public java.util.function.Supplier<List<int[]>> others;
+    private int guideX = -1, guideY = -1;
 
-            );
-
-            guiGraphics.setComponentTooltipForNextFrame(minecraft.font, componentList, mouseX, mouseY);
-        }
+    /// How far to move so one of `mine` meets one of `theirs`: {the move, where they meet}, or null when none is near.
+    static int[] meet(int[] mine, int[] theirs, int[] best) {
+        for (int m : mine) for (int t : theirs) if (Math.abs(t - m) <= SNAP_PX && (best == null || Math.abs(t - m) < Math.abs(best[0]))) best = new int[]{t - m, t};
+        return best;
     }
 
-    private void renderBox(GuiGraphics guiGraphics) {
-        switch (element.alignment) {
-            case LEFT, TOP_LEFT, BOTTOM_LEFT -> GuiGraphicsHelper.drawHorizontalGradient(guiGraphics,
-                    getX() - PADDING_QUART, getY() - PADDING_QUART,
-                    getX() + getWidth() + PADDING_QUART, getY() + getHeight() + PADDING_QUART,
-                    this.isHovered() ? CommonColors.GRAY : CommonColors.DARK_GRAY,
-                    this.isHovered() ? 0x00AAAAAA : 0x00555555);
-            case RIGHT, TOP_RIGHT, BOTTOM_RIGHT -> GuiGraphicsHelper.drawHorizontalGradient(guiGraphics,
-                    getX() - PADDING_QUART, getY() - PADDING_QUART,
-                    getX() + getWidth() + PADDING_QUART, getY() + getHeight() + PADDING_QUART,
-                    this.isHovered() ? 0x00AAAAAA : 0x00555555,
-                    this.isHovered() ? CommonColors.GRAY : CommonColors.DARK_GRAY);
-            case TOP -> guiGraphics.fillGradient(getX() - PADDING_QUART, getY() - PADDING_QUART,
-                    getX() + getWidth() + PADDING_QUART, getY() + getHeight() + PADDING_QUART,
-                    this.isHovered() ? CommonColors.GRAY : CommonColors.DARK_GRAY,
-                    this.isHovered() ? 0x00AAAAAA : 0x00555555);
-            case BOTTOM -> guiGraphics.fillGradient(getX() - PADDING_QUART, getY() - PADDING_QUART,
-                    getX() + getWidth() + PADDING_QUART, getY() + getHeight() + PADDING_QUART,
-                    this.isHovered() ? 0x00AAAAAA : 0x00555555,
-                    this.isHovered() ? CommonColors.GRAY : CommonColors.DARK_GRAY);
+    private void lineUp() {
+        guideX = snappedX ? minecraft.getWindow().getGuiScaledWidth() / 2 : -1;
+        guideY = snappedY ? minecraft.getWindow().getGuiScaledHeight() / 2 : -1;
+        if (others == null) return;
+        int[] f = frame(), x = null, y = null;
+        for (int[] o : others.get()) {
+            x = meet(new int[]{f[0], f[0] + f[2]}, new int[]{o[0], o[0] + o[2]}, x);
+            y = meet(new int[]{f[1], f[1] + f[3]}, new int[]{o[1], o[1] + o[3]}, y);
+        }
+        float sw = minecraft.getWindow().getGuiScaledWidth(), sh = minecraft.getWindow().getGuiScaledHeight();
+        if (x != null && !snappedX && getX() + x[0] >= 0 && getX() + x[0] + getWidth() <= sw) {
+            setX(getX() + x[0]);
+            element.setXPercent(element.xPos + (switch (element.alignment) { case RIGHT, TOP_RIGHT, BOTTOM_RIGHT -> -x[0]; default -> x[0]; }) / sw);
+            guideX = x[1];
+        }
+        if (y != null && !snappedY && getY() + y[0] >= 0 && getY() + y[0] + getHeight() <= sh) {
+            setY(getY() + y[0]);
+            element.setYPercent(element.yPos + (switch (element.alignment) { case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> -y[0]; default -> y[0]; }) / sh);
+            guideY = y[1];
         }
     }
 
@@ -365,34 +298,6 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
         if (this.active && this.visible && this.isMouseOver(click.x(), click.y())) {
             if (click.button() == 0) {
                 this.playDownSound(Minecraft.getInstance().getSoundManager());
-            } else if (click.button() == 1) {
-                this.playDownSound(Minecraft.getInstance().getSoundManager());
-
-                Alignment side = click.hasShiftDown() ? nextSide(element.alignment) : null;
-                Alignment flipped = flipVertical(element.alignment);
-                if (side != null) {
-                    // grows the other way across (right from its left side, left from its right side, or both ways
-                    // from its middle), staying just where it is
-                    int screenW = minecraft.getWindow().getGuiScaledWidth();
-                    int left = getX();
-                    element.alignment = side;
-                    element.xPos = switch (side) {
-                        case TOP_RIGHT, BOTTOM_RIGHT -> (screenW - (left + element.width)) / (float) screenW;
-                        case TOP, BOTTOM -> (left + element.width / 2f) / screenW;
-                        default -> left / (float) screenW;
-                    };
-                } else if (flipped != null && alignmentList.contains(flipped)) {
-                    // grows the other way (down from its top, or up from its bottom), staying just where it is
-                    int screenH = minecraft.getWindow().getGuiScaledHeight();
-                    int top = getY();
-                    element.alignment = flipped;
-                    element.yPos = growsUp(flipped) ? (screenH - (top + element.height)) / (float) screenH : top / (float) screenH;
-                } else {
-                    element.alignment = this.nextAlignment();
-                }
-                this.setup(element);
-
-                callback.onReleaseExact(element.xPos, element.yPos, element.alignment);
             } else if (click.button() == 2) {
                 callback.onConfig();
             }
@@ -428,8 +333,8 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
             case LEFT, RIGHT -> 0.5f;
             default -> (currentHeight / 2f - element.height / 2f) / currentHeight;
         };
-        if (Math.abs(fx - midX) * currentWidth <= SNAP_PX) { fx = midX; snappedX = true; }
-        if (Math.abs(fy - midY) * currentHeight <= SNAP_PX) { fy = midY; snappedY = true; }
+        if (others != null && Math.abs(fx - midX) * currentWidth <= SNAP_PX) { fx = midX; snappedX = true; }
+        if (others != null && Math.abs(fy - midY) * currentHeight <= SNAP_PX) { fy = midY; snappedY = true; }
 
         element.setXPercent(fx);
         element.setYPercent(fy);
@@ -449,6 +354,7 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
                     - element.height);
             case LEFT, RIGHT -> this.setY(Math.round(minecraft.getWindow().getGuiScaledHeight() * element.yPos) - (element.height / 2));
         }
+        lineUp();
     }
 
     @Override
@@ -471,9 +377,15 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
         this.deltaY = 0;
         this.snappedX = false;
         this.snappedY = false;
+        this.guideX = -1;
+        this.guideY = -1;
 
-        this.callback.onReleaseExact(element.xPos, element.yPos, element.alignment);
+        // (only a click: nothing moved, nothing to save, and never dropped onto the HUD under it)
+        if (!still) this.callback.onReleaseExact(element.xPos, element.yPos, element.alignment);
     }
+
+    /// Set when it was only clicked, not dragged.
+    public boolean still = false;
 
     /// The box sits on the screen's middle line across or down (snapped there while dragging): a guide line shows.
     public boolean snappedX = false, snappedY = false;
@@ -487,59 +399,6 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
         /// The exact place (0-1 of the screen); by default its whole percents go to {@link #onRelease}.
         default void onReleaseExact(float x, float y, Alignment alignment) {
             onRelease(Math.round(x * 100f), Math.round(y * 100f), alignment);
-        }
-    }
-
-    /// Anchored at its bottom: it grows upward.
-    static boolean growsUp(Alignment a) {
-        return a == Alignment.BOTTOM_LEFT || a == Alignment.BOTTOM || a == Alignment.BOTTOM_RIGHT;
-    }
-
-    /// The same side, anchored at the other edge (top ↔ bottom), or null.
-    static Alignment flipVertical(Alignment a) {
-        return switch (a) {
-            case TOP_LEFT -> Alignment.BOTTOM_LEFT;
-            case BOTTOM_LEFT -> Alignment.TOP_LEFT;
-            case TOP_RIGHT -> Alignment.BOTTOM_RIGHT;
-            case BOTTOM_RIGHT -> Alignment.TOP_RIGHT;
-            case TOP -> Alignment.BOTTOM;
-            case BOTTOM -> Alignment.TOP;
-            default -> null;
-        };
-    }
-
-    /// Which way the box widens for longer lines.
-    static String widens(Alignment a) {
-        return switch (a) {
-            case TOP_RIGHT, BOTTOM_RIGHT, RIGHT -> "To the left";
-            case TOP, BOTTOM, CENTER -> "Both ways";
-            default -> "To the right";
-        };
-    }
-
-    /// The next corner across on the same edge (left, then middle, then right) this box can use, or null.
-    private Alignment nextSide(Alignment a) {
-        Alignment[] row = switch (a) {
-            case TOP_LEFT, TOP, TOP_RIGHT -> new Alignment[]{Alignment.TOP_LEFT, Alignment.TOP, Alignment.TOP_RIGHT};
-            case BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT -> new Alignment[]{Alignment.BOTTOM_LEFT, Alignment.BOTTOM, Alignment.BOTTOM_RIGHT};
-            default -> null;
-        };
-        if (row == null) return null;
-        int at = java.util.Arrays.asList(row).indexOf(a);
-        for (int k = 1; k < row.length; k++) {
-            Alignment next = row[(at + k) % row.length];
-            if (alignmentList.contains(next)) return next;
-        }
-        return null;
-    }
-
-    private Alignment nextAlignment() {
-        int size = alignmentList.size();
-        int index = alignmentList.indexOf(element.alignment);
-        if(index + 1 != size) {
-            return alignmentList.get(index + 1);
-        } else {
-            return alignmentList.getFirst();
         }
     }
 }

@@ -70,8 +70,36 @@ public final class FoeChat {
         return styled[0] != null ? styled[0] : Component.literal(String.valueOf(c)).setStyle(style.withFont(SMALL_CAPS));
     }
 
+    /// " · " between parts of a line: drawn as the dot, but written " - ", so a copied line never turns it into "?".
     public static Component sep() {
-        return Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY);
+        return Component.literal(" - ").withStyle(style -> style.withColor(ChatFormatting.DARK_GRAY)
+                .withFont(new net.minecraft.network.chat.FontDescription.Resource(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "dot"))));
+    }
+
+    /// A variant's badge for chat lines, written as its word ("ALBINO", "CANDY CANE") in FOE+'s own font: it draws
+    /// as the server's badge, but a copied line reads the word (never "?"). Null for a variant without one.
+    public static Component variantWord(String variant) {
+        String word = switch (variant) {
+            case "albino" -> "ALBINO";
+            case "melanistic" -> "MELANISTIC";
+            case "trophy" -> "TROPHY";
+            case "fabled" -> "FABLED";
+            case "candycane" -> "CANDY CANE";
+            default -> null;
+        };
+        if (word == null) return null;
+        return Component.literal(word).withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                .withFont(new net.minecraft.network.chat.FontDescription.Resource(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, variant + "_word"))));
+    }
+
+    /// A rarity's badge the same way ("mythical": drawn as its badge, copied as "Mythical"). Null when it isn't one.
+    public static Component rarityWord(String rarity) {
+        if (rarity == null || !java.util.Set.of("common", "rare", "epic", "legendary", "mythical").contains(rarity)) return null;
+        return Component.literal(Character.toUpperCase(rarity.charAt(0)) + rarity.substring(1)).withStyle(style -> style.withColor(ChatFormatting.WHITE)
+                .withFont(new net.minecraft.network.chat.FontDescription.Resource(
+                        net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, rarity + "_word"))));
     }
 
     public static Component text(String text) {
@@ -139,6 +167,17 @@ public final class FoeChat {
             .withColor(ChatFormatting.WHITE)
             .withFont(new net.minecraft.network.chat.FontDescription.Resource(
                     net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "gigantic_word"))));
+
+    /// The badge with a space after it that takes no room (the badge has its own gap), but is there in a copied line.
+    public static final Component GIGANTIC_THEN = Component.empty().append(GIGANTIC_WORD)
+            .append(Component.literal(" ").withStyle(GIGANTIC_WORD.getStyle()));
+
+    /// The badge of Albino, Melanistic, Trophy or Fabled (null for any other) and a space.
+    public static Component variantThen(String variant) {
+        if (!java.util.List.of("albino", "melanistic", "trophy", "fabled").contains(variant)) return null;
+        Component word = variantWord(variant);
+        return word == null ? null : Component.empty().append(word).append(Component.literal(" "));
+    }
 
     public static Component itemIcon(net.minecraft.world.item.ItemStack stack) {
         Minecraft mc = Minecraft.getInstance();

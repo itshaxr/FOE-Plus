@@ -117,7 +117,20 @@ public class ConstantDataHandler extends Handler {
             }
         });
 
-        return fieldComponent.get();
+        Component found = fieldComponent.get();
+        if (found.getString().isEmpty()) {
+            Component known = knownBadge(field);
+            if (known != null) return known;
+        }
+        return found;
+    }
+
+    /// A badge FOE+ can't learn from a catch (the fish don't carry it as text): the server's own glyph. Candy Cane.
+    public static Component knownBadge(String field) {
+        if (field == null) return null;
+        String f = field.toLowerCase(java.util.Locale.ROOT).replace(" ", "").replace("_", "");
+        if (f.equals("candycane")) return Component.literal("\uF225").withStyle(net.minecraft.ChatFormatting.WHITE);
+        return null;
     }
 
     public static Stream<String> keysFromField(Map<String, Component> map, String value) {

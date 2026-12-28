@@ -11,7 +11,7 @@ import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 
-/// Settings for auto-tipping, ported from FishOnAutotip (GPL-3.0). Edit them in O → Auto Tip.
+/// Settings for auto-tipping, ported from FishOnAutotip (GPL-3.0). Edit them in O → Money → Auto Tip.
 @Version(version = 1)
 @Translatable.Name("Auto Tip")
 @Translatable.Desc("§7Automatically /pay reaction winners and players who place chummers")

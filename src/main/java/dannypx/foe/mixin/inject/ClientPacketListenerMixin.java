@@ -89,6 +89,8 @@ public abstract class ClientPacketListenerMixin {
     @Inject(method = "handleSetEntityData", at = @At("TAIL"))
     private void injectPostAddEntitySoundInstance(ClientboundSetEntityDataPacket clientboundSetEntityDataPacket, CallbackInfo ci, @Local Entity entity) {
         try {
+        if (entity instanceof Display.TextDisplay lost)
+            dannypx.foe.handler.logic.SnappedFish.onDisplay(lost.getUUID(), lost.getX(), lost.getZ(), lost.getText());
         if(entity instanceof Display.TextDisplay textDisplay
                 && textDisplay.getText().getString().startsWith("CATCH SUMMARY")
                 && !uuids.contains(textDisplay.getUUID())
@@ -121,7 +123,8 @@ public abstract class ClientPacketListenerMixin {
         if (!Minecraft.getInstance().isSameThread()) return;
         if (dannypx.foe.helper.Safe.get("menu open (friend info)", () -> dannypx.foe.handler.logic.FriendInfoHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) { ci.cancel(); return; }
         if (dannypx.foe.helper.Safe.get("menu open (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) { ci.cancel(); return; }
-        if (dannypx.foe.helper.Safe.get("menu open (silent)", () -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) ci.cancel();
+        if (dannypx.foe.helper.Safe.get("menu open (silent)", () -> dannypx.foe.handler.logic.SilentMenuHandler.instance().onOpenScreen(packet.getContainerId(), packet.getTitle().getString()), false)) { ci.cancel(); return; }
+        dannypx.foe.handler.logic.YourClicks.menuOpened();
     }
 
     @Inject(method = "handleContainerContent", at = @At("HEAD"))
@@ -141,17 +144,17 @@ public abstract class ClientPacketListenerMixin {
         dannypx.foe.helper.Safe.run("menu slot (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().onSlot(packet.getContainerId(), packet.getStateId(), packet.getSlot(), packet.getItem()));
     }
 
-    /// The server's click and page sounds for the /comp the Variant Tracker reads hidden: not played.
+    /// The server's click and page sounds for the menus FOE+ reads hidden: not played.
     @Inject(method = "handleSoundEvent", at = @At("HEAD"), cancellable = true)
     private void foe$compSound(net.minecraft.network.protocol.game.ClientboundSoundPacket packet, CallbackInfo ci) {
         if (!Minecraft.getInstance().isSameThread()) return;
-        if (dannypx.foe.helper.Safe.get("sound (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().muteSound(), false)) ci.cancel();
+        if (dannypx.foe.helper.Safe.get("sound (hidden menu)", () -> dannypx.foe.handler.logic.HiddenSounds.mute(packet.getSound().value().location().toString()), false)) ci.cancel();
     }
 
     @Inject(method = "handleSoundEntityEvent", at = @At("HEAD"), cancellable = true)
     private void foe$compEntitySound(net.minecraft.network.protocol.game.ClientboundSoundEntityPacket packet, CallbackInfo ci) {
         if (!Minecraft.getInstance().isSameThread()) return;
-        if (dannypx.foe.helper.Safe.get("sound (comp)", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().muteSound(), false)) ci.cancel();
+        if (dannypx.foe.helper.Safe.get("sound (hidden menu)", () -> dannypx.foe.handler.logic.HiddenSounds.mute(packet.getSound().value().location().toString()), false)) ci.cancel();
     }
 
     @Inject(method = "handleContainerClose", at = @At("HEAD"))
@@ -173,6 +176,14 @@ public abstract class ClientPacketListenerMixin {
                 if (dannypx.foe.handler.logic.FishApproach.onBubble(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
             } else if (type == net.minecraft.core.particles.ParticleTypes.SPLASH || type == net.minecraft.core.particles.ParticleTypes.BUBBLE_POP) {
                 if (dannypx.foe.handler.logic.FishApproach.atOtherBobber(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
+            } else {
+                net.minecraft.world.phys.Vec3 foe$to = dannypx.foe.handler.renderer.Pet3D.trail(packet);
+                if (foe$to != null) {
+                    var foe$at = (dannypx.foe.mixin.accessor.LevelParticlesPacketAccessor) packet;
+                    foe$at.foeplus$setX(foe$to.x);
+                    foe$at.foeplus$setY(foe$to.y);
+                    foe$at.foeplus$setZ(foe$to.z);
+                }
             }
         } catch (Throwable foe$t) {
             if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;

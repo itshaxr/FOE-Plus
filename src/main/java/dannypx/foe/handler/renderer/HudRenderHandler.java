@@ -125,8 +125,10 @@ public class HudRenderHandler extends Handler {
             // mover on top
             List<Pair<String, Element>> order = new ArrayList<>(elements);
             order.sort(java.util.Comparator.comparingLong(e -> dannypx.foe.screens.widget.MovableBoxWidget.raisedOf(e.value2())));
+            // the HUD mover and editor show the HUDs themselves: not a second time under them
+            boolean editing = editing();
             order.forEach(element -> {
-                if (!Configs.mainConfig.enableMod.get()) return;
+                if (!Configs.mainConfig.enableMod.get() || editing && !"top_bar".equals(element.value1())) return;
                 long p = dannypx.foe.handler.logic.FoeProfiler.mark();
                 guiGraphics.nextStratum();
                 dannypx.foe.helper.Safe.draw("hud " + element.value1(), guiGraphics, () -> element.value2().render(guiGraphics));
@@ -134,7 +136,7 @@ public class HudRenderHandler extends Handler {
             });
 
             long p = dannypx.foe.handler.logic.FoeProfiler.mark();
-            if (Configs.mainConfig.enableMod.get()) this.render(guiGraphics);
+            if (Configs.mainConfig.enableMod.get() && !editing) this.render(guiGraphics);
             dannypx.foe.handler.logic.FoeProfiler.end("hud custom HUDs", p);
             p = dannypx.foe.handler.logic.FoeProfiler.mark();
             if (Configs.mainConfig.enableMod.get() && dannypx.foe.handler.logic.ConnectionHandler.instance().isOnServer())
@@ -151,8 +153,14 @@ public class HudRenderHandler extends Handler {
             dannypx.foe.handler.logic.FoeProfiler.end("hud catch ring, maps", p);
         });
 
+        // no crosshair in the middle of the HUD being edited
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (guiGraphics, deltaTracker) -> {
+            if (!editing() && !(net.minecraft.client.Minecraft.getInstance().screen instanceof dannypx.foe.screens.HudPresetsScreen)) vanilla.render(guiGraphics, deltaTracker);
+        });
+
         // the FOE-R HUD Style's bottom bar, in place of the game's hotbar
         HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, vanilla -> (guiGraphics, deltaTracker) -> {
+            if (dannypx.foe.screens.MoveElementScreen.showsHotbar()) return;
             boolean ours = false;
             try {
                 ours = dannypx.foe.screens.element.hud.FoeRHotbar.active();
@@ -172,6 +180,11 @@ public class HudRenderHandler extends Handler {
             if (Configs.mainConfig.enableMod.get()) dannypx.foe.helper.Safe.draw("hud tooltip, loading", guiGraphics, () -> this.renderAfterSubtitles(guiGraphics));
             dannypx.foe.handler.logic.FoeProfiler.end("hud tooltip, loading", p);
         });
+    }
+
+    private static boolean editing() {
+        Screen open = net.minecraft.client.Minecraft.getInstance().screen;
+        return open instanceof dannypx.foe.screens.MoveElementScreen || open instanceof dannypx.foe.screens.HudEditorScreen;
     }
 
     private void render(GuiGraphics guiGraphics) {

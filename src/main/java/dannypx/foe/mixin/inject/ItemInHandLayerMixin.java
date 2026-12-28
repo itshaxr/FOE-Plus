@@ -35,6 +35,19 @@ public abstract class ItemInHandLayerMixin<S extends ArmedEntityRenderState> {
         return settings.isDefault() ? null : settings;
     }
 
+    /// The pets that follow players are heads in an armor stand's hand: that one can be drawn in 3D.
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "submitArmWithItem", require = 0,
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V"))
+    private void foe$pet(ItemStackRenderState item, PoseStack pose, SubmitNodeCollector collector, int light, int overlay, int outline,
+                         com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) S state) {
+        dannypx.foe.handler.renderer.Pet3D.on(state instanceof ArmorStandRenderState ? state : null);
+        try {
+            original.call(item, pose, collector, light, overlay, outline);
+        } finally {
+            dannypx.foe.handler.renderer.Pet3D.on(null);
+        }
+    }
+
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
     private void injectSubmitArmWithItemHead(S armedEntityRenderState, ItemStackRenderState itemStackRenderState, ItemStack itemStack, HumanoidArm humanoidArm, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int packedLight, CallbackInfo ci) {
         try {

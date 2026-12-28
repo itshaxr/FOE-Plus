@@ -171,22 +171,37 @@ public final class CatchRing {
         }
         if (coming >= 0) {
             lastComingAt = now;
-            // a new reading of the trail: where it is, and how long the fish has still to swim from there
-            if (approachAt == 0 || Math.abs(coming - comingValue) > 0.001f) {
-                comingValue = coming;
-                comingChangedAt = now;
-                comingLeftMs = (long) (dannypx.foe.handler.logic.FishApproach.secondsLeft() * 1000f);
-            }
-            coming = swum(now);
-        } else if (approachAt != 0 && mc.player.fishing != null && now - lastComingAt < (approachShown > 0.8f ? HOLD_BITE_MS : HOLD_GAP_MS)) {
-            // the trail lost for a moment (its last splashes by the bobber often can't be seen), or the fish at the
-            // bobber with the reel bar still to come: it keeps swimming in at its own speed, to full at the bite
-            coming = swum(now);
         }
-        if (coming >= 0) {
-            if (approachAt == 0) { approachAt = now; approachShown = 0f; dannypx.foe.handler.logic.CatchRingLog.ringStarted(); }
-            else coming = Math.max(coming, approachShown);   // the same fish: never back
-            approachShown += (coming - approachShown) * 0.3f;
+        // (beside other bobbers a trail can be lost sight of for seconds while its fish swims on: the ring stays till it's due)
+        boolean alone = !dannypx.foe.handler.logic.FishApproach.crowded();
+        // the trail lost for a moment (or the fish held still by the server), or the fish at the bobber with the reel bar
+        // still to come: the ring stays a while
+        if (coming >= 0 || approachAt != 0 && mc.player.fishing != null && (now - lastComingAt < (approachShown > 0.8f ? HOLD_BITE_MS : HOLD_GAP_MS)
+                || !alone && mc.player.fishing.getId() == ringHook && now < pace.due() + 600L)) {
+            if (approachAt == 0 || mc.player.fishing.getId() != ringHook) {
+                ringHook = mc.player.fishing.getId();
+                approachAt = now;
+                pace.start(now);
+                lastSplash = 0L;
+                stoppedAt = 0L;
+                dannypx.foe.handler.logic.CatchRingLog.ringStarted();
+            }
+            long splash = dannypx.foe.handler.logic.FishApproach.splashAt();
+            if ((coming >= 0 || splash > approachAt && dannypx.foe.handler.logic.FishApproach.following()) && splash != lastSplash) {
+                pace.seen(dannypx.foe.handler.logic.FishApproach.secondsLeft() * 1000f, lastSplash == 0L ? Math.max(splash, now - 60L) : splash);
+                lastSplash = splash;
+            }
+            pace.moving(dannypx.foe.handler.logic.FishApproach.swamAt());
+            // (beside other bobbers too, as long as it's known where your fish should be splashing)
+            boolean waits = dannypx.foe.handler.logic.FishApproach.wouldSplash();
+            boolean bit = bitten(now);
+            // (for the accuracy log: how long the fish was held still)
+            if (!bit && waits && pace.stopped(now)) { if (stoppedAt == 0L) stoppedAt = now - RingPace.STOPPED_MS; }
+            else if (stoppedAt != 0L) {
+                dannypx.foe.handler.logic.CatchRingLog.fishStopped(now - stoppedAt, approachShown);
+                stoppedAt = 0L;
+            }
+            approachShown = pace.frame(now, bit, waits);
             if (approachShown >= 0.9f) dannypx.foe.handler.logic.CatchRingLog.ringFull();
             float in = Math.min(1f, (now - approachAt) / 160f);
             float pop = 0.6f + 0.4f * easeOutBack(in);
@@ -201,37 +216,33 @@ public final class CatchRing {
     }
 
     private static long approachAt = 0, lastComingAt = 0;
-    /// The fish's last place on its trail (0-1), when it was read, and how long it had left to the bobber then.
-    private static float comingValue = 0f;
-    private static long comingChangedAt = 0L, comingLeftMs = 0L;
+    /// How full the blue part is, the splash it last went by, and since when the fish has been still.
+    private static final RingPace pace = new RingPace();
+    private static long lastSplash = 0L, stoppedAt = 0L;
+    private static int ringHook = Integer.MIN_VALUE;
     /// The reel bar's last value, and when it last moved.
     private static float reelValue = 0f;
     private static long reelChangedAt = 0L;
 
-    /// How far the fish has come by now: its last place on the trail, and on from there at its own speed (a tenth of
-    /// a block a tick) since; full when it gets to the bobber.
     /// The moment BITE! came up (the fish has really bitten): the blue part fills the rest of the way.
     private static long bitAt = 0L;
+    /// The bobber it bit on: a new cast's fish hasn't bitten.
+    private static int bitHook = Integer.MIN_VALUE;
 
     public static void onBite() {
         bitAt = System.currentTimeMillis();
+        var me = Minecraft.getInstance().player;
+        bitHook = me != null && me.fishing != null ? me.fishing.getId() : Integer.MIN_VALUE;
+        if (stoppedAt != 0L) dannypx.foe.handler.logic.CatchRingLog.fishStopped(bitAt - stoppedAt, approachShown);
+        stoppedAt = 0L;
     }
 
     /// Whether the fish has bitten (within the last few seconds, as the reel bar is still to come).
     private static boolean bitten(long now) {
-        return bitAt != 0L && now - bitAt < HOLD_BITE_MS;
+        var me = Minecraft.getInstance().player;
+        return bitAt != 0L && now - bitAt < HOLD_BITE_MS && me != null && me.fishing != null && me.fishing.getId() == bitHook;
     }
 
-    private static float swum(long now) {
-        if (bitten(now)) return 1f;
-        if (comingLeftMs <= 0) return Math.min(comingValue, BEFORE_BITE);
-        float t = Math.min(1f, (now - comingChangedAt) / (float) comingLeftMs);
-        // never quite full before the bite: the fish's speed can change on the way (the game's wait skips ticks under
-        // a roof), so a guess must not finish the ring early; the reel ring takes over when it really bites
-        return Math.min(BEFORE_BITE, comingValue + (1f - comingValue) * t);
-    }
-    /// The most the blue part fills before the fish has really bitten.
-    static final float BEFORE_BITE = 0.96f;
     /// When the reel bar was last up, and how long after it no fish counts as coming (the catch's own splashes).
     private static long reelEndedAt = 0;
     private static int reelHook = Integer.MIN_VALUE;

@@ -85,7 +85,8 @@ public final class VaultSortHandler {
         Minecraft mc = Minecraft.getInstance();
         BaitSortOrder order = mode == Mode.NAME ? BaitSortOrder.fromVaultName(reverse) : BaitSortOrder.fromVault(mode == Mode.AMOUNT, reverse);
         boolean started = BaitSorterHandler.instance().queueSort(mc, planner(order));
-        if (started && Configs.keyBindConfig.baitSortOrder.get() != order) {
+        if (started && VaultLayoutHandler.inTackleBox()) VaultLayoutHandler.sortedTackleBox(order);
+        else if (started && Configs.keyBindConfig.baitSortOrder.get() != order) {
             Configs.keyBindConfig.baitSortOrder.accept(order);
             Configs.keyBindConfig.save();
         }
@@ -120,8 +121,10 @@ public final class VaultSortHandler {
         // The vault's bottom row holds the page arrows; a chest's rows are all items.
         int itemSlots = ITEM_SLOTS;
         if (screen.getMenu() instanceof ChestMenu chest) {
-            boolean vault = screen.getTitle().getString().startsWith(
-                    dannypx.foe.handler.fetch.GenericContainerScreenHandler.PERSONAL_VAULT_SCREEN_CONTAINER);
+            // (and the tackle box's its Return, Close and lock buttons)
+            String title = screen.getTitle().getString();
+            boolean vault = title.startsWith(dannypx.foe.handler.fetch.GenericContainerScreenHandler.PERSONAL_VAULT_SCREEN_CONTAINER)
+                    || dannypx.foe.handler.fetch.GenericContainerScreenHandler.isTackleBox(title);
             itemSlots = chest.getRowCount() * 9 - (vault ? 9 : 0);
         }
         for (Slot slot : screen.getMenu().slots) {

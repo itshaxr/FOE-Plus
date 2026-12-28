@@ -236,7 +236,12 @@ public final class FileSounds {
                         }
                     }
                     InputStream in = new BufferedInputStream(Files.newInputStream(entry.file()));
-                    return (AudioStream) new net.minecraft.client.sounds.JOrbisAudioStream(in);
+                    try {
+                        return (AudioStream) new net.minecraft.client.sounds.JOrbisAudioStream(in);
+                    } catch (Exception e) {
+                        in.close();     // not a sound after all: its file isn't left open
+                        throw e;
+                    }
                 } catch (Exception e) {
                     throw new java.util.concurrent.CompletionException(e);
                 }

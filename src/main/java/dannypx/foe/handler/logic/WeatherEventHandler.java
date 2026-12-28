@@ -111,6 +111,15 @@ public final class WeatherEventHandler {
     }
     //endregion
 
+    /// The storm or rain is over (chat said so, or a rainbow came), but its icon hasn't left the server's bar yet: the
+    /// server leaves it there, all through a rainbow at least. Until it's gone, or a new one starts, it means nothing.
+    private boolean leftOver = false;
+
+    /// Those icons without a storm's or rain's that's over.
+    public synchronized String withoutOver(String icons) {
+        return !leftOver || icons == null ? icons : icons.replace(Kind.THUNDERSTORM.barIcon, "").replace(Kind.RAIN.barIcon, "").trim();
+    }
+
     //region Chat
     /// "STORM » A Thunderstorm has formed! (+100 Bite Speed)", "STORM » A Supercell has formed!", "STORM » A Thunderstorm
     /// is ongoing (+100 Bite Speed)" (when you join), "STORM » The Supercell has dissipated!", "RAIN » A Rain Shower has
@@ -144,6 +153,7 @@ public final class WeatherEventHandler {
             if (!match && storm && !a.fromChat && a.kind != Kind.RAIN) match = true;
             if (match) end(a, now, true);
         }
+        if (active.isEmpty()) leftOver = true;
     }
 
     static final java.util.regex.Pattern STARTED = java.util.regex.Pattern.compile("\\b(formed|begun|began|started|arrived|rolled in|appeared)\\b");
@@ -153,6 +163,7 @@ public final class WeatherEventHandler {
     /// Returns whether it's a new one (not one already seen).
     private boolean start(Kind kind, long now, boolean exact) {
         load();
+        leftOver = false;
         Active same = null;
         for (Active a : active) if (a.kind == kind) same = a;
         if (same != null && (!exact || same.exactStart && now - same.startedAt < 5_000L)) {
@@ -174,6 +185,7 @@ public final class WeatherEventHandler {
     public synchronized void rainbowCame(long now) {
         load();
         for (Active a : new ArrayList<>(active)) end(a, now, true);
+        leftOver = true;
     }
 
     //region Every tick
@@ -184,13 +196,17 @@ public final class WeatherEventHandler {
         if (place == null || place.isEmpty()) return;
         String bar = icons == null ? "" : icons;
         boolean stormIcon = bar.contains(Kind.THUNDERSTORM.barIcon), rainIcon = bar.contains(Kind.RAIN.barIcon);
+        // (gone from a bar that does show the weather)
+        if (!stormIcon && !rainIcon && !bar.isBlank()) leftOver = false;
+        // under a rainbow the rain or storm is over, whatever the bar still shows
+        boolean rainbow = AlertHandler.instance().isRainbowUp();
+        if (rainbow && (stormIcon || rainIcon)) leftOver = true;
+        if (leftOver) stormIcon = rainIcon = false;
         boolean anyIcon = stormIcon || rainIcon;
         // seen on the bar without its start (joined in the middle), and nothing from chat: counted from now. Chat
         // names the kind; the bar's icon is only a guess (a storm can show the rain's icon too), so it never adds
         // rain next to a storm chat told us about.
         boolean stormKnown = active.stream().anyMatch(a -> a.kind != Kind.RAIN);
-        // under a rainbow the rain or storm is over, whatever the bar still shows
-        boolean rainbow = AlertHandler.instance().isRainbowUp();
         if (rainbow) for (Active a : new ArrayList<>(active)) end(a, now, false);
         if (stormIcon && !stormKnown && !rainbow) active.add(new Active(Kind.THUNDERSTORM, now, false));
         if (rainIcon && !stormIcon && !stormKnown && !rainbow && active.stream().noneMatch(a -> a.kind == Kind.RAIN))
@@ -208,7 +224,10 @@ public final class WeatherEventHandler {
             } else if (a.goneAt == 0L) a.goneAt = now;
             else if (now - a.goneAt >= GONE_MS) { end(a, a.goneAt, true); continue; }
             // never runs on past its longest (wiki), whatever the bar says (one already going when you came: from then)
-            if (now - a.startedAt > a.kind.maxMs + 15_000L) end(a, now, false, false);
+            if (now - a.startedAt > a.kind.maxMs + 15_000L) {
+                end(a, now, false, false);
+                leftOver = true;
+            }
         }
     }
 
@@ -263,7 +282,7 @@ public final class WeatherEventHandler {
             Saved s = new Saved();
             learned.forEach((k, v) -> s.lastedMs.put(k.name(), v));
             Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(s));
+            dannypx.foe.helper.WholeFile.write(file, GSON.toJson(s));
         } catch (Exception e) {
             LOG.accept("[Weather] couldn't save " + file + ": " + e);
         }

@@ -47,6 +47,12 @@ public class GenericContainerScreenHandler extends Handler {
     public static final String TACKLE_BOX_SCREEN_CONTAINER = "Tacklebox\uEEE6\uEEE5\uEEE4\uEEE2핖";
     //endregion
 
+    /// Whether a menu's title is the tackle box's: its top rows hold your baits, its last row the server's buttons
+    /// (Return, Close, the lock).
+    public static boolean isTackleBox(String title) {
+        return title != null && title.startsWith(TACKLE_BOX_SCREEN_CONTAINER);
+    }
+
     //region Methods
     public void init(ContainerScreen genericContainerScreen) {
         if(!Configs.handlerConfig.genericContainerScreenHandler.get()) {
@@ -92,7 +98,7 @@ public class GenericContainerScreenHandler extends Handler {
         }
 
         // Tackle Box Screen
-        else if(genericContainerScreen.getTitle().getString().startsWith(TACKLE_BOX_SCREEN_CONTAINER)) {
+        else if(isTackleBox(genericContainerScreen.getTitle().getString())) {
             TackleBoxScreenRenderHandler.instance().init(genericContainerScreen);
             ScreenMouseEvents.afterMouseClick(genericContainerScreen).register(dannypx.foe.helper.SafeScreen.click("GenericContainerScreenHandler:97", TackleBoxScreenRenderHandler.instance()::checkMouseClick));
             ScreenEvents.remove(genericContainerScreen).register(dannypx.foe.helper.SafeScreen.remove("GenericContainerScreenHandler:98", TackleBoxScreenRenderHandler.instance()::onClose));
@@ -157,7 +163,7 @@ public class GenericContainerScreenHandler extends Handler {
                 ChestScreenRenderHandler.instance().render(screen, guiGraphics, mouseX, mouseY, tickDelta);
             } else if (Objects.equals(genericContainerScreen.getTitle().getString(), PRESETS_SCREEN_CONTAINER)) {
                 PresetsScreenRenderHandler.instance().renderButtonHelp(guiGraphics, true, true);
-            } else if(Objects.equals(genericContainerScreen.getTitle().getString(), TACKLE_BOX_SCREEN_CONTAINER)) {
+            } else if(isTackleBox(genericContainerScreen.getTitle().getString())) {
                 TackleBoxScreenRenderHandler.instance().renderButtonHelp(guiGraphics, true, false);
                 TackleBoxScreenRenderHandler.instance().render(screen, guiGraphics, mouseX, mouseY, tickDelta);
             }

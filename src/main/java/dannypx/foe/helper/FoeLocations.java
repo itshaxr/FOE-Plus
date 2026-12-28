@@ -107,6 +107,13 @@ public final class FoeLocations {
 
     /// The location for a boss-bar/contest name like "Great Lakes" or "Toledo Bend Reservoir", or null.
     public static Location fromName(String displayName) {
+        return displayName == null ? null : BY_NAME.get(displayName);
+    }
+
+    /// (asked for by HUDs and menus every frame)
+    private static final Remembered<Location> BY_NAME = new Remembered<>(FoeLocations::findName);
+
+    private static Location findName(String displayName) {
         String name = displayName.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
         if (name.isEmpty()) return null;
         if (name.equals("medsea")) return Location.MEDITERRANEAN_SEA;     // the panels' short name

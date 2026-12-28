@@ -42,8 +42,15 @@ public class BossEventHandler extends Handler {
         return location;
     }
 
+    /// The weather as it is: without a storm's or rain's icon the server leaves on its bar after it's over (all through
+    /// the rainbow that follows it); then the sun or the moon, by the time.
     public MutableComponent getWeather() {
-        return weather;
+        String icons = weather.getString(), now = dannypx.foe.handler.logic.WeatherEventHandler.instance().withoutOver(icons);
+        if (now.equals(icons)) return weather;
+        if (!now.isEmpty()) return Component.literal(now).withStyle(weather.getStyle());
+        int minute = dannypx.foe.handler.logic.AlertHandler.instance().gameMinute();
+        return minute < 0 ? Component.empty() : minute >= 6 * 60 && minute < 18 * 60 ? Component.literal("\u2600").withColor(0xFFD54A)
+                : Component.literal("\u25CB").withColor(0xD8E2F0);
     }
 
     public MutableComponent getTime() {
@@ -312,6 +319,11 @@ public class BossEventHandler extends Handler {
     /// Every weather icon showing: the parsed weather plus whatever sits right before the time
     /// (for spotting a thunderstorm, an oasis or a gold rush while the moon is up too).
     public String weatherIcons() {
+        return dannypx.foe.handler.logic.WeatherEventHandler.instance().withoutOver(barIcons());
+    }
+
+    /// The same as the server's bar has them, one left over from a storm that's over too.
+    public String barIcons() {
         return weather.getString() + iconsNearTime;
     }
 

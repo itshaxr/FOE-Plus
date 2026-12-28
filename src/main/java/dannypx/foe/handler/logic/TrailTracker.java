@@ -21,6 +21,9 @@ public final class TrailTracker {
     static final int GONE_TICKS = 3;
     /// One known to be coming to a bobber is kept through a longer gap (a lag spike), so the ring doesn't drop it.
     static final int SURE_GONE_TICKS = 10;
+    /// With no other bobber around, longer still: the server can hold a fish where it is for up to a second, and it then
+    /// swims on from there (nobody else's fish could be taken for it).
+    static final int ALONE_GONE_TICKS = 24;
     /// How near a tenth (or two) of a block a tick a splash must close in.
     static final double TOLERANCE = 0.03;
 
@@ -68,7 +71,8 @@ public final class TrailTracker {
         // (only trails that ran out go: a splash far from a bobber says nothing about that bobber's fish. Dropping the
         // trails of every bobber not near this splash wiped your fish's trail whenever any fish splashed 24+ blocks
         // away, which in a busy spot was all the time: the accuracy log's misses, "the best trail to yours got 0 steps")
-        for (List<Trail> list : trails.values()) list.removeIf(t -> tick - t.lastTick > (t.steps >= SURE ? SURE_GONE_TICKS : GONE_TICKS));
+        int sureGone = distances.size() == 1 ? ALONE_GONE_TICKS : SURE_GONE_TICKS;
+        for (List<Trail> list : trails.values()) list.removeIf(t -> tick - t.lastTick > (t.steps >= SURE ? sureGone : GONE_TICKS));
         trails.values().removeIf(List::isEmpty);
         int bestHook = -1;
         Trail best = null;
@@ -118,6 +122,13 @@ public final class TrailTracker {
             if (best == null || t.steps > best.steps) best = t;
         }
         return best;
+    }
+
+    /// Whether a splash `d` blocks from bobber `hook` is where its fish should be by now, had it swum on unseen (in a
+    /// crowd a splash can be taken for someone else's).
+    boolean expected(int hook, double d, long tick) {
+        Trail t = coming(hook, tick);
+        return t != null && tick > t.lastTick && Math.abs(t.last - 0.1 * (tick - t.lastTick) - d) < 0.12;
     }
 
     /// Whether a fish is surely coming to bobber `hook` now.

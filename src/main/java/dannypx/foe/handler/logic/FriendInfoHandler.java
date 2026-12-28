@@ -69,9 +69,15 @@ public final class FriendInfoHandler {
             if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(crewMenuId));
             crewMenuId = -1;
             crewMenuFor = null;
+            if (tookYours) {
+                tookYours = false;
+                YourClicks.openYoursAgain();
+            }
         }
         if (crewNext == null || System.currentTimeMillis() < crewAt) return;
         if (!SilentMenuHandler.instance().isQuietForChatCommand(BETWEEN_MS)) return;
+        // (its menu would take the place of one you have open or have just clicked)
+        if (YourClicks.justNow() || Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return;
         String n = crewNext;
         crewNext = null;
         send(n, "crew");
@@ -84,11 +90,19 @@ public final class FriendInfoHandler {
 
     /// From the packet listener: true when this menu answers our /crew info (it isn't opened).
     public boolean onOpenScreen(int id, String title) {
-        if (crewMenuFor == null || System.currentTimeMillis() > crewMenuUntil) return false;
+        long now = System.currentTimeMillis();
+        if (crewMenuFor == null || now - askingCrewAt > LATE_MS) return false;
+        // (its title isn't known beforehand: one that comes after you've clicked or typed something may be yours)
+        if (!YourClicks.nothingSince(crewNumber)) return false;
+        tookYours = YourClicks.serverMenuOpen();
         crewMenuId = id;
         crewMenuTitle = title;
         crewMenuUntil = 0L;
         return true;
+    }
+
+    public boolean crewMenuOnItsWay() {
+        return crewMenuId != -1 || crewMenuFor != null && System.currentTimeMillis() <= crewMenuUntil;
     }
 
     private String crewMenuTitle = "";
@@ -115,7 +129,15 @@ public final class FriendInfoHandler {
         if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(id));
         crewMenuId = -1;
         crewMenuFor = null;
+        if (tookYours) {
+            tookYours = false;
+            YourClicks.openYoursAgain();
+        }
     }
+
+    private long askingCrewAt = 0L, crewNumber = 0L;
+    private static final long LATE_MS = 10_000L;
+    private boolean tookYours = false;
 
     /// Package-private for tests: the crew's name among a crew menu's texts (its title, then its items' names and
     /// lore): a "Crew: Name" line, else a title that names it; null when none does.
@@ -147,10 +169,11 @@ public final class FriendInfoHandler {
         askingAt = System.currentTimeMillis();
         if (what.equals("crew")) {
             crewMenuFor = name;
+            askingCrewAt = askingAt;
+            crewNumber = YourClicks.next();
             crewMenuUntil = askingAt + ANSWER_MS;
         }
-        SilentMenuHandler.instance().noteBackgroundCommand(cmd);
-        mc.getConnection().sendCommand(cmd);
+        SilentMenuHandler.instance().sendOwnCommand(cmd);
     }
 
     static final Pattern BALANCE_OF = Pattern.compile("(?i)^\\s*balance of\\s+(\\w+)\\s*[»>:]\\s*\\$?\\s*([\\d,]+(?:\\.\\d+)?)");
@@ -215,6 +238,7 @@ public final class FriendInfoHandler {
         if (!crewLine) return false;
         LOG.accept("[FriendInfo] crew reply: " + text);
         String crew = crewIn(text);
+        if ("No crew".equals(crew)) { crewMenuFor = null; crewMenuUntil = 0L; }   // no menu's coming
         if (crew != null) known.put(k, new Info(old.balance(), crew, now));
         return true;
     }

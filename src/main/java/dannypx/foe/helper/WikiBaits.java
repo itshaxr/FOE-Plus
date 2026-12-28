@@ -40,8 +40,13 @@ public final class WikiBaits {
 
     /// "Bonito Live Bait!" → "bonito live bait".
     static String key(String name) {
-        return name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+        return name == null ? "" : KEYS.get(name);
     }
+
+    private static final java.util.regex.Pattern OTHER = java.util.regex.Pattern.compile("[^a-z0-9]+");
+    private static final Remembered<String> KEYS = new Remembered<>(name -> OTHER.matcher(name.toLowerCase(Locale.ROOT)).replaceAll(" ").trim());
+    /// The answers for the whole list: a name's looked for among every bait on it, and menus ask every frame.
+    private static final Remembered<Bait> FOUND = new Remembered<>(name -> find(name, all())), FOUND_ANY = new Remembered<>(name -> findAny(name, all()));
 
     private static final Set<String> LOOSE = Set.of("bait", "live", "cutbait", "of", "the");
 
@@ -119,17 +124,17 @@ public final class WikiBaits {
     }
 
     public static Bait find(String name) {
-        return find(name, all());
+        return name == null ? null : FOUND.get(name);
     }
 
     /// Like find, for names written more loosely (the bait abuse sheet's): "Shiner/Minnow" is the first of them that's
     /// a bait (Shiner Live Bait), and "Mozzarella Cheese Cube" is Mozzarella Cube (one word of it may be extra).
     public static Bait findAny(String name) {
-        return findAny(name, all());
+        return name == null ? null : FOUND_ANY.get(name);
     }
 
-    /// Package-private for tests.
-    static Bait findAny(String name, List<Bait> baits) {
+    /// The same, among these.
+    public static Bait findAny(String name, List<Bait> baits) {
         if (name == null || name.isBlank()) return null;
         Bait b = find(name, baits);
         if (b != null) return b;

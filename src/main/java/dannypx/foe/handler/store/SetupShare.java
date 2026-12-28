@@ -33,7 +33,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Share Setup (O → Tools): your foe+ setup as one code to paste anywhere, and someone else's put in from theirs.
+ * Share Setup (O → Settings): your foe+ setup as one code to paste anywhere, and someone else's put in from theirs.
  *
  * <p>A code has only what's changed from foe+'s own start (so it stays short), in four parts you choose: where your
  * HUDs are; what your HUDs show and how they look (with Chat Lines and alerts); your sounds; and everything else in
@@ -358,11 +358,12 @@ public final class SetupShare {
         if (root.has("only")) o.addProperty("o", root.get("only").getAsString());
         StringBuilder c = new StringBuilder();
         JsonObject cfg = root.getAsJsonObject("cfg");
-        if (cfg != null) for (var e : cfg.entrySet()) c.append(esc(tag(e.getKey()))).append('=').append(esc(shortValue(e.getValue()))).append(';');
+        // (only plain values: a broken settings file can hold anything)
+        if (cfg != null) for (var e : cfg.entrySet()) if (e.getValue().isJsonPrimitive()) c.append(esc(tag(e.getKey()))).append('=').append(esc(shortValue(e.getValue()))).append(';');
         o.addProperty("c", c.toString());
         if (root.has("places") && root.get("places").isJsonObject()) {
             StringBuilder f = new StringBuilder();
-            for (var e : root.getAsJsonObject("places").entrySet()) f.append(esc(tag(e.getKey()))).append('=').append(shortValue(e.getValue())).append(';');
+            for (var e : root.getAsJsonObject("places").entrySet()) if (e.getValue().isJsonPrimitive()) f.append(esc(tag(e.getKey()))).append('=').append(shortValue(e.getValue())).append(';');
             o.addProperty("f", f.toString());
         }
         if (root.has("styles") && root.get("styles").isJsonObject() && root.getAsJsonObject("styles").size() > 0) {
@@ -371,7 +372,7 @@ public final class SetupShare {
                 if (!st.getValue().isJsonObject()) continue;
                 StringBuilder b = new StringBuilder();
                 for (var e : st.getValue().getAsJsonObject().entrySet())
-                    b.append(esc(tag("hud." + e.getKey()))).append('=').append(esc(shortValue(e.getValue()))).append(';');
+                    if (e.getValue().isJsonPrimitive()) b.append(esc(tag("hud." + e.getKey()))).append('=').append(esc(shortValue(e.getValue()))).append(';');
                 y.addProperty(st.getKey(), b.toString());
             }
             o.add("y", y);
@@ -382,6 +383,7 @@ public final class SetupShare {
         if (root.has("sounds")) {
             JsonObject s = new JsonObject();
             for (var e : root.getAsJsonObject("sounds").entrySet()) {
+                if (!e.getValue().isJsonObject()) continue;
                 JsonObject st = e.getValue().getAsJsonObject();
                 JsonArray a = new JsonArray();
                 for (String k : SOUND_FIELDS) {
@@ -759,7 +761,8 @@ public final class SetupShare {
 
     /// One HUD on the little screen in the preview: its name and box, each 0-1 of the screen.
     /// A box on the preview (0-1 of the screen). A HUD's: its HUD Editor id (`look`), and the HUDs combined into it,
-    /// stacked under it and beside it on its left and right (their names), drawn as the one box they make.
+    /// stacked under it and beside it on its left and right (their names; ones stacked at a side together, a line each),
+    /// drawn as the one box they make.
     public record Box(String name, float x, float y, float w, float h, boolean bar, String look,
                       List<String> stacked, List<String> left, List<String> right) {
         public Box(String name, float x, float y, float w, float h, boolean bar) {
@@ -769,9 +772,9 @@ public final class SetupShare {
         /// The HUDs it's made of, in order, with how each sits ("Timers", "Social (inside)", "All-Time Stats (left)").
         public List<String> partsTold() {
             List<String> out = new ArrayList<>();
-            for (String n : left) out.add(n + " (on its left)");
+            for (String s : left) for (String n : s.split("\n")) out.add(n + " (on its left)");
             for (String n : stacked) out.add(n + " (inside, under it)");
-            for (String n : right) out.add(n + " (on its right)");
+            for (String s : right) for (String n : s.split("\n")) out.add(n + " (on its right)");
             return out;
         }
     }
@@ -908,7 +911,7 @@ public final class SetupShare {
         for (Hud h : HUD_LIST) {
             if (h.only() != null && h.only() != style) continue;
             if (!Boolean.TRUE.equals(val(r, h.show(), null))) continue;
-            if (h.stem().equals("petPopup") && val(r, "petCatchStyle", null) != dannypx.foe.type.CatchPopupStyle.FOE) continue;
+            if (h.stem().equals("petPopup") && val(r, "petCatchStyle", null) == dannypx.foe.type.CatchPopupStyle.BOX) continue;
             // inside another HUD that's showing: it shows there, not on its own
             if (h.look() != null && combine != null) {
                 String host = hostIn(combine, h.look());
@@ -945,9 +948,18 @@ public final class SetupShare {
                 Hud mh = HUD_LIST.stream().filter(xx -> e.getKey().equals(xx.look())).findFirst().orElse(null);
                 if (mh == null || !Boolean.TRUE.equals(val(r, mh.show(), null))) continue;
                 float[] ms = sizeOf(mh, scale);
+                String names = mh.name();
+                // the ones stacked there under it
+                if (combine != null && combine.has(e.getKey()) && combine.get(e.getKey()).isJsonArray()) for (JsonElement m : combine.getAsJsonArray(e.getKey())) {
+                    Hud uh = m.isJsonPrimitive() ? HUD_LIST.stream().filter(xx -> m.getAsString().equals(xx.look())).findFirst().orElse(null) : null;
+                    if (uh == null || !Boolean.TRUE.equals(val(r, uh.show(), null))) continue;
+                    float[] us = sizeOf(uh, scale);
+                    ms = new float[]{Math.max(ms[0], us[0]), ms[1] + us[1] - 8 * scale};
+                    names += "\n" + uh.name();
+                }
                 w += ms[0] - 20 * scale;
                 hh = Math.max(hh, ms[1]);
-                ("left".equals(e.getValue().getAsJsonArray().get(1).getAsString()) ? left : rightOf).add(mh.name());
+                ("left".equals(e.getValue().getAsJsonArray().get(1).getAsString()) ? left : rightOf).add(names);
             }
             boolean right = a == dannypx.foe.type.Alignment.TOP_RIGHT || a == dannypx.foe.type.Alignment.BOTTOM_RIGHT || a == dannypx.foe.type.Alignment.RIGHT;
             boolean bottom = a == dannypx.foe.type.Alignment.BOTTOM_LEFT || a == dannypx.foe.type.Alignment.BOTTOM_RIGHT || a == dannypx.foe.type.Alignment.BOTTOM;
@@ -1064,7 +1076,7 @@ public final class SetupShare {
         try {
             JsonObject backup = export(EnumSet.allOf(Part.class), true);
             Files.createDirectories(backupFile().getParent());
-            Files.writeString(backupFile(), GSON.toJson(backup));
+            dannypx.foe.helper.WholeFile.write(backupFile(), GSON.toJson(backup));
         } catch (Exception e) {
             LoggerHandler.error(e);
         }

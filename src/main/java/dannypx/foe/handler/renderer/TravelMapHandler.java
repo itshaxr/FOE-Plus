@@ -272,11 +272,11 @@ public final class TravelMapHandler {
 
     /// The help line under the map, longest first: the first that fits before the Change view button is shown.
     static final String[] HINTS = {
-            "Left-click: travel   Right-click: species   ★: your favourite spot   Scroll: zoom   Drag: move",
-            "Left-click: travel   Right-click: species   ★: favourite   Scroll: zoom   Drag: move",
-            "Click: travel   Right-click: species   ★: favourite   Scroll: zoom   Drag: move",
-            "Click: travel  Right: species  ★: favourite  Scroll: zoom  Drag: move",
-            "Click: travel  ★: favourite  Scroll: zoom"};
+            "Left-click: travel   Right-click: species   ★: your favorite spot   Scroll: zoom   Drag: move",
+            "Left-click: travel   Right-click: species   ★: favorite   Scroll: zoom   Drag: move",
+            "Click: travel   Right-click: species   ★: favorite   Scroll: zoom   Drag: move",
+            "Click: travel  Right: species  ★: favorite  Scroll: zoom  Drag: move",
+            "Click: travel  ★: favorite  Scroll: zoom"};
 
     //region Scroll zoom on the whole map: the picture zooms round the mouse, the places keep their size
     /// How far in the whole map is scrolled (1: all of it), and the top-left corner (0-1) of the part shown.
@@ -735,7 +735,7 @@ public final class TravelMapHandler {
             root.add("_order", order);
             java.nio.file.Path f = namesFile();
             java.nio.file.Files.createDirectories(f.getParent());
-            java.nio.file.Files.writeString(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
+            dannypx.foe.helper.WholeFile.write(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(root));
         } catch (Exception e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
         }
@@ -1145,7 +1145,7 @@ public final class TravelMapHandler {
             g.setTooltipForNextFrame(font, Component.literal("\u2605 Go straight to " + dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(starOver.spot().key())).withStyle(ChatFormatting.GOLD), mouseX, mouseY);
         } else if (poiStar != null) {
             boolean fav = dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(poiStar.entry().spot().key(), poiStar.name());
-            g.setTooltipForNextFrame(font, Component.literal(fav ? "\u2605 Your favourite here: click to remove" : "\u2606 Make this your favourite spot here").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal(fav ? "\u2605 Your favorite here: click to remove" : "\u2606 Make this your favorite spot here").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
         } else if (poiHot != null && !viewMenuOpen) {
             if (poiHot.ownStack()) ItemTooltip.draw(g, font, poiHot.stack(), mouseX, mouseY, placeEventsAndContest(poiHot.entry()));
             else g.setTooltipForNextFrame(font, List.of(Component.literal(poiHot.name()).withStyle(ChatFormatting.WHITE).getVisualOrderText(),
@@ -1515,6 +1515,14 @@ public final class TravelMapHandler {
     /// The very menu screen the place's click opened. Menu ids come round again, so a later menu (the tackle
     /// box, a vault page) can have the same id; only this screen is the spots menu.
     private Screen zoomScreen;
+
+    /// Lets go of the menus last shown (they hold on to the world you've left).
+    public void forgetScreens() {
+        freeScreen = null;
+        zoomScreen = null;
+        zoomMenu = -1;
+    }
+
 
     /// One thing in a menu, as much as telling a spots menu apart needs.
     record Item(String id, String name) {}
@@ -2028,8 +2036,8 @@ public final class TravelMapHandler {
         g.pose().translate(PAD + 2, TITLE_H + MAP_H + 6);
         g.pose().scale(labelScale, labelScale);
         String foot = out ? "Left-click: teleport   Right-click: view species"
-                : autoSpot != null ? (FIRST_SPOT.equals(autoSpot) ? "Going to its first spot" : autoSpot.startsWith(POI) ? "Going to " + autoLabel : "Going to your favourite: " + autoSpot)
-                : "Pick a spot to teleport to   ★ on a spot: make it your favourite";
+                : autoSpot != null ? (FIRST_SPOT.equals(autoSpot) ? "Going to its first spot" : autoSpot.startsWith(POI) ? "Going to " + autoLabel : "Going to your favorite: " + autoSpot)
+                : "Pick a spot to teleport to   ★ on a spot: make it your favorite";
         g.drawString(font, Component.literal(foot).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
         g.pose().popMatrix();
         if (!out) {
@@ -2042,7 +2050,7 @@ public final class TravelMapHandler {
         if (hovered != null && !viewMenuOpen) ItemTooltip.draw(g, font, hovered.stack(), mouseX, mouseY);
         if (starHovered != null && !viewMenuOpen) {
             boolean fav = dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(place.key(), spotName(starHovered.stack()));
-            g.setTooltipForNextFrame(font, Component.literal(fav ? "\u2605 Your favourite here: click to remove" : "\u2606 Make this your favourite spot here").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
+            g.setTooltipForNextFrame(font, Component.literal(fav ? "\u2605 Your favorite here: click to remove" : "\u2606 Make this your favorite spot here").withStyle(ChatFormatting.GOLD), mouseX, mouseY);
         }
     }
 
