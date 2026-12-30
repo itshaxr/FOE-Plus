@@ -67,6 +67,7 @@ final class MenuItems {
         put("offline", Items.SKELETON_SKULL);
         put("editstats", Items.ANVIL);
         put("restore", Items.CHEST);
+        put("otherprofiles", Items.ENDER_CHEST);
         put("importall", Items.CHEST_MINECART);
         put("importdry", Items.DEAD_BUSH);
         put("undo", Items.RECOVERY_COMPASS);

@@ -523,7 +523,7 @@ public final class SetupShare {
     }
 
     private static String modVersion() {
-        return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(dannypx.foe.FishOnMCExtras.MOD_ID)
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(dannypx.foe.FishOnMCExtras.ID)
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
     }
     //endregion

@@ -59,6 +59,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> dannypx.foe.helper.Safe.run("join", () -> this.onJoin(handler, sender, mc)));
         ClientPlayConnectionEvents.DISCONNECT.register(this::onLeave);
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(this::onEndClientTick));
+        ClientTickEvents.END_CLIENT_TICK.register(safeTick(dannypx.foe.screens.WelcomeBackScreen::tick));
         // Test builds: the map scan (/foe map scan), wherever you are.
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.FoeProfiler.tick()));
         // the Session Summary's last-session lines once you're in game, and the trade being made (for Trade History)
@@ -291,6 +292,8 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ChangelogFetcherHandler.instance().fetch(false);
         // FOE+ updates: ask GitHub early so the answer is ready by the time you join.
         if (Configs.mainConfig.updateCheck.get()) dannypx.foe.handler.io.UpdateCheckHandler.instance().fetch();
+        // whether FishOnMC has bobbers or 3D pets of its own by now (FOE+'s are off, then)
+        dannypx.foe.handler.logic.ServerLooks.init();
 
         NearbyDispatcher.init();
     }
@@ -308,6 +311,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ChummerHandler.instance().onLeave();
         TextDisplayHandler.instance().onLeave();
         dannypx.foe.handler.io.UpdateCheckHandler.instance().onLeave();
+        dannypx.foe.handler.logic.ServerLooks.onLeave();
         dannypx.foe.handler.logic.SnappedFish.onLeave();
         // what still held on to the world you've left
         dannypx.foe.handler.renderer.ContainerBoxes.forget();
@@ -372,6 +376,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
             // Check if done loading
             if(LoadingHandler.instance().isLoadingDone()) {
                 dannypx.foe.helper.Safe.run("tick FriendsHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.FriendsHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick FriendsHandler", _p); });
+                dannypx.foe.helper.Safe.run("tick ServerLooks", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.ServerLooks.tick(minecraft); dannypx.foe.handler.logic.FoeProfiler.end("tick ServerLooks", _p); });
                 dannypx.foe.helper.Safe.run("tick UpdateCheckHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.io.UpdateCheckHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick UpdateCheckHandler", _p); });
                 // Fetch
                 dannypx.foe.helper.Safe.run("tick TabOverlayHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); if(Configs.handlerConfig.tabOverlayHandler.get()) TabOverlayHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick TabOverlayHandler", _p); });

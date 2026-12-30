@@ -210,6 +210,8 @@ public final class Pet3D {
         if (of == null || head == null) return false;
         long measured = FoeProfiler.mark();
         try {
+            // (FishOnMC has 3D pets of its own: the server's are the only ones, then)
+            if (dannypx.foe.handler.logic.ServerLooks.pets()) return false;
             if (!ConnectionHandler.instance().isOnServer() || !Configs.mainConfig.enableMod.get()) return false;
             Pet3DStyle style = Configs.rendererConfig.pets3d.get();
             if (style == Pet3DStyle.OFF) return false;
@@ -380,7 +382,7 @@ public final class Pet3D {
     /// trail itself and taken off, so it comes from right behind the pet. And it sends it at head height: a whole
     /// animal on the ground has it come down to it, one that swims keeps it up there.
     public static Vec3 trail(net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket sent) {
-        if (FOLLOWERS.isEmpty() || Configs.rendererConfig.pets3d.get() == Pet3DStyle.OFF || !ConnectionHandler.instance().isOnServer()
+        if (FOLLOWERS.isEmpty() || dannypx.foe.handler.logic.ServerLooks.pets() || Configs.rendererConfig.pets3d.get() == Pet3DStyle.OFF || !ConnectionHandler.instance().isOnServer()
                 || !Configs.mainConfig.enableMod.get()) return null;
         var level = Minecraft.getInstance().level;
         // (a burst over a wide area isn't a trail)

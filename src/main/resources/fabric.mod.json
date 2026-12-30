@@ -1,9 +1,9 @@
 {
 	"schemaVersion": 1,
-	"id": "fishonmcextras",
+	"id": "foeplus",
 	"version": "${version}",
 	"name": "FOE+",
-	"description": "FOE+: FishOnMC-Extras-R with the features of FOECollab and FishOnAutotip merged in. A quality-of-life mod for play.fishonmc.net.",
+	"description": "FOE+: FishOnMC-Extras-R with the features of FOECollab and FishOnAutotip merged in. A fan-made quality-of-life mod for play.fishonmc.net, made with the help of AI. Not affiliated with FishOnMC.",
 	"authors": [
 		"phckd",
 		"DannyPX (FishOnMC-Extras-R, the base of FOE+)"
@@ -29,6 +29,9 @@
 		],
 		"client": [
 			"dannypx.foe.FishOnMCExtrasClient"
+		],
+		"modmenu": [
+			"dannypx.foe.compat.ModMenu"
 		]
 	},
 	"mixins": [
@@ -40,6 +43,9 @@
 		"java": ">=21",
 		"fabric-api": ">=0.141.3+1.21.11",
 		"fzzy_config": ">=0.7.6+1.21.11"
+	},
+	"breaks": {
+		"fishonmcextras": "*"
 	},
 	"custom": {
 		"fzzy_config": [

@@ -64,6 +64,9 @@ public class BobberScreen extends StudioScreen {
     private static final float SIZE_MIN = 1f, SIZE_MAX = 50f;
     private static Kind kind = Kind.ALL;
 
+    /// Under FOE+'s bobbers and 3D pets, always in sight.
+    static final String NOT_THEIRS = "FOE+ is fan-made and not affiliated with FishOnMC.";
+
     private Tab tab = Tab.BOBBERS;
     private String search = "";
     private EditBox find;
@@ -77,6 +80,8 @@ public class BobberScreen extends StudioScreen {
     private int stageY, stageH, sizeY;
     // the right side: where the cards are
     private int gridY, gridH, cols, cardW, cardH;
+    /// Where these come from, at the bottom of the window beside Done.
+    private List<net.minecraft.util.FormattedCharSequence> from = List.of();
 
     // the bobber on the water
     private float yaw = -0.5f, pitch = 0.3f;
@@ -179,7 +184,8 @@ public class BobberScreen extends StudioScreen {
                 find = new EditBox(font, rx + rw - fw + 17, ty + 7, fw - 22, 10, Component.literal("Search"));
                 find.setBordered(false);
                 find.setMaxLength(30);
-                find.setHint(Component.literal("Search").withColor(DIM));
+                String all = "Search " + BobberStyle.values().length + " bobbers";
+                find.setHint(Component.literal(font.width(all) <= fw - 24 ? all : "Search").withColor(DIM));
                 find.setTextColor(TITLE);
                 find.setValue(search);
                 find.setResponder(t -> {
@@ -207,8 +213,10 @@ public class BobberScreen extends StudioScreen {
             cy += 23;
         } else cy += 14;
         gridY = cy;
-        gridH = bottom - 26 - gridY;
         boolean figures = tab == Tab.FIGURES;
+        from = new ArrayList<>(font.split(Component.literal(figures ? "Figures by the makers named on the left, added with the help of AI." : "FOE+'s own bobbers, made with the help of AI."), rw - 72));
+        from.addAll(font.split(Component.literal(NOT_THEIRS), rw - 72));
+        gridH = bottom - Math.max(20, from.size() * 10) - 6 - gridY;
         cols = figures ? Math.max(2, Math.min(3, rw / 130)) : Math.max(3, rw / 88);
         cardW = (rw - 7 - (cols - 1) * 5) / cols;
         int rows = figures ? Math.max(1, (BobberModel.values().length + cols - 1) / cols) : 1;
@@ -502,8 +510,11 @@ public class BobberScreen extends StudioScreen {
             g.fill(rx + rw - 3, gridY, rx + rw, gridY + gridH, 0xFF071220);
             g.fill(rx + rw - 3, by, rx + rw, by + bh, barDrag ? 0xFF7CC8FF : 0xFF3E6C94);
         }
-        String count = tab == Tab.FIGURES ? "" : all.size() + (all.size() == 1 ? " bobber" : " bobbers");
-        g.drawString(font, count, rx, wy + wh - PAD - 14, DIM, false);
+        int y = wy + wh - PAD - Math.max(20, from.size() * 10) + (from.size() < 2 ? 6 : 1);
+        for (var l : from) {
+            g.drawString(font, l, rx, y, SOFT, false);
+            y += 10;
+        }
     }
 
     /// The lake with `show` floating on it.

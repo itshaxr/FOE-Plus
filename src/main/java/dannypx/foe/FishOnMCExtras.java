@@ -14,7 +14,11 @@ import java.util.List;
 import java.util.Optional;
 
 public class FishOnMCExtras implements ModInitializer {
+	/// Where FOE+'s settings folder (config/fishonmcextras) and its own pictures, sounds and fonts live: it stays as it was, so
+	/// nobody loses anything.
 	public static final String MOD_ID = "fishonmcextras";
+	/// FOE+'s own ID as a mod (fabric.mod.json), so it's no longer taken for FOE-R.
+	public static final String ID = "foeplus";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	public static final String SLUG = "iau5kAOK";
 	public static String VERSION = FishOnMCExtras.getModVersion();
@@ -66,7 +70,7 @@ public class FishOnMCExtras implements ModInitializer {
 	}
 
 	private static Optional<ModContainer> getModContainer() {
-		return FabricLoader.getInstance().getModContainer(MOD_ID);
+		return FabricLoader.getInstance().getModContainer(ID);
 	}
 
 	public static String getMinecraftVersion() {

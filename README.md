@@ -7,6 +7,8 @@ It is built on [FishonMC-Extras-R](https://github.com/FishOnExtras/FishonMC-Extr
 [FOECollab](https://github.com/Kimberlyow/FOECollab) (FOE) and [FishOnAutotip](https://github.com/Kimberlyow/FishOnAutotip),
 plus new features of its own.
 
+> **FOE+ is a fan-made mod. It is not affiliated with, made by or endorsed by FishOnMC.** Its code and most of its art, the 3D bobbers and 3D pets included, are made with the help of AI. Bobber figures are by the makers named in the mod.
+
 Press **O** in game to open the FOE+ menu.
 
 **[See the full feature list →](FEATURES.md)**

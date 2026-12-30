@@ -60,7 +60,7 @@ public final class MapScanHandler {
         // can't tell them apart
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc != null && mc.getUser() != null && "2ec73f99-8e46-49ca-993a-618df38d6171".equals(String.valueOf(mc.getUser().getProfileId()))) return true;
-        return FabricLoader.getInstance().getModContainer(FishOnMCExtras.MOD_ID)
+        return FabricLoader.getInstance().getModContainer(FishOnMCExtras.ID)
                 .map(m -> m.getMetadata().getVersion().getFriendlyString().contains("test")).orElse(false);
     }
 

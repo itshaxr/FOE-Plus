@@ -81,6 +81,7 @@ public final class FoerStatsImporter {
     }
 
     private static void autoImport(List<Candidate> found) {
+        if (OldProfile.fresh()) return; // you chose to start with nothing
         StatsDataHandler.StatsDataModel current = StatsDataHandler.instance().getStatsData();
         if (current.importedFoerFrom != null && !current.importedFoerFrom.isEmpty()) return;
         if (!isFresh(current)) return; // never overwrite stats this install already has
@@ -264,8 +265,16 @@ public final class FoerStatsImporter {
 
     /// Walks `base` (up to `depth` folders down) for config/fishonmcextras/data/<uuid>/stats.json.
     static void searchFor(Path base, UUID uuid, int depth, int[] visited, java.util.function.Consumer<Path> found) {
-        if (base == null || !Files.isDirectory(base)) return;
         Path target = Path.of(String.format(STATS_PATH, uuid));
+        gameFolders(base, depth, visited, dir -> {
+            Path f = dir.resolve(target);
+            if (Files.isRegularFile(f)) found.accept(f);
+        });
+    }
+
+    /// Walks `base` (up to `depth` folders down) for game folders: the ones with a config folder in them.
+    static void gameFolders(Path base, int depth, int[] visited, java.util.function.Consumer<Path> found) {
+        if (base == null || !Files.isDirectory(base)) return;
         try {
             Files.walkFileTree(base, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), depth, new java.nio.file.SimpleFileVisitor<>() {
                 @Override
@@ -275,8 +284,7 @@ public final class FoerStatsImporter {
                     if (!dir.equals(base) && SKIP.contains(name)) return java.nio.file.FileVisitResult.SKIP_SUBTREE;
                     // a game folder: check it directly instead of walking its config
                     if (Files.isDirectory(dir.resolve("config"))) {
-                        Path f = dir.resolve(target);
-                        if (Files.isRegularFile(f)) found.accept(f);
+                        found.accept(dir);
                         if (!dir.equals(base)) return java.nio.file.FileVisitResult.SKIP_SUBTREE;
                     }
                     return java.nio.file.FileVisitResult.CONTINUE;

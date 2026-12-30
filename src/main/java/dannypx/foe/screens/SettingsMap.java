@@ -99,7 +99,23 @@ final class SettingsMap {
         }
         read();
         fill(configs, dev);
+        gone();
         for (Topic t : topics) for (Page p : t.pages()) p.sections.removeIf(s -> s.lines.isEmpty());
+    }
+
+    /// FOE+'s bobbers and 3D pets, once FishOnMC has its own: their options and buttons go.
+    private void gone() {
+        Set<String> gone = new HashSet<>();
+        if (dannypx.foe.handler.logic.ServerLooks.bobbers()) gone.addAll(List.of("bobbermodel", "bobber", "showNewFishingHook", "bobberShape", "bobberScale", "bobberFacesYou", "showOtherBobberStyles"));
+        if (dannypx.foe.handler.logic.ServerLooks.pets()) gone.addAll(List.of("pets3d", "pets3dMine"));
+        if (gone.isEmpty()) return;
+        for (Topic t : topics) for (Page p : t.pages()) {
+            if (p.on != null && gone.contains(p.on.fieldName)) {
+                p.on = null;
+                p.blurb = "What shows at your bobber.";
+            }
+            for (Section s : p.sections) s.lines.removeIf(l -> l.link != null ? gone.contains(l.link) : !l.nodes.isEmpty() && l.nodes.getFirst() != null && gone.contains(l.nodes.getFirst().fieldName));
+        }
     }
 
     private void index(Node in) {

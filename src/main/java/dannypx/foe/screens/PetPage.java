@@ -96,7 +96,7 @@ final class PetPage implements MenuPage {
             petLuck = max[0];
             petScale = max[1];
             petName = p.getName().getString().replaceAll("[\\uE000-\\uF8FF]", "").trim().replaceAll("\\s+[Pp]et$", "");
-            petModel = dannypx.foe.helper.Safe.get("pet model", () -> dannypx.foe.handler.renderer.Pet3D.fileOf(p.getItemStack(), petName), null);
+            petModel = dannypx.foe.handler.logic.ServerLooks.pets() ? null : dannypx.foe.helper.Safe.get("pet model", () -> dannypx.foe.handler.renderer.Pet3D.fileOf(p.getItemStack(), petName), null);
             pet = p;
         } catch (RuntimeException ignored) {
             // no pet to read

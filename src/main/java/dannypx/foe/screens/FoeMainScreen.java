@@ -89,6 +89,12 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         Section(String name, String icon, String blurb, int colour, int dark) {
             this.name = name; this.icon = icon; this.blurb = blurb; this.colour = colour; this.dark = dark;
         }
+
+        /// What's in it now (no bobbers or 3D pets once FishOnMC has its own).
+        String about() {
+            if (this != LOOK || !dannypx.foe.handler.logic.ServerLooks.bobbers() && !dannypx.foe.handler.logic.ServerLooks.pets()) return blurb;
+            return dannypx.foe.handler.logic.ServerLooks.bobbers() ? dannypx.foe.handler.logic.ServerLooks.pets() ? "Your line, + and item icons." : "Your pets, line, + and item icons." : "Your bobber, line, + and item icons.";
+        }
     }
 
     /// The section shown, kept while the game runs.
@@ -159,11 +165,12 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         out.add(tool(s, "All HUD Settings", "hudsettings", "Which panels show, and what's on them.", "options config", () -> openConfig("hud_config")));
 
         s = Section.LOOK;
-        out.add(tool(s, "Bobber Model", "bobbermodel", "A figure in place of your bobber.", "tralalero tung penguin sleepy",
+        // (once FishOnMC has its own of these, FOE+'s are gone)
+        if (!dannypx.foe.handler.logic.ServerLooks.bobbers()) out.add(tool(s, "Bobber Model", "bobbermodel", "A figure in place of your bobber.", "tralalero tung penguin sleepy",
                 () -> Component.literal(Configs.rendererConfig.bobberModel.get().displayName()), () -> to(BobberScreen.figures(this))));
-        out.add(tool(s, "Bobber", "bobber", "Your 3D bobber's colors.", "color shape",
+        if (!dannypx.foe.handler.logic.ServerLooks.bobbers()) out.add(tool(s, "Bobber", "bobber", "Your 3D bobber's colors.", "color shape",
                 () -> Component.literal(Configs.rendererConfig.bobberStyle.get().displayName()), () -> to(new BobberScreen(this))));
-        out.add(tool(s, "3D Pets", "pets3d", "The pets that follow you, in 3D.", "pet model whole animal head skin rabbit",
+        if (!dannypx.foe.handler.logic.ServerLooks.pets()) out.add(tool(s, "3D Pets", "pets3d", "The pets that follow you, in 3D.", "pet model whole animal head skin rabbit",
                 () -> Component.literal(Configs.rendererConfig.pets3d.get().displayName()), () -> open(pets3d, Section.LOOK)));
         out.add(tool(s, "Line", "line", "Your line's color. Only you see it.", "color fishing", FoeMainScreen::lineValue,
                 () -> to(new ColorPickerScreen(this, "Fishing line", Configs.rendererConfig.fishingLineColor.get(), 0x000000,
@@ -191,6 +198,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         out.add(tool(s, "Keybinds", "keybinds", "Every key FOE+ listens to.", "keys controls", () -> openConfig("keybinding_config")));
         out.add(tool(s, "Sounds", "sounds", "Every FOE+ sound, and your own.", "alerts volume music", () -> to(new SoundsScreen(this))));
         out.add(tool(s, "Share Setup", "share", "Copy your setup as a code, or use someone else's.", "export import code", () -> to(new ShareSetupScreen(this))));
+        out.add(tool(s, "Other Profiles", "otherprofiles", "Your setup and stats from another profile.", "transfer copy move version import 1.21.11 26 instance fresh reset", () -> open(profiles, Section.SETTINGS)));
         out.add(tool(s, "Triggers", "triggers", "Chat triggers, timers, notifications, snippets.", "more tools tracker event", () -> to(new MainScreen(this))));
         out.add(tool(s, "Changelog", "changelog", "What's new in each version.", "update news", () -> to(new ChangelogScreen(this))));
         return out;
@@ -463,6 +471,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     private final Pet3DPage pets3d = new Pet3DPage();
     private final TrackerPage tracker = new TrackerPage();
     private final SessionPage session = new SessionPage();
+    private final ProfilePage profiles = new ProfilePage();
     /// The one open, or null; and the section its card was in (Home's, or its own), or null: opened by its key.
     private MenuPage page = null;
     private Section pageFrom = null;
@@ -850,7 +859,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         if (font.width(title) * 2 + title.length() * 2 > cw - 24) title = searching ? "Search" : section.name;
         MenuPage p = page();
         if (p != null) title = p.title();
-        scene(g, searching ? Section.HOME : section, title, p != null ? p.blurb() : !searching ? section.blurb
+        scene(g, searching ? Section.HOME : section, title, p != null ? p.blurb() : !searching ? section.about()
                 : (found == 0 ? "Nothing in the menu for" : found + (found == 1 ? " match for" : " matches for")) + " \"" + query.trim() + "\"");
 
         if (!searching && section == Section.HOME && cardRows == 0) {
@@ -940,6 +949,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         String note = switch (section) {
             case MONEY -> "Which chummers to tip, how much, and who to never tip: on the Auto Tip card.";
             case LOOK -> "What each one is set to now shows on its card.";
+            case SETTINGS -> "FOE+ is a fan-made mod, made with the help of AI. It is not affiliated with FishOnMC.";
             default -> null;
         };
         if (note != null) {

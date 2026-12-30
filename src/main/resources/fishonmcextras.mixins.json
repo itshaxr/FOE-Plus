@@ -16,6 +16,7 @@
   },
   "client": [
     "inject.PackRepositoryMixin",
+    "inject.FzzyTitleMixin",
     "accessor.AbstractSelectionListAccessor",
     "accessor.AnvilScreenAccessor",
     "accessor.FishingHookAccessor",

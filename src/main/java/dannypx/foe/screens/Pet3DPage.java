@@ -60,7 +60,8 @@ final class Pet3DPage implements MenuPage {
         Pet3DStyle[] all = Pet3DStyle.values();
         // which pets have one, and whose: under the cards
         List<FormattedCharSequence> made = font.split(Component.literal(made()), w - 18);
-        int under = 34 + made.size() * 10 + 8, cardsH = h - under - PAD, cw = (w - 2 * PAD) / 3;
+        List<FormattedCharSequence> from = font.split(Component.literal("FOE+'s own models, made with the help of AI from the look of the server's pets. " + BobberScreen.NOT_THEIRS), w - 18);
+        int under = 34 + made.size() * 10 + 8 + from.size() * 10 + 9, cardsH = h - under - PAD, cw = (w - 2 * PAD) / 3;
         for (int i = 0; i < all.length; i++) card(all[i], i, x + i * (cw + PAD), i == 2 ? w - 2 * (cw + PAD) : cw, cardsH, all[i] == now);
 
         int top = y + h - under;
@@ -79,6 +80,12 @@ final class Pet3DPage implements MenuPage {
         int ly = top + 37;
         for (FormattedCharSequence l : made) {
             g.drawString(font, l, x + 9, ly, SAY, false);
+            ly += 10;
+        }
+        g.fill(x + 9, ly + 2, x + w - 9, ly + 3, LINE);
+        ly += 9;
+        for (FormattedCharSequence l : from) {
+            g.drawString(font, l, x + 9, ly, FoeSettingsScreen.SOFT, false);
             ly += 10;
         }
     }

@@ -90,6 +90,7 @@ public abstract class FishingHookRendererMixin {
             if(ConnectionHandler.instance().isOnServer()
                     && Configs.mainConfig.enableMod.get()
                     && Configs.rendererConfig.showNewFishingHook.get()
+                    && !dannypx.foe.handler.logic.ServerLooks.bobbers()
                     && Configs.mixinConfig.fishingHookRendererMixinVertex.get()
             ) {
                 ci.cancel();
@@ -107,6 +108,7 @@ public abstract class FishingHookRendererMixin {
             if(ConnectionHandler.instance().isOnServer()
                     && Configs.mainConfig.enableMod.get()
                     && Configs.rendererConfig.showNewFishingHook.get()
+                    && !dannypx.foe.handler.logic.ServerLooks.bobbers()
                     && Configs.mixinConfig.fishingHookRendererMixinSubmit.get()
             ) {
                 // Your preset on your bobber, other FOE+ users' presets on theirs, Classic otherwise.

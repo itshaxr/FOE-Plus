@@ -6,7 +6,7 @@ Everything FOE+ adds to **play.fishonmc.net**. Press **O** in game to open the F
   <img src="docs/images/foe-plus-menu.png" alt="The FOE+ menu" width="640">
 </p>
 
-**Contents:** [The O menu](#the-o-menu) · [HUD panels](#hud-panels) · [Settings](#settings) · [HUD Editor](#hud-editor) · [Alerts](#alerts) · [Chat notifications](#chat-notifications) · [Pets](#pets) · [Pet Prices](#pet-prices) · [Rod parts](#rod-parts) · [Dry streaks & stats](#dry-streaks--stats) · [Contests](#contests) · [Travel map](#travel-map) · [Fishing presets](#fishing-presets) · [Personal Vault & bait](#personal-vault--bait) · [Tools](#tools) · [Sounds](#sounds) · [Keybinds](#keybinds) · [From FOE-R](#from-foe-r)
+**Contents:** [The O menu](#the-o-menu) · [HUD panels](#hud-panels) · [Settings](#settings) · [HUD Editor](#hud-editor) · [Alerts](#alerts) · [Chat notifications](#chat-notifications) · [Pets](#pets) · [Pet Prices](#pet-prices) · [Rod parts](#rod-parts) · [Dry streaks & stats](#dry-streaks--stats) · [Contests](#contests) · [Travel map](#travel-map) · [Fishing presets](#fishing-presets) · [Personal Vault & bait](#personal-vault--bait) · [Tools](#tools) · [Sounds](#sounds) · [Keybinds](#keybinds) · [New Minecraft profile](#new-minecraft-profile) · [From FOE-R](#from-foe-r)
 
 ---
 
@@ -433,6 +433,22 @@ All keys can be changed in **O → Settings**.
 
 ---
 
+## Bobbers and 3D pets: only until FishOnMC has its own
+
+**FOE+'s 3D bobbers and 3D pets are only there while the server doesn't have any.** Once FishOnMC has its own, FOE+'s are off altogether, in every version: they aren't drawn, their pages, cards and options are gone, and you're told once in chat. Bobbers and pets go separately, and everything else (your line's color, the bobber timer, the bait on the hook) stays.
+
+- **How it knows:** the server's resource pack gets bobber or pet models it didn't have, the server shows one in the world, or the switch in FOE+'s GitHub repository is flipped. That switch is a small file FOE+ reads as the game starts and every 10 minutes on the server; nothing about you is sent.
+- **Made with AI, and not theirs:** the Bobber and 3D Pets pages say that FOE+'s models are made with the help of AI, and that FOE+ is fan-made and not affiliated with FishOnMC. **O → Settings** says it for the whole mod.
+
+## New Minecraft profile
+
+**A new profile starts with your setup.** Open FOE+ in a new instance (a newer Minecraft, say) and it finds the profile you played before and brings everything over by itself: stats, HUDs and layout, colors, sounds (your own files too), settings, keybinds, prices and friends. The title screen then says which one it used, with **Another profile** and **Start fresh** if you want something else.
+
+- **Changing over later:** **O → Settings → Other Profiles** lists every profile with FOE+ in it, with its Minecraft version, when you last played it and your fish and pets there. Pick one, then close Minecraft and open it again.
+- **Nothing is lost:** the other profile is only read, never changed, and what you had here is kept in the config folder (`foeplus_before_` and the date).
+- **After that they're separate:** what you change or catch in one isn't copied to the other.
+- **Different versions see each other:** bobbers, + colors, hats and rods show between FOE+ players on 1.21.11 and 26.3.
+
 ## From FOE-R
 
 FOE+ keeps everything from FishonMC-Extras-R. Most of it is in the same places as the rest of FOE+; its triggers, timers, notifications and snippets are under **O → Settings → Triggers**:
@@ -445,4 +461,4 @@ FOE+ keeps everything from FishonMC-Extras-R. Most of it is in the same places a
 
 ---
 
-<sub>FOE+ is built on [FishonMC-Extras-R](https://github.com/FishOnExtras/FishonMC-Extras-R), with features from [FOECollab](https://github.com/Kimberlyow/FOECollab) and [FishOnAutotip](https://github.com/Kimberlyow/FishOnAutotip). Licensed under the AGPL-3.0. Not affiliated with Mojang, Microsoft or the FishOnMC server.</sub>
+<sub>FOE+ is fan-made, made with the help of AI, and not affiliated with FishOnMC. It is built on [FishonMC-Extras-R](https://github.com/FishOnExtras/FishonMC-Extras-R), with features from [FOECollab](https://github.com/Kimberlyow/FOECollab) and [FishOnAutotip](https://github.com/Kimberlyow/FishOnAutotip). Licensed under the AGPL-3.0. Not affiliated with Mojang, Microsoft or the FishOnMC server.</sub>

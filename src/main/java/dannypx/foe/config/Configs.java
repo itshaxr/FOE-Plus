@@ -4,6 +4,11 @@ import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
 import me.fzzyhmstrs.fzzy_config.api.RegisterType;
 
 public class Configs {
+    // before any of them is read: a new Minecraft profile gets everything from the one you played before
+    static {
+        dannypx.foe.handler.io.OldProfile.before();
+    }
+
     public static MainConfig mainConfig = ConfigApiJava.registerAndLoadConfig(MainConfig::new, RegisterType.CLIENT);
 
     public static HUDConfig hudConfig = ConfigApiJava.registerAndLoadConfig(HUDConfig::new, RegisterType.CLIENT);
