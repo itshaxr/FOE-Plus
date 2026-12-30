@@ -6,7 +6,7 @@ import dannypx.foe.handler.fetch.BossEventHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -316,7 +316,7 @@ public final class TravelMapHandler {
         Entry hit = entryAt(entries(chest), mx, my);
         if (amount > 0 && hit != null && hit.spot() != null && mc.gameMode != null && mc.player != null) {
             // as a left click on it: into the place, its spots shown
-            mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, hit.slot(), 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(chest.getMenu().containerId, hit.slot(), 0, ContainerInput.PICKUP, mc.player);
             zoomSpot = hit.spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1; autoSpot = null; autoClicked = false;
             noteTrip(hit.spot(), null);
             click(mc);
@@ -440,7 +440,7 @@ public final class TravelMapHandler {
     /// Any location's spot menu that's open (the server's own too, with FOE+'s map off): the order of its spots is
     /// remembered, the location told by the spots' names (each location's are its own).
     private void noteSpotOrder(Minecraft mc) {
-        if (!(mc.screen instanceof ContainerScreen chest)) { lastNotedMenu = -1; return; }
+        if (!(mc.gui.screen() instanceof ContainerScreen chest)) { lastNotedMenu = -1; return; }
         ChestMenu menu = chest.getMenu();
         List<Item> its = items(menu);
         List<Integer> slots = spotSlots(its);
@@ -567,7 +567,7 @@ public final class TravelMapHandler {
     }
 
     /// The spots at full zoom, drawn as the place's own menu draws them. Returns the one under the mouse.
-    private PoiView drawPois(GuiGraphics g, Font font, List<PoiView> pois, double mx, double my, String here) {
+    private PoiView drawPois(GuiGraphicsExtractor g, Font font, List<PoiView> pois, double mx, double my, String here) {
         if (pois.isEmpty()) return null;
         PoiView starHot = viewMenuOpen ? null : poiStarUnder(pois, mx, my);
         PoiView hot = viewMenuOpen || starHot != null ? null : poiUnder(pois, mx, my);
@@ -594,7 +594,7 @@ public final class TravelMapHandler {
             int frame = isHot ? HOVER : !colours.isEmpty() ? 0xFF000000 | colours.get(0) : current ? HERE : 0xFFF2B33D;
             g.fill(p.x() - SPOT_BOX - 1, p.y() - SPOT_BOX - 1, p.x() + SPOT_BOX + 1, p.y() + SPOT_BOX + 1, frame);
             g.fill(p.x() - SPOT_BOX, p.y() - SPOT_BOX, p.x() + SPOT_BOX, p.y() + SPOT_BOX, isHot ? 0xFF4A3524 : 0xFF2B1D12);
-            g.renderItem(p.stack(), p.x() - 8, p.y() - 8);
+            g.item(p.stack(), p.x() - 8, p.y() - 8);
             g.nextStratum();
             if (p.known()) drawStar(g, p.x(), p.y(), SPOT_BOX, SPOT_STAR,
                     dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(p.entry().spot().key(), p.name()), p == starHot);
@@ -605,7 +605,7 @@ public final class TravelMapHandler {
             g.fill(x, y, x + w, y + h, 0xF01A120C);
             g.pose().translate(x + PLATE_PAD_X, y + PLATE_PAD_Y);
             g.pose().scale(k, k);
-            g.drawString(font, poiLabel(p), 0, 0, 0xFFFFFFFF, false);
+            g.text(font, poiLabel(p), 0, 0, 0xFFFFFFFF, false);
             g.pose().popMatrix();
         }
         return hot;
@@ -648,7 +648,7 @@ public final class TravelMapHandler {
         }
         PoiView p = poiUnder(pois, mx, my);
         if (p == null || (button != 0 && button != 1)) return true;
-        mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, p.entry().slot(), button, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(chest.getMenu().containerId, p.entry().slot(), button, ContainerInput.PICKUP, mc.player);
         if (button == 0) {
             zoomSpot = p.entry().spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1;
             autoSpot = POI + p.key();
@@ -932,7 +932,7 @@ public final class TravelMapHandler {
         if (onTrip == null || onQueued || onSentAt == 0L) return;
         if (now - onSentAt > 90_000L) { onTrip = null; return; }
         if (onMenuAt >= onSentAt || now - onSentAt < 5_000L) return;
-        if (mc.player == null || mc.level == null || mc.screen != null) return;   // between worlds, or a menu of yours
+        if (mc.player == null || mc.level == null || mc.gui.screen() != null) return;   // between worlds, or a menu of yours
         var here = barPlace();
         if (here == onTrip) { onTrip = null; return; }                            // there after all
         retryOn(0, "no travel menu " + (now - onSentAt) + " ms after the /travel");
@@ -963,7 +963,7 @@ public final class TravelMapHandler {
     //endregion
 
     //region Drawing
-    public void render(Screen screen, GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void render(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // the travel menu is up while FOE+ is taking you on: its /travel got through
         if (onTrip != null && (isLocationsMenu(screen) || isSpotsMenu(screen))) onMenuAt = System.currentTimeMillis();
         if (silent(screen)) {
@@ -998,7 +998,7 @@ public final class TravelMapHandler {
     }
 
     /// The map itself, for a list of the menu's location items.
-    void drawMap(GuiGraphics g, Screen screen, List<Entry> entries, int mouseX, int mouseY) {
+    void drawMap(GuiGraphicsExtractor g, Screen screen, List<Entry> entries, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         layout(screen);
@@ -1015,7 +1015,7 @@ public final class TravelMapHandler {
         g.fill(0, 0, PANEL_W, PANEL_H, 0xFF2B1D12);
         g.fill(0, 0, PANEL_W, 1, 0xFF7A583A);
         g.fill(0, TITLE_H - 2, PANEL_W, TITLE_H - 1, 0xFF1A110A);
-        g.drawCenteredString(font, Component.literal("TRAVEL MAP").withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
+        g.centeredText(font, Component.literal("TRAVEL MAP").withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
         g.fill(PAD - 1, TITLE_H - 1, PAD + MAP_W + 1, TITLE_H + MAP_H + 1, 0xFF120C08);
         drawMap(g, style, freeCorner, freeZ, 0xFFFFFFFF);
 
@@ -1076,7 +1076,7 @@ public final class TravelMapHandler {
             g.pose().pushMatrix();
             g.pose().translate(cx - 8 * ICON, cy - 8 * ICON);
             g.pose().scale(ICON, ICON);
-            g.renderItem(e.stack(), 0, 0);
+            g.item(e.stack(), 0, 0);
             g.pose().popMatrix();
             if (e.spot() == null) continue;
             if (dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(e.spot().key()) != null) {
@@ -1129,7 +1129,7 @@ public final class TravelMapHandler {
             float room = (classicX() - 4 - (PAD + 2)) / labelScale;
             String hint = HINTS[HINTS.length - 1];
             for (String h : HINTS) if (font.width(h) <= room) { hint = h; break; }
-            g.drawString(font, Component.literal(hint).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
+            g.text(font, Component.literal(hint).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
             g.pose().popMatrix();
             drawLegend(g, font, labelScale, TITLE_H + MAP_H + 6 + Math.round(9 * labelScale) + 2, classicX() - 4);
         }
@@ -1164,7 +1164,7 @@ public final class TravelMapHandler {
             new Key("Mini event", new int[]{PlaceEvents.MINI_EVENT_COLOR}));
 
     /// The guide in a row from the map's left edge, as many as fit before `right` (panel units).
-    private void drawLegend(GuiGraphics g, Font font, float labelScale, int y, int right) {
+    private void drawLegend(GuiGraphicsExtractor g, Font font, float labelScale, int y, int right) {
         int x = PAD + 2, sw = 5;
         for (Key k : LEGEND) {
             int textW = Math.round(font.width(k.label()) * labelScale);
@@ -1175,7 +1175,7 @@ public final class TravelMapHandler {
             g.pose().pushMatrix();
             g.pose().translate(x + sw + 2, y + (sw - 7 * labelScale) / 2f);
             g.pose().scale(labelScale, labelScale);
-            g.drawString(font, k.label(), 0, 0, 0xFFAAAAAA, false);
+            g.text(font, k.label(), 0, 0, 0xFFAAAAAA, false);
             g.pose().popMatrix();
             x += sw + 2 + textW + 6;
         }
@@ -1190,7 +1190,7 @@ public final class TravelMapHandler {
             g.pose().pushMatrix();
             g.pose().translate(x + 5 + 2, y + (5 - 7 * labelScale) / 2f);
             g.pose().scale(labelScale, labelScale);
-            g.drawString(font, "Daily", 0, 0, 0xFFAAAAAA, false);
+            g.text(font, "Daily", 0, 0, 0xFFAAAAAA, false);
             g.pose().popMatrix();
         }
     }
@@ -1227,7 +1227,7 @@ public final class TravelMapHandler {
     /// lighter on its left.
     private final List<int[]> trophies = new java.util.ArrayList<>();
 
-    private void drawTrophy(GuiGraphics g, int cx, int cy, int half, float size) {
+    private void drawTrophy(GuiGraphicsExtractor g, int cx, int cy, int half, float size) {
         // a touch smaller than the star: it's solid where the star is thin
         int n = Math.max(7, Math.round(size * pixels * 0.8f));
         int c = Math.max(1, Math.round(n / 7f)), w = 7 * c;
@@ -1284,14 +1284,14 @@ public final class TravelMapHandler {
         return null;
     }
 
-    private static void button(GuiGraphics g, Font font, int x, int y, int w, int h, String text, boolean hover) {
+    private static void button(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h, String text, boolean hover) {
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, hover ? 0xFFFFD34A : 0xFF120C08);
         g.fill(x, y, x + w, y + h, hover ? 0xFF5C4129 : 0xFF3A281A);
         g.pose().pushMatrix();
         float s = 0.75f;
         g.pose().translate(x + (w - font.width(text) * s) / 2f, y + (h - 8 * s) / 2f + 0.5f);
         g.pose().scale(s, s);
-        g.drawString(font, text, 0, 0, hover ? 0xFFFFE9A0 : 0xFFE8D8B8, false);
+        g.text(font, text, 0, 0, hover ? 0xFFFFE9A0 : 0xFFE8D8B8, false);
         g.pose().popMatrix();
     }
     //endregion
@@ -1394,7 +1394,7 @@ public final class TravelMapHandler {
     }
 
     /// The map at its pan and zoom (with the season's Cypress over it on the realistic map), tinted by `color`.
-    private static void drawMap(GuiGraphics g, Style style, float[] freeCorner, float freeZ, int color) {
+    private static void drawMap(GuiGraphicsExtractor g, Style style, float[] freeCorner, float freeZ, int color) {
         g.blit(RenderPipelines.GUI_TEXTURED, style.tex(), PAD, TITLE_H, freeCorner[0] * style.texW(), freeCorner[1] * style.texH(), MAP_W, MAP_H,
                 Math.round(style.texW() / freeZ), Math.round(style.texH() / freeZ), style.texW(), style.texH(), color);
         if (style != REALISTIC || !cypressWinter()) return;
@@ -1631,7 +1631,7 @@ public final class TravelMapHandler {
 
     /// The name on a plate fitted to it, above the place and kept inside the map. Laid out in whole screen pixels,
     /// so the plate hugs the letters the same way at every size.
-    private void drawPlate(GuiGraphics g, Font font, Entry e, int cx, int cy, boolean hot, boolean current) {
+    private void drawPlate(GuiGraphicsExtractor g, Font font, Entry e, int cx, int cy, boolean hot, boolean current) {
         String label = e.spot().label();
         int frame = hot ? HOVER : current ? HERE : 0xFF120C08;
         int k = Math.max(2, Math.round(pixels * 0.45f));          // screen pixels per font pixel
@@ -1663,8 +1663,8 @@ public final class TravelMapHandler {
         if (daily) drawDailyBadge(g, r[0] + PLATE_PAD_X + (font.width(label) + oneW - 1) * k + DAILY_GAP * k, r[1] + PLATE_PAD_Y, k);
         g.pose().translate(r[0] + PLATE_PAD_X, r[1] + PLATE_PAD_Y);
         g.pose().scale(k, k);
-        if (one != null) g.drawString(font, one, 0, 0, 0xFFFFFFFF, false);
-        g.drawString(font, colouredLabel(e.stack().getHoverName(), label), oneW, 0, 0xFFFFFFFF, false);
+        if (one != null) g.text(font, one, 0, 0, 0xFFFFFFFF, false);
+        g.text(font, colouredLabel(e.stack().getHoverName(), label), oneW, 0, 0xFFFFFFFF, false);
         g.pose().popMatrix();
     }
 
@@ -1682,7 +1682,7 @@ public final class TravelMapHandler {
     };
 
     /// The badge at (x, y) in screen pixels, `k` screen pixels to a letter pixel.
-    private static void drawDailyBadge(GuiGraphics g, int x, int y, int k) {
+    private static void drawDailyBadge(GuiGraphicsExtractor g, int x, int y, int k) {
         for (int row = 0; row < 7; row++) {
             String line = DAILY_BADGE[row];
             int run = -1;
@@ -1779,7 +1779,7 @@ public final class TravelMapHandler {
     }
 
     /// A star: gold and outlined when `on`; otherwise a muted one (brighter under the mouse). Lit from the top left.
-    private void drawStar(GuiGraphics g, int cx, int cy, int half, float size, boolean on, boolean hot) {
+    private void drawStar(GuiGraphicsExtractor g, int cx, int cy, int half, float size, boolean on, boolean hot) {
         int n = Math.max(5, Math.round(size * pixels));
         int x0 = Math.round((cx + half) * pixels - n / 2f), y0 = Math.round((cy + half) * pixels - n / 2f);
         boolean[][] m = starMask(n);
@@ -1868,7 +1868,7 @@ public final class TravelMapHandler {
         for (Entry e : entries(chest)) {
             if (e.spot() == null || dannypx.foe.helper.FoeLocations.fromName(e.spot().label()) != travelTo) continue;
             travelTo = null;
-            mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, e.slot(), 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(chest.getMenu().containerId, e.slot(), 0, ContainerInput.PICKUP, mc.player);
             zoomSpot = e.spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1;
             String fav = dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(e.spot().key());
             autoSpot = travelSpot != null ? travelSpot : fav == null || fav.isBlank() ? FIRST_SPOT : fav;
@@ -1908,7 +1908,7 @@ public final class TravelMapHandler {
         return out;
     }
 
-    private void renderSpots(ContainerScreen screen, GuiGraphics g, int mouseX, int mouseY) {
+    private void renderSpots(ContainerScreen screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         if (classic()) {
@@ -1951,7 +1951,7 @@ public final class TravelMapHandler {
             boolean poi = autoSpot != null && autoSpot.startsWith(POI) && autoSpot.substring(POI.length()).equals(poiKey(zoomSpot, spotName(v.stack())));
             if (poi || FIRST_SPOT.equals(autoSpot) || dannypx.foe.handler.logic.TravelFavouritesHandler.clean(spotName(v.stack())).equals(dannypx.foe.handler.logic.TravelFavouritesHandler.clean(autoSpot))) {
                 String name = spotName(v.stack());
-                mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, v.slot(), 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(screen.getMenu().containerId, v.slot(), 0, ContainerInput.PICKUP, mc.player);
                 dannypx.foe.handler.logic.MapScanHandler.instance().noteSpot(name);
                 dannypx.foe.handler.logic.SpotHandler.instance().noteSpot(name);
                 noteTrip(zoomSpot, name);
@@ -1964,12 +1964,12 @@ public final class TravelMapHandler {
     }
 
     /// The zoomed map itself, with the spots to pick from.
-    void drawZoom(GuiGraphics g, Screen screen, Spot place, float z, float[] corner, float progress, List<SpotView> views, int mouseX, int mouseY) {
+    void drawZoom(GuiGraphicsExtractor g, Screen screen, Spot place, float z, float[] corner, float progress, List<SpotView> views, int mouseX, int mouseY) {
         drawZoom(g, screen.width, screen.height, place, z, corner, views, mouseX, mouseY, false);
     }
 
     /// `out`: on the way back out to the whole map (its title, its line under the map, no Back button).
-    void drawZoom(GuiGraphics g, int width, int height, Spot place, float z, float[] corner, List<SpotView> views, int mouseX, int mouseY, boolean out) {
+    void drawZoom(GuiGraphicsExtractor g, int width, int height, Spot place, float z, float[] corner, List<SpotView> views, int mouseX, int mouseY, boolean out) {
         Font font = Minecraft.getInstance().font;
         layout(width, height);
 
@@ -1983,7 +1983,7 @@ public final class TravelMapHandler {
         g.fill(0, 0, PANEL_W, PANEL_H, 0xFF2B1D12);
         g.fill(0, 0, PANEL_W, 1, 0xFF7A583A);
         g.fill(0, TITLE_H - 2, PANEL_W, TITLE_H - 1, 0xFF1A110A);
-        g.drawCenteredString(font, Component.literal(out ? "TRAVEL MAP" : place.label().toUpperCase(Locale.ROOT)).withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
+        g.centeredText(font, Component.literal(out ? "TRAVEL MAP" : place.label().toUpperCase(Locale.ROOT)).withStyle(ChatFormatting.BOLD), PANEL_W / 2, 3, 0xFFF2E3C2);
         g.fill(PAD - 1, TITLE_H - 1, PAD + MAP_W + 1, TITLE_H + MAP_H + 1, 0xFF120C08);
         // The part of the picture around the place, stretched over the whole frame.
         drawMap(g, style, corner, z, 0xFFFFFFFF);
@@ -2013,7 +2013,7 @@ public final class TravelMapHandler {
             int frame = hot ? 0xFFFFF4D6 : 0xFFF2B33D;
             g.fill(v.x() - SPOT_BOX - 1, v.y() - SPOT_BOX - 1, v.x() + SPOT_BOX + 1, v.y() + SPOT_BOX + 1, frame);
             g.fill(v.x() - SPOT_BOX, v.y() - SPOT_BOX, v.x() + SPOT_BOX, v.y() + SPOT_BOX, hot ? 0xFF4A3524 : 0xFF2B1D12);
-            g.renderItem(v.stack(), v.x() - 8, v.y() - 8);
+            g.item(v.stack(), v.x() - 8, v.y() - 8);
             // Its star: gold on the place's favourite spot.
             g.nextStratum();
             drawStar(g, v.x(), v.y(), SPOT_BOX, SPOT_STAR, dannypx.foe.handler.logic.TravelFavouritesHandler.instance().isFavourite(place.key(), spotName(v.stack())),
@@ -2027,7 +2027,7 @@ public final class TravelMapHandler {
             g.fill(x, y, x + w, y + h, 0xF01A120C);
             g.pose().translate(x + PLATE_PAD_X, y + PLATE_PAD_Y);
             g.pose().scale(k, k);
-            g.drawString(font, name, 0, 0, 0xFFFFFFFF, false);
+            g.text(font, name, 0, 0, 0xFFFFFFFF, false);
             g.pose().popMatrix();
         }
 
@@ -2038,7 +2038,7 @@ public final class TravelMapHandler {
         String foot = out ? "Left-click: teleport   Right-click: view species"
                 : autoSpot != null ? (FIRST_SPOT.equals(autoSpot) ? "Going to its first spot" : autoSpot.startsWith(POI) ? "Going to " + autoLabel : "Going to your favorite: " + autoSpot)
                 : "Pick a spot to teleport to   ★ on a spot: make it your favorite";
-        g.drawString(font, Component.literal(foot).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
+        g.text(font, Component.literal(foot).withStyle(ChatFormatting.GRAY), 0, 0, 0xFFAAAAAA, false);
         g.pose().popMatrix();
         if (!out) {
             boolean overBack = mx >= back2X() && mx < back2X() + BACK2_W && my >= classicY() && my < classicY() + CLASSIC_H;
@@ -2062,7 +2062,7 @@ public final class TravelMapHandler {
         ChestMenu menu = screen.getMenu();
         int slot = returnSlot(items(menu));
         if (slot >= 0) {
-            mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
             outSpot = zoomSpot;
             outAt = System.currentTimeMillis();
             outMenu = menu.containerId;
@@ -2087,7 +2087,7 @@ public final class TravelMapHandler {
         float progress = zoomProgress(System.currentTimeMillis() - zoomStartAt);
         if (progress <= 0.85f) return false;
         float z = zoomAt(zoomSpot, progress);
-        int button = event.button();
+        int button = dannypx.foe.compat.Mouse.old(event.button());
         List<SpotView> spotList = spotViews(menu, z, cornerAt(zoomSpot, z));
         if (button == 0) for (SpotView v : spotList) {
             if (onStar(v.x(), v.y(), SPOT_BOX, SPOT_STAR, mx, my)) {
@@ -2102,7 +2102,7 @@ public final class TravelMapHandler {
                 // Test builds: the map scan notes where this spot lands you (its name read before the click, which
                 // can empty the slot).
                 String spotName = net.minecraft.ChatFormatting.stripFormatting(v.stack().getHoverName().getString());
-                mc.gameMode.handleInventoryMouseClick(menu.containerId, v.slot(), button, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(menu.containerId, v.slot(), button, ContainerInput.PICKUP, mc.player);
                 dannypx.foe.handler.logic.MapScanHandler.instance().noteSpot(spotName);
                 dannypx.foe.handler.logic.SpotHandler.instance().noteSpot(spotName);
                 if (button == 0) noteTrip(zoomSpot, spotName);
@@ -2162,16 +2162,16 @@ public final class TravelMapHandler {
         return true;
     }
 
-    private void drawZoomOut(GuiGraphics g, int width, int height, int mouseX, int mouseY) {
+    private void drawZoomOut(GuiGraphicsExtractor g, int width, int height, int mouseX, int mouseY) {
         float left = zoomOutLeft(System.currentTimeMillis() - outAt);
         float z = zoomAt(outSpot, left);
         drawZoom(g, width, height, outSpot, z, cornerAt(outSpot, z), List.of(), mouseX, mouseY, true);
     }
 
     /// Should the server close the menu for a moment between the two, the zoom goes on over the game.
-    public void renderHud(GuiGraphics g) {
+    public void renderHud(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (outSpot == null || mc.screen != null) return;
+        if (outSpot == null || mc.gui.screen() != null) return;
         if (System.currentTimeMillis() - outAt > 1500L) { outSpot = null; return; }
         drawZoomOut(g, g.guiWidth(), g.guiHeight(), -1, -1);
     }
@@ -2198,7 +2198,7 @@ public final class TravelMapHandler {
         return up ? by - 2 - (VIEWS.length - i) * OPTION_H : by + h + 2 + i * OPTION_H;
     }
 
-    private void drawViewMenu(GuiGraphics g, Font font, int bx, int by, int w, int h, boolean up, double mx, double my) {
+    private void drawViewMenu(GuiGraphicsExtractor g, Font font, int bx, int by, int w, int h, boolean up, double mx, double my) {
         g.nextStratum();
         int top = optionY(by, h, up, 0), bottom = optionY(by, h, up, VIEWS.length - 1) + OPTION_H;
         g.fill(bx - 1, top - 1, bx + w + 1, bottom + 1, 0xFF120C08);
@@ -2214,20 +2214,20 @@ public final class TravelMapHandler {
             String text = VIEWS[i].displayName();
             g.pose().translate(bx + (w - font.width(text) * s) / 2f, oy + (OPTION_H - 8 * s) / 2f + 0.5f);
             g.pose().scale(s, s);
-            g.drawString(font, text, 0, 0, chosen ? 0xFFFFD873 : i == hot ? 0xFFFFE9A0 : 0xFFE8D8B8, false);
+            g.text(font, text, 0, 0, chosen ? 0xFFFFD873 : i == hot ? 0xFFFFE9A0 : 0xFFE8D8B8, false);
             g.pose().popMatrix();
         }
     }
 
     /// The "Change view" button under the map (panel units), with its menu above it when open.
-    private void drawViewButton(GuiGraphics g, Font font, double mx, double my) {
+    private void drawViewButton(GuiGraphicsExtractor g, Font font, double mx, double my) {
         boolean over = mx >= classicX() && mx < classicX() + CLASSIC_W && my >= classicY() && my < classicY() + CLASSIC_H;
         button(g, font, classicX(), classicY(), CLASSIC_W, CLASSIC_H, "Change view", over || viewMenuOpen);
         if (viewMenuOpen) drawViewMenu(g, font, classicX(), classicY(), CLASSIC_W, CLASSIC_H, true, mx, my);
     }
 
     /// The "Change view" button over the server's plain menu (screen pixels), its menu below it.
-    private void drawClassicButton(GuiGraphics g, Font font, Screen screen, int mouseX, int mouseY) {
+    private void drawClassicButton(GuiGraphicsExtractor g, Font font, Screen screen, int mouseX, int mouseY) {
         int[] b = backButton(screen);
         boolean hover = mouseX >= b[0] && mouseX < b[0] + BACK_W && mouseY >= b[1] && mouseY < b[1] + BACK_H;
         g.nextStratum();
@@ -2284,7 +2284,7 @@ public final class TravelMapHandler {
         double mx = px(event.x()), my = py(event.y());
         if (viewClick(mx, my, mc)) return false;
         ContainerScreen chest = (ContainerScreen) screen;
-        int button = event.button();
+        int button = dannypx.foe.compat.Mouse.old(event.button());
         if (button == 0 && mc.player != null && crewShown()) {
             int cx = spotX(CREW), cy = spotY(CREW);
             if (onMap(cx, cy)) {
@@ -2303,7 +2303,7 @@ public final class TravelMapHandler {
             Entry e = favouriteStarAt(entries(chest), mx, my);
             if (e != null) {
                 // Straight to the favourite: into the place as usual, and its spot picked once it's up.
-                mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, e.slot(), 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(chest.getMenu().containerId, e.slot(), 0, ContainerInput.PICKUP, mc.player);
                 zoomSpot = e.spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1;
                 autoSpot = dannypx.foe.handler.logic.TravelFavouritesHandler.instance().get(e.spot().key());
                 noteTrip(e.spot(), autoSpot);
@@ -2320,7 +2320,7 @@ public final class TravelMapHandler {
         }
         if (hit != null && (button == 0 || button == 1) && mc.gameMode != null && mc.player != null) {
             // The very click the menu would make on that item.
-            mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, hit.slot(), button, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(chest.getMenu().containerId, hit.slot(), button, ContainerInput.PICKUP, mc.player);
             // A left click on a place leads to its list of spots: the map zooms in on it for that.
             if (button == 0 && hit.spot() != null) {
                 zoomSpot = hit.spot(); zoomChosenAt = System.currentTimeMillis(); zoomMenu = -1; autoSpot = null; autoClicked = false;
@@ -2367,7 +2367,7 @@ public final class TravelMapHandler {
     private static boolean crewShown() { return Configs.mainConfig.travelMapCrew.get(); }
     private static boolean crewStar() { return Configs.mainConfig.travelMapCrewStar.get(); }
 
-    private void drawCrew(GuiGraphics g, Font font, int cx, int cy, boolean hot, boolean starHot) {
+    private void drawCrew(GuiGraphicsExtractor g, Font font, int cx, int cy, boolean hot, boolean starHot) {
         int frame = hot ? HOVER : onCrewIsland ? HERE : 0xFF120C08;
         g.fill(cx - BOX - 1, cy - BOX - 1, cx + BOX + 1, cy + BOX + 1, frame);
         g.fill(cx - BOX, cy - BOX, cx + BOX, cy + BOX, hot ? 0xFF4A3524 : 0xFF2B1D12);
@@ -2387,7 +2387,7 @@ public final class TravelMapHandler {
         g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xF01A120C);
         g.pose().translate(r[0] + PLATE_PAD_X, r[1] + PLATE_PAD_Y);
         g.pose().scale(k, k);
-        g.drawString(font, Component.literal(label), 0, 0, CREW_COLOUR, false);
+        g.text(font, Component.literal(label), 0, 0, CREW_COLOUR, false);
         g.pose().popMatrix();
     }
 
@@ -2440,7 +2440,7 @@ public final class TravelMapHandler {
         if (crewSentAt == 0L) return;
         if (now - crewSentAt > 45_000L) { crewSentAt = 0L; return; }   // never got there (no crew?): left at that
         if (mc.player == null || mc.level == null || mc.getConnection() == null) return;   // between worlds
-        if (mc.screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) return;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.LevelLoadingScreen) return;
         if (crewLandedAt == 0L) {
             boolean moved = mc.level != crewLevel || crewFrom == null || mc.player.position().distanceToSqr(crewFrom) > 16 * 16;
             if (moved || onCrewIsland && now - crewSentAt > CREW_LAND_GUESS_MS) { crewLandedAt = now; crewTries = 0; crewPhomeAt = 0L; }

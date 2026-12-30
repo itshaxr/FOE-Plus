@@ -3,7 +3,7 @@ package dannypx.foe.handler.renderer;
 import dannypx.foe.FishOnMCExtras;
 import dannypx.foe.config.Configs;
 import dannypx.foe.item.FishTagObject;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -121,7 +121,7 @@ public final class BigCatchMoment {
     }
 
     /// The edge glow over the whole screen while the moment lasts.
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         var c = Configs.hudConfig;
         if (kind == null || !c.bigCatchOn.get() || !c.bigCatchGlow.get()) return;
         float a = glow(System.currentTimeMillis() - at, c.bigCatchGlowOpacity.get() / 100f, c.bigCatchGlowLength.get());
@@ -137,7 +137,7 @@ public final class BigCatchMoment {
     }
 
     /// The edge glow over the whole screen, `alpha` (0-255) strong, in `rgb`.
-    static void edgeGlow(GuiGraphics g, int alpha, int rgb) {
+    static void edgeGlow(GuiGraphicsExtractor g, int alpha, int rgb) {
         g.blit(RenderPipelines.GUI_TEXTURED, EDGE_GLOW, 0, 0, 0f, 0f, g.guiWidth(), g.guiHeight(),
                 GLOW_TEX, GLOW_TEX, GLOW_TEX, GLOW_TEX, Math.max(0, Math.min(255, alpha)) << 24 | (rgb & 0xFFFFFF));
     }

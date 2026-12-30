@@ -1,7 +1,7 @@
 package dannypx.foe.mixin.inject;
 
 import dannypx.foe.config.Configs;
-import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
@@ -21,9 +21,9 @@ public abstract class ChatComponentMixin {
     private static final java.util.regex.Pattern KEEP = java.util.regex.Pattern.compile(
             "chum|bait\\s*box|\\bpets?\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
 
-    @ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V",
+    @ModifyVariable(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
             at = @At("HEAD"), argsOnly = true)
-    private Component foeplus$shortBadges(Component message, Component same, MessageSignature signature, GuiMessageTag tag) {
+    private Component foeplus$shortBadges(Component message, Component same, MessageSignature signature, net.minecraft.client.multiplayer.chat.GuiMessageSource source, GuiMessageTag tag) {
         if (message == null) return message;
         boolean shortBadges = Configs.hudConfig.chatShortRarityBadges.get();
         // a staff member who's a designer too: their STAFF badge half pink, half blue

@@ -1,7 +1,7 @@
 package dannypx.foe.screens.element;
 
 import dannypx.foe.FishOnMCExtras;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -84,11 +84,11 @@ public class BoxElement extends Element {
 
     //region Methods
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         this.renderBox(guiGraphics);
     }
 
-    private void renderBox(GuiGraphics guiGraphics) {
+    private void renderBox(GuiGraphicsExtractor guiGraphics) {
         Identifier TEXTURE = isAlt ? (isSolid ? BOX_SOLID_ALT_TEXTURE : BOX_ALT_TEXTURE) : (isSolid ? BOX_SOLID_TEXTURE : BOX_TEXTURE);
 
         // Top Left

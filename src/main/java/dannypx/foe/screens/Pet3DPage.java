@@ -4,7 +4,7 @@ import dannypx.foe.FishOnMCExtras;
 import dannypx.foe.config.Configs;
 import dannypx.foe.type.Pet3DStyle;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -54,7 +54,7 @@ final class Pet3DPage implements MenuPage {
     }
 
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         Pet3DStyle now = Configs.rendererConfig.pets3d.get();
         Pet3DStyle[] all = Pet3DStyle.values();
@@ -79,19 +79,19 @@ final class Pet3DPage implements MenuPage {
         g.fill(x + 9, top + 30, x + w - 9, top + 31, LINE);
         int ly = top + 37;
         for (FormattedCharSequence l : made) {
-            g.drawString(font, l, x + 9, ly, SAY, false);
+            g.text(font, l, x + 9, ly, SAY, false);
             ly += 10;
         }
         g.fill(x + 9, ly + 2, x + w - 9, ly + 3, LINE);
         ly += 9;
         for (FormattedCharSequence l : from) {
-            g.drawString(font, l, x + 9, ly, FoeSettingsScreen.SOFT, false);
+            g.text(font, l, x + 9, ly, FoeSettingsScreen.SOFT, false);
             ly += 10;
         }
     }
 
     private void card(Pet3DStyle style, int i, int cx, int cw, int ch, boolean on) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         boolean o = ink.hot(cx, y, cw, ch, on ? "You're using this one" : (style == Pet3DStyle.OFF ? "Use the server's look" : style == Pet3DStyle.HEAD ? "Use the 3D head" : "Use the whole animal"), () -> {
             Configs.rendererConfig.pets3d.accept(style);
             Configs.rendererConfig.save();
@@ -112,11 +112,11 @@ final class Pet3DPage implements MenuPage {
         int ty = y + ch - words;
         g.fill(cx + 1, ty - 1, cx + cw - 1, y + ch - 1, on ? SEC_DARK : o ? 0xFF1E4468 : 0xFF0D1A2A);
         String name = i == 0 ? "Off" : style.displayName();
-        g.drawString(font, StudioScreen.bold(name), cx + 7, ty + 4, HudInk.WHITE, false);
+        g.text(font, StudioScreen.bold(name), cx + 7, ty + 4, HudInk.WHITE, false);
         if (on && font.width(name) + name.length() + font.width("Using") + 20 < cw) ink.right("Using", cx + cw - 7, ty + 4, 0xFF6BE37A);
         int c = on || o ? HudInk.WHITE : SAY;
         if (what != null) ink.text(what, cx + 7, ty + 15, c);
-        else if (tall && two.size() == 2) for (int l = 0; l < 2; l++) g.drawString(font, two.get(l), cx + 7, ty + 15 + l * 10, c, false);
+        else if (tall && two.size() == 2) for (int l = 0; l < 2; l++) g.text(font, two.get(l), cx + 7, ty + 15 + l * 10, c, false);
         else ink.text(ink.fit(SHORT[i], cw - 10), cx + 7, ty + 15, c);
     }
 

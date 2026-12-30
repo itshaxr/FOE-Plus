@@ -2,7 +2,7 @@ package dannypx.foe.screens;
 
 import dannypx.foe.FishOnMCExtras;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -78,7 +78,7 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
         net.minecraft.client.gui.components.AbstractWidget.playButtonClickSound(minecraft.getSoundManager());
     }
 
-    static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
+    static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge, int fill) {
         FoeMainScreen.box(g, x, y, w, h, edge, fill);
     }
 
@@ -90,10 +90,10 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
 
     //region Drawing
     /// What goes in the window, under its buttons.
-    abstract void draw(GuiGraphics g, int mouseX, int mouseY, float delta);
+    abstract void draw(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta);
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.fill(0, 0, width, height, 0x50000000);
         for (int i = 1; i <= 5; i++) box(g, wx - 2 - i, wy - i, ww + 4 + 2 * i, wh + 4 + 2 * i, ((int) (0x30 * (1 - i / 6f))) << 24, 0);
         box(g, wx - 2, wy - 2, ww + 4, wh + 4, FoeMainScreen.EDGE, FoeSettingsScreen.RIM);
@@ -101,7 +101,7 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
         tip = null;
         draw(g, mouseX, mouseY, delta);
         for (Btn b : buttons) drawButton(g, b, mouseX, mouseY);
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
         long now = net.minecraft.util.Util.getMillis();
         if (Math.abs(mouseX - tipX) + Math.abs(mouseY - tipY) > 2) {
             tipX = mouseX;
@@ -115,7 +115,7 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
         tip = text;
     }
 
-    private void drawButton(GuiGraphics g, Btn b, int mouseX, int mouseY) {
+    private void drawButton(GuiGraphicsExtractor g, Btn b, int mouseX, int mouseY) {
         boolean hot = over(mouseX, mouseY, b.x(), b.y(), b.w(), b.h());
         if (hot && b.tip() != null) tip(b.tip());
         hot &= b.active();
@@ -123,7 +123,7 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
     }
 
     /// A button as every studio screen draws it.
-    static void paint(GuiGraphics g, net.minecraft.client.gui.Font font, int x, int y, int w, int h, String text, boolean on, boolean main, boolean active, boolean hot) {
+    static void paint(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, int w, int h, String text, boolean on, boolean main, boolean active, boolean hot) {
         if (main) {
             box(g, x, y, w, h, hot ? 0xFF7CC8FF : ACCENT, hot ? 0xFF3A92D6 : 0xFF2A78B8);
             g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x40FFFFFF);
@@ -133,23 +133,23 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
         } else box(g, x, y, w, h, hot ? 0xFF7CC8FF : active ? 0xFF2B4E6E : 0xFF1D3046, hot ? 0xFF24507A : active ? 0xFF162C44 : 0xFF0F1D2E);
         if (text.isEmpty()) return;
         String s = font.width(text) <= w - 6 ? text : font.plainSubstrByWidth(text, Math.max(0, w - 6 - font.width("…"))).stripTrailing() + "…";
-        g.drawCenteredString(font, s, x + w / 2, y + (h - 8) / 2 + (on && h < 20 ? 0 : 1), !active ? 0xFF55687B : on || main || hot ? 0xFFFFFFFF : TEXT);
+        g.centeredText(font, s, x + w / 2, y + (h - 8) / 2 + (on && h < 20 ? 0 : 1), !active ? 0xFF55687B : on || main || hot ? 0xFFFFFFFF : TEXT);
     }
 
     /// The dock at dusk, `w` (300 at most) by `h`, with `planks` of it in front.
-    static void dock(GuiGraphics g, int x, int y, int w, int h, int planks) {
+    static void dock(GuiGraphicsExtractor g, int x, int y, int w, int h, int planks) {
         int v = Math.max(0, Math.min(STAGE_H - h, DOCK_TOP - (h - planks)));
         g.blit(RenderPipelines.GUI_TEXTURED, STAGES, x, y, STAGE_W + (STAGE_W - w) / 2f, v, w, h, STAGE_W * 2, STAGE_H);
     }
 
     /// The backdrop: `h` high with the far shore `shore` of the way down (the dock: its near end at the bottom).
-    void stage(GuiGraphics g, boolean dock, int x, int y, int w, int h, float shore) {
+    void stage(GuiGraphicsExtractor g, boolean dock, int x, int y, int w, int h, float shore) {
         int v = Math.max(0, Math.min(STAGE_H - h, dock ? STAGE_H - h : Math.round(HORIZON - h * shore)));
         g.blit(RenderPipelines.GUI_TEXTURED, STAGES, x, y, (dock ? STAGE_W : 0) + (STAGE_W - w) / 2f, v, w, h, STAGE_W * 2, STAGE_H);
     }
 
     /// The frame round the backdrop, over what's in it, its corners cut like the window's.
-    void frame(GuiGraphics g, int x, int y, int w, int h) {
+    void frame(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         for (int i = 0; i < 10; i++) {
             int a = (int) (0x50 * (1 - i / 10f)) << 24;
             g.fill(x + i, y, x + i + 1, y + h, a);
@@ -174,7 +174,7 @@ abstract class StudioScreen extends Screen implements MenuScale.Fits {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override

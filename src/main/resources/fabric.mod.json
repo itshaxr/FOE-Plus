@@ -34,15 +34,16 @@
 			"dannypx.foe.compat.ModMenu"
 		]
 	},
+	"accessWidener": "foeplus.classtweaker",
 	"mixins": [
 		"fishonmcextras.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=0.19.2",
-		"minecraft": "~1.21.11",
-		"java": ">=21",
-		"fabric-api": ">=0.141.3+1.21.11",
-		"fzzy_config": ">=0.7.6+1.21.11"
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": ">=0.170.0+26.3",
+		"fzzy_config": ">=0.7.7+fix3+26.3"
 	},
 	"breaks": {
 		"fishonmcextras": "*"

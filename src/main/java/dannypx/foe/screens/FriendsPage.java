@@ -7,9 +7,9 @@ import dannypx.foe.handler.logic.InstanceJoinHandler;
 import dannypx.foe.helper.StaffBadge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -19,7 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -143,7 +143,7 @@ final class FriendsPage {
     }
 
     private void message(Friend f) {
-        Minecraft.getInstance().setScreen(new ChatScreen("/msg " + f.name() + " ", false));
+        Minecraft.getInstance().gui.setScreen(new ChatScreen("/msg " + f.name() + " ", false));
     }
 
     /// To their instance: /instances, and theirs clicked for you.
@@ -219,7 +219,7 @@ final class FriendsPage {
 
     //region Drawing
     /// Everything but the name box itself (a widget, drawn after this).
-    void draw(GuiGraphics g, int mouseX, int mouseY) {
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         Map<UUID, String> all = FriendsHandler.instance().all();
         List<Friend> everyone = sorted(all, ONLINE, false);
@@ -260,7 +260,7 @@ final class FriendsPage {
     }
 
     private void list(List<Friend> everyone, List<Friend> shown) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         Font font = ink.font;
         int w = listW(), r = x + w - 9;
         long on = everyone.stream().filter(Friend::online).count();
@@ -270,7 +270,7 @@ final class FriendsPage {
         int left = pill(r, y + 8, "Online", onlineOnly, "Only who's on", () -> { onlineOnly = true; scroll = 0; });
         left = pill(left - 3, y + 8, "All", !onlineOnly, "Every friend", () -> { onlineOnly = false; scroll = 0; });
         Component title = StudioScreen.bold("Your friends");
-        g.drawString(font, title, x + 9, y + 11, TITLE, false);
+        g.text(font, title, x + 9, y + 11, TITLE, false);
         String count = on + " of " + everyone.size() + " on";
         int cx = x + 9 + font.width(title) + 8;
         if (!everyone.isEmpty() && cx + font.width(count) < left - 6) ink.text(count, cx, y + 11, on > 0 ? GREEN : DIM);
@@ -326,7 +326,7 @@ final class FriendsPage {
     }
 
     private void row(Friend f, int place, int x, int y, int w, int h, boolean covered) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         boolean picked = f.id().equals(selected) && (wide() || open), o = ink.hot(x, y, w, h - 1, null, () -> {
             selected = f.id();
             box.setFocused(false);
@@ -341,7 +341,7 @@ final class FriendsPage {
             if (place > 0) g.fill(x + 5, y - 1, x + w - 5, y, LINE);
         }
         int size = h >= 32 ? 21 : 17, fy = y + (h - 1 - size) / 2, tx = x + 8 + size + 9, ty = y + (h - 1 - 19) / 2;
-        PlayerFaceRenderer.draw(g, skinOf(f.id()), x + 8, fy, size, f.online() ? 0xFFFFFFFF : 0xFF6A6A6A);
+        PlayerFaceExtractor.extractRenderState(g, skinOf(f.id()), x + 8, fy, size, f.online() ? 0xFFFFFFFF : 0xFF6A6A6A);
         int dx = x + 8 + size - 5, dy = fy + size - 5;
         g.fill(dx - 1, dy - 1, dx + 7, dy + 7, picked ? SEC_ROW : o ? 0xFF152A42 : PANEL);
         g.fill(dx, dy, dx + 6, dy + 6, f.online() ? 0xFF4CD964 : OFF);
@@ -363,7 +363,7 @@ final class FriendsPage {
 
     /// Who's on that fits what's typed, under the name box: a click (or Enter) adds them.
     private void suggestions() {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.nextStratum();
         int[] d = dropdown();
         // (a click between its rows isn't one on the friend behind it)
@@ -381,7 +381,7 @@ final class FriendsPage {
             int ry = d[1] + 15 + i * 20, n = i;
             if (ink.hot(d[0] + 1, ry, d[2] - 2, 19, null, () -> add(name)) && moved) pick = n;
             if (i == pick) g.fill(d[0] + 1, ry, d[0] + d[2] - 1, ry + 19, SEC_DARK);
-            PlayerFaceRenderer.draw(g, p.getSkin(), d[0] + 7, ry + 3, 12);
+            PlayerFaceExtractor.extractRenderState(g, p.getSkin(), d[0] + 7, ry + 3, 12);
             int right = d[0] + d[2] - 8 - ink.font.width(plus);
             ink.text(ink.fit(name, right - 6 - (d[0] + 25)), d[0] + 25, ry + 6, TITLE);
             ink.text(plus, right, ry + 6, i == pick ? GREEN : DIM);
@@ -390,7 +390,7 @@ final class FriendsPage {
 
     /// The friend picked: on the dock, what we know of them, what to do, and the Social HUD's switches.
     private void card(Friend f, int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 2, SEC);
         List<FoeMainScreen.Switch> switches = FoeMainScreen.switches(Section.FRIENDS);
@@ -454,7 +454,7 @@ final class FriendsPage {
 
     /// The Social HUD's switches, one under the other.
     private void switches(List<FoeMainScreen.Switch> switches, int left, int sy, int room, int rowH) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         for (int i = 0; i < switches.size(); i++, sy += rowH) {
             FoeMainScreen.Switch s = switches.get(i);
             boolean o = ink.hot(left, sy + 1, room, rowH - 1, null, () -> s.step().accept(1));
@@ -469,7 +469,7 @@ final class FriendsPage {
 
     /// The dock at dusk with the friend on it, front on; `words`: their name beside them.
     private void dock(Friend f, int x, int y, int w, int h, boolean words) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         StudioScreen.dock(g, x, y, w, h, 28);
         if (f == null) {
             if (!words) return;
@@ -494,13 +494,13 @@ final class FriendsPage {
     /// Their name, whether they're on, and a word more when there's something to say.
     private void words(Friend f, int x, int y, int room, boolean third) {
         if (f == null) return;
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         Font font = ink.font;
         // (level with the bell: kept clear of it)
         int most = third && y < this.y + 26 ? room - 20 : room;
         Component name = StudioScreen.bold(f.name());
-        if (font.width(name) <= most) g.drawString(font, name, x, y, 0xFFFFFFFF, true);
-        else g.drawString(font, ink.fit(f.name(), most), x, y, 0xFFFFFFFF, true);
+        if (font.width(name) <= most) g.text(font, name, x, y, 0xFFFFFFFF, true);
+        else g.text(font, ink.fit(f.name(), most), x, y, 0xFFFFFFFF, true);
         String state = f.online() ? "Online" : "Offline";
         box(g, x, y + 12, font.width(state) + 17, 14, f.online() ? 0xFF2F8A4A : 0xFF3A4B5C, f.online() ? 0xFF173D25 : 0xFF17222E);
         g.fill(x + 5, y + 17, x + 9, y + 21, f.online() ? 0xFF4CD964 : DIM);
@@ -509,7 +509,7 @@ final class FriendsPage {
         String where = f.online() ? FindHandler.instance().instanceOf(f.name()) : null;
         boolean muted = FriendsHandler.instance().isMuted(f.id()) && !StaffBadge.isStaff(f.id());
         String more = where != null && where.equalsIgnoreCase(myInstance()) ? "On your instance" : muted ? "Alerts muted" : null;
-        if (more != null) g.drawString(font, ink.fit(more, room), x, y + 32, more.startsWith("On") ? TEXT : 0xFFD08080, true);
+        if (more != null) g.text(font, ink.fit(more, room), x, y + 32, more.startsWith("On") ? TEXT : 0xFFD08080, true);
     }
 
     private void fact(int x, int y, int w, String label, String value, int colour) {
@@ -526,7 +526,7 @@ final class FriendsPage {
         int fill = o ? lighten(base, 22) : base;
         box(ink.g, x, y, w, FIELD, lighten(fill, 40), fill);
         if (active) ink.g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x30FFFFFF);
-        ink.g.drawCenteredString(ink.font, ink.fit(text, w - 4), x + w / 2, y + 6, active ? 0xFFFFFFFF : OFF);
+        ink.g.centeredText(ink.font, ink.fit(text, w - 4), x + w / 2, y + 6, active ? 0xFFFFFFFF : OFF);
     }
 
     private static int lighten(int c, int by) {
@@ -534,7 +534,7 @@ final class FriendsPage {
     }
 
     /// A little bell, 7 x 7, at (x, y): crossed out when its alerts are off.
-    private static void bell(GuiGraphics g, int x, int y, boolean on, int colour) {
+    private static void bell(GuiGraphicsExtractor g, int x, int y, boolean on, int colour) {
         g.fill(x + 3, y, x + 4, y + 1, colour);
         g.fill(x + 2, y + 1, x + 5, y + 2, colour);
         g.fill(x + 1, y + 2, x + 6, y + 5, colour);
@@ -545,7 +545,7 @@ final class FriendsPage {
 
     /// A player's skin drawn flat, front on: head, body, arms and legs, each with its outer layer, `k` pixels a skin
     /// pixel (16 by 32 skin pixels in all).
-    static void doll(GuiGraphics g, PlayerSkin skin, int x, int y, int k, int tint) {
+    static void doll(GuiGraphicsExtractor g, PlayerSkin skin, int x, int y, int k, int tint) {
         Identifier tex = skin.body().texturePath();
         for (int[] p : DOLL[skin.model() == PlayerModelType.SLIM ? 1 : 0])
             g.blit(RenderPipelines.GUI_TEXTURED, tex, x + p[4] * k, y + p[5] * k, p[0], p[1], p[2] * k, p[3] * k, p[2], p[3], 64, 64, tint);

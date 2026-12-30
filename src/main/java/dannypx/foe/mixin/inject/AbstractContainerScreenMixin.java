@@ -16,8 +16,8 @@ public abstract class AbstractContainerScreenMixin {
     @org.spongepowered.asm.mixin.Shadow protected net.minecraft.world.inventory.Slot hoveredSlot;
 
     // FOE's gold ring behind the equipped pet (ported from FOECollab).
-    @Inject(method = "renderSlot", at = @At("HEAD"))
-    private void injectRenderSlotEquippedPet(net.minecraft.client.gui.GuiGraphics guiGraphics, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "extractSlot", at = @At("HEAD"))
+    private void injectRenderSlotEquippedPet(net.minecraft.client.gui.GuiGraphicsExtractor guiGraphics, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             if(ConnectionHandler.instance().isOnServer() && Configs.mainConfig.enableMod.get()) {
                 // rarity circles (from tacklebox): not the first and last hotbar slot or the helmet, always the server's
@@ -34,8 +34,8 @@ public abstract class AbstractContainerScreenMixin {
     }
 
     /// FOE+'s travel map covers the Locations menu: the hidden items under it show no tooltip.
-    @Inject(method = "renderTooltip", at = @At("HEAD"), cancellable = true)
-    private void injectRenderTooltipUnderTravelMap(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "extractTooltip", at = @At("HEAD"), cancellable = true)
+    private void injectRenderTooltipUnderTravelMap(net.minecraft.client.gui.GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             dannypx.foe.handler.renderer.SkinTooltip.hover(hoveredSlot == null ? null : hoveredSlot.getItem());
             if (dannypx.foe.handler.renderer.TravelMapHandler.instance().covers((net.minecraft.client.gui.screens.Screen) (Object) this)) {
@@ -66,27 +66,15 @@ public abstract class AbstractContainerScreenMixin {
     }
 
     /// Between two presets pages the server can open another of its screens for a frame or two (its rod screen, when a
-    /// rod preset is worn): the presets screen goes on being drawn in its place, so nothing flashes up.
-    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
-    private void injectPresetsBridgeBackground(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        try {
-            var presets = dannypx.foe.handler.renderer.PresetsPanelHandler.instance().bridge((net.minecraft.client.gui.screens.Screen) (Object) this);
-            if (presets == null) return;
-            presets.renderBackground(guiGraphics, mouseX, mouseY, delta);
-            ci.cancel();
-        } catch (Throwable foe$t) {
-            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
-            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectPresetsBridgeBackground", foe$t);
-        }
-    }
-
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void injectPresetsBridge(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    /// rod preset is worn): the presets screen goes on being drawn in its place, so nothing flashes up. (What's behind
+    /// it is ScreenMixin's.)
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void injectPresetsBridge(net.minecraft.client.gui.GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         try {
             var handler = dannypx.foe.handler.renderer.PresetsPanelHandler.instance();
             var presets = handler.bridge((net.minecraft.client.gui.screens.Screen) (Object) this);
             if (presets == null) return;
-            presets.render(guiGraphics, mouseX, mouseY, delta);
+            presets.extractRenderState(guiGraphics, mouseX, mouseY, delta);
             handler.render(presets, guiGraphics, mouseX, mouseY, delta);
             ci.cancel();
         } catch (Throwable foe$t) {
@@ -95,20 +83,9 @@ public abstract class AbstractContainerScreenMixin {
         }
     }
 
-    /// The wood trade screen's frame and slots, over the menu's own picture and under its items.
-    @Inject(method = "renderBackground", at = @At("TAIL"))
-    private void injectTradeBackground(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        try {
-            dannypx.foe.handler.renderer.TradeValueBox.drawBackground(guiGraphics, (AbstractContainerScreen<?>) (Object) this);
-        } catch (Throwable foe$t) {
-            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
-            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectTradeBackground", foe$t);
-        }
-    }
-
     /// Under FOE+'s wood trade screen, the server's menu picture (drawn as the menu's title) and the labels are left out.
-    @Inject(method = "renderLabels", at = @At("HEAD"), cancellable = true)
-    private void injectRenderLabelsUnderQuests(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
+    @Inject(method = "extractLabels", at = @At("HEAD"), cancellable = true)
+    private void injectRenderLabelsUnderQuests(net.minecraft.client.gui.GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
         try {
             // the wood trade screen writes its own heading
             if (dannypx.foe.handler.renderer.TradeValueBox.wood((net.minecraft.client.gui.screens.Screen) (Object) this)) ci.cancel();
@@ -128,7 +105,7 @@ public abstract class AbstractContainerScreenMixin {
                     && Configs.mainConfig.enableMod.get()
                     && Configs.mixinConfig.abstractContainerScreenMixinKeyPressed.get()
                     && SearchHandler.instance().isFocused()
-                    && keyEvent.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE
+                    && keyEvent.key() != dannypx.foe.compat.GLFW.GLFW_KEY_ESCAPE
             ) {
                 var focused = ((net.minecraft.client.gui.screens.Screen) (Object) this).getFocused();
                 if (focused != null) focused.keyPressed(keyEvent);

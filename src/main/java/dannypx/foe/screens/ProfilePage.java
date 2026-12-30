@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -95,7 +95,7 @@ final class ProfilePage implements MenuPage {
     }
 
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         List<OldProfile.Profile> all = found;
         int listH = h - UNDER - 8;
@@ -157,7 +157,7 @@ final class ProfilePage implements MenuPage {
     }
 
     private void row(int ry, int rw, String name, String about, String right, String right2, boolean on, boolean next, Runnable pick) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int rx = x + 7;
         boolean o = ink.hot(rx, ry, rw, ROW, null, pick);
         FoeMainScreen.box(g, rx, ry, rw, ROW, on ? 0xFF3FA9F5 : (o ? 0xFF7CC8FF : CARD_EDGE), on ? 0xFF17405F : (o ? 0xFF1B3856 : CARD));
@@ -166,7 +166,7 @@ final class ProfilePage implements MenuPage {
             side = Math.max(side, font.width("After a restart"));
         }
 
-        g.drawString(font, StudioScreen.bold(ink.fit(name, rw - side - 40)), rx + 8, ry + 7, HudInk.TITLE, false);
+        g.text(font, StudioScreen.bold(ink.fit(name, rw - side - 40)), rx + 8, ry + 7, HudInk.TITLE, false);
         ink.text(ink.fit(about, rw - side - 28), rx + 8, ry + 18, on ? HudInk.TEXT : SAY);
         if (next) {
             ink.right("After a restart", rx + rw - 8, ry + 12, GREEN);
@@ -183,7 +183,7 @@ final class ProfilePage implements MenuPage {
 
     /// What picking it does, and the button for it.
     private void under(int top) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.fill(x, top, x + w, top + UNDER, PANEL);
         g.fill(x, top, x + w, top + 2, SEC);
         boolean any = fresh || picked != null;

@@ -8,7 +8,7 @@ import dannypx.foe.handler.logic.LoggerHandler;
 import dannypx.foe.helper.KeyBindHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -136,7 +136,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     private static void to(Screen s) {
-        Minecraft.getInstance().setScreen(s);
+        Minecraft.getInstance().gui.setScreen(s);
     }
 
     /// Every tool, section by section.
@@ -670,9 +670,9 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             case "autotip_config" -> Configs.autotipConfig;
             default -> Configs.mainConfig;
         };
-        FoeSettingsScreen s = FoeSettingsScreen.at(mc.screen, config);
+        FoeSettingsScreen s = FoeSettingsScreen.at(mc.gui.screen(), config);
         if (part.contains(".")) s.group((me.fzzyhmstrs.fzzy_config.config.Config) config, part.substring(part.indexOf('.') + 1));
-        mc.setScreen(s);
+        mc.gui.setScreen(s);
     }
 
     //endregion
@@ -760,7 +760,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     /// One of FOE+'s pictures, as big as fits `room` by `room` with its pixels whole, in the middle of it.
-    static void picture(GuiGraphics g, String name, int x, int y, int room) {
+    static void picture(GuiGraphicsExtractor g, String name, int x, int y, int room) {
         if (MenuItems.draw(g, name, x, y, room)) return;
         int at = PICTURE.indexOf(name);
         if (at < 0) return;
@@ -776,11 +776,11 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     /// A scene's picture: its right end and lower part, `w` by `h` of it.
-    static void scenery(GuiGraphics g, int row, int x, int y, int w, int h) {
+    static void scenery(GuiGraphicsExtractor g, int row, int x, int y, int w, int h) {
         g.blit(RenderPipelines.GUI_TEXTURED, SCENES, x, y, SCENE_W - w, row * SCENE_H + SCENE_H - h, w, h, SCENE_W, SCENE_H * SCENE_ROWS);
     }
 
-    static void logo(GuiGraphics g, int x, int y, int w, int h) {
+    static void logo(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         // its pixels whole, in the middle
         double gui = MenuScale.gui();
         double most = Math.min(w * gui / LOGO_PW, h * gui / LOGO_PH), k = most >= 1 ? Math.floor(most + 0.001) : most;
@@ -793,7 +793,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     /// A little looking glass, 7 across.
-    static void lens(GuiGraphics g, int x, int y, int c) {
+    static void lens(GuiGraphicsExtractor g, int x, int y, int c) {
         g.fill(x + 1, y, x + 4, y + 1, c); g.fill(x + 1, y + 4, x + 4, y + 5, c);
         g.fill(x, y + 1, x + 1, y + 4, c); g.fill(x + 4, y + 1, x + 5, y + 4, c);
         g.fill(x + 5, y + 5, x + 6, y + 6, c); g.fill(x + 6, y + 6, x + 7, y + 7, c);
@@ -801,7 +801,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
 
     /// The section's scene with its name and what's in it. A narrower window shows the scene's right end, a lower one its
     /// lower part.
-    private void scene(GuiGraphics g, Section s, String title, String blurb) {
+    private void scene(GuiGraphicsExtractor g, Section s, String title, String blurb) {
         int y = wy + PAD;
         int over = Math.max(0, cw - SCENE_W);
         // (wider than the picture: its left end carried on, mirrored)
@@ -821,15 +821,15 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         float size = Math.max(1f, Math.min(2f, (cw - 20) / (float) Math.max(1, font.width(big))));
         g.pose().translate(cx + 12, ty + (2f - size) * 4);
         g.pose().scale(size, size);
-        g.drawString(font, big, 0, 0, 0xFFFFFFFF, true);
+        g.text(font, big, 0, 0, 0xFFFFFFFF, true);
         g.pose().popMatrix();
         // (whole words of it, where it doesn't all fit)
         var lines = font.split(Component.literal(blurb), cw - 20);
-        if (!lines.isEmpty()) g.drawString(font, lines.getFirst(), cx + 12, ty + 22, TITLE, true);
+        if (!lines.isEmpty()) g.text(font, lines.getFirst(), cx + 12, ty + 22, TITLE, true);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // Over the blurred game: a soft shadow round the window, then the window.
         g.fill(0, 0, width, height, 0x50000000);
         for (int i = 1; i <= 5; i++) box(g, wx - 2 - i, wy - i, ww + 4 + 2 * i, wh + 4 + 2 * i, ((int) (0x30 * (1 - i / 6f))) << 24, 0);
@@ -848,8 +848,8 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         lens(g, wx + 11, y + 6, DIM);
         if (wh >= 300) {
             String ver = version();
-            g.drawString(font, ver, wx + rail - 8 - font.width(ver), wy + wh - 14, DIM, false);
-            g.drawString(font, font.plainSubstrByWidth(name(), rail - 22 - font.width(ver)), wx + 8, wy + wh - 14, DIM, false);
+            g.text(font, ver, wx + rail - 8 - font.width(ver), wy + wh - 14, DIM, false);
+            g.text(font, font.plainSubstrByWidth(name(), rail - 22 - font.width(ver)), wx + 8, wy + wh - 14, DIM, false);
         }
 
         boolean searching = !query.isBlank();
@@ -863,8 +863,8 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 : (found == 0 ? "Nothing in the menu for" : found + (found == 1 ? " match for" : " matches for")) + " \"" + query.trim() + "\"");
 
         if (!searching && section == Section.HOME && cardRows == 0) {
-            g.drawCenteredString(font, "Nothing on Home yet", cx + cardsW / 2, bodyY + bodyH / 2 - 12, TEXT);
-            g.drawCenteredString(font, "Click the star on any card to put it here", cx + cardsW / 2, bodyY + bodyH / 2, DIM);
+            g.centeredText(font, "Nothing on Home yet", cx + cardsW / 2, bodyY + bodyH / 2 - 12, TEXT);
+            g.centeredText(font, "Click the star on any card to put it here", cx + cardsW / 2, bodyY + bodyH / 2, DIM);
         }
         if (p != null) p.draw(g, mouseX, mouseY);
         else if (showsFriends()) friends.draw(g, mouseX, mouseY);
@@ -881,8 +881,8 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 : section == Section.HOME ? "Click a star to take a card off Home" : "Click a star to put a card on Home";
         Component says = p != null ? p.hint() : showsFriends() ? friends.hint() : Component.literal(hint).withColor(DIM);
         int color = says.getStyle().getColor() == null ? DIM : 0xFF000000 | says.getStyle().getColor().getValue();
-        g.drawString(font, font.plainSubstrByWidth(says.getString(), p != null ? p.footRoom() : cw - 72), cx, wy + wh - 6 - FOOT + 6, color, false);
-        super.render(g, mouseX, mouseY, delta);
+        g.text(font, font.plainSubstrByWidth(says.getString(), p != null ? p.footRoom() : cw - 72), cx, wy + wh - 6 - FOOT + 6, color, false);
+        super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
     private String name() {
@@ -890,7 +890,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     /// The panel beside the cards: its switches are widgets; the numbers, keys and words are drawn here.
-    private void panel(GuiGraphics g) {
+    private void panel(GuiGraphicsExtractor g) {
         int x = cx + cardsW + PAD, w = SIDE_W, l = x + 9, r = x + w - 9, y = bodyY + 24, end = bodyY + bodyH - 6;
         g.fill(x, bodyY, x + w, bodyY + bodyH, 0xFF101F32);
         g.fill(x, bodyY, x + w, bodyY + 2, section.colour);
@@ -901,7 +901,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             case SETTINGS -> "Handy keys";
             default -> "Quick switches";
         };
-        g.drawString(font, Component.literal(head).withStyle(ChatFormatting.BOLD), l, bodyY + 10, TITLE, false);
+        g.text(font, Component.literal(head).withStyle(ChatFormatting.BOLD), l, bodyY + 10, TITLE, false);
         int rows = switches(section).size();
         if (rows > 0) y += rows * Math.min(35, (bodyH - 24) / rows);
 
@@ -914,7 +914,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 g.fill(l, y, r, y + 1, 0xFF1D3650);
                 book.badge(g, v, l + book.badgeWidth(v) / 2, y + 7, 0xFFFFFFFF);
                 String n = t[0] + " of " + (t[1] < 0 ? "?" : t[1]);
-                g.drawString(font, n, r - font.width(n), y + 7, TITLE, false);
+                g.text(font, n, r - font.width(n), y + 7, TITLE, false);
                 if (step < 28) continue;
                 g.fill(l, y + 21, r, y + 25, 0xFF071220);
                 if (t[1] > 0 && t[0] > 0) g.fill(l, y + 21, l + Math.max(2, (r - l) * t[0] / t[1]), y + 25, v.colour());
@@ -928,7 +928,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 int ty = y + (step - 7) / 2;
                 dannypx.foe.screens.element.hud.PanelElement.drawLine(g, font, e.getKey(), l, ty);
                 String n = String.format(Locale.ROOT, "%,d", e.getValue());
-                g.drawString(font, n, r - font.width(n), ty, TITLE, false);
+                g.text(font, n, r - font.width(n), ty, TITLE, false);
                 y += step;
             }
         }
@@ -941,8 +941,8 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 g.fill(l, y, r, y + 1, 0xFF1D3650);
                 String key = capitalize(KeyBindHelper.getKeyString(e.getValue()));
                 boolean none = key.equals("Not Bound");
-                g.drawString(font, e.getKey(), l, y + 8, SOFT, false);
-                g.drawString(font, none ? "Not set" : key, r - font.width(none ? "Not set" : key), y + 8, none ? OFF : TITLE, false);
+                g.text(font, e.getKey(), l, y + 8, SOFT, false);
+                g.text(font, none ? "Not set" : key, r - font.width(none ? "Not set" : key), y + 8, none ? OFF : TITLE, false);
                 y += 23;
             }
         }
@@ -955,12 +955,12 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         if (note != null) {
             List<FormattedCharSequence> lines = font.split(Component.literal(note), r - l);
             int ny = end - lines.size() * 10;
-            if (ny > y + 6) for (var line : lines) { g.drawString(font, line, l, ny, DIM, false); ny += 10; }
+            if (ny > y + 6) for (var line : lines) { g.text(font, line, l, ny, DIM, false); ny += 10; }
         }
     }
 
     /// A box with its corners cut one pixel in, so it reads softly rounded: an edge colour, then the fill.
-    static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
+    static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge, int fill) {
         // (pure white doesn't draw everywhere: Swatch)
         if (edge == -1) edge = 0xFFFEFEFE;
         if (fill == -1) fill = 0xFFFEFEFE;
@@ -978,7 +978,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     public boolean mouseClicked(MouseButtonEvent e, boolean twice) {
         // (a box a page took the cursor out of, Enter say: forgotten here too, or a click on it again does nothing)
         if (getFocused() instanceof EditBox b && !b.isFocused()) setFocused(null);
-        if (e.button() == 0 && page() != null && page().click(e.x(), e.y())) {
+        if (e.button() == 1 && page() != null && page().click(e.x(), e.y())) {
             // (one it wants typed in: ready for it)
             EditBox type = null;
             for (GuiEventListener w : shown) if (w instanceof EditBox b && b.isFocused()) type = b;
@@ -986,7 +986,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             if (type != null) setFocused(type);
             return true;
         }
-        if (e.button() == 0 && showsFriends() && friends.click(e.x(), e.y(), twice)) return true;
+        if (e.button() == 1 && showsFriends() && friends.click(e.x(), e.y(), twice)) return true;
         return super.mouseClicked(e, twice);
     }
 
@@ -1016,11 +1016,11 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     public boolean keyPressed(KeyEvent e) {
         if (page() != null && !find.isFocused() && page().key(e)) return true;
         if (showsFriends() && !find.isFocused() && friends.key(e)) return true;
-        if (!query.isEmpty() && e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+        if (!query.isEmpty() && e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_ESCAPE) {
             find.setValue("");
             return true;
         }
-        if (find.isFocused() && !query.isBlank() && (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
+        if (find.isFocused() && !query.isBlank() && (e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_ENTER || e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_KP_ENTER)) {
             List<Entry> c = cards();
             net.minecraft.client.gui.components.AbstractWidget.playButtonClickSound(minecraft.getSoundManager());
             c.getFirst().open().run();
@@ -1042,7 +1042,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean on = s == section && query.isBlank(), hot = isHoveredOrFocused();
             if (on) {
                 g.fill(getX(), getY(), getX() + width, getY() + height, s.dark);
@@ -1051,7 +1051,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             int room = Math.min(24, height - 2);
             picture(g, s.icon, getX() + 5, getY() + (height - room) / 2, room);
             Component name = on ? Component.literal(s.name).withStyle(ChatFormatting.BOLD) : getMessage();
-            g.drawString(font, name, getX() + 10 + room, getY() + (height - 8) / 2 + 1, on ? 0xFFFFFFFF : hot ? TITLE : TEXT, false);
+            g.text(font, name, getX() + 10 + room, getY() + (height - 8) / 2 + 1, on ? 0xFFFFFFFF : hot ? TITLE : TEXT, false);
         }
     }
 
@@ -1067,7 +1067,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHoveredOrFocused();
             int x = getX(), y = getY(), w = width, h = height;
             box(g, x, y, w, h, hot ? e.at().colour : 0xFF23425F, hot ? 0xFF1B3450 : 0xFF14283F);
@@ -1105,10 +1105,10 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             int nameW = tall ? tw : tw - starW + 2;
             boolean cut = font.width(name) > nameW || room < lines.size();
             if (font.width(name) > nameW) name = Component.literal(font.plainSubstrByWidth(e.name(), nameW - 6) + "…");
-            g.drawString(font, name, tx, ty, TITLE, false);
+            g.text(font, name, tx, ty, TITLE, false);
             ty += 11;
             if (value != null) {
-                g.drawString(font, value.getStyle().getColor() == null && value.getSiblings().isEmpty() ? value.copy().withColor(e.at().colour) : value, tx, ty, TITLE, false);
+                g.text(font, value.getStyle().getColor() == null && value.getSiblings().isEmpty() ? value.copy().withColor(e.at().colour) : value, tx, ty, TITLE, false);
                 ty += 11;
             }
             for (int i = 0; i < room; i++) {
@@ -1116,8 +1116,8 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 if (i == room - 1 && room < lines.size()) {
                     StringBuilder b = new StringBuilder();
                     lines.get(i).accept((at, st, cp) -> { b.appendCodePoint(cp); return true; });
-                    g.drawString(font, font.plainSubstrByWidth(b.toString().stripTrailing(), tw - 6) + "…", tx, ty, SOFT, false);
-                } else g.drawString(font, lines.get(i), tx, ty, SOFT, false);
+                    g.text(font, font.plainSubstrByWidth(b.toString().stripTrailing(), tw - 6) + "…", tx, ty, SOFT, false);
+                } else g.text(font, lines.get(i), tx, ty, SOFT, false);
                 ty += 10;
             }
             if (star != null) star.draw(g, mouseX, mouseY);
@@ -1148,7 +1148,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         /// (Drawn by its card, over it.)
-        void draw(GuiGraphics g, int mouseX, int mouseY) {
+        void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
             boolean on = favourites().contains(tool), hot = has(mouseX, mouseY) || isFocused();
             int c = on ? (hot ? 0xFFFFF0A0 : 0xFFFFD23F) : hot ? 0xFFEAF4FF : 0xFF4D6B88;
             for (int r = 0; r < SHAPE.length; r++) for (int i = 0; i < 7; i++)
@@ -1157,7 +1157,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {}
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {}
     }
 
     /// A switch in the panel: click anywhere on it. A choice steps on, or back when its left arrow is clicked.
@@ -1187,15 +1187,15 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHoveredOrFocused();
             int x = getX(), y = getY(), r = x + width, mid = y + height / 2 + 1;
             g.fill(x, y, r, y + 1, 0xFF1D3650);
             if (hot) g.fill(x - 5, y + 1, r + 5, y + height, 0xFF152A42);
             int cw = s.on() == null ? choiceW() : 32;
             boolean two = height >= 28;
-            g.drawString(font, font.plainSubstrByWidth(s.name(), width - cw - 4), x, two ? mid - 10 : mid - 4, TITLE, false);
-            if (two) g.drawString(font, font.plainSubstrByWidth(s.desc(), width - cw - 4), x, mid + 1, DIM, false);
+            g.text(font, font.plainSubstrByWidth(s.name(), width - cw - 4), x, two ? mid - 10 : mid - 4, TITLE, false);
+            if (two) g.text(font, font.plainSubstrByWidth(s.desc(), width - cw - 4), x, mid + 1, DIM, false);
             if (s.on() != null) {
                 boolean on = s.on().getAsBoolean();
                 ToggleSwitch.draw(g, r - 30, mid - 8, 30, 15, on, "o:" + s.name());
@@ -1207,7 +1207,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 g.fill(r - cw + 5 + i, mid - 1 + d * i, r - cw + 6 + i, mid + d * i, back ? 0xFFFEFEFE : 0xFFB0C3D5);
                 g.fill(r - 6 - i, mid - 1 + d * i, r - 5 - i, mid + d * i, hot && !back ? 0xFFFEFEFE : 0xFFB0C3D5);
             }
-            g.drawString(font, s.value().get(), r - cw + 13, mid - 4, TITLE, false);
+            g.text(font, s.value().get(), r - cw + 13, mid - 4, TITLE, false);
         }
     }
 
@@ -1218,9 +1218,9 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHoveredOrFocused();
-            g.drawString(font, getMessage(), getX(), getY() + 2, hot ? 0xFFFFFFFF : ACCENT, false);
+            g.text(font, getMessage(), getX(), getY() + 2, hot ? 0xFFFFFFFF : ACCENT, false);
             if (hot) g.fill(getX(), getY() + 11, getX() + font.width(getMessage()), getY() + 12, 0xFFFEFEFE);
         }
     }
@@ -1232,11 +1232,11 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHovered();
             box(g, getX(), getY(), width, height, hot ? 0xFF7CC8FF : ACCENT, hot ? 0xFF3A92D6 : 0xFF2A78B8);
             g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + 2, 0x40FFFFFF);
-            g.drawCenteredString(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2 + 1, 0xFFFFFFFF);
+            g.centeredText(Minecraft.getInstance().font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2 + 1, 0xFFFFFFFF);
         }
     }
     //endregion
@@ -1248,7 +1248,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             open(pageFrom);
             return;
         }
-        this.minecraft.setScreen(this.parent);
+        this.minecraft.gui.setScreen(this.parent);
     }
 
     @Override

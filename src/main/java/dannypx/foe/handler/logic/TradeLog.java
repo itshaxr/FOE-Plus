@@ -209,7 +209,7 @@ public final class TradeLog {
     }
 
     public static void tick(Minecraft mc) {
-        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return;
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
         String partner = withoutCountdown(TradeValueBox.partner(screen.getTitle().getString()));
         if (partner == null) return;
         long sig = signature(screen);

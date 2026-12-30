@@ -3,13 +3,13 @@ package dannypx.foe.handler.renderer;
 import dannypx.foe.config.Configs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -219,12 +219,12 @@ public final class TradeScreen {
         return -1;
     }
 
-    private void drawLook(GuiGraphics g, Font font, int[] lk, int mouseX, int mouseY) {
+    private void drawLook(GuiGraphicsExtractor g, Font font, int[] lk, int mouseX, int mouseY) {
         boolean over = in(mouseX, mouseY, lk[0], lk[1], lk[2], STYLE_H) || styleMenuOpen;
         g.fill(lk[0], lk[1], lk[0] + lk[2], lk[1] + STYLE_H, over ? 0xFF9A7236 : 0xFF5A3E2B);
         g.fill(lk[0] + 1, lk[1] + 1, lk[0] + lk[2] - 1, lk[1] + STYLE_H - 1, over ? 0xFF3A281A : 0xFF22160E);
         int tc = over ? 0xFFFFF4D6 : 0xFFD8C8A8;
-        g.drawString(font, LOOKS[woodOn() ? 0 : 1], lk[0] + 5, lk[1] + 3, tc, false);
+        g.text(font, LOOKS[woodOn() ? 0 : 1], lk[0] + 5, lk[1] + 3, tc, false);
         int ax = lk[0] + lk[2] - 9, ay = lk[1] + 5;
         if (lk[3] == 1) { g.fill(ax + 2, ay, ax + 3, ay + 1, tc); g.fill(ax + 1, ay + 1, ax + 4, ay + 2, tc); g.fill(ax, ay + 2, ax + 5, ay + 3, tc); }
         else { g.fill(ax, ay, ax + 5, ay + 1, tc); g.fill(ax + 1, ay + 1, ax + 4, ay + 2, tc); g.fill(ax + 2, ay + 2, ax + 3, ay + 3, tc); }
@@ -237,14 +237,14 @@ public final class TradeScreen {
             boolean chosen = (o == 0) == woodOn();
             g.fill(lk[0], oy, lk[0] + lk[2], oy + STYLE_H, o == hot ? 0xFF5C4129 : chosen ? 0xFF3F2B14 : 0xFF2B1D12);
             if (chosen) g.fill(lk[0], oy, lk[0] + 2, oy + STYLE_H, 0xFFE0A630);
-            g.drawString(font, LOOKS[o], lk[0] + 5, oy + 3, chosen ? 0xFFFFD873 : o == hot ? 0xFFFFF4D6 : 0xFFE8D8B8, false);
+            g.text(font, LOOKS[o], lk[0] + 5, oy + 3, chosen ? 0xFFFFD873 : o == hot ? 0xFFFFF4D6 : 0xFFE8D8B8, false);
         }
     }
 
     /// The Look button and its menu, over either look.
     /// The button is drawn under tooltips (in the wood look just before its tooltip, in the server's look just before
     /// the menu's: {@link #drawLookUnderTooltip}); here, over everything, only while its menu is open.
-    public void renderLook(Screen screen, GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void renderLook(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         if (!trade(screen) || !styleMenuOpen) return;
         Font font = Minecraft.getInstance().font;
         g.nextStratum();
@@ -252,7 +252,7 @@ public final class TradeScreen {
     }
 
     /// In the server's look: the Look button, drawn just before the menu's tooltip so the tooltip goes over it.
-    public void drawLookUnderTooltip(Screen screen, GuiGraphics g, int mouseX, int mouseY) {
+    public void drawLookUnderTooltip(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (!trade(screen) || active(screen)) return;
         Font font = Minecraft.getInstance().font;
         drawLook(g, font, lookAt(screen, font), mouseX, mouseY);
@@ -307,7 +307,7 @@ public final class TradeScreen {
     }
 
     //region Drawing
-    public void render(Screen screen, GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void render(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         Layout l = layoutOf(screen);
         if (l == null) return;
         int[] p = panelAt(screen, l);
@@ -337,11 +337,11 @@ public final class TradeScreen {
             g.fill(gp[0] + 1, hy + 1, gp[0] + gridW() - 1, hy + HEAD + GAP, yours ? YOU_TRAY : THEM_TRAY);
             String name = yours ? "You" : partner == null ? "Them" : partner;
             name = font.plainSubstrByWidth(name, gridW() - 8);
-            g.drawString(font, name, gp[0] + (gridW() - font.width(name)) / 2, hy + 3, col, false);
+            g.text(font, name, gp[0] + (gridW() - font.width(name)) / 2, hy + 3, col, false);
         }
         Component trade = Component.literal("TRADE").withStyle(st -> st.withColor(0xF2E6C8).withBold(true));
-        g.drawString(font, trade, x + (w - font.width(trade)) / 2, hy + 3, 0xFFFFFFFF, false);
-        if (!countdown.isEmpty()) g.drawString(font, countdown, x + (w - font.width(countdown)) / 2, hy + 3 + 11, 0xFF8CF07A, false);
+        g.text(font, trade, x + (w - font.width(trade)) / 2, hy + 3, 0xFFFFFFFF, false);
+        if (!countdown.isEmpty()) g.text(font, countdown, x + (w - font.width(countdown)) / 2, hy + 3 + 11, 0xFF8CF07A, false);
 
         // the two price tags, each under its side's grid
         TradeValueBox.Side[] sides = sidesOf((ContainerScreen) screen);
@@ -366,8 +366,8 @@ public final class TradeScreen {
                 g.fill(c[0], c[1], c[0] + 16, c[1] + 1, yours ? YOU_SLOT_TOP : THEM_SLOT_TOP);
                 ItemStack st = menu.getSlot(slots.get(k)).getItem();
                 if (!st.isEmpty()) {
-                    g.renderItem(st, c[0], c[1]);
-                    g.renderItemDecorations(font, st, c[0], c[1]);
+                    g.item(st, c[0], c[1]);
+                    g.itemDecorations(font, st, c[0], c[1]);
                 }
                 if (in(mouseX, mouseY, c[0] - 1, c[1] - 1, SLOT, SLOT)) {
                     g.fill(c[0], c[1], c[0] + 16, c[1] + 16, 0x80FFFFFF);
@@ -391,7 +391,7 @@ public final class TradeScreen {
             // in the room between the Look button (bottom left) and the same gap on the right, so they never touch
             int room = w - 2 * (PAD + lookW(font) + 4);
             String none = font.plainSubstrByWidth("Add items to see their worth", room);
-            g.drawString(font, none, x + (w - font.width(none)) / 2, y + h - PAD - VERDICT + 4, 0xFFA8957A, false);
+            g.text(font, none, x + (w - font.width(none)) / 2, y + h - PAD - VERDICT + 4, 0xFFA8957A, false);
         }
 
         // the Look button, before the tooltip so the tooltip goes over it
@@ -403,8 +403,8 @@ public final class TradeScreen {
         } else if (carrying) {
             g.nextStratum();
             ItemStack c = menu.getCarried();
-            g.renderItem(c, mouseX - 8, mouseY - 8);
-            g.renderItemDecorations(font, c, mouseX - 8, mouseY - 8);
+            g.item(c, mouseX - 8, mouseY - 8);
+            g.itemDecorations(font, c, mouseX - 8, mouseY - 8);
         } else if (hovered != null) {
             dannypx.foe.helper.GuiGraphicsHelper.itemTooltipNow(g, font, hovered, mouseX, mouseY);
         }
@@ -416,7 +416,7 @@ public final class TradeScreen {
             YOU_SLOT_TOP = 0xFF223747, THEM_SLOT_TOP = 0xFF3F2E15;
 
     /// One button: a side's money ($) or ready box (a tick once ready), edged in that side's colour; or Cancel.
-    private static void button(GuiGraphics g, Font font, int[] r, int slot, ItemStack st, boolean over) {
+    private static void button(GuiGraphicsExtractor g, Font font, int[] r, int slot, ItemStack st, boolean over) {
         int x = r[0], y = r[1], w = r[2], h = r[3];
         if (slot == CANCEL) {
             int body = over ? 0xFF9A2A22 : 0xFF7A1F1A;
@@ -424,7 +424,7 @@ public final class TradeScreen {
             g.fill(x + 1, y + 1, x + w - 1, y + h - 1, body);
             g.fill(x + 1, y + 1, x + w - 1, y + 2, lighter(body));
             String c = "Cancel";
-            g.drawString(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, 0xFFFFE6E0, false);
+            g.text(font, c, x + (w - font.width(c)) / 2, y + (h - 8) / 2, 0xFFFFE6E0, false);
             return;
         }
         boolean yours = slot == YOUR_MONEY || slot == YOUR_STATUS;
@@ -450,12 +450,12 @@ public final class TradeScreen {
             g.pose().pushMatrix();
             g.pose().translate(x + (w - font.width(d) * k) / 2f + 0.5f, y + (h - 7 * k) / 2f);
             g.pose().scale(k, k);
-            g.drawString(font, d, 0, 0, 0xFFFFFFFF, true);
+            g.text(font, d, 0, 0, 0xFFFFFFFF, true);
             g.pose().popMatrix();
             return;
         }
         String name = st.getHoverName().getString();
-        boolean ready = st.is(Items.LIME_TERRACOTTA) || name.endsWith("Ready") && !name.contains("Not");
+        boolean ready = st.is(Items.DYED_TERRACOTTA.lime()) || name.endsWith("Ready") && !name.contains("Not");
         int body = ready ? 0xFF2E7A22 : 0xFF2A2420;
         if (over) body = lighter(body);
         g.fill(x, y, x + w, y + h, edge);
@@ -465,7 +465,7 @@ public final class TradeScreen {
     }
 
     /// A one-pixel outline.
-    private static void ring(GuiGraphics g, int x, int y, int w, int h, int c) {
+    private static void ring(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
         g.fill(x, y, x + w, y + 1, c);
         g.fill(x, y + h - 1, x + w, y + h, c);
         g.fill(x, y + 1, x + 1, y + h - 1, c);
@@ -473,7 +473,7 @@ public final class TradeScreen {
     }
 
     /// A 10x8 pixel tick.
-    private static void tick(GuiGraphics g, int x, int y, int c) {
+    private static void tick(GuiGraphicsExtractor g, int x, int y, int c) {
         int[][] px = {{0, 4}, {1, 5}, {2, 6}, {3, 5}, {4, 4}, {5, 3}, {6, 2}, {7, 1}, {8, 0}};
         for (int[] q : px) g.fill(x + q[0], y + q[1], x + q[0] + 2, y + q[1] + 2, c);
     }
@@ -506,11 +506,11 @@ public final class TradeScreen {
         int[][] b = buttons(p, l);
         for (int i = 0; i < b.length && slot == null; i++) if (in(x, y, b[i][0], b[i][1], b[i][2], b[i][3])) slot = BUTTON_SLOTS[i];
         Minecraft mc = Minecraft.getInstance();
-        int button = event.button();
+        int button = dannypx.foe.compat.Mouse.old(event.button());
         if (slot != null && (button == 0 || button == 1) && mc.gameMode != null && mc.player != null) {
             ChestMenu menu = ((ContainerScreen) screen).getMenu();
             boolean shift = event.hasShiftDown();
-            mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(menu.containerId, slot, button, shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP, mc.player);
             for (int b2 : BUTTON_SLOTS) if (b2 == slot) buttonClickAt = System.currentTimeMillis();
         }
         return false;

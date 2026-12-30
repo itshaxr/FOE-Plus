@@ -1,7 +1,7 @@
 package dannypx.foe.mixin.inject;
 
 import dannypx.foe.screens.FoeLoadingScreen;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Final;
@@ -49,15 +49,15 @@ public abstract class LoadingOverlayMixin {
 
     /// The Mojang logo isn't drawn under FOE+'s (it showed through as everything faded out). Optional: when another mod
     /// has changed how the logo is drawn, this simply doesn't apply, and nothing breaks.
-    @WrapOperation(method = "render", require = 0, at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"))
-    private void foeplus$noLogo(GuiGraphics g, com.mojang.blaze3d.pipeline.RenderPipeline pipeline, net.minecraft.resources.Identifier id,
+    @WrapOperation(method = "extractRenderState", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"))
+    private void foeplus$noLogo(GuiGraphicsExtractor g, com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline, net.minecraft.resources.Identifier id,
                                 int x, int y, float u, float v, int w, int h, int rw, int rh, int tw, int th, int color, Operation<Void> original) {
         if (!foeplus$on()) original.call(g, pipeline, id, x, y, u, v, w, h, rw, rh, tw, th, color);
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
-    private void foeplus$draw(GuiGraphics g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    private void foeplus$draw(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
         if (!foeplus$on()) return;
         try {
             long now = Util.getMillis();

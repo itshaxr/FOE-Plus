@@ -47,7 +47,7 @@ public final class MinigameDumpHandler {
     public void tick(Minecraft mc) {
         if (!recording || mc.gui == null) return;
         if (System.currentTimeMillis() - startedAt > 5 * 60_000L) { recording = false; return; }   // never left on
-        GuiAccessor gui = (GuiAccessor) mc.gui;
+        GuiAccessor gui = (GuiAccessor) mc.gui.hud;
         StringBuilder now = new StringBuilder();
         if (gui.getOverlayMessageTime() > 0) GlyphDump.save(gui.getOverlayMessageString());
         if (gui.foe$getTitle() != null) GlyphDump.save(gui.foe$getTitle());
@@ -55,7 +55,7 @@ public final class MinigameDumpHandler {
         if (gui.foe$getTitle() != null) now.append("TITLE ").append(describe(gui.foe$getTitle())).append('\n');
         if (gui.foe$getSubtitle() != null) now.append("SUBTITLE ").append(describe(gui.foe$getSubtitle())).append('\n');
         // the boss bars too, in case the minigame is drawn there
-        for (var ev : ((dannypx.foe.mixin.accessor.BossHealthOverlayAccessor) mc.gui.getBossOverlay()).getEvents().values()) {
+        for (var ev : ((dannypx.foe.mixin.accessor.BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).getEvents().values()) {
             now.append("BOSSBAR ").append(String.format(java.util.Locale.ROOT, "%.3f ", ev.getProgress())).append(describe(ev.getName())).append('\n');
         }
         String s = now.toString();

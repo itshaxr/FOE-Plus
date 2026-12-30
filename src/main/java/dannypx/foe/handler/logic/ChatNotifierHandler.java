@@ -39,7 +39,7 @@ public class ChatNotifierHandler extends Handler {
     }
 
     public void sendChatMessage(Component message) {
-        minecraft.gui.getChat().addMessage(
+        minecraft.gui.hud.getChat().addClientSystemMessage(
                 TextHelper.concat(
                         dannypx.foe.helper.FoeChat.prefix(),
                         message

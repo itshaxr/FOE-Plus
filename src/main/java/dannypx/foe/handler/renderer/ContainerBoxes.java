@@ -2,7 +2,7 @@ package dannypx.foe.handler.renderer;
 
 import dannypx.foe.config.Configs;
 import dannypx.foe.handler.fetch.GenericContainerScreenHandler;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 
@@ -20,7 +20,7 @@ public final class ContainerBoxes {
     /// (A pet that comes into your inventory from one is yours already, never a new pet.)
     public static boolean storageOpen() {
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return false;
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
         String title = screen.getTitle().getString();
         return which(title, screen instanceof ContainerScreen)[1] || TradeValueBox.partner(title) != null;
     }
@@ -75,7 +75,7 @@ public final class ContainerBoxes {
         return sections;
     }
 
-    public static void draw(AbstractContainerScreen<?> screen, GuiGraphics g) {
+    public static void draw(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g) {
         if (!Configs.mainConfig.enableMod.get()) return;
         if (screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
                 || screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) return;

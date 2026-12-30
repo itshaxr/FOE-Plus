@@ -3,7 +3,7 @@ package dannypx.foe.handler.renderer;
 import dannypx.foe.config.Configs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
@@ -11,7 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 import java.util.Locale;
 
@@ -96,7 +96,7 @@ public final class MoneyOfferScreen {
         box.setWidth(f[2] - 18);
         box.setTextColor(0xFFFFF4D6);
         box.setMaxLength(16);
-        box.setFilter(t -> t.matches("[0-9kKmMbB.,$ ]*"));
+        dannypx.foe.compat.Edit.filter(box, t -> t.matches("[0-9kKmMbB.,$ ]*"));
         box.setHint(net.minecraft.network.chat.Component.literal("25k, 1.5m, 25000").withColor(0x8A7A5E));
         String now = box.getValue();
         if (parse(now) <= 0) box.setValue("");
@@ -137,7 +137,7 @@ public final class MoneyOfferScreen {
         // a moment after the last change, so the result is for this amount
         if (now - lastChange >= 300 && menu.getSlot(2).hasItem() && mc.gameMode != null && mc.player != null) {
             pending = false;
-            mc.gameMode.handleInventoryMouseClick(menu.containerId, 2, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(menu.containerId, 2, 0, ContainerInput.PICKUP, mc.player);
         } else if (now - pendingSince > 3_000) {
             pending = false;
             error = "The server didn't take that amount";
@@ -146,7 +146,7 @@ public final class MoneyOfferScreen {
     //endregion
 
     //region Drawing
-    public void render(Screen s, GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void render(Screen s, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         if (!is(s)) return;
         EditBox box = nameBox(s);
         if (box == null) return;
@@ -163,7 +163,7 @@ public final class MoneyOfferScreen {
     }
 
     /// The box over the whole screen, with the name box `box` in its field.
-    void draw(GuiGraphics g, Screen s, EditBox box, int mouseX, int mouseY, float delta) {
+    void draw(GuiGraphicsExtractor g, Screen s, EditBox box, int mouseX, int mouseY, float delta) {
         Font font = Minecraft.getInstance().font;
         int[] p = panelAt(s);
         int x = p[0], y = p[1], w = p[2], h = p[3];
@@ -181,21 +181,21 @@ public final class MoneyOfferScreen {
         g.fill(hx + 1, hy + 1, hx + hw - 1, hy + HEAD - 1, TradeValueBox.BAND);
         g.fill(hx + 1, hy + 1, hx + hw - 1, hy + 2, TradeValueBox.BAND_LIGHT);
         net.minecraft.network.chat.Component head = net.minecraft.network.chat.Component.literal("OFFER MONEY").withStyle(st -> st.withBold(true));
-        g.drawString(font, head, hx + (hw - font.width(head)) / 2, hy + 3, 0xFFFFE08A, false);
+        g.text(font, head, hx + (hw - font.width(head)) / 2, hy + 3, 0xFFFFE08A, false);
 
         // the field: a dark well with a gold $ and the anvil's own box in it
         int[] f = fieldAt(p);
         g.fill(f[0], f[1], f[0] + f[2], f[1] + f[3], box.isFocused() ? 0xFFE0A630 : TradeValueBox.EDGE);
         g.fill(f[0] + 1, f[1] + 1, f[0] + f[2] - 1, f[1] + f[3] - 1, 0xFF1E140E);
         g.fill(f[0] + 1, f[1] + 1, f[0] + f[2] - 1, f[1] + 2, 0xFF120B07);
-        g.drawString(font, "$", f[0] + 5, f[1] + 4, 0xFFE0A630, false);
-        box.render(g, mouseX, mouseY, delta);
+        g.text(font, "$", f[0] + 5, f[1] + 4, 0xFFE0A630, false);
+        box.extractRenderState(g, mouseX, mouseY, delta);
 
         // under it: the amount in full, or what's wrong
         long v = parse(box.getValue());
         String under = error != null ? error : pending ? "Offering " + full(v) + "…" : v > 0 ? "= " + full(v) : "Type an amount, or use the buttons";
         int uc = error != null ? 0xFFE06A5E : v > 0 ? 0xFF8CF07A : 0xFFA8957A;
-        g.drawString(font, under, f[0] + 1, f[1] + FIELD_H + 3, uc, false);
+        g.text(font, under, f[0] + 1, f[1] + FIELD_H + 3, uc, false);
 
         // the quick buttons
         for (int i = 0; i < CHIPS.length; i++) {
@@ -210,7 +210,7 @@ public final class MoneyOfferScreen {
         button(g, font, b[1], "Offer ✔", in(mouseX, mouseY, b[1]), 0xFF2E6B22, 0xFF8CF07A, 0xFFFFFFFF);
     }
 
-    private static void button(GuiGraphics g, Font font, int[] r, String label, boolean over, int body, int edge, int text) {
+    private static void button(GuiGraphicsExtractor g, Font font, int[] r, String label, boolean over, int body, int edge, int text) {
         if (over) body = lighter(body);
         g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], edge);
         g.fill(r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1, body);
@@ -218,7 +218,7 @@ public final class MoneyOfferScreen {
         String shown = font.plainSubstrByWidth(label, r[2] - 2);
         // centred on the button's face (inside its 1-pixel edge): the letters are 7 pixels tall, and the font counts
         // one pixel of space after the last one
-        g.drawString(font, shown, r[0] + (r[2] - (font.width(shown) - 1)) / 2, r[1] + 1 + (r[3] - 2 - 7) / 2, text, false);
+        g.text(font, shown, r[0] + (r[2] - (font.width(shown) - 1)) / 2, r[1] + 1 + (r[3] - 2 - 7) / 2, text, false);
     }
 
     private static int lighter(int argb) {
@@ -257,7 +257,7 @@ public final class MoneyOfferScreen {
     /// Enter offers.
     public boolean allowKey(Screen s, KeyEvent event) {
         if (!is(s)) return true;
-        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.key() == dannypx.foe.compat.GLFW.GLFW_KEY_ENTER || event.key() == dannypx.foe.compat.GLFW.GLFW_KEY_KP_ENTER) {
             offer(s);
             return false;
         }

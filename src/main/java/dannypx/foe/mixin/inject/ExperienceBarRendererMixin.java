@@ -3,17 +3,17 @@ package dannypx.foe.mixin.inject;
 import dannypx.foe.config.Configs;
 import dannypx.foe.handler.logic.ConnectionHandler;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.contextualbar.ExperienceBarRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.contextualbar.ExperienceBar;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ExperienceBarRenderer.class)
+@Mixin(ExperienceBar.class)
 public abstract class ExperienceBarRendererMixin {
-    @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
-    private void injectRenderBackground(GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    @Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
+    private void injectRenderBackground(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         try {
             if(ConnectionHandler.instance().isOnServer()
                     && Configs.mainConfig.enableMod.get()
@@ -28,8 +28,8 @@ public abstract class ExperienceBarRendererMixin {
         }
     }
 
-    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void injectRender(GuiGraphics guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    private void injectRender(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         try {
             if(ConnectionHandler.instance().isOnServer()
                     && Configs.mainConfig.enableMod.get()

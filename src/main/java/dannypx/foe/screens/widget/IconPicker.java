@@ -2,7 +2,7 @@ package dannypx.foe.screens.widget;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,7 +78,7 @@ public final class IconPicker {
         List<Item> out = new ArrayList<>();
         for (Item it : allItems) {
             String id = BuiltInRegistries.ITEM.getKey(it).getPath();
-            if (id.contains(q.replace(' ', '_')) || it.getName().getString().toLowerCase(Locale.ROOT).contains(q)) out.add(it);
+            if (id.contains(q.replace(' ', '_')) || it.getName(it.getDefaultInstance()).getString().toLowerCase(Locale.ROOT).contains(q)) out.add(it);
         }
         return out;
     }
@@ -118,15 +118,15 @@ public final class IconPicker {
         return new String(Character.toChars(all.codePointAt(at)));
     }
 
-    public void render(GuiGraphics g, int mx, int my) {
+    public void render(GuiGraphicsExtractor g, int mx, int my) {
         Font font = Minecraft.getInstance().font;
         g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x88000000);
         g.fill(x, y, x + w, y + h, BG);
-        g.renderOutline(x, y, w, h, LINE);
+        g.outline(x, y, w, h, LINE);
         // tabs
         for (int i = 0; i < 3; i++) tab(g, font, x + tabX[i], y + 6, tabW[i], TAB_LABELS[i], tab == TAB_IDS[i], mx, my);
-        g.drawString(font, "Esc to close", x + w - 8 - font.width("Esc to close"), y + 9, DIM, false);
-        if (tab == 2) search.render(g, mx, my, 0);
+        g.text(font, "Esc to close", x + w - 8 - font.width("Esc to close"), y + 9, DIM, false);
+        if (tab == 2) search.extractRenderState(g, mx, my, 0);
 
         int cols = cols(), rows = gridRows(), top = gridTop(), n = count();
         scroll = Math.min(scroll, maxScroll());
@@ -139,8 +139,8 @@ public final class IconPicker {
             boolean hot = mx >= cx && mx < cx + CELL && my >= cy && my < cy + CELL;
             g.fill(cx + 1, cy + 1, cx + CELL - 1, cy + CELL - 1, hot ? HOT : CARD);
             if (tab == 2) {
-                g.renderItem(new ItemStack(list.get(i)), cx + (CELL - 16) / 2, cy + (CELL - 16) / 2);
-                if (hot) hover = list.get(i).getName().getString() + "  (minecraft:" + BuiltInRegistries.ITEM.getKey(list.get(i)).getPath() + ")";
+                g.item(new ItemStack(list.get(i)), cx + (CELL - 16) / 2, cy + (CELL - 16) / 2);
+                if (hot) hover = list.get(i).getName(list.get(i).getDefaultInstance()).getString() + "  (minecraft:" + BuiltInRegistries.ITEM.getKey(list.get(i)).getPath() + ")";
             } else {
                 String s = symbol(i);
                 dannypx.foe.helper.GuiGraphicsHelper.drawCentredIcon(g, font, Component.literal(s), cx + CELL / 2f, cy + CELL / 2f, TXT);
@@ -157,14 +157,14 @@ public final class IconPicker {
         }
         String what = tab == 2 ? n + " items" : tab == 1 ? n + " colored, for everyone with FOE+" : n + " symbols";
         String where = totalRows > rows ? "  ·  rows " + (scroll + 1) + "–" + Math.min(totalRows, scroll + rows) + " of " + totalRows + "  ·  scroll for more" : "";
-        g.drawString(font, what + where, x + 8, y + h - 15, DIM, false);
+        g.text(font, what + where, x + 8, y + h - 15, DIM, false);
         if (hover != null) g.setTooltipForNextFrame(font, Component.literal(hover), mx, my);
     }
 
-    private static void tab(GuiGraphics g, Font font, int tx, int ty, int tw, String label, boolean on, int mx, int my) {
+    private static void tab(GuiGraphicsExtractor g, Font font, int tx, int ty, int tw, String label, boolean on, int mx, int my) {
         boolean hot = mx >= tx && mx < tx + tw && my >= ty && my < ty + 14;
         g.fill(tx, ty, tx + tw, ty + 14, on ? 0xFF2D6A9A : hot ? 0xFF24384C : 0xFF1B2733);
-        g.drawString(font, label, tx + (tw - font.width(label)) / 2, ty + 3, on ? 0xFFFFFFFF : 0xFFB0C0D0, false);
+        g.text(font, label, tx + (tw - font.width(label)) / 2, ty + 3, on ? 0xFFFFFFFF : 0xFFB0C0D0, false);
     }
 
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {

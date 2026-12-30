@@ -4,7 +4,7 @@ import dannypx.foe.config.Configs;
 import dannypx.foe.screens.element.Element;
 import dannypx.foe.type.Alignment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -35,7 +35,7 @@ public class GameHotbarElement extends Element {
     }
 
     @Override
-    public void render(GuiGraphics g) {
+    public void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         float s = GameHotbar.scale();
@@ -51,8 +51,8 @@ public class GameHotbarElement extends Element {
             for (int i = 0; i < 9; i++) {
                 var st = mc.player.getInventory().getItem(i);
                 if (st.isEmpty()) continue;
-                g.renderItem(st, 3 + i * 20, 3);
-                g.renderItemDecorations(mc.font, st, 3 + i * 20, 3);
+                g.item(st, 3 + i * 20, 3);
+                g.itemDecorations(mc.font, st, 3 + i * 20, 3);
             }
         }
         g.pose().popMatrix();

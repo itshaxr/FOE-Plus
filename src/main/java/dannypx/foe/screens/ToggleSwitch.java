@@ -4,7 +4,7 @@ import dannypx.foe.helper.Swatch;
 import com.mojang.blaze3d.platform.NativeImage;
 import dannypx.foe.FishOnMCExtras;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -46,13 +46,13 @@ public final class ToggleSwitch {
         return at;
     }
 
-    public static void draw(GuiGraphics g, int x, int y, int w, int h, boolean on, Object key) {
+    public static void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, Object key) {
         float t = slide(key, on);
         if ((t == 0f || t == 1f) && still(g, x, y, w, h, t == 1f)) return;
         pieces(g, x, y, w, h, t);
     }
 
-    private static void pieces(GuiGraphics g, int x, int y, int w, int h, float t) {
+    private static void pieces(GuiGraphicsExtractor g, int x, int y, int w, int h, float t) {
         round(g, x, y, w, h, SoundsScreen.mix(EDGE_OFF, EDGE_ON, t));
         round(g, x + 1, y + 1, w - 2, h - 2, SoundsScreen.mix(DEEP_OFF, DEEP_ON, t));
         round(g, x + 1, y + 2, w - 2, h - 3, SoundsScreen.mix(LIP_OFF, LIP_ON, t));
@@ -69,7 +69,7 @@ public final class ToggleSwitch {
     /// the menu's time.
     private static final Map<Integer, Identifier> STILL = new HashMap<>();
 
-    private static boolean still(GuiGraphics g, int x, int y, int w, int h, boolean on) {
+    private static boolean still(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on) {
         if (w < 4 || h < 4 || w > 200 || h > 100) return false;
         int key = w * 1000 + h * 2 + (on ? 1 : 0);
         Identifier id = STILL.get(key);
@@ -93,7 +93,7 @@ public final class ToggleSwitch {
     /// The picture being made, else null: pieces go straight to the screen.
     private static NativeImage drawing = null;
 
-    private static void piece(GuiGraphics g, int x0, int y0, int x1, int y1, int c) {
+    private static void piece(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int c) {
         if (drawing == null) {
             g.fill(x0, y0, x1, y1, c);
             return;
@@ -103,7 +103,7 @@ public final class ToggleSwitch {
     }
 
     /// A shape with round ends (a circle when it's as wide as it's high).
-    private static void round(GuiGraphics g, int x, int y, int w, int h, int colour) {
+    private static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int colour) {
         int c = Swatch.solid(colour);
         double r = h / 2.0;
         int from = 0, last = inset(0, r);

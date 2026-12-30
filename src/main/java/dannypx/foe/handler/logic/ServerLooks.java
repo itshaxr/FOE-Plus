@@ -158,7 +158,7 @@ public final class ServerLooks {
 
     /// The server's packs changed: look through them, off the game's own thread.
     private static void packs(Minecraft mc) {
-        if (looking || mc.getOverlay() != null) return;
+        if (looking || mc.gui.overlay() != null) return;
         List<PackResources> theirs = mc.getResourceManager().listPacks().filter(p -> p.packId().startsWith("server/")).toList();
         StringBuilder names = new StringBuilder();
         for (PackResources p : theirs) names.append(p.packId()).append(' ').append(System.identityHashCode(p)).append(' ');
@@ -322,6 +322,6 @@ public final class ServerLooks {
         pets = p;
         // (their cards aren't in the menu any more)
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && (mc.screen instanceof BobberScreen || mc.screen instanceof FoeMainScreen)) mc.setScreen(null);
+        if (mc != null && (mc.gui.screen() instanceof BobberScreen || mc.gui.screen() instanceof FoeMainScreen)) mc.gui.setScreen(null);
     }
 }

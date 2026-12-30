@@ -4,17 +4,16 @@ import dannypx.foe.handler.Handler;
 import dannypx.foe.type.tuple.Pair;
 import dannypx.foe.type.tuple.Triplet;
 import dannypx.foe.config.Configs;
-import dannypx.foe.mixin.accessor.LevelRendererAccessor;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.projectile.FishingHook;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 
 public class LightHandler extends Handler {
     private static LightHandler INSTANCE = new LightHandler();
@@ -87,7 +86,7 @@ public class LightHandler extends Handler {
         for (int chunkX = minX; chunkX <= maxX; chunkX++) {
             for (int chunkY = minY; chunkY <= maxY; chunkY++) {
                 for (int chunkZ = minZ; chunkZ <= maxZ; chunkZ++) {
-                    ((LevelRendererAccessor) minecraft.levelRenderer).foer$setSectionDirty(chunkX, chunkY, chunkZ, false);
+                    minecraft.levelExtractor.setSectionDirty(chunkX, chunkY, chunkZ);
                 }
             }
         }
@@ -130,7 +129,7 @@ public class LightHandler extends Handler {
                 int dynamicLightlevel = (int)(getMaxLight() * factor);
 
                 if(dynamicLightlevel > 0) {
-                    int blockLevel = LightTexture.block(lightMap);
+                    int blockLevel = LightCoordsUtil.block(lightMap);
                     if (dynamicLightlevel > blockLevel) {
                         int luminance = (int) (dynamicLightlevel * 16.0);
                         lightMap &= 0xfff00000;

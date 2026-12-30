@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dannypx.foe.FishOnMCExtras;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -118,7 +118,7 @@ final class ColourField {
         picture.upload();
     }
 
-    void draw(GuiGraphics g, Font font, int mouseX, int mouseY) {
+    void draw(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY) {
         paint();
         int f = fieldW();
         FoeMainScreen.box(g, x - 1, y - 1, f + 2, fh + 2, FoeSettingsScreen.EDGE, 0xFF000000);
@@ -142,7 +142,7 @@ final class ColourField {
         }
         FoeMainScreen.box(g, x + w - 76, by, 76, 15, hex != null && hex.isFocused() ? FoeSettingsScreen.ACCENT : FoeSettingsScreen.EDGE, FoeSettingsScreen.WELL);
         g.fill(x + w - 74, by + 2, x + w - 60, by + 13, dannypx.foe.helper.Swatch.solid(rgb()));
-        g.drawString(font, "#", x + w - 55, by + 4, FoeSettingsScreen.DIM, false);
+        g.text(font, "#", x + w - 55, by + 4, FoeSettingsScreen.DIM, false);
     }
 
     private int shown() {

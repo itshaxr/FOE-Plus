@@ -153,6 +153,8 @@ public class TagObject {
 
     //region Generic
     public Component getName() {
+        // (nothing at all is "Air", and has no name of its own before joining since 26.1)
+        if (this.itemStack.isEmpty()) return Component.translatable("block.minecraft.air");
         Component name = this.itemStack.getCustomName();
         return name != null ? name : this.itemStack.getHoverName();
     }

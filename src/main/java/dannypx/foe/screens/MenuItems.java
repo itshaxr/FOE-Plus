@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dannypx.foe.helper.Safe;
 import dannypx.foe.type.BobberModel;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.component.DataComponents;
@@ -31,7 +31,7 @@ final class MenuItems {
 
     static {
         // the sections
-        put("home", Items.RED_BED);
+        put("home", Items.BED.red());
         put("fishing", Items.FISHING_ROD);
         put("money", Items.GOLD_INGOT);
         put("huds", Items.OAK_SIGN);
@@ -121,7 +121,7 @@ final class MenuItems {
         put("hat", Items.LEATHER_HELMET);
         put("tab", Items.LECTERN);
         put("start", Items.OAK_DOOR);
-        put("packs", Items.MAGENTA_GLAZED_TERRACOTTA);
+        put("packs", Items.GLAZED_TERRACOTTA.magenta());
         put("developer", Items.REPEATING_COMMAND_BLOCK);
     }
 
@@ -192,7 +192,7 @@ final class MenuItems {
     }
 
     /// Draws what stands for `name` in a square of `room`, its pixels whole. False when it has FOE+'s own picture.
-    static boolean draw(GuiGraphics g, String name, int x, int y, int room) {
+    static boolean draw(GuiGraphicsExtractor g, String name, int x, int y, int room) {
         boolean friends = name.equals("friends") || name.equals("friendslist") || name.equals("social"), you = name.equals("profile");
         if (name.equals("bobbermodel") && figure(g, x, y, room)) return true;
         ItemStack item = of(name);
@@ -221,10 +221,10 @@ final class MenuItems {
             face(g, player == null ? STEVE : player.getSkin().body().texturePath(), -1, -1);
         } else if (name.equals("tip")) {
             // a little pile: one nugget is lost in its square
-            g.renderItem(item, -4, 2);
-            g.renderItem(item, 4, 2);
-            g.renderItem(item, 0, -3);
-        } else g.renderItem(item, 0, 0);
+            g.item(item, -4, 2);
+            g.item(item, 4, 2);
+            g.item(item, 0, -3);
+        } else g.item(item, 0, 0);
         g.pose().popMatrix();
         return true;
     }
@@ -240,7 +240,7 @@ final class MenuItems {
         return Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "menu_figure/" + size);
     }
 
-    private static boolean figure(GuiGraphics g, int x, int y, int room) {
+    private static boolean figure(GuiGraphicsExtractor g, int x, int y, int room) {
         BobberModel now = dannypx.foe.config.Configs.rendererConfig.bobberModel.get();
         if (now == BobberModel.OFF) now = BobberModel.PENGUIN;
         if (now != figure) {
@@ -309,7 +309,7 @@ final class MenuItems {
             ALEX = Identifier.withDefaultNamespace("textures/entity/player/slim/alex.png");
 
     /// A skin's face from the front, 8 by 8, with what's over it.
-    private static void face(GuiGraphics g, Identifier skin, int x, int y) {
+    private static void face(GuiGraphicsExtractor g, Identifier skin, int x, int y) {
         g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8, 8, 8, 8, 64, 64);
         g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 40, 8, 8, 8, 64, 64);
     }

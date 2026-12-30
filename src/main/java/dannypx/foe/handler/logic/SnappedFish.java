@@ -125,7 +125,7 @@ public final class SnappedFish {
         meX = mc.player.getX();
         meZ = mc.player.getZ();
 
-        GuiAccessor gui = (GuiAccessor) mc.gui;
+        GuiAccessor gui = (GuiAccessor) mc.gui.hud;
         Component bar = gui.getOverlayMessageTime() > 0 ? gui.getOverlayMessageString() : null;
         if (bar != null && bar != lastBar) {
             int what = bar(bar);

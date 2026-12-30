@@ -2,7 +2,7 @@ package dannypx.foe.screens.element.hud;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.network.chat.Component;
@@ -105,13 +105,13 @@ public final class HudHover {
     }
 
     /// Draws the tooltip of the line under the mouse, if any. Hooked after every screen's own drawing.
-    public static void render(GuiGraphics g, int mouseX, int mouseY) {
+    public static void render(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         Component text = under(mouseX, mouseY);
         if (text == null) return;
         Font font = Minecraft.getInstance().font;
         List<ClientTooltipComponent> parts = new ArrayList<>();
         for (var line : window(font.split(text, 220), scrollOf(text))) parts.add(ClientTooltipComponent.create(line));
         g.nextStratum();
-        g.renderTooltip(font, parts, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, null);
+        g.tooltip(font, parts, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, null, true);
     }
 }

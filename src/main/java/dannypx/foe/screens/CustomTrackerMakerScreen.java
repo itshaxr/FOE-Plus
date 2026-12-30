@@ -20,7 +20,7 @@ import dannypx.foe.type.tracker.TrackerType;
 import dannypx.foe.type.tuple.Pair;
 import dannypx.foe.type.tuple.Triplet;
 import dannypx.foe.type.type_adapter.TrackerValueAdapter;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -32,7 +32,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -61,10 +61,10 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
-        this.buttonList.render(guiGraphics, mouseX, mouseY, delta);
-        this.editCustomTrackerWidget.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        this.buttonList.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        this.editCustomTrackerWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
     }
 
     private void renderWidgets() {
@@ -153,7 +153,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
                         Triplet<String, CustomTrackerDataHandler.CustomTracker, Integer> data = gson.fromJson(json, TypeToken.getParameterized(Triplet.class, String.class, CustomTrackerDataHandler.CustomTracker.class, Integer.class).getType());
 
                         if(data.value3() > FishOnMCExtras.TRACKER_VERSION) {
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Could not Import. Imported Tracker is made on a newer version"));
@@ -174,14 +174,14 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
                         buttonList.addEntry(buttonEntry);
                         buttonEntryMap.put(id, buttonEntry);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Imported Notification"));
                     } catch (Exception e) {
                         LoggerHandler.error(e);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Could not Import. Data invalid"));
@@ -220,14 +220,14 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
 
                             this.minecraft.keyboardHandler.setClipboard(dataToCopy);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Exported Tracker on your clipboard"));
                         } catch (Exception e) {
                             LoggerHandler.error(e);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("An error has occurred"));
@@ -293,7 +293,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
     private boolean save() {
         if(editCustomTrackerWidget.hasSelectedOption) {
             if(editCustomTrackerWidget.idName.isBlank()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Tracker name is empty"));
@@ -304,7 +304,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             if(!Objects.equals(editCustomTrackerWidget.currentSelectedTracker, editCustomTrackerWidget.idName)
                     && CustomTrackerDataHandler.instance().getCustomTrackerData().trackerList.containsKey(editCustomTrackerWidget.idName)
             ) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Tracker name already exist"));
@@ -334,7 +334,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             }
 
             if(!couldParse.get()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Default value is not correct format"));
@@ -385,7 +385,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             });
 
             if(!couldParseValueToUse.get()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Value to use is not correct format"));
@@ -394,7 +394,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             }
 
             if(!couldParseTrackerAction.get()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Tracker action does not exist"));
@@ -403,7 +403,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             }
 
             if(!actionIdIsNotEmpty.get()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("An Action ID is empty"));
@@ -412,7 +412,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             }
 
             if(!trackerActionIsNotEmpty.get()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("An Tracker Action is empty"));
@@ -425,7 +425,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
                     .collect(Collectors.toSet());
 
             if(uniqueActionIds.size() != editCustomTrackerWidget.getEntries().size()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Action IDs are not unique"));
@@ -434,7 +434,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
             }
 
             if(defaultValue == null) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Error at Default Value"));
@@ -491,7 +491,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
                 BUTTON_WIDTH / 4, BUTTON_HEIGHT,
                 button -> {
                     if(this.save()) {
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("Tracker saved"),
                                 Component.literal(selectedTrackerId));
@@ -535,13 +535,13 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
                 button -> {
                     String url = Configs.mainConfig.wikiUrl.get();
 
-                    this.minecraft.setScreen(new ConfirmLinkScreen((confirmed) -> {
+                    this.minecraft.gui.setScreen(new ConfirmLinkScreen((confirmed) -> {
                         if (confirmed) {
-                            Util.getPlatform().openUri(url);
+                            com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(url));
                         }
 
-                        this.minecraft.setScreen(null);
-                    }, url, true));
+                        this.minecraft.gui.setScreen(null);
+                    }, java.net.URI.create(url), true));
                 })
                 .icon("Wiki")
                 .tooltip(Tooltip.create(Component.literal("Open Wiki to Placeholders")))
@@ -552,7 +552,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
     public boolean keyPressed(KeyEvent keyEvent) {
         if(keyEvent.hasControlDown() && keyEvent.key() == GLFW.GLFW_KEY_S) {
             if(this.save()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("Tracker saved"),
                         Component.literal(selectedTrackerId));
@@ -564,7 +564,7 @@ public class CustomTrackerMakerScreen extends Screen implements ScreenConstants 
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
     //endregion
 }

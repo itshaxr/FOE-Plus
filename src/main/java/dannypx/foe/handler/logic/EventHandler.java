@@ -33,12 +33,11 @@ public class EventHandler extends Handler {
             if(Configs.handlerConfig.openEventsOnJoin.get()) minecraft.player.connection.sendCommand("events");
 
             //Update UI for missing HUD elements
-            minecraft.options.hideGui = true;
-            minecraft.options.hideGui = false;
+            if (minecraft.gui.hud.isHidden()) minecraft.gui.hud.toggle();
 
             if(ChangelogFetcherHandler.instance().isNeedsUpdate()) {
                 ChangelogFetcherHandler.instance().setNeedsUpdate(false);
-                minecraft.setScreen(new ChangelogScreen(null));
+                minecraft.gui.setScreen(new ChangelogScreen(null));
             }
 
             this.sendEventTrigger(EventTrigger.ON_JOIN);

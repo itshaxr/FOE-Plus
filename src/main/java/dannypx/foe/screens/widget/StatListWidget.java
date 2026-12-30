@@ -11,7 +11,7 @@ import java.util.Objects;
 import dannypx.foe.type.StringStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -29,9 +29,9 @@ public class StatListWidget extends AbstractSelectionList<StatListWidget.@NotNul
     }
 
     @Override
-    protected void renderListItems(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    protected void extractListItems(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         RenderSystem.disableScissorForRenderTypeDraws();
-        super.renderListItems(guiGraphics, mouseX, mouseY, delta);
+        super.extractListItems(guiGraphics, mouseX, mouseY, delta);
     }
 
     @Override
@@ -58,10 +58,10 @@ public class StatListWidget extends AbstractSelectionList<StatListWidget.@NotNul
     }
 
     @Override
-    protected void renderListBackground(@NotNull GuiGraphics guiGraphics) {}
+    protected void extractListBackground(@NotNull GuiGraphicsExtractor guiGraphics) {}
 
     @Override
-    protected void renderListSeparators(@NotNull GuiGraphics guiGraphics) {}
+    protected void extractListSeparators(@NotNull GuiGraphicsExtractor guiGraphics) {}
 
     public static class StatEntry extends ContainerObjectSelectionList.Entry<@NotNull StatEntry>{
         boolean isHeader;
@@ -106,7 +106,7 @@ public class StatListWidget extends AbstractSelectionList<StatListWidget.@NotNul
 //        }
 
         @Override
-        public void renderContent(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+        public void extractContent(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
             if(!LoadingHandler.instance().isLoadingDone()) {
                 return;
             }
@@ -150,7 +150,7 @@ public class StatListWidget extends AbstractSelectionList<StatListWidget.@NotNul
                 if(!itemStacks.isEmpty()) {
                     long seconds = System.currentTimeMillis() / 1000;
                     int itemIndex = (int) (seconds % itemStacks.size());
-                    guiGraphics.renderItem(itemStacks.get(itemIndex), getX() + 17 + PADDING_QUART, getY() - 16 / 2 + 4);
+                    guiGraphics.item(itemStacks.get(itemIndex), getX() + 17 + PADDING_QUART, getY() - 16 / 2 + 4);
                 }
             }
         }

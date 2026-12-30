@@ -11,7 +11,7 @@ import dannypx.foe.type.StringStyle;
 import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.PlainTextButton;
 import net.minecraft.client.gui.components.Tooltip;
@@ -48,8 +48,8 @@ public class MainScreen extends DefaultModScreen {
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         GuiGraphicsHelper.drawString(
                 guiGraphics,
@@ -87,21 +87,21 @@ public class MainScreen extends DefaultModScreen {
                 StringStyle.SMALL_CAPS, StringStyle.MIDDLE, StringStyle.SHADOW
         );
 
-        guiGraphics.drawString(font, Component.literal("HUD Version: v" + FishOnMCExtras.HUD_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 2, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Chat Trigger Version: v" + FishOnMCExtras.CHAT_TRIGGER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 3, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Timer Version: v" + FishOnMCExtras.TIMER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 4, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Notification Version: v" + FishOnMCExtras.NOTIFICATION_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 5, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Button Version: v" + FishOnMCExtras.BUTTON_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 6, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Chat Notification Version: v" + FishOnMCExtras.CHAT_NOTIFICATION_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 7, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Event Trigger Version: v" + FishOnMCExtras.EVENT_TRIGGER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 8, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Tracker Version: v" + FishOnMCExtras.TRACKER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 9, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("HUD Icon Version: v" + FishOnMCExtras.HUD_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 10, CommonColors.WHITE, true);
-        guiGraphics.drawString(font, Component.literal("Snippet Version: v" + FishOnMCExtras.SNIPPET_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 11, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("HUD Version: v" + FishOnMCExtras.HUD_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 2, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Chat Trigger Version: v" + FishOnMCExtras.CHAT_TRIGGER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 3, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Timer Version: v" + FishOnMCExtras.TIMER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 4, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Notification Version: v" + FishOnMCExtras.NOTIFICATION_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 5, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Button Version: v" + FishOnMCExtras.BUTTON_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 6, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Chat Notification Version: v" + FishOnMCExtras.CHAT_NOTIFICATION_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 7, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Event Trigger Version: v" + FishOnMCExtras.EVENT_TRIGGER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 8, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Tracker Version: v" + FishOnMCExtras.TRACKER_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 9, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("HUD Icon Version: v" + FishOnMCExtras.HUD_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 10, CommonColors.WHITE, true);
+        guiGraphics.text(font, Component.literal("Snippet Version: v" + FishOnMCExtras.SNIPPET_VERSION).withStyle(ChatFormatting.DARK_GRAY), PADDING_QUART, height - (font.lineHeight + PADDING_QUART) * 11, CommonColors.WHITE, true);
     }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int i, int j, float f) {
-        super.renderBackground(guiGraphics, i, j, f);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int i, int j, float f) {
+        super.extractBackground(guiGraphics, i, j, f);
 
         elements.forEach(element -> {
             element.render(guiGraphics);
@@ -115,7 +115,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 - BUTTON_WIDTH - PADDING_QUART - BUTTON_WIDTH,
                 height / 2 - BUTTON_HEIGHT / 2 - font.lineHeight - PADDING - BUTTON_HEIGHT,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomHudMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomHudMakerScreen(this.minecraft.gui.screen())))
                 .icon("HUD Text")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom HUD Text Creator screen")))
@@ -125,7 +125,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 - BUTTON_WIDTH,
                 height / 2 - BUTTON_HEIGHT / 2 - font.lineHeight - PADDING - BUTTON_HEIGHT,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomHudIconMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomHudIconMakerScreen(this.minecraft.gui.screen())))
                 .icon("HUD Icon")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom HUD Icon Creator screen")))
@@ -135,7 +135,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 + PADDING_QUART,
                 height / 2 - BUTTON_HEIGHT / 2 - font.lineHeight - PADDING - BUTTON_HEIGHT,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new MoveElementScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new MoveElementScreen(this.minecraft.gui.screen())))
                 .icon("Move")
                 .color(0xFF00CA3A)
                 .tooltip(Tooltip.create(Component.literal("Move HUD elements")))
@@ -145,7 +145,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 - BUTTON_WIDTH - PADDING_QUART - BUTTON_WIDTH,
                 height / 2 - BUTTON_HEIGHT / 2,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomChatTriggerMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomChatTriggerMakerScreen(this.minecraft.gui.screen())))
                 .icon("Chat")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom Chat Trigger Creator screen")))
@@ -155,7 +155,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 - BUTTON_WIDTH,
                 height / 2 - BUTTON_HEIGHT / 2,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomEventTriggerMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomEventTriggerMakerScreen(this.minecraft.gui.screen())))
                 .icon("Event")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom Event Trigger Creator screen")))
@@ -165,7 +165,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 + PADDING_QUART,
                 height / 2 - BUTTON_HEIGHT / 2,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomTimerMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomTimerMakerScreen(this.minecraft.gui.screen())))
                 .icon("Timer")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom Timer Creator screen")))
@@ -175,7 +175,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 - BUTTON_WIDTH - PADDING_QUART - BUTTON_WIDTH,
                 height / 2 - BUTTON_HEIGHT / 2 + BUTTON_HEIGHT + PADDING + font.lineHeight,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomNotificationMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomNotificationMakerScreen(this.minecraft.gui.screen())))
                 .icon("Notif.")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom Notification Creator screen")))
@@ -185,7 +185,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 - BUTTON_WIDTH,
                 height / 2 - BUTTON_HEIGHT / 2 + BUTTON_HEIGHT + PADDING + font.lineHeight,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomChatNotificationMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomChatNotificationMakerScreen(this.minecraft.gui.screen())))
                 .icon("Chat Notif.")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom Chat Notification Creator screen")))
@@ -195,7 +195,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 + PADDING_QUART,
                 height / 2 - BUTTON_HEIGHT / 2 + BUTTON_HEIGHT + PADDING + font.lineHeight,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomTrackerMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomTrackerMakerScreen(this.minecraft.gui.screen())))
                 .icon("Tracker")
                 .color(0xFF1E90FF)
                 .tooltip(Tooltip.create(Component.literal("Open Custom Tracker Creator screen")))
@@ -205,7 +205,7 @@ public class MainScreen extends DefaultModScreen {
                 width / 2 + PADDING_QUART + BUTTON_WIDTH + PADDING * 2 + PADDING_QUART,
                 height / 2 - BUTTON_HEIGHT / 2 - font.lineHeight - PADDING - BUTTON_HEIGHT - font.lineHeight,
                 BUTTON_WIDTH, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new CustomSnippetMakerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new CustomSnippetMakerScreen(this.minecraft.gui.screen())))
                 .icon("Snippet")
                 .color(0xFF00CA3A)
                 .tooltip(Tooltip.create(Component.literal("Open Placeholder Snippet editor")))
@@ -239,7 +239,7 @@ public class MainScreen extends DefaultModScreen {
                         font.width(modVersion),
                         font.lineHeight,
                         modVersion,
-                        button -> minecraft.setScreen(new ChangelogScreen(this)),
+                        button -> minecraft.gui.setScreen(new ChangelogScreen(this)),
                         font
                 )
         );

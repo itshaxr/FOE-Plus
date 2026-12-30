@@ -83,12 +83,7 @@ public class ItemStackHelper {
             try {
                 ItemParser itemParser = new ItemParser(lookup);
                 StringReader stringReader = new StringReader(value);
-                ItemParser.ItemResult result = itemParser.parse(stringReader);
-
-                ItemStack itemStack = new ItemStack(result.item(), 1);
-                itemStack.applyComponents(result.components());
-
-                return itemStack;
+                return itemParser.parse(stringReader).createItemStack(1);
             } catch (Exception e) {
                 LoggerHandler._debug(e.getMessage());
             }

@@ -4,8 +4,8 @@ import dannypx.foe.config.Configs;
 import dannypx.foe.handler.logic.FishApproach;
 import dannypx.foe.helper.FoeLocations;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
@@ -72,14 +72,10 @@ public final class WaterRings {
     private static double wakeX = Double.NaN, wakeZ = Double.NaN;
 
     public static void register() {
-        WorldRenderEvents.END_MAIN.register(ctx -> dannypx.foe.helper.Safe.run("water rings", () -> {
-            if (!dannypx.foe.helper.ShaderHelper.isShaderPackInUse()) render(ctx, false);
-        }));
-        // with a shader pack (Iris: Photon, Complementary, BSL...) what's drawn at the end of the world goes nowhere:
-        // the rings go with the entities instead, as an entity's see-through, lit-up surface the pack draws itself
-        WorldRenderEvents.AFTER_ENTITIES.register(ctx -> dannypx.foe.helper.Safe.run("water rings (shaders)", () -> {
-            if (dannypx.foe.helper.ShaderHelper.isShaderPackInUse()) render(ctx, true);
-        }));
+        // with a shader pack (Iris: Photon, Complementary, BSL...) the rings go with the entities, as an entity's
+        // see-through, lit-up surface the pack draws itself; without one they're drawn plain, over the water
+        LevelRenderEvents.COLLECT_SUBMITS.register(ctx -> dannypx.foe.helper.Safe.run("water rings",
+                () -> render(ctx, dannypx.foe.helper.ShaderHelper.isShaderPackInUse())));
     }
 
     private static boolean on() {
@@ -211,12 +207,18 @@ public final class WaterRings {
             dannypx.foe.FishOnMCExtras.MOD_ID, "textures/misc/white.png");
     private static boolean entityLook = false;
 
-    private static void render(WorldRenderContext context, boolean shaders) {
+    private static void render(LevelRenderContext context, boolean shaders) {
         if (rings.isEmpty() || !on()) return;
         long now = System.currentTimeMillis();
-        Vec3 camera = context.worldState().cameraRenderState.pos;
+        Vec3 camera = context.levelState().cameraRenderState.pos;
+        var type = shaders ? RenderTypes.entityTranslucentEmissive(WHITE) : RenderTypes.debugQuads();
+        if (shaders) context.submitNodeCollector().submitCustomGeometry(context.poseStack(), type, (pose, buffer) -> draw(buffer, camera, now, true));
+        else context.submitNodeCollector().submitCustom(net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases.AFTER_TERRAIN,
+                new net.minecraft.client.renderer.feature.CustomFeatureRenderer.Submit(context.poseStack().last().copy(), type, (pose, buffer) -> draw(buffer, camera, now, false)));
+    }
+
+    private static void draw(VertexConsumer buffer, Vec3 camera, long now, boolean shaders) {
         entityLook = shaders;
-        VertexConsumer buffer = context.consumers().getBuffer(shaders ? RenderTypes.entityTranslucentEmissive(WHITE) : RenderTypes.debugQuads());
         float width = WIDTH * Configs.rendererConfig.waterRingsWidth.get();
         for (Ring ring : List.copyOf(rings)) {
             int alpha = Math.round(ring.alpha(now) * 255);

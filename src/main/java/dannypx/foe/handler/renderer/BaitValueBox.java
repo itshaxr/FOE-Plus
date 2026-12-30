@@ -3,7 +3,7 @@ package dannypx.foe.handler.renderer;
 import dannypx.foe.config.Configs;
 import dannypx.foe.handler.logic.BaitboxHandler;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -32,7 +32,7 @@ public final class BaitValueBox {
 
     /// `belowSorters`: the sorter boxes are on the right (a chest or the vault): go under them, and under the Fish
     /// Value box when `fishBox`.
-    public static void render(GuiGraphics g, net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen, boolean belowSorters, boolean fishBox) {
+    public static void render(GuiGraphicsExtractor g, net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen, boolean belowSorters, boolean fishBox) {
         if (!Configs.mainConfig.enableMod.get()) return;
         long[] got = BaitboxHandler.baitIn(screen.getMenu());
         List<Integer> rows = rows(got);
@@ -45,7 +45,7 @@ public final class BaitValueBox {
         draw(g, right + 4, top, got, BaitboxHandler.worthIn(screen.getMenu()), rows, BaitboxHandler.instance().packageOpen(screen) ? "Package Value" : "Bait Value");
     }
 
-    static void draw(GuiGraphics g, int x, int top, long[] got, long[] worth, List<Integer> rows, String title) {
+    static void draw(GuiGraphicsExtractor g, int x, int top, long[] got, long[] worth, List<Integer> rows, String title) {
         List<ValueBox.Row> out = new ArrayList<>();
         long total = 0;
         for (int r : rows) {

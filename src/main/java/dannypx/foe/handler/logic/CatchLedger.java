@@ -102,8 +102,8 @@ public final class CatchLedger {
         if (mc.player.fishing != null) bobberAt = now;
         else if (hadBobber) reeledAt = now;
         hadBobber = mc.player.fishing != null;
-        if (mc.screen instanceof AbstractContainerScreen<?> && !(mc.screen instanceof InventoryScreen)
-                && !(mc.screen instanceof CreativeModeInventoryScreen)) menuAt = now;
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> && !(mc.gui.screen() instanceof InventoryScreen)
+                && !(mc.gui.screen() instanceof CreativeModeInventoryScreen)) menuAt = now;
         if (++ticks % 4 != 0) return;
 
         boolean fromFishing = now - bobberAt <= BOBBER_MS && now - menuAt > MENU_MS && now - joinedAt > JOIN_MS;

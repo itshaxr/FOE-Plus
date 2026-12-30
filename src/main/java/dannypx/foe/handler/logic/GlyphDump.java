@@ -67,7 +67,7 @@ public final class GlyphDump {
                 if (w <= 0 || h <= 0) return null;
                 int[] out = new int[2 + w * h];
                 out[0] = w; out[1] = h;
-                NativeImage src = g.foe$image();
+                NativeImage src = g.foe$imageData().image;
                 for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) out[2 + y * w + x] = src.getPixel(g.foe$offsetX() + x, g.foe$offsetY() + y);
                 return out;
             }
@@ -92,7 +92,7 @@ public final class GlyphDump {
                 int w = g.foe$width(), h = g.foe$height();
                 if (w <= 0 || h <= 0) return;
                 try (NativeImage out = new NativeImage(w, h, true)) {
-                    NativeImage src = g.foe$image();
+                    NativeImage src = g.foe$imageData().image;
                     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
                         out.setPixel(x, y, src.getPixel(g.foe$offsetX() + x, g.foe$offsetY() + y));
                     Path file = folder().resolve(name);

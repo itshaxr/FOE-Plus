@@ -43,7 +43,7 @@ public class RodCubeLayer<S extends LivingEntityRenderState, M extends EntityMod
     @Override
     public void submit(@NonNull PoseStack poseStack, SubmitNodeCollector collector, int lightCoords, @NonNull S renderState, float yRot, float xRot) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (!(minecraft.screen instanceof RodEditorScreen editorScreen)) return;
+        if (!(minecraft.gui.screen() instanceof RodEditorScreen editorScreen)) return;
 
         Player player = minecraft.player;
         if (player == null) return;
@@ -53,7 +53,7 @@ public class RodCubeLayer<S extends LivingEntityRenderState, M extends EntityMod
         if (player.distanceToSqr(renderState.x, renderState.y, renderState.z) > SAME_POSITION_TOLERANCE_SQ) return;
 
         RodEditorScreen.CubeBounds cube = editorScreen.cubeInModelSpace(player);
-        collector.submitCustomGeometry(poseStack, RenderTypes.entityCutoutNoCull(CUBE_TEXTURE), (pose, consumer) -> writeCube(pose, consumer, cube));
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityCutout(CUBE_TEXTURE), (pose, consumer) -> writeCube(pose, consumer, cube));
     }
 
     private static void writeCube(PoseStack.Pose pose, VertexConsumer consumer, RodEditorScreen.CubeBounds cube) {

@@ -101,7 +101,7 @@ public final class YourClicks {
 
     /// A server menu on your screen (your own inventory isn't one).
     static boolean serverMenuOpen() {
-        var s = Minecraft.getInstance().screen;
+        var s = Minecraft.getInstance().gui.screen();
         return s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
                 && !(s instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen)
                 && !(s instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen);
@@ -116,7 +116,7 @@ public final class YourClicks {
     /// here too and what you clicked to open it (if you did) is clicked again.
     static void openYoursAgain() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null && !serverMenuOpen()) return;
+        if (mc.player == null || mc.gui.screen() != null && !serverMenuOpen()) return;
         Object on = serverMenuOpen() ? openedBy : waiting() ? lastOn : null;
         if (serverMenuOpen()) mc.player.clientSideCloseContainer();
         if (on != null) held = new Held(on, System.currentTimeMillis());
@@ -220,10 +220,10 @@ public final class YourClicks {
         if (mc.player == null) commands.clear();
         else sendCommands(mc);
         // (swapping hands opens a menu on some servers)
-        if (mc.screen == null && mc.options.keySwapOffhand.isDown()) note(null);
+        if (mc.gui.screen() == null && mc.options.keySwapOffhand.isDown()) note(null);
         Held click = held;
         if (click == null) return;
-        if (mc.player == null || mc.gameMode == null || mc.screen != null) {
+        if (mc.player == null || mc.gameMode == null || mc.gui.screen() != null) {
             held = null;
             return;
         }

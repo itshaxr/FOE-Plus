@@ -1,7 +1,7 @@
 package dannypx.foe.screens.element.hud;
 
 import dannypx.foe.FishOnMCExtras;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -93,7 +93,7 @@ public final class HudFlair {
     }
 
     /// The four corners' pictures round a box whose border's outer corners are (left, top) and (right, bottom).
-    public static void draw(GuiGraphics g, String topLeft, String topRight, String bottomLeft, String bottomRight,
+    public static void draw(GuiGraphicsExtractor g, String topLeft, String topRight, String bottomLeft, String bottomRight,
                             int left, int top, int right, int bottom) {
         piece(g, Corner.TOP_LEFT, topLeft, left - 24, top - 24);
         piece(g, Corner.TOP_RIGHT, topRight, right - 40, top - 24);
@@ -101,7 +101,7 @@ public final class HudFlair {
         piece(g, Corner.BOTTOM_RIGHT, bottomRight, right - 40, bottom - 40);
     }
 
-    private static void piece(GuiGraphics g, Corner corner, String id, int x, int y) {
+    private static void piece(GuiGraphicsExtractor g, Corner corner, String id, int x, int y) {
         if (!known(corner, id)) return;
         Identifier sprite = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "flair/" + corner.folder + "/" + id);
         g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 64, 64);

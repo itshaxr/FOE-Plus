@@ -10,7 +10,7 @@ import dannypx.foe.screens.element.hud.PetPanelElement;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -200,7 +200,7 @@ public final class TradeValueBox {
             PAPER = 0xFFEAD9B2, PAPER_HI = 0xFFF7EBCF, PAPER_LO = 0xFFCBB58A, INK = 0xFF2B1D12;
 
     /// The wood frame, the heading ("You ⇄ InfernalShadow") and a well for every slot, under the menu's items.
-    public static void drawBackground(GuiGraphics g, AbstractContainerScreen<?> screen) {
+    public static void drawBackground(GuiGraphicsExtractor g, AbstractContainerScreen<?> screen) {
         if (!wood(screen)) return;
         String partner = partner(screen.getTitle().getString());
         var pos = (dannypx.foe.mixin.accessor.ContainerScreenPosAccessor) screen;
@@ -238,7 +238,7 @@ public final class TradeValueBox {
         Component head = Component.literal("You").withColor(0xF3E6CF)
                 .append(Component.literal("  ⇄  ").withColor(0xA8957A))
                 .append(Component.literal(font.plainSubstrByWidth(partner, w - 70)).withColor(0xE8B96A));
-        g.drawString(font, head, x + (w - font.width(head)) / 2, y + 5, 0xFFFFFFFF, false);
+        g.text(font, head, x + (w - font.width(head)) / 2, y + 5, 0xFFFFFFFF, false);
         // a well under every slot; the middle column (the trade's own buttons) a plain dark strip
         for (Slot slot : screen.getMenu().slots) {
             int sx = x + slot.x - 1, sy = y + slot.y - 1;
@@ -253,7 +253,7 @@ public final class TradeValueBox {
         }
     }
 
-    public static void render(GuiGraphics g, AbstractContainerScreen<?> screen) {
+    public static void render(GuiGraphicsExtractor g, AbstractContainerScreen<?> screen) {
         if (!Configs.inventoryScreenConfig.showTradeValue.get()) return;
         String partner = partner(screen.getTitle().getString());
         if (partner == null) return;
@@ -270,7 +270,7 @@ public final class TradeValueBox {
     }
 
     /// A side's parchment price tag at (x, y), for FOE+'s trade screen.
-    static void drawTag(GuiGraphics g, int x, int y, int width, String title, Side side) {
+    static void drawTag(GuiGraphicsExtractor g, int x, int y, int width, String title, Side side) {
         draw(g, x, y, width, title, side, null, true);
     }
 
@@ -286,12 +286,12 @@ public final class TradeValueBox {
         return 18 + Math.max(1, rows) * ROW + 6 + 13 + 3;
     }
 
-    static void verdictAt(GuiGraphics g, Side theirs, Side yours, int cx, int y) {
+    static void verdictAt(GuiGraphicsExtractor g, Side theirs, Side yours, int cx, int y) {
         verdict(g, theirs, yours, cx, y);
     }
 
     /// The wood look's verdict, on a parchment tag under the menu: what you come out with.
-    private static void verdict(GuiGraphics g, Side theirs, Side yours, int cx, int y) {
+    private static void verdict(GuiGraphicsExtractor g, Side theirs, Side yours, int cx, int y) {
         Font font = Minecraft.getInstance().font;
         long mid = (theirs.low() + theirs.high()) / 2 - (yours.low() + yours.high()) / 2;
         Component text = mid == 0 ? Component.literal("Even trade").withColor(0x5A4632)
@@ -299,21 +299,21 @@ public final class TradeValueBox {
                         .append(Component.literal(money(Math.abs(mid))).withStyle(st -> st.withColor(mid > 0 ? 0x2E7D1E : 0xB3261E).withBold(true)));
         int w = font.width(text) + 20, x = cx - w / 2;
         paper(g, x, y, w, 16);
-        g.drawString(font, text, x + 10, y + 4, 0xFFFFFFFF, false);
+        g.text(font, text, x + 10, y + 4, 0xFFFFFFFF, false);
     }
 
-    private static void paper(GuiGraphics g, int x, int y, int w, int h) {
+    private static void paper(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, 0xFF2A1C14);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, PAPER);
         g.fill(x + 1, y + 1, x + w - 1, y + 2, PAPER_HI);
         g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, PAPER_LO);
     }
 
-    private static void draw(GuiGraphics g, int x, int top, String title, Side side, Side yours, boolean wood) {
+    private static void draw(GuiGraphicsExtractor g, int x, int top, String title, Side side, Side yours, boolean wood) {
         draw(g, x, top, W, title, side, yours, wood);
     }
 
-    private static void draw(GuiGraphics g, int x, int top, int W, String title, Side side, Side yours, boolean wood) {
+    private static void draw(GuiGraphicsExtractor g, int x, int top, int W, String title, Side side, Side yours, boolean wood) {
         Font font = Minecraft.getInstance().font;
         List<Component[]> rows = new ArrayList<>();
         if (side.fishCount > 0) rows.add(row("Fish", money(Math.round(side.fish)), "×" + side.fishCount));
@@ -330,7 +330,7 @@ public final class TradeValueBox {
             // a parchment tag, dark ink
             paper(g, x, top, W, h);
             label = INK; count = 0xFF7A6648; value = 0xFF8A5A00; total = 0xFF2E7D1E; line = 0xFFB49C6F;
-            g.drawString(font, title, x + 6, top + 6, 0xFF7A3E12, false);
+            g.text(font, title, x + 6, top + 6, 0xFF7A3E12, false);
         } else {
             g.fill(x + 1, top + 1, x + W - 1, top + h - 1, 0xC0101418);
             g.fill(x + 1, top, x + W - 1, top + 1, 0xFF5A6770);
@@ -339,32 +339,32 @@ public final class TradeValueBox {
             g.fill(x + W - 1, top + 1, x + W, top + h - 1, 0xFF5A6770);
             label = 0xFFAAAAAA; count = 0xFF555555; value = 0xFFFFAA00; total = 0xFF55FF55; line = 0x40FFFFFF;
             Component head = Component.literal(font.plainSubstrByWidth(title, W - 10)).withStyle(ChatFormatting.BOLD);
-            g.drawString(font, head, x + W / 2 - font.width(head) / 2, top + 5, 0xFFFFFFFF, true);
+            g.text(font, head, x + W / 2 - font.width(head) / 2, top + 5, 0xFFFFFFFF, true);
         }
         boolean shadow = !wood;
         int y = top + 18;
         if (rows.isEmpty()) {
-            g.drawString(font, "Nothing yet", x + 6, y, wood ? 0xFF7A6648 : 0xFF555555, shadow);
+            g.text(font, "Nothing yet", x + 6, y, wood ? 0xFF7A6648 : 0xFF555555, shadow);
             y += ROW;
         }
         for (Component[] r : rows) {
-            g.drawString(font, r[0].getString(), x + 6, y, label, shadow);
-            if (!r[2].getString().isEmpty()) g.drawString(font, r[2].getString(), x + 6 + font.width(r[0]) + 4, y, count, shadow);
-            g.drawString(font, r[1].getString(), x + W - 6 - font.width(r[1]), y, value, shadow);
+            g.text(font, r[0].getString(), x + 6, y, label, shadow);
+            if (!r[2].getString().isEmpty()) g.text(font, r[2].getString(), x + 6 + font.width(r[0]) + 4, y, count, shadow);
+            g.text(font, r[1].getString(), x + W - 6 - font.width(r[1]), y, value, shadow);
             y += ROW;
         }
         y += 3;
         if (wood) for (int dx = 6; dx < W - 6; dx += 4) g.fill(x + dx, y - 2, x + dx + 2, y - 1, line);
         else g.fill(x + 5, y - 2, x + W - 5, y - 1, line);
         Component sum = Component.literal(range(side.low(), side.high()) + (side.other > 0 ? "+" : "")).withStyle(ChatFormatting.BOLD);
-        g.drawString(font, "Total", x + 6, y + 2, wood ? INK : 0xFFFFFFFF, shadow);
-        g.drawString(font, sum, x + W - 6 - font.width(sum), y + 2, total, shadow);
+        g.text(font, "Total", x + 6, y + 2, wood ? INK : 0xFFFFFFFF, shadow);
+        g.text(font, sum, x + W - 6 - font.width(sum), y + 2, total, shadow);
         if (compare) {
             // what you come out with: their side less yours (pets at the middle of their range)
             long mid = (side.low() + side.high()) / 2 - (yours.low() + yours.high()) / 2;
             Component diff = mid == 0 ? Component.literal("Even trade").withStyle(ChatFormatting.GRAY)
                     : Component.literal((mid > 0 ? "You gain " : "You lose ") + money(Math.abs(mid))).withStyle(mid > 0 ? ChatFormatting.GREEN : ChatFormatting.RED);
-            g.drawString(font, diff, x + (W - font.width(diff)) / 2, y + 14, 0xFFFFFFFF, true);
+            g.text(font, diff, x + (W - font.width(diff)) / 2, y + 14, 0xFFFFFFFF, true);
         }
     }
 

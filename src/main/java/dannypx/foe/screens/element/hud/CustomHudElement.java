@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -96,7 +96,7 @@ public class CustomHudElement extends Element implements ScreenConstants {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         if (!customHud.isShowElement()) return;
         if (!moving && !(LoadingHandler.instance().isLoadingDone() && TabOverlayHandler.instance().isInInstance())) return;
         if (!measure()) return;
@@ -109,7 +109,7 @@ public class CustomHudElement extends Element implements ScreenConstants {
         guiGraphics.pose().popMatrix();
     }
 
-    private void renderComponent(GuiGraphics guiGraphics, int x, int y) {
+    private void renderComponent(GuiGraphicsExtractor guiGraphics, int x, int y) {
         int componentX = x + PADDING + BOX_PADDING;
         int componentY = y + PADDING_QUART + BOX_PADDING;
 
@@ -147,7 +147,7 @@ public class CustomHudElement extends Element implements ScreenConstants {
         });
     }
 
-    private void renderBox(GuiGraphics guiGraphics, int x, int y) {
+    private void renderBox(GuiGraphicsExtractor guiGraphics, int x, int y) {
         int boxX = x;
         int boxY = y;
 

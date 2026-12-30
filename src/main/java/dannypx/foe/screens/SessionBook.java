@@ -1,7 +1,7 @@
 package dannypx.foe.screens;
 
 import dannypx.foe.handler.logic.SessionSummary;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -109,7 +109,7 @@ final class SessionBook {
     }
 
     /// Red and white stripes, slanted like a candy cane's, filling x0..x1 by y0..y1.
-    static void candyStripes(GuiGraphics g, int x0, int y0, int x1, int y1) {
+    static void candyStripes(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
         final int band = 3;
         for (int y = y0; y < y1; y++) {
             int shift = y - y0;
@@ -140,7 +140,7 @@ final class SessionBook {
         return kind.equals("gigantic") ? dannypx.foe.handler.logic.EventStats.sizeBadge(kind) : dannypx.foe.handler.logic.EventStats.variantBadge(kind);
     }
 
-    static void drawMaxIcons(GuiGraphics g, dannypx.foe.handler.logic.SessionStatsHandler.PetPull p, int ix, int ty) {
+    static void drawMaxIcons(GuiGraphicsExtractor g, dannypx.foe.handler.logic.SessionStatsHandler.PetPull p, int ix, int ty) {
         if (p.luckMaxed()) {
             g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, MAX_LUCK_ICON, ix, ty, 7, 7);
             ix += 8;

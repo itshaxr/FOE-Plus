@@ -59,7 +59,7 @@ public final class Safe {
 
     /// Drawing that can't crash the game: on a failure it's skipped, and anything it had moved
     /// (pushed) on the drawing stack is put back, so what's drawn after it isn't shifted.
-    public static void draw(String where, net.minecraft.client.gui.GuiGraphics g, Runnable work) {
+    public static void draw(String where, net.minecraft.client.gui.GuiGraphicsExtractor g, Runnable work) {
         int before = depth(g.pose());
         try {
             work.run();
@@ -75,7 +75,7 @@ public final class Safe {
     }
 
     /// After a failure caught by the caller: logged once, and the drawing stack put back to `before`.
-    public static void recover(String where, Throwable t, net.minecraft.client.gui.GuiGraphics g, int before) {
+    public static void recover(String where, Throwable t, net.minecraft.client.gui.GuiGraphicsExtractor g, int before) {
         if (t instanceof VirtualMachineError e) throw e;
         report(where, t);
         if (before >= 0) {

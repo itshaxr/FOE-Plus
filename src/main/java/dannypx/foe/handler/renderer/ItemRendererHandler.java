@@ -15,7 +15,7 @@ import java.util.*;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -64,7 +64,7 @@ public class ItemRendererHandler extends Handler {
     /// A see-through circle (or square) in the item's rarity colour behind it, while Rarity circles are on. Drawn
     /// before the item, in slots and the hotbar. Fishing rods keep their rarity marker instead (a circle behind a rod
     /// fills the slot).
-    public void drawRarityCircle(GuiGraphics g, ItemStack stack, int x, int y) {
+    public void drawRarityCircle(GuiGraphicsExtractor g, ItemStack stack, int x, int y) {
         if (!circlesOn() || stack.isEmpty() || stack.is(net.minecraft.world.item.Items.FISHING_ROD)) return;
         int rgb = rarityColor(stack);
         // -1 is "no rarity" (a colour comes with its alpha, so as a number it's below 0 too: only -1 means none)
@@ -109,7 +109,7 @@ public class ItemRendererHandler extends Handler {
         return color;
     }
 
-    public void drawRarityMarker(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawRarityMarker(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showRarityMarker.get()) {
             return;
         }
@@ -156,11 +156,11 @@ public class ItemRendererHandler extends Handler {
     private final java.util.Map<Integer, Component> counts = new java.util.concurrent.ConcurrentHashMap<>(), smallCounts = new java.util.concurrent.ConcurrentHashMap<>();
     { dannypx.foe.handler.logic.MemoryGuard.register("stackCounts", () -> counts.size() + smallCounts.size(), () -> { counts.clear(); smallCounts.clear(); }); }
 
-    public void drawStackCount(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawStackCount(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         this.drawStackCount(guiGraphics, font, stack, x, y, true);
     }
 
-    public void drawStackCount(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y, boolean isSmall) {
+    public void drawStackCount(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y, boolean isSmall) {
         Pair<Boolean, TagObject> validatedItem = ValidateItem.isServerItem(stack, true);
 
         int count = Configs.rendererConfig.showStackCountOnBait.get()
@@ -188,13 +188,13 @@ public class ItemRendererHandler extends Handler {
         }
     }
 
-    public void drawSearchItem(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
+    public void drawSearchItem(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y) {
         if(SearchHandler.instance().isOnScreen()
                 && SearchHandler.instance().filterItem(stack)) {
-            guiGraphics.hLine(x, x + 16, y, CommonColors.RED);
-            guiGraphics.hLine(x, x + 16, y + 16, CommonColors.RED);
-            guiGraphics.vLine(x, y, y + 16, CommonColors.RED);
-            guiGraphics.vLine(x + 16, y, y + 16, CommonColors.RED);
+            guiGraphics.horizontalLine(x, x + 16, y, CommonColors.RED);
+            guiGraphics.horizontalLine(x, x + 16, y + 16, CommonColors.RED);
+            guiGraphics.verticalLine(x, y, y + 16, CommonColors.RED);
+            guiGraphics.verticalLine(x + 16, y, y + 16, CommonColors.RED);
         }
     }
 
@@ -224,7 +224,7 @@ public class ItemRendererHandler extends Handler {
         return rgb;
     }
 
-    public void drawPetItemEquipped(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
+    public void drawPetItemEquipped(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showPetEquippedMarker.get()) {
             return;
         }
@@ -247,7 +247,7 @@ public class ItemRendererHandler extends Handler {
     /// Clover = max luck, anchor = max scale (climate AND location base at 100%); a pet with both shows both, the
     /// anchor over the clover.
     /// Ported from FOECollab's ItemMarkerHandler.
-    public void drawMaxPetStats(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
+    public void drawMaxPetStats(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showMaxPetStatsMarker.get()) {
             return;
         }
@@ -289,7 +289,7 @@ public class ItemRendererHandler extends Handler {
 
     /// A bright purple frame round a rod part rolled at its rarity's max, and round a rod with two
     /// different max stats (on the slot's edge, so it doesn't cover the item).
-    public void drawMaxRodPart(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
+    public void drawMaxRodPart(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y) {
         if (stack.isEmpty()) return;
         boolean icons = Configs.rendererConfig.showRodPartRollIcon.get();
         boolean marker = Configs.rendererConfig.showMaxRodPartMarker.get();
@@ -323,7 +323,7 @@ public class ItemRendererHandler extends Handler {
     private final Identifier selectedSlotMarker = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "icons/selected_slot");
 
     /// Gold ring behind the pet you have equipped, like FOE. Drawn before the item so it sits behind it.
-    public void drawEquippedPetHighlight(GuiGraphics guiGraphics, ItemStack stack, int x, int y) {
+    public void drawEquippedPetHighlight(GuiGraphicsExtractor guiGraphics, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showEquippedPetHighlight.get() || stack.isEmpty()) return;
         // rarity circles or squares on: they mark every item, so the equipped pet's ring is left off
         if (circlesOn()) return;
@@ -338,7 +338,7 @@ public class ItemRendererHandler extends Handler {
         }
     }
 
-    public void drawFishSize(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawFishSize(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         Pair<Boolean, FishTagObject> validatedFish = ValidateItem.isFish(stack);
 
         if(validatedFish.value1()
@@ -352,7 +352,7 @@ public class ItemRendererHandler extends Handler {
             if(!sizeComponent.getString().isEmpty()) {
                 sizeComponent = TextHelper.substring(sizeComponent, 0, 1);
 
-                guiGraphics.drawString(font, sizeComponent, x + 17 - font.width(sizeComponent), y + 18 - font.lineHeight, CommonColors.WHITE, true);
+                guiGraphics.text(font, sizeComponent, x + 17 - font.width(sizeComponent), y + 18 - font.lineHeight, CommonColors.WHITE, true);
             }
         }
     }
@@ -362,7 +362,7 @@ public class ItemRendererHandler extends Handler {
                 && pet.getClimatePercentMaxScale() >= 1.0f && pet.getLocationPercentMaxScale() >= 1.0f;
     }
 
-    public void drawPetRating(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawPetRating(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         Pair<Boolean, PetTagObject> validatedPet = ValidateItem.isPet(stack);
         if(validatedPet.value1()
                 && !validatedPet.value2().getRatingComponent().getString().isBlank()
@@ -383,7 +383,7 @@ public class ItemRendererHandler extends Handler {
                         1
                 );
 
-                guiGraphics.drawString(font, ratingComponent, x + 17 - font.width(ratingComponent), y + 18 - font.lineHeight - 1, CommonColors.WHITE, true);
+                guiGraphics.text(font, ratingComponent, x + 17 - font.width(ratingComponent), y + 18 - font.lineHeight - 1, CommonColors.WHITE, true);
             }
         }
     }
@@ -408,7 +408,7 @@ public class ItemRendererHandler extends Handler {
     /// Rating letter (S, A, B...) in the bottom-right of a pet slot, shown at all times like FOECollab; with FOE's
     /// icons, FOE's small corner in the rating's colour instead.
     /// While the inspect key is held, drawPetRating shows the full percentage instead.
-    public void drawPetRatingLetter(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawPetRatingLetter(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         if(!Configs.rendererConfig.showPetRatingLetter.get()) {
             return;
         }
@@ -424,12 +424,12 @@ public class ItemRendererHandler extends Handler {
             }
             if(!ratingComponent.getString().isBlank()) {
                 Component letter = TextHelper.substring(ratingComponent, 0, 1);
-                guiGraphics.drawString(font, letter, x + 17 - font.width(letter), y + 18 - font.lineHeight, CommonColors.WHITE, true);
+                guiGraphics.text(font, letter, x + 17 - font.width(letter), y + 18 - font.lineHeight, CommonColors.WHITE, true);
             }
         }
     }
 
-    public void drawArmorQuality(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawArmorQuality(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         Pair<Boolean, ArmorTagObject> validatedArmor = ValidateItem.isArmor(stack);
 
         if(validatedArmor.value1()
@@ -440,12 +440,12 @@ public class ItemRendererHandler extends Handler {
             Component qualityComponent = Component.literal(TextHelper.smallCaps(qualityRaw.getString())).setStyle(qualityArmor.getStyle());
 
             if(!qualityComponent.getString().isEmpty()) {
-                guiGraphics.drawString(font, qualityComponent, x + 17 - font.width(qualityComponent), y + 17 - font.lineHeight, CommonColors.WHITE, true);
+                guiGraphics.text(font, qualityComponent, x + 17 - font.width(qualityComponent), y + 17 - font.lineHeight, CommonColors.WHITE, true);
             }
         }
     }
 
-    public void drawBaitStackerMarker(GuiGraphics guiGraphics, Font font, ItemStack stack, int x, int y) {
+    public void drawBaitStackerMarker(GuiGraphicsExtractor guiGraphics, Font font, ItemStack stack, int x, int y) {
         if(minecraft.player != null) {
             ItemStack cursorItem = minecraft.player.containerMenu.getCarried();
 
@@ -473,7 +473,7 @@ public class ItemRendererHandler extends Handler {
                     }
                     if (same) {
                         Component baitStackIcon = Component.literal("+").withStyle(ChatFormatting.GREEN);
-                        guiGraphics.drawString(font, baitStackIcon, x + 17 - font.width(baitStackIcon), y - 1, CommonColors.GREEN, true);
+                        guiGraphics.text(font, baitStackIcon, x + 17 - font.width(baitStackIcon), y - 1, CommonColors.GREEN, true);
                     }
                 }
             }

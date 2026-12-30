@@ -10,7 +10,7 @@ import dannypx.foe.type.Alignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
@@ -340,7 +340,7 @@ public class CatchPopupElement extends Element {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         long elapsed = System.currentTimeMillis() - shownAt;
@@ -355,7 +355,7 @@ public class CatchPopupElement extends Element {
             xPos = dannypx.foe.helper.HudFine.get(pet ? Configs.hudConfig.petPopupXPosition : Configs.hudConfig.catchPopupXPosition);
             yPos = dannypx.foe.helper.HudFine.get(pet ? Configs.hudConfig.petPopupYPosition : Configs.hudConfig.catchPopupYPosition);
             // Hide the server's own catch title while ours is up, like FOE.
-            if (showing && elapsed < 3000L) mc.gui.clearTitles();
+            if (showing && elapsed < 3000L) mc.gui.hud.clearTitles();
         }
         this.updateSize(font, shown);
 
@@ -378,7 +378,7 @@ public class CatchPopupElement extends Element {
             int bx0 = Math.round(centerX - widest / 2f) - 6, bx1 = Math.round(centerX + widest / 2f) + 6;
             int by0 = Math.round(y) - 5, by1 = Math.round(y + total) + 2;
             guiGraphics.fill(bx0, by0, bx1, by1, (0xB0 * alpha / 255) << 24 | 0x101418);
-            guiGraphics.renderOutline(bx0, by0, bx1 - bx0, by1 - by0, alpha << 24 | border);
+            guiGraphics.outline(bx0, by0, bx1 - bx0, by1 - by0, alpha << 24 | border);
         }
         for (Line line : shown) {
             drawCentered(guiGraphics, font, line.text(), centerX, y, line.size(), alpha);
@@ -389,7 +389,7 @@ public class CatchPopupElement extends Element {
 
     /// Draws a popup's preview centred at (centerX, top), `scale` times its size, with its border box if it has one;
     /// returns how tall it was drawn.
-    public static int drawPreview(GuiGraphics g, boolean pet, float centerX, float top, float scale) {
+    public static int drawPreview(GuiGraphicsExtractor g, boolean pet, float centerX, float top, float scale) {
         Font font = Minecraft.getInstance().font;
         List<Line> shown = previewLines(pet);
         float widest = 0, total = 0;
@@ -405,7 +405,7 @@ public class CatchPopupElement extends Element {
             int bx0 = Math.round(cx - widest / 2f) - 6, bx1 = Math.round(cx + widest / 2f) + 6;
             int by0 = Math.round(y) - 5, by1 = Math.round(y + total) + 2;
             g.fill(bx0, by0, bx1, by1, 0xB0101418);
-            g.renderOutline(bx0, by0, bx1 - bx0, by1 - by0, 0xFF000000 | border);
+            g.outline(bx0, by0, bx1 - bx0, by1 - by0, 0xFF000000 | border);
         }
         for (Line line : shown) {
             drawCentered(g, font, line.text(), cx, y, line.size(), 255);
@@ -500,11 +500,11 @@ public class CatchPopupElement extends Element {
     }
     //endregion
 
-    private static void drawCentered(GuiGraphics guiGraphics, Font font, Component line, float centerX, float y, float size, int alpha) {
+    private static void drawCentered(GuiGraphicsExtractor guiGraphics, Font font, Component line, float centerX, float y, float size, int alpha) {
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().translate(centerX, y);
         guiGraphics.pose().scale(size, size);
-        guiGraphics.drawString(font, line, -font.width(line) / 2, 0, alpha << 24 | 0xFFFFFF, true);
+        guiGraphics.text(font, line, -font.width(line) / 2, 0, alpha << 24 | 0xFFFFFF, true);
         guiGraphics.pose().popMatrix();
     }
 }

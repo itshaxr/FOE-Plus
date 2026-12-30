@@ -8,8 +8,8 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 public final class SafeScreen {
     private SafeScreen() {}
 
-    public static ScreenEvents.AfterRender render(String where, ScreenEvents.AfterRender r) {
-        return (s, g, mx, my, d) -> Safe.draw(where, g, () -> r.afterRender(s, g, mx, my, d));
+    public static ScreenEvents.AfterExtract render(String where, ScreenEvents.AfterExtract r) {
+        return (s, g, mx, my, d) -> Safe.draw(where, g, () -> r.afterExtract(s, g, mx, my, d));
     }
 
     public static ScreenEvents.AfterTick tick(String where, ScreenEvents.AfterTick r) {

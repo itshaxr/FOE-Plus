@@ -231,11 +231,11 @@ public class FindHandler {
             nextAskAt = Math.max(nextAskAt, now + 1_500L);     // a moment to settle in first
         }
         // the friends screen shows instances too, so it asks while open even with the timers' instances off
-        boolean wanted = Configs.inventoryScreenConfig.timersInstances.get() || mc.screen instanceof dannypx.foe.screens.FoeMainScreen m && m.showsFriends();
+        boolean wanted = Configs.inventoryScreenConfig.timersInstances.get() || mc.gui.screen() instanceof dannypx.foe.screens.FoeMainScreen m && m.showsFriends();
         if (!wanted || now < nextAskAt) return;
         // never while you're typing in chat, nor while your own /find waits for its answer (or just after it):
         // the server can drop a /find that comes right next to another
-        if (mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) return;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) return;
         if (typedAt != 0L && now - typedAt < TYPED_RETRY_MS + 5_000L) return;
         List<String>[] people = dannypx.foe.handler.renderer.TimersCrewBox.peopleByStatus();
         noteOnline(people[0]);

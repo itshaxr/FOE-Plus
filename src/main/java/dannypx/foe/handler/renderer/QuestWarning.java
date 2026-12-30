@@ -5,7 +5,7 @@ import dannypx.foe.handler.logic.DailyQuestHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.HashMap;
@@ -87,7 +87,7 @@ public final class QuestWarning {
 
     /// Drawn with the HUD: twice the text size (smaller when the screen is too narrow for that), centred near the
     /// top, fading out over its last half second.
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         if (text == null) return;
         long age = System.currentTimeMillis() - shownAt;
         if (age < 0 || age > SHOW_MS) return;
@@ -103,7 +103,7 @@ public final class QuestWarning {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
-        g.drawString(font, text, 0, 0, (alpha << 24) | 0xFFFFFF, true);
+        g.text(font, text, 0, 0, (alpha << 24) | 0xFFFFFF, true);
         g.pose().popMatrix();
     }
 }

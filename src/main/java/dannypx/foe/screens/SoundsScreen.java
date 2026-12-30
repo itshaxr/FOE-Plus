@@ -3,7 +3,7 @@ package dannypx.foe.screens;
 import dannypx.foe.handler.store.NotifySounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -136,14 +136,14 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
             FILL = 0xFF2A7AB0, FILL_HOT = 0xFF3389C2;
 
     /// A box with its corners cut by a pixel (a softer edge).
-    static void card(GuiGraphics g, int x, int y, int w, int h, int c) {
+    static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
         if (w <= 2 || h <= 2) { g.fill(x, y, x + w, y + h, c); return; }
         g.fill(x + 1, y, x + w - 1, y + h, c);
         g.fill(x, y + 1, x + 1, y + h - 1, c);
         g.fill(x + w - 1, y + 1, x + w, y + h - 1, c);
     }
 
-    static void outline(GuiGraphics g, int x, int y, int w, int h, int c) {
+    static void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int c) {
         g.fill(x + 1, y, x + w - 1, y + 1, c);
         g.fill(x + 1, y + h - 1, x + w - 1, y + h, c);
         g.fill(x, y + 1, x + 1, y + h - 1, c);
@@ -153,13 +153,13 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
     public static final int TOGGLE_W = 22, TOGGLE_H = 12;
 
     /// A switch: green with the knob on the right when on, grey with it on the left when off.
-    static void toggle(GuiGraphics g, int x, int y, boolean on) {
+    static void toggle(GuiGraphicsExtractor g, int x, int y, boolean on) {
         toggle(g, x, y, on, x + ":" + y);
     }
 
     /// A switch whose knob slides (and colour fades) when it's flipped; `key` is what it's the switch of, so the
     /// slide follows it when the list scrolls.
-    public static void toggle(GuiGraphics g, int x, int y, boolean on, Object key) {
+    public static void toggle(GuiGraphicsExtractor g, int x, int y, boolean on, Object key) {
         ToggleSwitch.draw(g, x, y, TOGGLE_W, TOGGLE_H, on, key);
     }
 
@@ -174,24 +174,24 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
     }
 
     /// Words centred on `cx`, flat (no drop shadow: shadowed words look smudged on the screen's flat colours).
-    static void centered(GuiGraphics g, net.minecraft.client.gui.Font font, String text, int cx, int y, int color) {
-        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
+    static void centered(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, String text, int cx, int y, int color) {
+        g.text(font, text, cx - font.width(text) / 2, y, color, false);
     }
 
-    static void centered(GuiGraphics g, net.minecraft.client.gui.Font font, Component text, int cx, int y, int color) {
-        g.drawString(font, text, cx - font.width(text) / 2, y, color, false);
+    static void centered(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, Component text, int cx, int y, int color) {
+        g.text(font, text, cx - font.width(text) / 2, y, color, false);
     }
 
     /// A small play triangle (drawn in pixels: the font's ▶ is blocky).
-    static void playIcon(GuiGraphics g, int x, int y, int color) {
+    static void playIcon(GuiGraphicsExtractor g, int x, int y, int color) {
         for (int i = 0; i < 4; i++) g.fill(x + i, y + i, x + i + 1, y + 7 - i, color);
     }
 
     /// A small rounded label ("7"), filled in `fill`, the words in `text`.
-    private void pill(GuiGraphics g, int x, int y, String s, int fill, int text) {
+    private void pill(GuiGraphicsExtractor g, int x, int y, String s, int fill, int text) {
         int w = font.width(s) + 6;
         card(g, x, y, w, 10, fill);
-        g.drawString(font, s, x + 3, y + 1, text, false);
+        g.text(font, s, x + 3, y + 1, text, false);
     }
     //endregion
 
@@ -523,7 +523,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
     private void openFolder() {
         try {
             java.nio.file.Files.createDirectories(dannypx.foe.handler.store.FileSounds.folder());
-            net.minecraft.util.Util.getPlatform().openPath(dannypx.foe.handler.store.FileSounds.folder());
+            com.mojang.blaze3d.Blaze3D.openPath(dannypx.foe.handler.store.FileSounds.folder());
         } catch (Exception ignored) {}
     }
 
@@ -549,7 +549,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         }
         if (e.kind() != null) { confirm("this sound's settings", () -> NotifySounds.restore(e.kind().id())); return; }
         NotifySounds.Custom c = e.custom();
-        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+        minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
             if (yes) {
                 NotifySounds.removeCustom(c);
                 customTab = 1;
@@ -557,7 +557,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
                 selected = NotifySounds.custom().isEmpty() ? "witching_hour" : "custom:0";
                 if (NotifySounds.custom().isEmpty()) side = Side.EVENTS;
             }
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, Component.literal("Delete this trigger?"), Component.literal("\"" + e.name() + "\" and its sound are removed. It can't be undone."),
                 Component.literal("Delete").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
     }
@@ -573,9 +573,9 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
     }
 
     private void confirm(String what, Runnable run) {
-        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+        minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
             if (yes) run.run();
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, Component.literal("Restore defaults?"),
                 Component.literal("This puts " + what + " back to how FOE+ starts. It can't be undone."),
                 Component.literal("Restore").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
@@ -706,7 +706,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         if (c.colorWords) {
             int bw = (w - 8) / 3;
             addRenderableWidget(new Flat(x, y, bw, 16, Component.literal("■ Color").withColor(c.wordColor & 0xFFFFFF), Look.NORMAL, b ->
-                    minecraft.setScreen(new ColorPickerScreen(this, "Color of the words in chat", String.format(java.util.Locale.ROOT, "#%06X", c.wordColor & 0xFFFFFF), 0xFFD866,
+                    minecraft.gui.setScreen(new ColorPickerScreen(this, "Color of the words in chat", String.format(java.util.Locale.ROOT, "#%06X", c.wordColor & 0xFFFFFF), 0xFFD866,
                             hex -> {
                                 int col = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
                                 c.wordColor = col < 0 ? 0xFFD866 : col;
@@ -789,15 +789,15 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
 
     private static boolean inside(int[] r, double x, double y) { return x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]; }
 
-    private void icon(GuiGraphics g, int x, int y) {
+    private void icon(GuiGraphicsExtractor g, int x, int y) {
         outline(g, x, y, 6, 6, DIM);
         g.fill(x + 5, y + 5, x + 6, y + 6, DIM);
         g.fill(x + 6, y + 6, x + 8, y + 8, DIM);
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractBackground(g, mouseX, mouseY, delta);
         g.fill(0, 0, width, height, 0x60000000);
         card(g, px, py, pw, ph, BG);
         outline(g, px, py, pw, ph, LINE);
@@ -806,11 +806,11 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         g.pose().pushMatrix();
         g.pose().translate(px + 12, py + 10);
         g.pose().scale(1.25f, 1.25f);
-        g.drawString(font, Component.literal("Sounds").withStyle(ChatFormatting.BOLD), 0, 0, TXT, false);
+        g.text(font, Component.literal("Sounds").withStyle(ChatFormatting.BOLD), 0, 0, TXT, false);
         g.pose().popMatrix();
         refreshStats();
         frameShown = shown();
-        g.drawString(font, statAll + " sounds · " + statOn + " on · " + statChanged + " changed", px + 12, py + 24, DIM, false);
+        g.text(font, statAll + " sounds · " + statOn + " on · " + statChanged + " changed", px + 12, py + 24, DIM, false);
         // the search's well
         int fx = find.getX() - 16, fw = find.getWidth() + 20;
         card(g, fx, py + 11, fw, 16, CARD);
@@ -827,8 +827,8 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
 
     private boolean searching() { return find != null && !find.getValue().isBlank(); }
 
-    private void drawSide(GuiGraphics g, int mxs, int mys) {
-        g.drawString(font, "GROUPS", sx, bodyTop + SIDE_TOP - 11, FAINT, false);
+    private void drawSide(GuiGraphicsExtractor g, int mxs, int mys) {
+        g.text(font, "GROUPS", sx, bodyTop + SIDE_TOP - 11, FAINT, false);
         Side[] sides = Side.values();
         for (int i = 0; i < sides.length; i++) {
             Side s = sides[i];
@@ -838,29 +838,29 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
             if (sel) g.fill(r[0], r[1], r[0] + 2, r[1] + r[3], ACC);
             int ty = r[1] + (r[3] - 8) / 2;
             card(g, r[0] + 6, ty + 1, 5, 5, 0xFF000000 | s.color);
-            g.drawString(font, s.label, r[0] + 15, ty, sel ? TXT : 0xFFC3CCD8, false);
+            g.text(font, s.label, r[0] + 15, ty, sel ? TXT : 0xFFC3CCD8, false);
             String n = String.valueOf(sideCounts.getOrDefault(s, 0));
             pill(g, r[0] + r[2] - font.width(n) - 8, ty - 1, n, sel ? FILL : LINE, 0xFFFFFFFF);
         }
-        g.drawString(font, "SHOW", sx, chipsTop() - 11, FAINT, false);
+        g.text(font, "SHOW", sx, chipsTop() - 11, FAINT, false);
         String[] labs = {"On", "Changed", "Muted"};
         boolean[] ons = {onlyOn, onlyChanged, onlyMuted};
         for (int i = 0; i < 3; i++) {
             int[] r = chipRect(i);
             card(g, r[0], r[1], r[2], r[3], ons[i] ? FILL : inside(r, mxs, mys) ? LINE : CARD2);
-            g.drawString(font, labs[i], r[0] + 5, r[1] + 2, ons[i] ? 0xFFFFFFFF : DIM, false);
+            g.text(font, labs[i], r[0] + 5, r[1] + 2, ons[i] ? 0xFFFFFFFF : DIM, false);
         }
     }
 
-    private void drawList(GuiGraphics g, int mxs, int mys) {
+    private void drawList(GuiGraphicsExtractor g, int mxs, int mys) {
         List<Entry> list = frameShown != null ? frameShown : shown();
         int on = 0;
         for (Entry e : list) if (e.setting().on) on++;
-        g.drawString(font, Component.literal(searching() ? "Results" : side.label).withStyle(ChatFormatting.BOLD), mx, bodyTop + 1, TXT, false);
-        g.drawString(font, list.size() + (list.size() == 1 ? " sound" : " sounds") + " · " + on + " on", mx, bodyTop + 12, DIM, false);
+        g.text(font, Component.literal(searching() ? "Results" : side.label).withStyle(ChatFormatting.BOLD), mx, bodyTop + 1, TXT, false);
+        g.text(font, list.size() + (list.size() == 1 ? " sound" : " sounds") + " · " + on + " on", mx, bodyTop + 12, DIM, false);
         if (!list.isEmpty()) {
             int[] sw_ = groupSwitch();
-            g.drawString(font, "All", sw_[0] - font.width("All") - 4, sw_[1] + 1, DIM, false);
+            g.text(font, "All", sw_[0] - font.width("All") - 4, sw_[1] + 1, DIM, false);
             toggle(g, sw_[0], sw_[1], on == list.size(), "group:" + side + ":" + searching());
         }
         int top = listTop();
@@ -886,7 +886,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         g.disableScissor();
     }
 
-    private void drawRow(GuiGraphics g, Entry e, int y, int mxs, int mys) {
+    private void drawRow(GuiGraphicsExtractor g, Entry e, int y, int mxs, int mys) {
         NotifySounds.Setting s = e.setting();
         boolean sel = e.key().equals(selected), hot = mys >= y && mys < y + ROW_H && mxs >= mx && mxs < mx + mw;
         card(g, mx, y, mw, ROW_H, sel ? CARD2 : hot ? 0xFF1B2430 : CARD);
@@ -894,11 +894,11 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         card(g, mx + 6, y + 5, 3, 16, 0xFF000000 | e.color());
         int room = mw - 14 - 56;
         String name = font.plainSubstrByWidth(e.name(), room);
-        g.drawString(font, name, mx + 14, y + 4, s.on ? TXT : DIM, false);
+        g.text(font, name, mx + 14, y + 4, s.on ? TXT : DIM, false);
         if (changed(e)) card(g, mx + 14 + font.width(name) + 4, y + 6, 4, 4, GOLD);
         String plays = font.plainSubstrByWidth(playsLabel(e, s), room - 10);
-        g.drawString(font, "♪", mx + 14, y + 15, s.on ? ACC : FAINT, false);
-        g.drawString(font, plays, mx + 24, y + 15, s.on ? DIM : FAINT, false);
+        g.text(font, "♪", mx + 14, y + 15, s.on ? ACC : FAINT, false);
+        g.text(font, plays, mx + 24, y + 15, s.on ? DIM : FAINT, false);
         int bx = mx + mw - 50;
         boolean playHot = mys >= y + 6 && mys < y + 20 && mxs >= bx && mxs < bx + 16;
         card(g, bx, y + 6, 16, 14, playHot ? FILL : LINE);
@@ -906,13 +906,13 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         toggle(g, mx + mw - TOGGLE_W - 6, y + 7, s.on, "row:" + e.key());
     }
 
-    private void drawInspector(GuiGraphics g, int mxs, int mys) {
+    private void drawInspector(GuiGraphicsExtractor g, int mxs, int mys) {
         Entry e = current();
         NotifySounds.Setting s = e.setting();
         card(g, ix, bodyTop, iw, 30, CARD);
         card(g, ix + 6, bodyTop + 7, 3, 16, 0xFF000000 | e.color());
-        g.drawString(font, Component.literal(font.plainSubstrByWidth(e.name(), iw - 20)).withStyle(ChatFormatting.BOLD), ix + 14, bodyTop + 6, TXT, false);
-        g.drawString(font, e.custom() != null ? "Your trigger · a sound when chat says…" : e.groupLabel(), ix + 14, bodyTop + 17, DIM, false);
+        g.text(font, Component.literal(font.plainSubstrByWidth(e.name(), iw - 20)).withStyle(ChatFormatting.BOLD), ix + 14, bodyTop + 6, TXT, false);
+        g.text(font, e.custom() != null ? "Your trigger · a sound when chat says…" : e.groupLabel(), ix + 14, bodyTop + 17, DIM, false);
 
         if (e.custom() != null) {
             String[] tabs = {"Match", "Sound", "Also"};
@@ -923,7 +923,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
                 centered(g, font, tabs[i], r[0] + r[2] / 2, r[1] + 3, on ? 0xFFFFFFFF : DIM);
             }
             if (customTab != 1) {
-                for (Object[] l : labels) g.drawString(font, (String) l[2], (int) l[0], (int) l[1], FAINT, false);
+                for (Object[] l : labels) g.text(font, (String) l[2], (int) l[0], (int) l[1], FAINT, false);
                 for (EditBox b : wells) {
                     card(g, b.getX() - 5, b.getY() - 4, b.getWidth() + 8, 16, 0xFF0F151D);
                     outline(g, b.getX() - 5, b.getY() - 4, b.getWidth() + 8, 16, b.isFocused() ? ACC : LINE);
@@ -939,7 +939,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
             if (r[0] + r[2] > ix + iw) break;
             boolean on = i == tab;
             card(g, r[0], r[1], r[2], r[3], on ? FILL : inside(r, mxs, mys) ? LINE : CARD2);
-            g.drawString(font, labs[i], r[0] + 5, r[1] + 2, on ? 0xFFFFFFFF : DIM, false);
+            g.text(font, labs[i], r[0] + 5, r[1] + 2, on ? 0xFFFFFFFF : DIM, false);
         }
         card(g, ix, pickerTop(), iw, 16, CARD);
         if (filter != null) outline(g, ix, pickerTop(), iw, 16, filter.isFocused() ? ACC : CARD);
@@ -963,13 +963,13 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
             else outline(g, x, y, cw, CHIP_H, hot ? 0xFF3C4A5C : 0xFF1F2834);
             String name = picks.get(i)[1];
             if (font.width(name) > cw - 8) name = font.plainSubstrByWidth(name, cw - 8 - font.width("…")) + "…";
-            g.drawString(font, name, x + 4, y + 3, sel || add ? ACC : 0xFFC3CCD8, false);
+            g.text(font, name, x + 4, y + 3, sel || add ? ACC : 0xFFC3CCD8, false);
         }
         // more below / above: a hint where the list goes on
         int rows = (picks.size() + 1) / 2;
         if (rows > fit) {
             String more = (gridScroll + fit < rows ? "▼ " : "") + "scroll for more (" + Math.min(rows, gridScroll + fit) + "/" + rows + " rows)";
-            g.drawString(font, more, ix + iw - font.width(more), top + fit * (CHIP_H + 2), FAINT, false);
+            g.text(font, more, ix + iw - font.width(more), top + fit * (CHIP_H + 2), FAINT, false);
         }
         if (picks.isEmpty()) {
             String msg = tab == 3 && (filter == null || filter.getValue().isBlank()) ? "Type above to search every sound"
@@ -983,8 +983,8 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         float[] frac = {Math.max(0f, Math.min(1f, s.volume)), Math.max(0f, Math.min(1f, (s.pitch - 0.5f) / 1.5f))};
         for (int i = 0; i < 2; i++) {
             int[] r = slider(i);
-            g.drawString(font, sl[i], r[0], r[1] - 10, DIM, false);
-            g.drawString(font, val[i], r[0] + r[2] - font.width(val[i]), r[1] - 10, TXT, false);
+            g.text(font, sl[i], r[0], r[1] - 10, DIM, false);
+            g.text(font, val[i], r[0] + r[2] - font.width(val[i]), r[1] - 10, TXT, false);
             card(g, r[0], r[1], r[2], r[3], LINE);
             int fx = r[0] + Math.round(r[2] * frac[i]);
             card(g, r[0], r[1], Math.max(3, fx - r[0]), r[3], ACC);
@@ -992,7 +992,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         }
         String plays = "Volume channel: " + sourceName(s.source) + "  ›";
         boolean hot = mys >= controlsTop() + 63 && mys < controlsTop() + 73 && mxs >= ix && mxs < ix + font.width(plays);
-        g.drawString(font, plays, ix, controlsTop() + 64, hot ? ACC : FAINT, false);
+        g.text(font, plays, ix, controlsTop() + 64, hot ? ACC : FAINT, false);
     }
     //endregion
 
@@ -1135,8 +1135,8 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
             }
         }
         if (added > 0 && minecraft != null && minecraft.player != null)
-            minecraft.player.displayClientMessage(dannypx.foe.helper.FoeChat.line("SOUNDS", dannypx.foe.helper.FoeChat.AQUA)
-                    .append(Component.literal(added + " sound file" + (added == 1 ? "" : "s") + " added: they're under Files now").withStyle(ChatFormatting.GREEN)), false);
+            minecraft.player.sendSystemMessage(dannypx.foe.helper.FoeChat.line("SOUNDS", dannypx.foe.helper.FoeChat.AQUA)
+                    .append(Component.literal(added + " sound file" + (added == 1 ? "" : "s") + " added: they're under Files now").withStyle(ChatFormatting.GREEN)));
         rebuildWidgets();
     }
 
@@ -1160,7 +1160,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
     @Override
     public void onClose() {
         NotifySounds.save();
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
@@ -1209,7 +1209,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHovered();
             int fill, edge, text;
             switch (look) {
@@ -1230,7 +1230,7 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
                 int total = 4 + 5 + font.width(shown);
                 int x0 = getX() + (width - total) / 2;
                 playIcon(g, x0, ty, text);
-                g.drawString(font, shown, x0 + 9, ty, text, false);
+                g.text(font, shown, x0 + 9, ty, text, false);
             } else centered(g, font, shown, getX() + width / 2, ty, text);
         }
     }
@@ -1245,15 +1245,15 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHovered();
             card(g, getX(), getY(), width, height, hot ? 0xFF2B3746 : CARD2);
             outline(g, getX(), getY(), width, height, hot ? ACC : LINE);
             var font = Minecraft.getInstance().font;
-            g.drawString(font, name, getX() + 6, getY() + 3, DIM, false);
+            g.text(font, name, getX() + 6, getY() + 3, DIM, false);
             String v = font.plainSubstrByWidth(getMessage().getString(), width - 22);
-            g.drawString(font, v, getX() + 6, getY() + 13, TXT, false);
-            g.drawString(font, "›", getX() + width - 9, getY() + 8, hot ? ACC : FAINT, false);
+            g.text(font, v, getX() + 6, getY() + 13, TXT, false);
+            g.text(font, "›", getX() + width - 9, getY() + 8, hot ? ACC : FAINT, false);
         }
     }
 
@@ -1272,12 +1272,12 @@ public class SoundsScreen extends Screen implements MenuScale.Fits {
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             boolean hot = isHovered();
             card(g, getX(), getY(), width, height, hot ? 0xFF222C39 : CARD);
             var font = Minecraft.getInstance().font;
             String w = font.plainSubstrByWidth(getMessage().getString(), width - TOGGLE_W - 16);
-            g.drawString(font, w, getX() + 6, getY() + 5, TXT, false);
+            g.text(font, w, getX() + 6, getY() + 5, TXT, false);
             toggle(g, getX() + width - TOGGLE_W - 4, getY() + 3, on.getAsBoolean(), getMessage().getString() + "@" + getX());
         }
     }

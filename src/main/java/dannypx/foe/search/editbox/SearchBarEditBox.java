@@ -4,7 +4,7 @@ import dannypx.foe.handler.logic.SearchHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
@@ -35,7 +35,7 @@ public class SearchBarEditBox extends EditBox {
         this.setResponder(handler::parseSearch);
     }
 
-    public void renderHelp(GuiGraphics guiGraphics, int mouseX, int mouseY, float tickDelta) {
+    public void renderHelp(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta) {
         if (this.isHovered()) {
             List<Component> lines = SearchHelp.lines();
             int lineHeight = font.lineHeight + 1;
@@ -58,14 +58,14 @@ public class SearchBarEditBox extends EditBox {
                 guiGraphics.pose().scale(HELP_SCALE, HELP_SCALE);
 
                 guiGraphics.fill(x, y, x + panelWidth, y + panelHeight, HELP_BACKGROUND);
-                guiGraphics.hLine(x, x + panelWidth - 1, y, HELP_BORDER);
-                guiGraphics.hLine(x, x + panelWidth - 1, y + panelHeight - 1, HELP_BORDER);
-                guiGraphics.vLine(x, y, y + panelHeight - 1, HELP_BORDER);
-                guiGraphics.vLine(x + panelWidth - 1, y, y + panelHeight - 1, HELP_BORDER);
+                guiGraphics.horizontalLine(x, x + panelWidth - 1, y, HELP_BORDER);
+                guiGraphics.horizontalLine(x, x + panelWidth - 1, y + panelHeight - 1, HELP_BORDER);
+                guiGraphics.verticalLine(x, y, y + panelHeight - 1, HELP_BORDER);
+                guiGraphics.verticalLine(x + panelWidth - 1, y, y + panelHeight - 1, HELP_BORDER);
 
                 int textY = y + HELP_PADDING;
                 for (Component line : lines) {
-                    guiGraphics.drawString(font, line, x + HELP_PADDING, textY, CommonColors.WHITE, true);
+                    guiGraphics.text(font, line, x + HELP_PADDING, textY, CommonColors.WHITE, true);
                     textY += lineHeight;
                 }
             } finally {

@@ -15,7 +15,7 @@ import dannypx.foe.screens.widget.ButtonListWidget;
 import java.util.*;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
@@ -26,7 +26,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
     //region Fields
@@ -65,19 +65,19 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         this.renderBox(guiGraphics, mouseX, mouseY, delta);
 
-        super.render(guiGraphics, mouseX, mouseY, delta);
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         this.renderComponent(guiGraphics, mouseX, mouseY, delta);
         this.renderTooltip(guiGraphics, mouseX, mouseY, delta);
-        this.buttonList.render(guiGraphics, mouseX, mouseY, delta);
+        this.buttonList.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         this.renderIconPreview(guiGraphics);
         if (picker != null) picker.render(guiGraphics, mouseX, mouseY);
     }
 
-    private void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    private void renderTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         if (picker != null) return;
         if(descriptionEditBox.isMouseOver(mouseX, mouseY)) {
             guiGraphics.setComponentTooltipForNextFrame(font, List.of(
@@ -103,15 +103,15 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
         }
     }
 
-    private void renderComponent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        guiGraphics.drawCenteredString(font,
+    private void renderComponent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        guiGraphics.centeredText(font,
                 this.header,
                 (BUTTON_WIDTH + PADDING * 2) + (this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2)) / 2,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2,
                 CommonColors.WHITE
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Name"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING),
@@ -119,7 +119,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Description"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 2,
@@ -127,7 +127,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Command"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 3,
@@ -135,7 +135,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Icon"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 4,
@@ -144,15 +144,15 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
         );
     }
 
-    private void renderBox(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta)
+    private void renderBox(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta)
     {
         guiGraphics.fill(
                 (BUTTON_WIDTH + PADDING * 2), 0,
                 this.minecraft.getWindow().getGuiScaledWidth(),
                 this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3,
                 0x99000000);
-        guiGraphics.hLine((BUTTON_WIDTH + PADDING * 2), this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
-        guiGraphics.vLine((BUTTON_WIDTH + PADDING * 2), 0, this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
+        guiGraphics.horizontalLine((BUTTON_WIDTH + PADDING * 2), this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
+        guiGraphics.verticalLine((BUTTON_WIDTH + PADDING * 2), 0, this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
     }
 
     private void renderWidgets() {
@@ -289,10 +289,10 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
     private dannypx.foe.screens.widget.IconPicker picker;
 
     /// The icon as it'll look: the item, or the symbol, in a little box left of the Icon box.
-    private void renderIconPreview(GuiGraphics g) {
+    private void renderIconPreview(GuiGraphicsExtractor g) {
         int px = iconEditBox.getX() - 22, py = iconEditBox.getY() + 1;
         g.fill(px, py, px + 18, py + 18, 0xFF1B2733);
-        g.renderOutline(px, py, 18, 18, 0xFF34506A);
+        g.outline(px, py, 18, 18, 0xFF34506A);
         String v = iconEditBox.getValue().trim();
         if (v.isEmpty()) return;
         if (v.startsWith("minecraft:")) {
@@ -302,7 +302,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
             var key = net.minecraft.resources.Identifier.tryParse("minecraft:" + id);
             if (key != null) {
                 var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(key);
-                if (item != null && item != net.minecraft.world.item.Items.AIR) g.renderItem(new net.minecraft.world.item.ItemStack(item), px + 1, py + 1);
+                if (item != null && item != net.minecraft.world.item.Items.AIR) g.item(new net.minecraft.world.item.ItemStack(item), px + 1, py + 1);
             }
             return;
         }
@@ -381,7 +381,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                         Pair<CustomButtonDataHandler.CustomButton, Integer> data = gson.fromJson(json, TypeToken.getParameterized(Pair.class, CustomButtonDataHandler.CustomButton.class, Integer.class).getType());
 
                         if(data.value2() > FishOnMCExtras.BUTTON_VERSION) {
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Could not Import. Imported Button is made on a newer version"));
@@ -402,14 +402,14 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                         buttonList.addEntry(buttonEntry);
                         buttonEntryMap.put(id, buttonEntry);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Imported Button"));
                     } catch (Exception e) {
                         LoggerHandler.error(e);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Could not Import. Data invalid"));
@@ -445,14 +445,14 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
 
                             this.minecraft.keyboardHandler.setClipboard(dataToCopy);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Exported Button on your clipboard"));
                         } catch (Exception e) {
                             LoggerHandler.error(e);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("An error has occurred"));
@@ -503,7 +503,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
     private boolean save() {
         if(selectedButtonId != null) {
             if(nameEditBox.getValue().isBlank()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Button name is empty"));
@@ -514,7 +514,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
             if(CustomButtonDataHandler.instance().getCustomButtonData().buttonList.getOrDefault(screenId, Pair.of(new ArrayList<>(), false)).value1().stream().anyMatch(b -> Objects.equals(b.name, nameEditBox.getValue()))
                     && !Objects.equals(selectedButton.name, nameEditBox.getValue())
             ) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Button name already exist"));
@@ -523,7 +523,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
             }
 
             if(!actionEditBox.getValue().startsWith("/")) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Command must start with /"));
@@ -533,7 +533,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
 
             Pattern iconPattern = Pattern.compile("^(?:([a-z_]+:[a-z_]+)(?:\\[(.*)\\])?|(.|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]))$");
             if(!iconPattern.matcher(iconEditBox.getValue()).matches()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Icon is not right format"));
@@ -572,7 +572,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
                 BUTTON_WIDTH / 4, BUTTON_HEIGHT,
                 button -> {
                     if(this.save()) {
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("Button saved"),
                                 Component.literal(selectedButtonId));
@@ -709,7 +709,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
         if (picker != null) return picker.keyPressed(keyEvent);
         if(keyEvent.hasControlDown() && keyEvent.key() == GLFW.GLFW_KEY_S) {
             if(this.save()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("Button saved"),
                         Component.literal(selectedButtonId));
@@ -721,7 +721,7 @@ public class CustomButtonMakerScreen extends Screen implements ScreenConstants {
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
     //endregion
 }

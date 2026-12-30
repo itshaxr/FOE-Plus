@@ -22,7 +22,7 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -91,7 +91,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
         this.initElements();
     }
 
-    public void render(Screen screen, GuiGraphics guiGraphics, int mouseX, int mouseY, float tickDelta) {
+    public void render(Screen screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta) {
         if(ready()
                 && Configs.mainConfig.enableMod.get()
         ) {
@@ -142,32 +142,32 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
 
     public void onClose(Screen screen) {
         if(searchBar == null) return;
-        Screens.getButtons(screen).remove(searchBar);
+        Screens.getWidgets(screen).remove(searchBar);
         dannypx.foe.handler.logic.SearchHandler.instance().setFocused(false);
         dannypx.foe.handler.logic.SearchHandler.instance().setOnScreen(false);
         searchBar = null;
     }
 
     /// The Timers & Crew box left of the inventory (moon timer from FOECollab's MoonTimerWidget).
-    private void renderMoonTimer(GuiGraphics guiGraphics) {
+    private void renderMoonTimer(GuiGraphicsExtractor guiGraphics) {
         int right = minecraft.getWindow().getGuiScaledWidth() / 2 - 88 - 4;
         int top = minecraft.getWindow().getGuiScaledHeight() / 2 - INVENTORY_TOP;
         int maxBottom = minecraft.getWindow().getGuiScaledHeight() / 2 + INVENTORY_TOP + 2;
         TimersCrewBox.render(guiGraphics, font, right, top, maxBottom, addFriendButton, offlineButton);
     }
 
-    private void renderButtonBoxString(GuiGraphics guiGraphics) {
+    private void renderButtonBoxString(GuiGraphicsExtractor guiGraphics) {
         if(CustomButtonDataHandler.instance().getCustomButtonData().buttonList.getOrDefault(CustomButtonDataHandler.CustomButtonDataModel.INVENTORY_SCREEN, Pair.of(new ArrayList<>(), false)).value2()
                 && buttonBoxRows == 0
         ) {
-            guiGraphics.drawCenteredString(font, Component.literal("You have no custom buttons").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY),
+            guiGraphics.centeredText(font, Component.literal("You have no custom buttons").withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY),
                     minecraft.getWindow().getGuiScaledWidth() / 2,
                     minecraft.getWindow().getGuiScaledHeight() / 2 + INVENTORY_HEIGHT / 2 + 8 - font.lineHeight / 2,
                     CommonColors.WHITE);
         }
     }
 
-    private void renderStatBoxHeaderString(GuiGraphics guiGraphics) {
+    private void renderStatBoxHeaderString(GuiGraphicsExtractor guiGraphics) {
         Component headerText = Component.literal("Fishing Statistics").withStyle(ChatFormatting.BOLD);
         int headerWidth = font.width(
                 Component.literal(TextHelper.smallCaps(headerText.getString())).setStyle(headerText.getStyle())
@@ -204,7 +204,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
 
             // The + next to "Online" in the Timers & Crew box: starts /foe friend add in chat.
             addFriendButton = new SmallButtonBuilder(0, 0, 10, 10,
-                    button -> minecraft.setScreen(new net.minecraft.client.gui.screens.ChatScreen("/foe friend add ", false)))
+                    button -> minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("/foe friend add ", false)))
                     .icon("+")
                     .tooltip(Tooltip.create(Component.literal("Add a friend (they must be online)")))
                     .build();
@@ -226,7 +226,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
                     minecraft.getWindow().getGuiScaledWidth() / 2 + 66,
                     minecraft.getWindow().getGuiScaledHeight() / 2 - 23,
                     14, 14,
-                    button -> minecraft.setScreen(new MainScreen(minecraft.screen)))
+                    button -> minecraft.gui.setScreen(new MainScreen(minecraft.gui.screen())))
                     .icon("F")
                     .tooltip(Tooltip.create(Component.literal("Open FOE+ Menu")))
                     .build());
@@ -235,7 +235,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
                     minecraft.getWindow().getGuiScaledWidth() / 2 - 88,
                     minecraft.getWindow().getGuiScaledHeight() / 2 - 74,
                     7, 13,
-                    button -> minecraft.setScreen(new PlayerHatEditorScreen(minecraft.screen)))
+                    button -> minecraft.gui.setScreen(new PlayerHatEditorScreen(minecraft.gui.screen())))
                     .icon("⏴")
                     .tooltip(Tooltip.create(Component.literal("Edit Hat Position")))
                     .build());
@@ -244,7 +244,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
                     minecraft.getWindow().getGuiScaledWidth() / 2 - 88,
                     minecraft.getWindow().getGuiScaledHeight() / 2 + 61,
                     7, 13,
-                    button -> minecraft.setScreen(new RodEditorScreen(minecraft.screen)))
+                    button -> minecraft.gui.setScreen(new RodEditorScreen(minecraft.gui.screen())))
                     .icon("⏴")
                     .tooltip(Tooltip.create(Component.literal("Edit Rod Position")))
                     .build());
@@ -288,7 +288,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
             }
             widgets.add(buttonMenuToggle);
 
-            widgets.forEach(Screens.getButtons(screen)::add);
+            widgets.forEach(Screens.getWidgets(screen)::add);
         }
     }
 
@@ -298,14 +298,14 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
                 minecraft.getWindow().getGuiScaledHeight() / 2 + INVENTORY_HEIGHT / 2 - 3,
                 40, 12,
                 (button) -> {
-                    Screens.getButtons(screen).remove(buttonMenuToggle);
+                    Screens.getWidgets(screen).remove(buttonMenuToggle);
                     buttonMenuToggle = getCloseButtonMenuButton(screen);
-                    Screens.getButtons(screen).add(buttonMenuToggle);
+                    Screens.getWidgets(screen).add(buttonMenuToggle);
 
-                    Screens.getButtons(screen).add(buttonMenuEditor);
+                    Screens.getWidgets(screen).add(buttonMenuEditor);
 
                     elements.add(buttonBox);
-                    Screens.getButtons(screen).addAll(buttons);
+                    Screens.getWidgets(screen).addAll(buttons);
 
                     CustomButtonDataHandler.instance().updateButton(CustomButtonDataHandler.CustomButtonDataModel.INVENTORY_SCREEN, true);
                 })
@@ -321,14 +321,14 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
                         : minecraft.getWindow().getGuiScaledHeight() / 2 + INVENTORY_HEIGHT / 2 + 17,
                 40, 12,
                 (button) -> {
-                    Screens.getButtons(screen).remove(buttonMenuToggle);
+                    Screens.getWidgets(screen).remove(buttonMenuToggle);
                     buttonMenuToggle = getOpenButtonMenuButton(screen);
-                    Screens.getButtons(screen).add(buttonMenuToggle);
+                    Screens.getWidgets(screen).add(buttonMenuToggle);
 
-                    Screens.getButtons(screen).remove(buttonMenuEditor);
+                    Screens.getWidgets(screen).remove(buttonMenuEditor);
 
                     elements.remove(buttonBox);
-                    Screens.getButtons(screen).removeAll(buttons);
+                    Screens.getWidgets(screen).removeAll(buttons);
 
                     CustomButtonDataHandler.instance().updateButton(CustomButtonDataHandler.CustomButtonDataModel.INVENTORY_SCREEN, false);
                 })
@@ -343,7 +343,7 @@ public class InventoryScreenRenderHandler extends ScreenHandler {
                 buttonBoxRows != 0 ? minecraft.getWindow().getGuiScaledHeight() / 2 + INVENTORY_HEIGHT / 2 + (buttonBoxRows * 20) + 1
                         : minecraft.getWindow().getGuiScaledHeight() / 2 + INVENTORY_HEIGHT / 2 + 17,
                 12, 12,
-                button -> minecraft.setScreen(new CustomButtonMakerScreen(minecraft.screen, CustomButtonDataHandler.CustomButtonDataModel.INVENTORY_SCREEN)))
+                button -> minecraft.gui.setScreen(new CustomButtonMakerScreen(minecraft.gui.screen(), CustomButtonDataHandler.CustomButtonDataModel.INVENTORY_SCREEN)))
                 .icon("B")
                 .tooltip(Tooltip.create(Component.literal("Edit Inventory Buttons")))
                 .build();

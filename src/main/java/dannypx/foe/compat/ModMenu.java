@@ -8,6 +8,9 @@ import dannypx.foe.screens.FoeSettingsScreen;
 public final class ModMenu implements ModMenuApi {
     @Override
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
-        return FoeSettingsScreen::new;
+        return parent -> {
+            ItemsReady.ensure();
+            return new FoeSettingsScreen(parent);
+        };
     }
 }

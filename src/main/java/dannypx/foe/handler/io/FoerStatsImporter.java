@@ -134,8 +134,7 @@ public final class FoerStatsImporter {
         Thread t = new Thread(() -> {
             String picked;
             try {
-                picked = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_selectFolderDialog(
-                        "Pick the game folder of the FOE-R install with your stats", System.getProperty("user.home"));
+                picked = dannypx.foe.compat.FileDialog.folder(System.getProperty("user.home"));
             } catch (Throwable e) {
                 picked = null;
             }
@@ -457,7 +456,7 @@ public final class FoerStatsImporter {
     private static void message(Component text) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
-            mc.player.displayClientMessage(dannypx.foe.helper.FoeChat.line("STATS", dannypx.foe.helper.FoeChat.AQUA).append(text), false);
+            mc.player.sendSystemMessage(dannypx.foe.helper.FoeChat.line("STATS", dannypx.foe.helper.FoeChat.AQUA).append(text));
         }
     }
 }

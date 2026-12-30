@@ -4,7 +4,7 @@ import dannypx.foe.config.Configs;
 import dannypx.foe.handler.logic.LoggerHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
@@ -180,7 +180,7 @@ public final class VariantPulse {
     }
 
     /// The pulse while it lasts: ends (fading) once your line comes in or the fish is caught.
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         if (on == null) return;
         var c = Configs.hudConfig;
         long now = System.currentTimeMillis();
@@ -221,7 +221,7 @@ public final class VariantPulse {
     }
 
     /// The Candy Cane pulse `t` ms in, `strength` strong (for the Big Catch moment), in the Variant Pulse's style.
-    static void candy(GuiGraphics g, long t, float strength) {
+    static void candy(GuiGraphicsExtractor g, long t, float strength) {
         boolean chase = Configs.hudConfig.variantPulseStyle.get() == dannypx.foe.type.PulseStyle.CHASE;
         long period = chase ? CHASE_MS : BEAT_MS;
         float x = (t % period) / (float) period;
@@ -231,7 +231,7 @@ public final class VariantPulse {
 
     /// A preview of `v`'s pulse in a box (the settings' ⓘ): a little stand-in screen with the pulse drawn on it,
     /// in the style and intensity set, looping.
-    public static void preview(GuiGraphics g, Variant v, int x, int y, int w, int h) {
+    public static void preview(GuiGraphicsExtractor g, Variant v, int x, int y, int w, int h) {
         // the stand-in screen: sky over water
         g.fill(x, y, x + w, y + h * 11 / 20, 0xFF6F93C0);
         g.fill(x, y + h * 11 / 20, x + w, y + h, 0xFF2D5C8C);
@@ -274,7 +274,7 @@ public final class VariantPulse {
         return v[v.length - 1];
     }
 
-    private static void heartbeat(GuiGraphics g, float x, float strength, Variant v) {
+    private static void heartbeat(GuiGraphicsExtractor g, float x, float strength, Variant v) {
         int glowA = Math.round(curve(BEAT_AT, GLOW, x) * strength * 255);
         int a = Math.round(curve(BEAT_AT, RIM, x) * Math.min(1f, strength * 1.6f) * 255);
         int w = g.guiWidth(), h = g.guiHeight();
@@ -294,7 +294,7 @@ public final class VariantPulse {
     static final int CANDY_ROUNDS = 2;
     static final int CANDY_WHITE = 0xFFFFFF;
 
-    private static void candyBeat(GuiGraphics g, int glowA, int rimA, int red) {
+    private static void candyBeat(GuiGraphicsExtractor g, int glowA, int rimA, int red) {
         int w = g.guiWidth(), h = g.guiHeight();
         g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CANDY_GLOW, 0, 0, 0f, 0f, w, h,
                 256, 256, 256, 256, Math.max(0, Math.min(255, glowA)) << 24 | 0xFFFFFF);
@@ -331,7 +331,7 @@ public final class VariantPulse {
     }
 
     /// A ring `t` thick, `in` in from the screen's edge.
-    private static void frame(GuiGraphics g, int in, int w, int h, int t, int color) {
+    private static void frame(GuiGraphicsExtractor g, int in, int w, int h, int t, int color) {
         if ((color >>> 24) == 0) return;
         g.fill(in, in, w - in, in + t, color);
         g.fill(in, h - in - t, w - in, h - in, color);
@@ -341,7 +341,7 @@ public final class VariantPulse {
 
     /// Two streaks of light, opposite each other, racing round the edge with a fading tail, over a soft glow that
     /// breathes. In the variant's own colour (melanistic's violet).
-    private static void chase(GuiGraphics g, float x, float strength, Variant v) {
+    private static void chase(GuiGraphicsExtractor g, float x, float strength, Variant v) {
         float breathe = 0.5f + 0.5f * (float) Math.sin(2 * Math.PI * x);
         int glow = v.glow();
         BigCatchMoment.edgeGlow(g, Math.round((0.35f + 0.3f * breathe) * strength * 255), glow);
@@ -360,7 +360,7 @@ public final class VariantPulse {
 
     /// One streak: its head at `head` along the edge (clockwise from the top left), fading out over `tail` behind
     /// it, `thick` in from the edge.
-    private static void streak(GuiGraphics g, float head, int perim, int w, int h, int tail, int thick, float strength, int rgb) {
+    private static void streak(GuiGraphicsExtractor g, float head, int perim, int w, int h, int tail, int thick, float strength, int rgb) {
         final int step = 2;
         for (int d = -6; d < tail; d += step) {
             float f = d < 0 ? 1 + d / 6f : 1 - d / (float) tail;
@@ -376,7 +376,7 @@ public final class VariantPulse {
     static final int CANDY_THICK = 5, CANDY_STRIPE = 8;
     static final long CANDY_MARCH_MS = 2400;
 
-    private static void candyBand(GuiGraphics g, int alpha, Variant v) {
+    private static void candyBand(GuiGraphicsExtractor g, int alpha, Variant v) {
         if (alpha <= 0) return;
         int w = g.guiWidth(), h = g.guiHeight(), t = CANDY_THICK;
         int red = argb(alpha, v.glow()), white = argb(alpha, 0xFFFFFF);
@@ -407,7 +407,7 @@ public final class VariantPulse {
     }
 
     /// A piece `len` long and `thick` deep at `s` along the edge (clockwise from the top left corner).
-    private static void edgeDot(GuiGraphics g, int s, int w, int h, int len, int thick, int color) {
+    private static void edgeDot(GuiGraphicsExtractor g, int s, int w, int h, int len, int thick, int color) {
         if (s < w) { g.fill(s, 0, s + len, thick, color); return; }
         s -= w;
         if (s < h) { g.fill(w - thick, s, w, s + len, color); return; }

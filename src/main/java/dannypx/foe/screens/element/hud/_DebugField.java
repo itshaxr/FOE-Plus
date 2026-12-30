@@ -10,7 +10,7 @@ import dannypx.foe.type.tuple.Quartet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import dannypx.foe.config.Configs;
@@ -44,7 +44,7 @@ public class _DebugField extends Element {
 
     //region Methods
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         int scaledWidth = (int) (Minecraft.getInstance().getWindow().getGuiScaledWidth() * (1 / dannypx.foe.utils.HudScale.crisp(Configs.debugConfig.debugFieldElementScale.get())));
         int scaledHeight = (int) (Minecraft.getInstance().getWindow().getGuiScaledHeight() * (1 / dannypx.foe.utils.HudScale.crisp(Configs.debugConfig.debugFieldElementScale.get())));
 
@@ -80,7 +80,7 @@ public class _DebugField extends Element {
         guiGraphics.pose().popMatrix();
     }
 
-    private void renderFieldComponent(GuiGraphics guiGraphics, Font font, int x, int y) {
+    private void renderFieldComponent(GuiGraphicsExtractor guiGraphics, Font font, int x, int y) {
         Component fieldComponent;
 
         Quartet<String, String, MutableComponent, MutableComponent> fieldParts = _DebugHandler.instance()._getField(

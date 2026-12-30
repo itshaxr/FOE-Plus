@@ -8,13 +8,13 @@ import dannypx.foe.item.PetTagObject;
 import dannypx.foe.screens.element.hud.PetPanelElement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -231,7 +231,7 @@ final class PetPage implements MenuPage {
         EditBox b = new EditBox(font, 0, 0, 40, 10, Component.literal(label));
         b.setBordered(false);
         b.setMaxLength(longest);
-        b.setFilter(t -> t.matches(allowed));
+        dannypx.foe.compat.Edit.filter(b, t -> t.matches(allowed));
         b.setTextColor(TITLE);
         b.setResponder(t -> { if (!filling) typed.accept(t); });
         return b;
@@ -280,7 +280,7 @@ final class PetPage implements MenuPage {
 
     //region Drawing
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         slideW = 0;
         List<EditBox> all = boxes();
@@ -320,7 +320,7 @@ final class PetPage implements MenuPage {
     private void petWide(int x, int y, int w, int h) {
         int l = x + 9, r = x + w - 9;
         panel(x, y, w, h);
-        ink.g.drawString(font, StudioScreen.bold(mine ? "Your pet" : "Try a pet"), l, y + 10, TITLE, false);
+        ink.g.text(font, StudioScreen.bold(mine ? "Your pet" : "Try a pet"), l, y + 10, TITLE, false);
         if (!mine && pet != null) ink.btn(r - 46, y + 6, 46, 16, "My pet", false, false, true, "Back to the pet you have equipped", this::yours);
         // (closer together in a low window, so what it's worth has its room)
         boolean low = h < 231;
@@ -369,7 +369,7 @@ final class PetPage implements MenuPage {
 
     /// Its picture, name and rarity.
     private void face(int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         box(g, x, y, w, h, CARD_EDGE, CARD);
         g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF1F4266, CARD);
         // its 3D model (as big as the box has room for), else its head as the server has it
@@ -381,7 +381,7 @@ final class PetPage implements MenuPage {
             g.pose().translate(px, py);
             g.pose().scale(2f, 2f);
             try {
-                g.renderItem(s, 0, 0);
+                g.item(s, 0, 0);
             } catch (RuntimeException ignored) {
                 // (a picture the pack hasn't)
             }
@@ -390,16 +390,16 @@ final class PetPage implements MenuPage {
         int tx = mine && petModel != null ? x + 4 + size + 6 : px + 41, room = x + w - 4 - tx;
         List<FormattedCharSequence> name = font.split(Component.literal(mine ? petName : "Any pet"), room);
         int lines = Math.min(2, name.size()), ty = y + (h - lines * 10 - 10) / 2 + 1;
-        for (int i = 0; i < lines; i++) g.drawString(font, name.get(i), tx, ty + i * 10, TITLE, false);
-        g.drawString(font, FishRarity.badgeOf(PetPrices.RARITIES[rarity]), tx, ty + lines * 10 + 1, 0xFFFFFFFF, false);
+        for (int i = 0; i < lines; i++) g.text(font, name.get(i), tx, ty + i * 10, TITLE, false);
+        g.text(font, FishRarity.badgeOf(PetPrices.RARITIES[rarity]), tx, ty + lines * 10 + 1, 0xFFFFFFFF, false);
     }
 
     /// Its rating, to slide.
     private void rating(int x, int y, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         ink.text("Rating", x, y, SAY);
         Component pc = StudioScreen.bold(rate + "%");
-        g.drawString(font, pc, x + w - font.width(pc), y, TITLE, false);
+        g.text(font, pc, x + w - font.width(pc), y, TITLE, false);
         if (perfect() && (!mine || petLuck && petScale)) ink.text("Perfect", x + w - font.width(pc) - 5 - font.width("Perfect"), y, PERFECT);
         slideX = x;
         slideY = y + 11;
@@ -429,7 +429,7 @@ final class PetPage implements MenuPage {
                     mine = false;
                 });
                 box(ink.g, bx, y, bw, 15, on ? SEC : o ? 0xFF3E6C94 : TILE_EDGE, on ? SEC_DARK : o ? TILE_HOT : TILE);
-                ink.g.drawString(font, FishRarity.badgeOf(PetPrices.RARITIES[i]), bx + (bw - wide[i] + 1) / 2, y + 3, 0xFFFFFFFF, false);
+                ink.g.text(font, FishRarity.badgeOf(PetPrices.RARITIES[i]), bx + (bw - wide[i] + 1) / 2, y + 3, 0xFFFFFFFF, false);
                 bx += bw + 4;
             }
             y += 18;
@@ -457,7 +457,7 @@ final class PetPage implements MenuPage {
     }
 
     private void worth(int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         box(g, x, y, w, h, SEC, SEC_DARK);
         int row = PetPrices.rowFor(rate);
         if (row < 0) {
@@ -465,7 +465,7 @@ final class PetPage implements MenuPage {
             return;
         }
         if (h < 32) {
-            ink.g.drawCenteredString(font, StudioScreen.bold("Worth about $" + PetPrices.format(PetPrices.price(row, rarity, luck, scale))), x + w / 2, y + (h - 8) / 2 + 1, AMBER);
+            ink.g.centeredText(font, StudioScreen.bold("Worth about $" + PetPrices.format(PetPrices.price(row, rarity, luck, scale))), x + w / 2, y + (h - 8) / 2 + 1, AMBER);
             if (ink.over(x, y, w, h)) ink.hint = "Real prices change with events";
             return;
         }
@@ -477,7 +477,7 @@ final class PetPage implements MenuPage {
         g.pose().pushMatrix();
         g.pose().translate(x + w / 2f - font.width(c) * size / 2f, ty + 12 + (2f - size) * 4f);
         g.pose().scale(size, size);
-        g.drawString(font, c, 0, 0, AMBER, true);
+        g.text(font, c, 0, 0, AMBER, true);
         g.pose().popMatrix();
         if (three) ink.centre("Only an estimate", x + w / 2, ty + 34, 0xFFBFA36A);
         if (ink.over(x, y, w, h)) ink.hint = "Real prices change with events";
@@ -529,7 +529,7 @@ final class PetPage implements MenuPage {
 
     /// Your prices: a tab's ratings down, the rarities across.
     private void prices(int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int l = x + 9, r = x + w - 9;
         panel(x, y, w, h);
         int tabsR = r;
@@ -549,7 +549,7 @@ final class PetPage implements MenuPage {
         }
         for (int k = 0; k <= across.length; k++) {
             int i = k == 0 ? 0 : across[k - 1], cx = l + cols[0] + (k == 0 ? 0 : cols[1] + (k - 1) * cols[2]), by = badges ? hy + 11 : hy;
-            if (badges) g.drawString(font, FishRarity.badgeOf(PetPrices.RARITIES[i]), cx + (wide() ? 5 : 0), hy, 0xFFFFFFFF, false);
+            if (badges) g.text(font, FishRarity.badgeOf(PetPrices.RARITIES[i]), cx + (wide() ? 5 : 0), hy, 0xFFFFFFFF, false);
             String v = String.valueOf(PetPrices.multiplier(i));
             int bw = Math.min((i == 0 ? cols[1] : cols[2]) - 4, Math.max(32, font.width(v) + 20));
             lay(timesBoxes.get(i), "x", cx, by, bw, 14, v);
@@ -636,7 +636,7 @@ final class PetPage implements MenuPage {
     }
 
     private void row(int i, EditBox b, int l, int r, int y, int[] cols, boolean on, boolean line) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         PetPrices.Row pr = PetPrices.rows().get(i);
         if (on) {
             g.fill(l - 5, y, r + (most > 0 ? 2 : 5), y + ROW, SEC_DARK);
@@ -677,13 +677,13 @@ final class PetPage implements MenuPage {
         if (wide() || !petOpen) {
             String reset = "Reset all";
             int bw = font.width(reset) + 16, bx = r - bw;
-            boolean o = ink.hot(bx, footY, bw, FOOT, "Every price back to how FOE+ starts", () -> ConfirmReset.restore(Minecraft.getInstance().screen,
+            boolean o = ink.hot(bx, footY, bw, FOOT, "Every price back to how FOE+ starts", () -> ConfirmReset.restore(Minecraft.getInstance().gui.screen(),
                     "the whole pet price table (bands, multipliers and the Max Luck / Max Scale bonuses)", () -> {
                         unfocus();
                         PetPrices.reset();
                     }));
             box(ink.g, bx, footY, bw, FOOT, o ? 0xFFC9555F : 0xFF8E3A42, o ? 0xFF6B2A34 : 0xFF51212A);
-            ink.g.drawCenteredString(font, reset, bx + bw / 2, footY + 7, 0xFFFFD6D6);
+            ink.g.centeredText(font, reset, bx + bw / 2, footY + 7, 0xFFFFD6D6);
             r = bx - 12;
         }
         if (wide() || petOpen) {

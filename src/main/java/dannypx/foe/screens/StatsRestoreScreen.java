@@ -2,7 +2,7 @@ package dannypx.foe.screens;
 
 import dannypx.foe.handler.io.StatsSnapshots;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -48,13 +48,13 @@ public class StatsRestoreScreen extends Screen implements MenuScale.Fits {
     }
 
     private void confirm(StatsSnapshots.Snapshot s) {
-        minecraft.setScreen(new ConfirmScreen(yes -> {
+        minecraft.gui.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 boolean ok = StatsSnapshots.restore(s, StatsSnapshots.BEFORE_RESTORE);
                 message(ok ? Component.literal("Restored your FOE+ stats from " + when(s.at()) + ".").withStyle(ChatFormatting.GREEN)
                         : Component.literal("Couldn't read that copy of your stats; nothing was changed.").withStyle(ChatFormatting.RED));
             }
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, Component.literal("Restore your stats?").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 Component.literal("Your FOE+ stats and dry streaks go back to how they were on " + when(s.at())
                         + (s.fish() >= 0 ? " (" + String.format(Locale.ROOT, "%,d", s.fish()) + " fish)" : "")
@@ -64,7 +64,7 @@ public class StatsRestoreScreen extends Screen implements MenuScale.Fits {
 
     static void message(Component text) {
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.player != null) mc.player.displayClientMessage(Component.literal("[FOE+] ").withStyle(ChatFormatting.AQUA).append(text), false);
+        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[FOE+] ").withStyle(ChatFormatting.AQUA).append(text));
     }
 
     static String when(long at) {
@@ -79,37 +79,37 @@ public class StatsRestoreScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mx, int my, float d) {
-        super.renderBackground(g, mx, my, d);
+    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float d) {
+        super.extractBackground(g, mx, my, d);
         g.fill(left, top, left + W, bottom, 0xC0101418);
-        g.renderOutline(left, top, W, bottom - top, 0xFF5A6770);
+        g.outline(left, top, W, bottom - top, 0xFF5A6770);
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float d) {
-        super.render(g, mx, my, d);
-        g.drawCenteredString(font, Component.literal("RESTORE FOE+ STATS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.literal("FOE+ saves a copy every half hour you play,").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.literal("and one before anything writes over your stats").withStyle(ChatFormatting.GRAY), width / 2, top + 30, 0xFFFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float d) {
+        super.extractRenderState(g, mx, my, d);
+        g.centeredText(font, Component.literal("RESTORE FOE+ STATS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
+        g.centeredText(font, Component.literal("FOE+ saves a copy every half hour you play,").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
+        g.centeredText(font, Component.literal("and one before anything writes over your stats").withStyle(ChatFormatting.GRAY), width / 2, top + 30, 0xFFFFFFFF);
         if (snapshots.isEmpty()) {
-            g.drawCenteredString(font, Component.literal("No copies yet: the first is saved a few minutes after you join.").withStyle(ChatFormatting.DARK_GRAY), width / 2, top + 60, 0xFFFFFFFF);
+            g.centeredText(font, Component.literal("No copies yet: the first is saved a few minutes after you join.").withStyle(ChatFormatting.DARK_GRAY), width / 2, top + 60, 0xFFFFFFFF);
             return;
         }
         int y = top + 48;
         for (int i = scroll; i < Math.min(snapshots.size(), scroll + rowsFit); i++) {
             StatsSnapshots.Snapshot s = snapshots.get(i);
             if ((i - scroll) % 2 == 0) g.fill(left + 6, y, left + W - 6, y + ROW - 2, 0x18FFFFFF);
-            g.drawString(font, when(s.at()), left + 12, y + 3, 0xFFFFFFFF, true);
+            g.text(font, when(s.at()), left + 12, y + 3, 0xFFFFFFFF, true);
             String totals = s.fish() < 0 ? "unreadable" : String.format(Locale.ROOT, "%,d fish · %,d pets", s.fish(), Math.max(0, s.pets()));
-            g.drawString(font, Component.literal(s.label()).withStyle(s.why().equals(StatsSnapshots.AUTO) ? ChatFormatting.GRAY : ChatFormatting.YELLOW), left + 12, y + 13, 0xFFFFFFFF, false);
-            g.drawString(font, totals, left + W - 12 - 60 - 8 - font.width(totals), y + 3, 0xFF9ED8FF, false);
+            g.text(font, Component.literal(s.label()).withStyle(s.why().equals(StatsSnapshots.AUTO) ? ChatFormatting.GRAY : ChatFormatting.YELLOW), left + 12, y + 13, 0xFFFFFFFF, false);
+            g.text(font, totals, left + W - 12 - 60 - 8 - font.width(totals), y + 3, 0xFF9ED8FF, false);
             y += ROW;
         }
-        if (snapshots.size() > rowsFit) g.drawString(font, Component.literal("Scroll for more").withStyle(ChatFormatting.DARK_GRAY), left + 12, bottom - 19, 0xFFFFFFFF, false);
+        if (snapshots.size() > rowsFit) g.text(font, Component.literal("Scroll for more").withStyle(ChatFormatting.DARK_GRAY), left + 12, bottom - 19, 0xFFFFFFFF, false);
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 }

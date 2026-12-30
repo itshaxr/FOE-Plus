@@ -196,10 +196,34 @@ public final class Pet3D {
     /// The same for a head worn by an armor stand.
     public static boolean worn(LivingEntityRenderState state, PoseStack pose, SubmitNodeCollector collector, int light) {
         on(state);
+        // where a head sits on a head: from its middle and turned since 26, from its corner before (which draw goes by)
+        pose.pushPose();
+        pose.scale(1f, -1f, -1f);
+        pose.translate(-0.5, 0.0, -0.5);
         try {
             return draw(Minecraft.getInstance().playerSkinRenderCache().getOrDefault(state.wornHeadProfile).playerSkin(), pose, collector, light);
         } finally {
+            pose.popPose();
             on(null);
+        }
+    }
+
+    private static org.joml.Matrix4fc turn;
+
+    /// What the item being drawn was turned by, from its own file (ItemLayerMixin).
+    public static void turned(org.joml.Matrix4fc by) {
+        turn = by;
+    }
+
+    /// The same for a head in a hand, without the turn its item's file gives it.
+    public static boolean inHand(PlayerSkin head, PoseStack pose, SubmitNodeCollector collector, int light) {
+        if (holder == null) return false;
+        pose.pushPose();
+        if (turn != null) pose.last().mulPose(turn.invert(new org.joml.Matrix4f()));
+        try {
+            return draw(head, pose, collector, light);
+        } finally {
+            pose.popPose();
         }
     }
 
@@ -236,7 +260,7 @@ public final class Pet3D {
             if (style == Pet3DStyle.HEAD) {
                 Matrix4f m = pose.last().pose();
                 Vector3f mid = m.transformPosition(new Vector3f(0.5f, 0.25f, 0.5f)), front = m.transformDirection(new Vector3f(0f, 0f, 1f));
-                Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+                Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
                 pet.trailAt(camera.x + mid.x, camera.y + mid.y, camera.z + mid.z, front.length(), camera.y + mid.y, front.x, front.z);
                 if (model.beat > 0f) pet.wings(model.beat, false);
                 if (model.frog) {
@@ -287,7 +311,7 @@ public final class Pet3D {
         if (p.bulbs >= 0) {
             if ((look.lights >> p.bulbs & 1) == 1 != p.lit) return;
             // (one that's lit shines, however dark it is)
-            if (p.lit) look = new Look(look.skin, look.fur, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, look.lights);
+            if (p.lit) look = new Look(look.skin, look.fur, net.minecraft.util.LightCoordsUtil.FULL_BRIGHT, look.lights);
         }
         pose.pushPose();
         if (frog != null && !frog.put(p.name, p.x, p.y, p.z, pose)) {
@@ -297,13 +321,13 @@ public final class Pet3D {
         Turn t = frog != null ? STILL : turns.apply(p.name);
         if (t != STILL) {
             pose.translate(p.x, p.y, p.z);
-            if (t.left != 0f) pose.mulPose(Axis.YP.rotationDegrees(t.left));
-            if (t.up != 0f) pose.mulPose(Axis.XP.rotationDegrees(-t.up));
-            if (t.roll != 0f) pose.mulPose(Axis.ZP.rotationDegrees(t.roll));
+            if (t.left != 0f) pose.rotate(Axis.YP.rotationDegrees(t.left));
+            if (t.up != 0f) pose.rotate(Axis.XP.rotationDegrees(-t.up));
+            if (t.roll != 0f) pose.rotate(Axis.ZP.rotationDegrees(t.roll));
             pose.translate(-p.x, -p.y, -p.z);
         }
-        if (p.skin.length > 0) BobberModels.faces(pose, collector, RenderTypes.entityCutout(look.skin), look.light, p.skin);
-        if (p.fur.length > 0) BobberModels.faces(pose, collector, RenderTypes.entityCutout(look.fur), look.light, p.fur);
+        if (p.skin.length > 0) BobberModels.faces(pose, collector, RenderTypes.entityCutoutCull(look.skin), look.light, p.skin);
+        if (p.fur.length > 0) BobberModels.faces(pose, collector, RenderTypes.entityCutoutCull(look.fur), look.light, p.fur);
         for (Part q : p.held) submit(q, pose, collector, look, turns, frog);
         pose.popPose();
     }
@@ -315,7 +339,7 @@ public final class Pet3D {
         Vector3f mid = m.transformPosition(new Vector3f(0.5f, 0.25f, 0.5f)), front = m.transformDirection(new Vector3f(0f, 0f, 1f)),
                 tall = m.transformDirection(new Vector3f(0f, 1f, 0f));
         float size = tall.length();
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+        Vec3 camera = Minecraft.getInstance().gameRenderer.mainCamera().position();
         pet.looks(front.x, front.z);
         boolean swims = model.move == Move.SWIM || model.move == Move.SWIMUP || model.move == Move.PADDLE, hops = model.move == Move.HOP;
 
@@ -341,8 +365,8 @@ public final class Pet3D {
                 swims ? camera.y + mid.y : pet.floor + (MIDDLE + (bird ? 0.4f * pet.fly : frog ? pet.leapUp : 0f)) * size, front.x, front.z);
         if (swims) {
             pose.translate(mid.x, mid.y + 0.03f * size * (float) Math.sin(pet.swum * 0.8), mid.z);
-            pose.mulPose(Axis.YP.rotation(pet.yaw));
-            pose.mulPose(Axis.ZP.rotationDegrees(3f * (float) Math.sin(pet.swum * 0.5)));
+            pose.rotate(Axis.YP.rotation(pet.yaw));
+            pose.rotate(Axis.ZP.rotationDegrees(3f * (float) Math.sin(pet.swum * 0.5)));
             pose.scale(size, size, size);
             for (Part p : model.parts) submit(p, pose, collector, look, part -> pet.swimTurn(part, model.move));
             return;
@@ -357,14 +381,14 @@ public final class Pet3D {
         }
         float lift = hops ? air * pet.high * model.high : 0.07f * Math.abs((float) Math.sin(Math.PI * 2 * pet.step)) * pet.walk;
         pose.translate(mid.x, y + lift * size, mid.z);
-        pose.mulPose(Axis.YP.rotation(pet.yaw));
+        pose.rotate(Axis.YP.rotation(pet.yaw));
         // a little squash as it lands, and breathing while it sits
         float squash = hops ? pet.squash() : pet.breath() * (1f - pet.walk);
         pose.scale(size * (1f + squash * 0.5f), size * (1f - squash), size * (1f + squash * 0.5f));
         // its front up as it takes off, down as it lands
         float swing = pet.swing(), tilt = hops ? 13f * swing : 2.5f * pet.walk * (float) Math.sin(Math.PI * 4 * pet.step);
         pose.translate(0f, 0.25f, 0f);
-        pose.mulPose(Axis.XP.rotationDegrees(-tilt));
+        pose.rotate(Axis.XP.rotationDegrees(-tilt));
         pose.translate(0f, -0.25f, 0f);
         for (Part p : model.parts) submit(p, pose, collector, look, part -> hops ? pet.hopTurn(part, tilt) : pet.trotTurn(part, tilt));
     }
@@ -386,7 +410,7 @@ public final class Pet3D {
                 || !Configs.mainConfig.enableMod.get()) return null;
         var level = Minecraft.getInstance().level;
         // (a burst over a wide area isn't a trail)
-        if (level == null || Math.max(sent.getXDist(), sent.getZDist()) > 0.8f) return null;
+        if (level == null || Math.max(sent.xDist(), sent.zDist()) > 0.8f) return null;
         Follower of = null;
         double best = TRAIL_NEAR, headX = 0, headY = 0, headZ = 0;
         for (Follower pet : FOLLOWERS.values()) {
@@ -395,9 +419,9 @@ public final class Pet3D {
             if (e == null) continue;
             // (where the server has it now: it's drawn a little behind that)
             Vec3 at = e.getPositionCodec().getBase();
-            if (Math.abs(sent.getY() - at.y - pet.headUp) > TRAIL_OVER) continue;
-            double far = Math.min(Math.hypot(sent.getX() - at.x, sent.getZ() - at.z),
-                    Math.hypot(sent.getX() - at.x - pet.headX, sent.getZ() - at.z - pet.headZ));
+            if (Math.abs(sent.y() - at.y - pet.headUp) > TRAIL_OVER) continue;
+            double far = Math.min(Math.hypot(sent.x() - at.x, sent.z() - at.z),
+                    Math.hypot(sent.x() - at.x - pet.headX, sent.z() - at.z - pet.headZ));
             if (far < best) {
                 best = far;
                 of = pet;
@@ -406,19 +430,19 @@ public final class Pet3D {
         }
         if (of == null) return null;
         // how far ahead of the pet, and to its left, this one is; and how far they are on the whole
-        double dx = sent.getX() - headX, dz = sent.getZ() - headZ, ahead = dx * of.frontX + dz * of.frontZ, left = dx * of.frontZ - dz * of.frontX;
+        double dx = sent.x() - headX, dz = sent.z() - headZ, ahead = dx * of.frontX + dz * of.frontZ, left = dx * of.frontZ - dz * of.frontX;
         of.trails = Math.min(of.trails + 1, 40);
         of.trailAhead += (ahead - of.trailAhead) / of.trails;
         of.trailLeft += (left - of.trailLeft) / of.trails;
         double back = -Math.max(0, of.trailAhead), side = -of.trailLeft;
-        double over = sent.getY() - headY, y = of.drop < 0.15 ? sent.getY() : headY - of.drop + Mth.clamp(over, -0.25 * of.size, 0.25 * of.size);
+        double over = sent.y() - headY, y = of.drop < 0.15 ? sent.y() : headY - of.drop + Mth.clamp(over, -0.25 * of.size, 0.25 * of.size);
         if (of.trails == 25 && TRAILS.size() < 24) {
-            String kind = String.valueOf(net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.getKey(sent.getParticle().getType()));
+            String kind = String.valueOf(net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.getKey(sent.particle().getType()));
             if (TRAILS.add(kind)) FishOnMCExtras.LOGGER.info(String.format(java.util.Locale.ROOT,
                     "3D Pets: trail %s, sent %.2f to the pet's left and %.2f ahead of it (its stand is %.2f and %.2f), %.2f over its head; down %.2f", kind, of.trailLeft, of.trailAhead,
-                    -of.headX * of.frontZ + of.headZ * of.frontX, -of.headX * of.frontX - of.headZ * of.frontZ, over, sent.getY() - y));
+                    -of.headX * of.frontZ + of.headZ * of.frontX, -of.headX * of.frontX - of.headZ * of.frontZ, over, sent.y() - y));
         }
-        return new Vec3(sent.getX() + of.frontX * back + of.frontZ * side, y, sent.getZ() + of.frontZ * back - of.frontX * side);
+        return new Vec3(sent.x() + of.frontX * back + of.frontZ * side, y, sent.z() + of.frontZ * back - of.frontX * side);
     }
 
     /// A bird: flying after you, or on the ground, walking and sitting, its wings folded.
@@ -427,14 +451,14 @@ public final class Pet3D {
         // it rises on each beat down and sinks on the way up
         float lift = pet.fly * (0.4f + 0.035f * pet.flap * (float) Math.cos(pet.beat)) + 0.03f * Math.abs(step);
         pose.translate(mid.x, y + lift * size, mid.z);
-        pose.mulPose(Axis.YP.rotation(pet.yaw));
+        pose.rotate(Axis.YP.rotation(pet.yaw));
         float breath = pet.breath() * (1f - pet.walk) * (1f - pet.fly);
         pose.scale(size * (1f + breath * 0.5f), size * (1f - breath), size * (1f + breath * 0.5f));
         // leaning into it as it flies, waddling as it walks
         float tilt = -model.lean * pet.fly;
         pose.translate(0f, 0.25f, 0f);
-        pose.mulPose(Axis.ZP.rotationDegrees(5f * step - pet.bank * pet.fly));
-        pose.mulPose(Axis.XP.rotationDegrees(-tilt));
+        pose.rotate(Axis.ZP.rotationDegrees(5f * step - pet.bank * pet.fly));
+        pose.rotate(Axis.XP.rotationDegrees(-tilt));
         pose.translate(0f, -0.25f, 0f);
         for (Part p : model.parts) submit(p, pose, collector, look, part -> pet.birdTurn(part, model));
     }
@@ -444,11 +468,11 @@ public final class Pet3D {
     private static void frog(Follower pet, Model model, PoseStack pose, SubmitNodeCollector collector, Look look, Vector3f mid, float y, float size) {
         pet.frogs(true);
         pose.translate(mid.x, y + pet.leapUp * size, mid.z);
-        pose.mulPose(Axis.YP.rotation(pet.yaw));
+        pose.rotate(Axis.YP.rotation(pet.yaw));
         float squash = pet.leapSquash + pet.breath() * (1f - pet.walk);
         pose.scale(size * (1f + squash * 0.5f), size * (1f - squash), size * (1f + squash * 0.5f));
         pose.translate(0f, 0.2f, 0f);
-        pose.mulPose(Axis.XP.rotationDegrees(-pet.leapTilt));
+        pose.rotate(Axis.XP.rotationDegrees(-pet.leapTilt));
         pose.translate(0f, -0.2f, 0f);
         for (Part p : model.parts) submit(p, pose, collector, look, null, pet.frog);
     }

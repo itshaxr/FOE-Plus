@@ -13,7 +13,7 @@ import dannypx.foe.type.tuple.Triplet;
 import dannypx.foe.screens.interfaces.ScreenConstants;
 import dannypx.foe.screens.widget.ButtonListWidget;
 import dannypx.foe.screens.widget.EditCustomNotificationWidget;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -23,7 +23,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.*;
 import java.util.regex.Pattern;
@@ -51,10 +51,10 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
-        this.buttonList.render(guiGraphics, mouseX, mouseY, delta);
-        this.editCustomNotificationWidget.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        this.buttonList.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        this.editCustomNotificationWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
     }
 
     private void renderWidgets() {
@@ -140,7 +140,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
                         Triplet<String, CustomNotificationDataHandler.CustomNotification, Integer> data = gson.fromJson(json, TypeToken.getParameterized(Triplet.class, String.class, CustomNotificationDataHandler.CustomNotification.class, Integer.class).getType());
 
                         if(data.value3() > FishOnMCExtras.NOTIFICATION_VERSION) {
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Could not Import. Imported Notification is made on a newer version"));
@@ -161,7 +161,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
                         buttonList.addEntry(buttonEntry);
                         buttonEntryMap.put(id, buttonEntry);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Imported Notification"));
@@ -169,7 +169,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
                     } catch (Exception e) {
                         LoggerHandler.error(e);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Could not Import. Data invalid"));
@@ -204,14 +204,14 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
 
                             this.minecraft.keyboardHandler.setClipboard(dataToCopy);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Exported Notification on your clipboard"));
                         } catch (Exception e) {
                             LoggerHandler.error(e);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("An error has occurred"));
@@ -277,7 +277,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
     private boolean save() {
         if(editCustomNotificationWidget.hasSelectedOption) {
             if(editCustomNotificationWidget.newName.isBlank()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Notification name is empty"));
@@ -289,7 +289,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
                     !Objects.equals(editCustomNotificationWidget.currentSelectedNotification, editCustomNotificationWidget.newName)
                             && CustomNotificationDataHandler.instance().getCustomNotificationData().notificationList.containsKey(editCustomNotificationWidget.newName)
             ) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Notification name already exist"));
@@ -300,7 +300,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
 
             Pattern iconPattern = Pattern.compile("^(?:([a-z0-9_]+:[a-z0-9_]+)(?:\\[(.*)\\])?)?$");
             if(!iconPattern.matcher(editCustomNotificationWidget.icon).matches()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Icon is wrong format"));
@@ -341,7 +341,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
                 BUTTON_WIDTH / 4, BUTTON_HEIGHT,
                 button -> {
                     if(this.save()) {
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("Notification saved"),
                                 Component.literal(selectedNotificationId));
@@ -383,13 +383,13 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
                 button -> {
                     String url = Configs.mainConfig.wikiUrl.get();
 
-                    this.minecraft.setScreen(new ConfirmLinkScreen((confirmed) -> {
+                    this.minecraft.gui.setScreen(new ConfirmLinkScreen((confirmed) -> {
                         if (confirmed) {
-                            Util.getPlatform().openUri(url);
+                            com.mojang.blaze3d.Blaze3D.openUri(java.net.URI.create(url));
                         }
 
-                        this.minecraft.setScreen(null);
-                    }, url, true));
+                        this.minecraft.gui.setScreen(null);
+                    }, java.net.URI.create(url), true));
                 })
                 .icon("Wiki")
                 .tooltip(Tooltip.create(Component.literal("Open Wiki to Placeholders")))
@@ -400,7 +400,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
     public boolean keyPressed(KeyEvent keyEvent) {
         if(keyEvent.hasControlDown() && keyEvent.key() == GLFW.GLFW_KEY_S) {
             if(this.save()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("Notification saved"),
                         Component.literal(selectedNotificationId));
@@ -412,7 +412,7 @@ public class CustomNotificationMakerScreen extends Screen implements ScreenConst
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
     //endregion
 }

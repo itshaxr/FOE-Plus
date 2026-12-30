@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Items;
 
 public class PresetsScreenRenderHandler extends ScreenHandler {
@@ -38,11 +38,11 @@ public class PresetsScreenRenderHandler extends ScreenHandler {
                     && containerScreen.getMenu().getSlot(moveSlot).getItem().getItem() == Items.GUNPOWDER
                     && minecraft.gameMode != null
             ) {
-                minecraft.gameMode.handleInventoryMouseClick(
+                minecraft.gameMode.handleContainerInput(
                         syncId,
                         moveSlot,
                         0,
-                        ClickType.PICKUP,
+                        ContainerInput.PICKUP,
                         minecraft.player
                 );
             }

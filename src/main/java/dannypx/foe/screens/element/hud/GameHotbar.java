@@ -2,7 +2,7 @@ package dannypx.foe.screens.element.hud;
 
 import dannypx.foe.config.Configs;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * The game's own hotbar in the foe+ HUD Style, wherever you've dragged it and at the size you picked (the FOE-R style
@@ -32,7 +32,7 @@ public final class GameHotbar {
     }
 
     /// Draws `vanilla` (the game's hotbar, at its own place) moved and sized to yours.
-    public static void around(GuiGraphics g, Runnable vanilla) {
+    public static void around(GuiGraphicsExtractor g, Runnable vanilla) {
         Minecraft mc = Minecraft.getInstance();
         int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
         float s = scale();

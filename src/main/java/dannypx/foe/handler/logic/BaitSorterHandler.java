@@ -13,7 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -60,15 +60,15 @@ public class BaitSorterHandler {
     }
 
     private static boolean isSortableScreen(Minecraft mc) {
-        return mc.screen instanceof AbstractContainerScreen<?>
-                && !(mc.screen instanceof CreativeModeInventoryScreen);
+        return mc.gui.screen() instanceof AbstractContainerScreen<?>
+                && !(mc.gui.screen() instanceof CreativeModeInventoryScreen);
     }
 
     /** Called every client tick. Keybinds don't fire while a screen is open, so the key is polled here. */
     public void tick(Minecraft mc) {
         boolean keyDown = isSortableScreen(mc)
                 // Typing in a search box must not start a sort.
-                && !(mc.screen.getFocused() instanceof EditBox)
+                && !(mc.gui.screen().getFocused() instanceof EditBox)
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.sortBaitsKeybind);
         if (keyDown && !wasKeyDown) {
             start(mc);
@@ -82,10 +82,10 @@ public class BaitSorterHandler {
         if (busy() || !isSortableScreen(mc)) {
             return;
         }
-        AbstractContainerMenu menu = ((AbstractContainerScreen<?>) mc.screen).getMenu();
+        AbstractContainerMenu menu = ((AbstractContainerScreen<?>) mc.gui.screen()).getMenu();
         containerId = menu.containerId;
         boolean container = menu instanceof ChestMenu;
-        boolean vault = mc.screen.getTitle().getString()
+        boolean vault = mc.gui.screen().getTitle().getString()
                 .startsWith(dannypx.foe.handler.fetch.GenericContainerScreenHandler.PERSONAL_VAULT_SCREEN_CONTAINER);
         // the tackle box is sorted as a vault page is, around the buttons on its last row, and keeps its own layout
         boolean tackleBox = VaultLayoutHandler.inTackleBox();
@@ -126,7 +126,7 @@ public class BaitSorterHandler {
      */
     public boolean queueSort(Minecraft mc, Supplier<List<List<SortPlanner.Click>>> plan) {
         if (busy() || !isSortableScreen(mc)) return false;
-        containerId = ((AbstractContainerScreen<?>) mc.screen).getMenu().containerId;
+        containerId = ((AbstractContainerScreen<?>) mc.gui.screen()).getMenu().containerId;
         stages.add(plan);
         cooldown = 0;
         credit = 0;
@@ -139,7 +139,7 @@ public class BaitSorterHandler {
 
     /** Empty slots in the main inventory and hotbar (0-35). */
     private static int emptyInventorySlots() {
-        if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)) return 0;
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) return 0;
         int n = 0;
         for (Slot slot : screen.getMenu().slots)
             if (slot.container instanceof Inventory && slot.getContainerSlot() < 36 && slot.getItem().isEmpty()) n++;
@@ -149,7 +149,7 @@ public class BaitSorterHandler {
     /** Baits and lures in the open screen: player inventory + hotbar when {@code playerSide}, otherwise the chest/vault slots. */
     private List<SortPlanner.Entry> scan(boolean playerSide) {
         List<SortPlanner.Entry> found = new ArrayList<>();
-        if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)) {
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)) {
             return found;
         }
         // the tackle box's last row is the server's own buttons (Return, Close, the lock): never part of a sort
@@ -236,11 +236,11 @@ public class BaitSorterHandler {
         if (to < 0) for (Slot slot : menu.slots)
             if (slot.container instanceof Inventory && slot.getContainerSlot() < 36 && slot.getItem().isEmpty()) { to = slot.index; break; }
         if (to < 0) return;
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, to, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(menu.containerId, to, 0, ContainerInput.PICKUP, mc.player);
     }
 
     private void process(Minecraft mc) {
-        if (finalCheck > 0 && --finalCheck == 0 && mc.screen instanceof AbstractContainerScreen<?> open
+        if (finalCheck > 0 && --finalCheck == 0 && mc.gui.screen() instanceof AbstractContainerScreen<?> open
                 && open.getMenu().containerId == containerId) {
             putBack(mc, open.getMenu());
         }
@@ -248,7 +248,7 @@ public class BaitSorterHandler {
             return;
         }
         // Stop between groups (never inside one) if the screen went away.
-        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)
                 || screen.getMenu().containerId != containerId
                 || mc.player == null || mc.gameMode == null) {
             queue.clear();
@@ -272,8 +272,8 @@ public class BaitSorterHandler {
             List<SortPlanner.Click> group = queue.poll();
             lastPick = group.isEmpty() || group.get(0).shift() ? -1 : group.get(0).slot();
             for (SortPlanner.Click click : group) {
-                mc.gameMode.handleInventoryMouseClick(containerId, click.slot(), 0,
-                        click.shift() ? ClickType.QUICK_MOVE : ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(containerId, click.slot(), 0,
+                        click.shift() ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP, mc.player);
             }
             credit--;
             if (queue.isEmpty() && stages.isEmpty()) {

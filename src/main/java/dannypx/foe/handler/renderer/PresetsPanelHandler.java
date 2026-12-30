@@ -5,7 +5,7 @@ import dannypx.foe.handler.fetch.GenericContainerScreenHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -15,7 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.regex.Matcher;
@@ -342,13 +342,13 @@ public final class PresetsPanelHandler {
         if (last && pending.pickup() >= 0) {
             // On the right page now: pick the piece you were holding back up, then (after a moment) put it in
             if (screen.getMenu().getCarried().isEmpty() && pending.pickup() < screen.getMenu().slots.size())
-                mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, pending.pickup(), 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(screen.getMenu().containerId, pending.pickup(), 0, ContainerInput.PICKUP, mc.player);
             pending = pending.lifted();
             holdUntil = now + SETTLE_MS;
             return;
         }
         if (!last && screen.getMenu().getSlot(slot).getItem().isEmpty()) { pending = null; return; }   // no such button here
-        mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, slot, last ? pending.button() : 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(screen.getMenu().containerId, slot, last ? pending.button() : 0, ContainerInput.PICKUP, mc.player);
         lastClickAt = now;
         if (last) {
             // A tick clicked to wear a preset: make sure the star follows.
@@ -481,7 +481,7 @@ public final class PresetsPanelHandler {
     //endregion
 
     //region Drawing
-    public void render(Screen screen, GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void render(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         if (!isPresets(screen)) return;
         ContainerScreen chest = (ContainerScreen) screen;
         long now = System.currentTimeMillis();
@@ -512,7 +512,7 @@ public final class PresetsPanelHandler {
         if (content != lastContent) { lastContent = content; contentSince = now; }
         boolean settled = now - contentSince >= STABLE_MS;
         // drawn in place of the server's screen for a moment (see bridge): shown only, no clicks from it
-        boolean live = Minecraft.getInstance().screen == screen;
+        boolean live = Minecraft.getInstance().gui.screen() == screen;
         if (settled && live) {
             lastMode = view < 0 ? page.mode() : view;
             remember(chest.getMenu(), page);
@@ -526,8 +526,8 @@ public final class PresetsPanelHandler {
         // What you're holding on the mouse stays on top of the panel (a piece on its way into a preset).
         if (!carried.isEmpty() && !button) {
             g.nextStratum();
-            g.renderItem(carried, mouseX - 8, mouseY - 8);
-            g.renderItemDecorations(font, carried, mouseX - 8, mouseY - 8);
+            g.item(carried, mouseX - 8, mouseY - 8);
+            g.itemDecorations(font, carried, mouseX - 8, mouseY - 8);
         }
     }
 
@@ -570,7 +570,7 @@ public final class PresetsPanelHandler {
     }
 
     /// The panel itself, for the kind shown.
-    void drawPanel(GuiGraphics g, Font font, int screenW, int screenH, int shown, int mouseX, int mouseY, boolean holding) {
+    void drawPanel(GuiGraphicsExtractor g, Font font, int screenW, int screenH, int shown, int mouseX, int mouseY, boolean holding) {
         int[] p = panelAt(screenW, screenH);
         int px = p[0], py = p[1];
         final int realX = mouseX, realY = mouseY;
@@ -590,7 +590,7 @@ public final class PresetsPanelHandler {
         // The title, centred, between two fine gold lines ending in small diamonds.
         Component title = Component.literal("FISHING PRESETS").withStyle(ChatFormatting.BOLD);
         int tw = font.width(title), tx = px + (PANEL_W - tw) / 2, ty = py + 6, ly = ty + 3;
-        g.drawString(font, title, tx, ty, 0xFFF2E3C2, true);
+        g.text(font, title, tx, ty, 0xFFF2E3C2, true);
         ornament(g, px + 12, tx - 9, ly, true);
         ornament(g, tx + tw + 8, px + PANEL_W - 12, ly, false);
 
@@ -620,7 +620,7 @@ public final class PresetsPanelHandler {
                 g.fill(cx, cy, cx + CELL_W, cy + CELL_H, preset.active ? GOLD : hot ? CARD_HOT_EDGE : 0xFF17100A);
                 g.fill(cx + 1, cy + 1, cx + CELL_W - 1, cy + CELL_H - 1, hot ? CARD_HOT : CARD);
                 g.fill(cx + 1, cy + 1, cx + 14, cy + CELL_H - 1, preset.active ? GOLD : 0xFF33241A);
-                g.drawString(font, n, cx + 1 + (13 - font.width(n) + 1) / 2, cy + (CELL_H - 7) / 2, preset.active ? 0xFF2B1D12 : i == forHere ? HERE : 0xFFB8A888, false);
+                g.text(font, n, cx + 1 + (13 - font.width(n) + 1) / 2, cy + (CELL_H - 7) / 2, preset.active ? 0xFF2B1D12 : i == forHere ? HERE : 0xFFB8A888, false);
                 if (overStatus) g.fill(cx + STATUS_X + 1, sy + 1, cx + STATUS_X + SLOT - 1, sy + SLOT - 1, SLOT_HOT);
                 int tx0 = cx + PIECES_X - 1, tx1 = cx + PIECES_X + 3 * SLOT + 2 * SLOT_GAP + 1;
                 g.fill(tx0, sy, tx1, sy + SLOT, SLOT_EDGE);
@@ -637,7 +637,7 @@ public final class PresetsPanelHandler {
                 if (preset.active) g.fill(cx, cy, cx + CELL_W, cy + CELL_H, 0x66E0A630);
                 else if (hot) g.fill(cx, cy, cx + CELL_W, cy + CELL_H, 0x28FFD9A8);
                 if (i % 5 < 4) g.fill(cx, cy + CELL_H, cx + CELL_W, cy + CELL_H + 1, 0x40FFD9A8);
-                g.drawString(font, n, cx + 2 + (13 - font.width(n) + 1) / 2, cy + (CELL_H - 7) / 2, preset.active ? GOLD_TEXT : i == forHere ? HERE : 0xFFB8A888, false);
+                g.text(font, n, cx + 2 + (13 - font.width(n) + 1) / 2, cy + (CELL_H - 7) / 2, preset.active ? GOLD_TEXT : i == forHere ? HERE : 0xFFB8A888, false);
                 int rcx = cx + STATUS_X + 9, rcy = cy + CELL_H / 2;
                 disc(g, rcx, rcy, 6, preset.active ? GOLD : overStatus ? 0xFFB8A888 : 0xFF6B5A44);
                 disc(g, rcx, rcy, 5, preset.active ? 0xFF33230F : hot ? 0xFF2D2015 : 0xFF21160D);
@@ -659,7 +659,7 @@ public final class PresetsPanelHandler {
                     g.fill(cx, cy, cx + 2, cy + CELL_H, GOLD);
                 } else if (hot) g.fill(cx, cy, cx + CELL_W, cy + CELL_H, 0x28FFD9A8);
                 else if ((i % 5) % 2 == 0) g.fill(cx, cy, cx + CELL_W, cy + CELL_H, 0x30000000);
-                g.drawString(font, n, cx + 3 + (13 - font.width(n) + 1) / 2, cy + (CELL_H - 7) / 2, preset.active ? GOLD_TEXT : i == forHere ? HERE : 0xFFA89878, false);
+                g.text(font, n, cx + 3 + (13 - font.width(n) + 1) / 2, cy + (CELL_H - 7) / 2, preset.active ? GOLD_TEXT : i == forHere ? HERE : 0xFFA89878, false);
                 if (overStatus) g.fill(cx + STATUS_X, sy, cx + STATUS_X + SLOT, sy + SLOT, SLOT_HOT);
                 for (int c = 0; c < 3; c++) {
                     int ix = cx + PIECES_X + c * (SLOT + SLOT_GAP);
@@ -670,12 +670,12 @@ public final class PresetsPanelHandler {
                 smallText(g, font, "loading...", cx + PIECES_X + 2, cy + (CELL_H - 5) / 2, DIM);
                 continue;
             }
-            if (drawStatusItem) g.renderItem(preset.status, cx + STATUS_X + 1, sy + 1);
+            if (drawStatusItem) g.item(preset.status, cx + STATUS_X + 1, sy + 1);
             if (hot && hover[1] == 0) tip = preset.status;
             for (int c = 0; c < 3; c++) {
                 int ix = cx + PIECES_X + c * (SLOT + SLOT_GAP) + 1;
-                g.renderItem(preset.pieces[c], ix, sy + 1);
-                g.renderItemDecorations(font, preset.pieces[c], ix, sy + 1);
+                g.item(preset.pieces[c], ix, sy + 1);
+                g.itemDecorations(font, preset.pieces[c], ix, sy + 1);
                 if (hot && hover[1] == c + 1) tip = preset.pieces[c];
             }
         }
@@ -694,9 +694,9 @@ public final class PresetsPanelHandler {
             g.fill(px + 1, top, px + PANEL_W - 1, bottom, 0xC00D0805);
             g.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, GOLD);
             g.fill(bx, by, bx + bw, by + bh, HEAD);
-            g.drawCenteredString(font, Component.literal("Reel in your rod").withStyle(ChatFormatting.BOLD), px + PANEL_W / 2, by + 9, GOLD_TEXT);
-            g.drawCenteredString(font, Component.literal("Presets can't be used"), px + PANEL_W / 2, by + 23, TEXT);
-            g.drawCenteredString(font, Component.literal("while your bobber is out."), px + PANEL_W / 2, by + 33, TEXT);
+            g.centeredText(font, Component.literal("Reel in your rod").withStyle(ChatFormatting.BOLD), px + PANEL_W / 2, by + 9, GOLD_TEXT);
+            g.centeredText(font, Component.literal("Presets can't be used"), px + PANEL_W / 2, by + 23, TEXT);
+            g.centeredText(font, Component.literal("while your bobber is out."), px + PANEL_W / 2, by + 33, TEXT);
             tip = ItemStack.EMPTY;
         }
 
@@ -708,11 +708,11 @@ public final class PresetsPanelHandler {
     }
 
     /// The Style menu's button: the look in use, and a small arrow.
-    private void styleButton(GuiGraphics g, Font font, int[] lk, int look, int mouseX, int mouseY) {
+    private void styleButton(GuiGraphicsExtractor g, Font font, int[] lk, int look, int mouseX, int mouseY) {
         boolean overLook = in(mouseX, mouseY, lk[0], lk[1], lk[2], STYLE_H);
         g.fill(lk[0], lk[1], lk[0] + lk[2], lk[1] + STYLE_H, overLook || styleMenuOpen ? 0xFF9A7236 : RULE);
         g.fill(lk[0] + 1, lk[1] + 1, lk[0] + lk[2] - 1, lk[1] + STYLE_H - 1, overLook || styleMenuOpen ? 0xFF3A281A : HEAD);
-        g.drawString(font, lookLabel(look), lk[0] + 5, lk[1] + 3, overLook || styleMenuOpen ? 0xFFFFF4D6 : 0xFFB8A888, false);
+        g.text(font, lookLabel(look), lk[0] + 5, lk[1] + 3, overLook || styleMenuOpen ? 0xFFFFF4D6 : 0xFFB8A888, false);
         int ax = lk[0] + lk[2] - 9, ay = lk[1] + 5, ac = overLook || styleMenuOpen ? 0xFFFFF4D6 : 0xFFB8A888;
         g.fill(ax, ay, ax + 5, ay + 1, ac); g.fill(ax + 1, ay + 1, ax + 4, ay + 2, ac); g.fill(ax + 2, ay + 2, ax + 3, ay + 3, ac);
     }
@@ -727,7 +727,7 @@ public final class PresetsPanelHandler {
     }
 
     /// The Style menu, open under its button: every look, the one in use marked in gold.
-    private void styleMenu(GuiGraphics g, Font font, int[] lk, int look, int realX, int realY) {
+    private void styleMenu(GuiGraphicsExtractor g, Font font, int[] lk, int look, int realX, int realY) {
         {
             int hotOpt = styleOption(lk, realX, realY);
             g.fill(lk[0] - 1, lk[1] + STYLE_H, lk[0] + lk[2] + 1, lk[1] + STYLE_H + LOOKS * STYLE_H + 1, EDGE);
@@ -736,7 +736,7 @@ public final class PresetsPanelHandler {
                 boolean chosen = o == look;
                 g.fill(lk[0], oy, lk[0] + lk[2], oy + STYLE_H, o == hotOpt ? 0xFF5C4129 : chosen ? 0xFF3F2B14 : 0xFF2B1D12);
                 if (chosen) g.fill(lk[0], oy, lk[0] + 2, oy + STYLE_H, GOLD);
-                g.drawString(font, lookLabel(o), lk[0] + 5, oy + 3, chosen ? GOLD_TEXT : o == hotOpt ? 0xFFFFF4D6 : TEXT, false);
+                g.text(font, lookLabel(o), lk[0] + 5, oy + 3, chosen ? GOLD_TEXT : o == hotOpt ? 0xFFFFF4D6 : TEXT, false);
             }
         }
     }
@@ -776,7 +776,7 @@ public final class PresetsPanelHandler {
     }
 
     /// A filled circle, on whole pixels.
-    private static void disc(GuiGraphics g, int cx, int cy, int r, int color) {
+    private static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
         for (int dy = -r; dy <= r; dy++) {
             int w = (int) Math.round(Math.sqrt(r * r - dy * dy + 0.5));
             g.fill(cx - w, cy + dy, cx + w + 1, cy + dy + 1, color);
@@ -784,7 +784,7 @@ public final class PresetsPanelHandler {
     }
 
     /// A slot like the game's own, in the panel's wood: dark edge, shaded top and left, lit bottom and right.
-    private static void slot(GuiGraphics g, int x, int y, boolean hot) {
+    private static void slot(GuiGraphicsExtractor g, int x, int y, boolean hot) {
         g.fill(x, y, x + SLOT, y + SLOT, SLOT_EDGE);
         g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, hot ? SLOT_HOT : SLOT_BODY);
         if (hot) return;
@@ -795,7 +795,7 @@ public final class PresetsPanelHandler {
     }
 
     /// A fine gold line from x0 to x1 at y, brighter towards the title, with a small diamond at the title's end.
-    private static void ornament(GuiGraphics g, int x0, int x1, int y, boolean titleOnRight) {
+    private static void ornament(GuiGraphicsExtractor g, int x0, int x1, int y, boolean titleOnRight) {
         if (x1 - x0 < 8) return;
         int len = x1 - x0;
         int[] shades = {0xFF4A3524, 0xFF6B4D30, 0xFF9A7236, 0xFFC08A34};
@@ -812,28 +812,28 @@ public final class PresetsPanelHandler {
 
     /// A folder tab. The chosen one: rimmed, a gold line along its top, its body running on into the panel's.
     /// The others: set back a little, darker.
-    private static void folderTab(GuiGraphics g, Font font, int x, int y, String text, boolean hover, boolean on) {
+    private static void folderTab(GuiGraphicsExtractor g, Font font, int x, int y, String text, boolean hover, boolean on) {
         int tx = x + (TAB_W - font.width(text) + 1) / 2;
         if (on) {
             g.fill(x, y, x + TAB_W, y + TAB_H + 1, RIM);
             g.fill(x + 1, y + 1, x + TAB_W - 1, y + TAB_H + 1, BODY);
             g.fill(x + 1, y, x + TAB_W - 1, y + 1, GOLD);
-            g.drawString(font, text, tx, y + 6, GOLD_TEXT, true);
+            g.text(font, text, tx, y + 6, GOLD_TEXT, true);
         } else {
             g.fill(x, y + 2, x + TAB_W, y + TAB_H, EDGE);
             g.fill(x + 1, y + 3, x + TAB_W - 1, y + TAB_H, hover ? 0xFF33241A : 0xFF1C130B);
-            g.drawString(font, text, tx, y + 7, hover ? 0xFFFFF4D6 : 0xFF9C8A6C, false);
+            g.text(font, text, tx, y + 7, hover ? 0xFFFFF4D6 : 0xFF9C8A6C, false);
         }
     }
 
     /// Small, sharp lettering (whole screen pixels), like the small buttons'.
-    private static void smallText(GuiGraphics g, Font font, String text, int x, int y, int color) {
+    private static void smallText(GuiGraphicsExtractor g, Font font, String text, int x, int y, int color) {
         int gui = Math.max(1, (int) Math.round(Minecraft.getInstance().getWindow().getGuiScale()));
         float sc = smallTextPixels(gui) / (float) gui;
         g.pose().pushMatrix();
         g.pose().translate(Math.round(x * gui) / (float) gui, Math.round(y * gui) / (float) gui);
         g.pose().scale(sc, sc);
-        g.drawString(font, text, 0, 0, color, false);
+        g.text(font, text, 0, 0, color, false);
         g.pose().popMatrix();
     }
 
@@ -905,7 +905,7 @@ public final class PresetsPanelHandler {
             }
         } else {
             int[] cell = cellAt((int) event.x() - px, (int) event.y() - py);
-            int button = event.button();
+            int button = dannypx.foe.compat.Mouse.old(event.button());
             if (cell != null && (button == 0 || button == 1) && presets[shown][cell[0]].known) {
                 Target t2 = new Target(shown, cell[0], cell[1], button);
                 ItemStack held = chest.getMenu().getCarried();
@@ -918,7 +918,7 @@ public final class PresetsPanelHandler {
                     for (int i = 54; i < emptyAt.length; i++) emptyAt[i] = chest.getMenu().getSlot(i).getItem().isEmpty();
                     int free = freeInventorySlot(emptyAt);
                     if (free >= 0) {
-                        mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, free, 0, ClickType.PICKUP, mc.player);
+                        mc.gameMode.handleContainerInput(chest.getMenu().containerId, free, 0, ContainerInput.PICKUP, mc.player);
                         t2 = new Target(shown, cell[0], cell[1], button, free);
                     }
                 }

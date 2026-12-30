@@ -159,7 +159,7 @@ public final class StatsOverride {
                 .append(Component.literal("  "))
                 .append(button("[Keep mine]", ChatFormatting.AQUA, "/foe stats override keep",
                         "Keep what you typed in (you won't be asked again unless the server's number changes)"));
-        mc.player.displayClientMessage(msg, false);
+        mc.player.sendSystemMessage(msg);
     }
 
     private static Component button(String text, ChatFormatting colour, String command, String hover) {

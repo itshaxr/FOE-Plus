@@ -5,7 +5,7 @@ import me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound;
 import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedKeybind;
 import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.Map;
 
@@ -171,7 +171,7 @@ public class KeyBindHelper {
 
     public static String getTranslatableKey(ValidatedKeybind validatedKeybind) {
         if(validatedKeybind.get() instanceof FzzyKeybindSimple fzzyKeybindSimple) {
-            InputConstants.Key key = InputConstants.Type.KEYSYM.getOrCreate(fzzyKeybindSimple.getInputCode());
+            InputConstants.Key key = InputConstants.Type.KEYBOARD.getOrCreate(fzzyKeybindSimple.getInputCode());
             return key.getName();
         } else if (validatedKeybind.get() instanceof FzzyKeybindUnbound) {
             return "Not Bound";
@@ -179,7 +179,21 @@ public class KeyBindHelper {
         return "Unknown";
     }
 
+    /// Whether a keyboard key opens (or does) something of FOE+'s in game.
+    public static boolean isOurs(int key) {
+        for (var f : dannypx.foe.config.KeyBindConfig.class.getFields()) {
+            try {
+                if (f.get(dannypx.foe.config.Configs.keyBindConfig) instanceof ValidatedKeybind k && k.get() instanceof FzzyKeybindSimple s
+                        && s.getType() == me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.KEYBOARD && s.getInputCode() == key) return true;
+            } catch (IllegalAccessException ignored) { }
+        }
+        return false;
+    }
+
     public static boolean isPressed(ValidatedKeybind validatedKeybind) {
+        // a mouse button's number is a letter's too on 26.3 (the side buttons are A and B)
+        if (validatedKeybind.get() instanceof FzzyKeybindSimple s && s.getType() == me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.MOUSE)
+            return dannypx.foe.compat.Mouse.down(s.getInputCode());
         if(validatedKeybind.isPressed()) {
             return true;
         } else if(!validatedKeybind.needsAlt()
@@ -187,7 +201,7 @@ public class KeyBindHelper {
                 && !validatedKeybind.needsCtrl()
                 && validatedKeybind.get() instanceof FzzyKeybindSimple fzzyKeybindSimple
         ) {
-            return InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), fzzyKeybindSimple.getInputCode());
+            return InputConstants.isKeyDown(fzzyKeybindSimple.getInputCode());
         }
 
         return false;
@@ -200,7 +214,7 @@ public class KeyBindHelper {
     public static String getKeyFromCodes(int ...codes) {
         StringBuilder keysBuilder = new StringBuilder();
         for (int code : codes) {
-            String key = InputConstants.Type.KEYSYM.getOrCreate(code).getName();
+            String key = InputConstants.Type.KEYBOARD.getOrCreate(code).getName();
             keysBuilder.append(getKey(key));
         }
         return keysBuilder.toString();

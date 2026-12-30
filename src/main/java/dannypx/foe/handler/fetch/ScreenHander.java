@@ -38,7 +38,7 @@ public class ScreenHander extends Handler {
     //region Methods
     public void onAfterInitScreen(Minecraft minecraft, Screen screen, int scaledWidth, int scaledHeight) {
         // the HUD's hover tooltips (the contest's other baits), over chat and any screen the HUD shows under
-        ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:41", (s, g, mx, my, d) -> dannypx.foe.screens.element.hud.HudHover.render(g, mx, my)));
+        ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:41", (s, g, mx, my, d) -> dannypx.foe.screens.element.hud.HudHover.render(g, mx, my)));
         // the Social HUD's names scroll under the mouse wheel while chat is open
         if (screen instanceof net.minecraft.client.gui.screens.ChatScreen chat) {
             ScreenMouseEvents.allowMouseScroll(chat).register((s, mx, my, h, v) -> {
@@ -60,18 +60,18 @@ public class ScreenHander extends Handler {
             ScreenEvents.remove(inventoryScreen).register(dannypx.foe.helper.SafeScreen.remove("ScreenHander:46", InventoryScreenRenderHandler.instance()::onClose));
         } else if(screen instanceof ContainerScreen genericContainerScreen) {
             GenericContainerScreenHandler.instance().init(genericContainerScreen);
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:49", (s, g, mx, my, d) -> {
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:49", (s, g, mx, my, d) -> {
                 long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
                 GenericContainerScreenHandler.instance().render(s, g, mx, my, d);
                 dannypx.foe.handler.logic.FoeProfiler.end("screen menu boxes", _p);
             }));
             // FOE+'s travel map over the Locations menu (/tt)
             var travelMap = dannypx.foe.handler.renderer.TravelMapHandler.instance();
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:56", travelMap::render));
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:56", travelMap::render));
             // the mouse wheel zooms the travel map
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h, v) ->
                     dannypx.foe.helper.Safe.get("travel map scroll", () -> travelMap.allowScroll(s, mx, my, v), true));
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:57", (s, g, mx, my, d) -> {
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:57", (s, g, mx, my, d) -> {
                 long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
                 MenuDumpHandler.instance().look(s);
                 dannypx.foe.helper.Safe.run("comp page", () -> dannypx.foe.handler.logic.CompSyncHandler.instance().look(s));
@@ -83,14 +83,14 @@ public class ScreenHander extends Handler {
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:quest start", dannypx.foe.handler.logic.QuestQuickStart::allowClick));
             // FOE+'s presets panel over the Fishing Presets menu
             var presetsPanel = dannypx.foe.handler.renderer.PresetsPanelHandler.instance();
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:64", presetsPanel::render));
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:64", presetsPanel::render));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:65", presetsPanel::allowClick));
             ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:66", (s, event) -> presetsPanel.allowOther(s, event.x(), event.y())));
             ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:67", (s, event, dx, dy) -> presetsPanel.allowOther(s, event.x(), event.y())));
             // FOE+'s trade screen over the trade menu
             var trade = dannypx.foe.handler.renderer.TradeScreen.instance();
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:trade", trade::render));
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:trade look", trade::renderLook));
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:trade", trade::render));
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:trade look", trade::renderLook));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:trade click", trade::allowClick));
             ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:trade release", (s, event) -> trade.allowOther(s, event.x(), event.y())));
             ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:trade drag", (s, event, dx, dy) -> trade.allowOther(s, event.x(), event.y())));
@@ -101,7 +101,7 @@ public class ScreenHander extends Handler {
             // FOE+'s money box over the trade's "Your offer:" anvil
             var offer = dannypx.foe.handler.renderer.MoneyOfferScreen.instance();
             dannypx.foe.helper.Safe.run("ScreenHander:offer init", () -> offer.init(screen));
-            ScreenEvents.afterRender(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:offer", offer::render));
+            ScreenEvents.afterExtract(screen).register(dannypx.foe.helper.SafeScreen.render("ScreenHander:offer", offer::render));
             ScreenMouseEvents.allowMouseClick(screen).register(dannypx.foe.helper.SafeScreen.allowClick("ScreenHander:offer click", offer::allowClick));
             ScreenMouseEvents.allowMouseRelease(screen).register(dannypx.foe.helper.SafeScreen.allowRelease("ScreenHander:offer release", (s, event) -> offer.allowOther(s)));
             ScreenMouseEvents.allowMouseDrag(screen).register(dannypx.foe.helper.SafeScreen.allowDrag("ScreenHander:offer drag", (s, event, dx, dy) -> offer.allowOther(s)));

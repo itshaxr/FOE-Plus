@@ -10,7 +10,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -407,7 +407,7 @@ public final class QuestQuickStart {
         if (slot == null || slot.container != c.getMenu().getContainer()) return true;
         ItemStack st = slot.getItem();
         String name = st.getHoverName().getString().trim();
-        if (event.button() == 0) {
+        if (event.button() == 1) {
             if (step != Step.NONE) return true;
             if (DIFFICULTIES.contains(name)) clickedDifficulty = name;
             if (KINDS.contains(name) && clickedDifficulty != null) started(place(), clickedDifficulty, name);
@@ -415,7 +415,7 @@ public final class QuestQuickStart {
         }
         String lr = lore(st);
         boolean done = doneQuest(name, lr);
-        if (event.button() != 1 || !(done || emptyQuest(name, lr))) return true;
+        if (event.button() != 3 || !(done || emptyQuest(name, lr))) return true;
         String[] want = choiceFor(c.getMenu(), slot);
         if (want == null) {
             message(Component.literal("Start one quest by hand first, or pick a difficulty and rarity in the Restart panel beside the menu.").withStyle(ChatFormatting.GRAY));
@@ -424,7 +424,7 @@ public final class QuestQuickStart {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode == null || mc.player == null) return true;
         // a finished quest: claimed first (as a click on it does), then its empty slot starts the next one
-        mc.gameMode.handleInventoryMouseClick(c.getMenu().containerId, slot.index, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(c.getMenu().containerId, slot.index, 0, ContainerInput.PICKUP, mc.player);
         wantDifficulty = want[0];
         wantKind = want[1];
         step = done ? Step.CLAIM : Step.DIFFICULTY;
@@ -437,12 +437,12 @@ public final class QuestQuickStart {
     /// Every tick: the next click of a quick start, once the server's next menu is up and has stopped changing.
     public static void tick() {
         Minecraft mc0 = Minecraft.getInstance();
-        if (mc0.screen instanceof ContainerScreen c0 && questMenu(c0)) { learnStyles(c0.getMenu()); learnSlots(c0.getMenu()); }
+        if (mc0.gui.screen() instanceof ContainerScreen c0 && questMenu(c0)) { learnStyles(c0.getMenu()); learnSlots(c0.getMenu()); }
         if (step == Step.NONE) return;
         long now = System.currentTimeMillis();
         if (now - stepSince > 5000L) { step = Step.NONE; return; }      // the server never showed it: give up
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.screen instanceof ContainerScreen c) || !questMenu(c) || mc.gameMode == null || mc.player == null) return;
+        if (!(mc.gui.screen() instanceof ContainerScreen c) || !questMenu(c) || mc.gameMode == null || mc.player == null) return;
         ChestMenu menu = c.getMenu();
         int h = 1;
         for (int i = 0; i < menu.getContainer().getContainerSize(); i++) h = h * 31 + ItemStack.hashItemAndComponents(menu.getSlot(i).getItem());
@@ -454,7 +454,7 @@ public final class QuestQuickStart {
             if (claimSlot < 0 || claimSlot >= menu.getContainer().getContainerSize()) { step = Step.NONE; return; }
             ItemStack st = menu.getSlot(claimSlot).getItem();
             if (!emptyQuest(st.getHoverName().getString().trim(), lore(st))) return;
-            mc.gameMode.handleInventoryMouseClick(menu.containerId, claimSlot, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(menu.containerId, claimSlot, 0, ContainerInput.PICKUP, mc.player);
             step = Step.DIFFICULTY;
             stepSince = now;
             lastContent = 0;
@@ -464,7 +464,7 @@ public final class QuestQuickStart {
         for (int i = 0; i < menu.getContainer().getContainerSize(); i++) {
             ItemStack st = menu.getSlot(i).getItem();
             if (st.isEmpty() || !st.getHoverName().getString().trim().equals(want)) continue;
-            mc.gameMode.handleInventoryMouseClick(menu.containerId, i, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(menu.containerId, i, 0, ContainerInput.PICKUP, mc.player);
             if (step == Step.DIFFICULTY) {
                 step = Step.KIND;
                 stepSince = now;
@@ -484,8 +484,8 @@ public final class QuestQuickStart {
         Minecraft mc = Minecraft.getInstance();
         String nm = stack.getHoverName().getString().trim(), lr = lore(stack);
         boolean done = doneQuest(nm, lr);
-        if (!questMenu(mc.screen) || !(done || emptyQuest(nm, lr))) return;
-        ContainerScreen cs = (ContainerScreen) mc.screen;
+        if (!questMenu(mc.gui.screen()) || !(done || emptyQuest(nm, lr))) return;
+        ContainerScreen cs = (ContainerScreen) mc.gui.screen();
         String[] want = null;
         if (perSlot()) {
             for (Slot sl : cs.getMenu().slots) {
@@ -500,6 +500,6 @@ public final class QuestQuickStart {
 
     private static void message(Component text) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) mc.player.displayClientMessage(Component.literal("[FOE+] ").withStyle(ChatFormatting.AQUA).append(text), false);
+        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[FOE+] ").withStyle(ChatFormatting.AQUA).append(text));
     }
 }

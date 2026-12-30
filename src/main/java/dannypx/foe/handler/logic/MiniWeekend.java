@@ -342,7 +342,7 @@ public final class MiniWeekend {
             if (pic != null) fish.append(FoeChat.itemIcon(pic));
             SessionSummary.FishName bn = SessionSummary.fishName(d.bestFish);
             MutableComponent fname = Component.literal(bn.fish()).withColor(fc);
-            if (pic != null) fname.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(pic)));
+            if (pic != null) fname.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(pic))));
             fish.append(fname).append(Component.literal(" "));
             for (String k : bn.kinds()) fish.append(SessionSummary.kindBadge(k)).append(Component.literal(" "));
             fish.append(EventStats.rarityBadge(d.bestFishRarity))
@@ -367,7 +367,7 @@ public final class MiniWeekend {
         ItemStack pic = lv.icon() == null ? null : dannypx.foe.helper.Safe.get("variant pic", () -> dannypx.foe.helper.ItemIcons.decode(lv.icon()), null);
         if (pic != null) line.append(FoeChat.itemIcon(pic));
         MutableComponent name = Component.literal(ln.fish()).withColor(lv.color() != 0 ? lv.color() & 0xFFFFFF : SessionSummary.rarityColor(lv.rarity()));
-        if (pic != null) name.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(pic)));
+        if (pic != null) name.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(pic))));
         line.append(name).append(Component.literal(" "));
         for (String k : ln.kinds()) line.append(SessionSummary.kindBadge(k)).append(Component.literal(" "));
         if (!ln.kinds().contains(lv.kind())) line.append(SessionSummary.kindBadge(lv.kind())).append(Component.literal(" "));
@@ -387,7 +387,7 @@ public final class MiniWeekend {
                 line.append(Component.object(new net.minecraft.network.chat.contents.objects.PlayerSprite(profile, true))).append(Component.literal(" "));
         }
         MutableComponent name = Component.literal(p.name()).withColor(p.shownColor());
-        if (head != null) name.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(head)));
+        if (head != null) name.withStyle(s -> s.withHoverEvent(new HoverEvent.ShowItem(net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(head))));
         line.append(name).append(Component.literal(" ")).append(EventStats.rarityBadge(p.rarity())).append(Component.literal(" "));
         if (!p.rating().isEmpty()) line.append(Component.literal(p.rating()).withColor(p.ratingColor())).append(Component.literal(" "));
         line.append(Component.literal(String.format(Locale.ROOT, "%.0f%%", p.percent() <= 1f ? p.percent() * 100f : p.percent())).withColor(0xFFD34F));

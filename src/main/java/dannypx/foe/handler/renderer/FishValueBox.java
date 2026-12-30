@@ -6,7 +6,7 @@ import dannypx.foe.item.ValidateItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -58,7 +58,7 @@ public final class FishValueBox {
     }
 
     /// Draws the box for a container `rows` rows tall, under the Pet Sorter on the right. `what`: "Chest" / "Vault".
-    public static void render(GuiGraphics g, AbstractContainerScreen<?> screen, int rows, String what) {
+    public static void render(GuiGraphicsExtractor g, AbstractContainerScreen<?> screen, int rows, String what) {
         if (!Configs.inventoryScreenConfig.showFishValue.get()) return;
         Totals t = count(screen);
         if (t.chestCount() + t.mineCount() == 0) return;
@@ -72,7 +72,7 @@ public final class FishValueBox {
     /// The box's height (two rows: the menu and your inventory).
     public static final int HEIGHT = ValueBox.height(2);
 
-    public static void draw(GuiGraphics g, int x, int top, Totals t, String what) {
+    public static void draw(GuiGraphicsExtractor g, int x, int top, Totals t, String what) {
         List<ValueBox.Row> rows = List.of(
                 new ValueBox.Row(0x55C8FF, Component.literal(what).withStyle(ChatFormatting.WHITE),
                         Component.literal(t.chestCount() + " fish").withColor(0x8A93A0), Component.literal(money(t.chest())).withStyle(ChatFormatting.GOLD)),

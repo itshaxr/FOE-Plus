@@ -14,7 +14,7 @@ import dannypx.foe.type.event.EventTrigger;
 import dannypx.foe.type.tuple.Triplet;
 import dannypx.foe.type.type_adapter.PatternAdapter;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,7 +22,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.*;
 import java.util.regex.Pattern;
@@ -64,17 +64,17 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         this.renderBox(guiGraphics, mouseX, mouseY, delta);
 
-        super.render(guiGraphics, mouseX, mouseY, delta);
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         this.renderComponent(guiGraphics, mouseX, mouseY, delta);
         this.renderTooltip(guiGraphics, mouseX, mouseY, delta);
-        this.buttonList.render(guiGraphics, mouseX, mouseY, delta);
+        this.buttonList.extractRenderState(guiGraphics, mouseX, mouseY, delta);
     }
 
-    private void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    private void renderTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         if(eventEditBox.isMouseOver(mouseX, mouseY)) {
             List<Component> suggestions = new ArrayList<>(List.of(
                     Component.literal("Event Types").withStyle(ChatFormatting.GRAY),
@@ -121,15 +121,15 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
         }
     }
 
-    private void renderComponent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        guiGraphics.drawCenteredString(font,
+    private void renderComponent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        guiGraphics.centeredText(font,
                 this.header,
                 (BUTTON_WIDTH + PADDING * 2) + (this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2)) / 2,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2,
                 CommonColors.WHITE
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Name"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING),
@@ -137,7 +137,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Event Type"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 2,
@@ -145,7 +145,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Notif."),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 3,
@@ -153,7 +153,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Chat Notif."),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 4,
@@ -161,7 +161,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Tracker"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 5,
@@ -170,15 +170,15 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
         );
     }
 
-    private void renderBox(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta)
+    private void renderBox(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta)
     {
         guiGraphics.fill(
                 (BUTTON_WIDTH + PADDING * 2), 0,
                 this.minecraft.getWindow().getGuiScaledWidth(),
                 this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3,
                 0x99000000);
-        guiGraphics.hLine((BUTTON_WIDTH + PADDING * 2), this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
-        guiGraphics.vLine((BUTTON_WIDTH + PADDING * 2), 0, this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
+        guiGraphics.horizontalLine((BUTTON_WIDTH + PADDING * 2), this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
+        guiGraphics.verticalLine((BUTTON_WIDTH + PADDING * 2), 0, this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
     }
 
     private void renderWidgets() {
@@ -387,7 +387,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                         Triplet<String, CustomEventTriggerDataHandler.CustomEventTrigger, Integer> data = gson.fromJson(json, TypeToken.getParameterized(Triplet.class, String.class, CustomEventTriggerDataHandler.CustomEventTrigger.class, Integer.class).getType());
 
                         if(data.value3() > FishOnMCExtras.EVENT_TRIGGER_VERSION) {
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Could not Import. Imported Event Trigger is made on a newer version"));
@@ -410,14 +410,14 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                         buttonList.addEntry(buttonEntry);
                         buttonEntryMap.put(id, buttonEntry);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Imported Event Trigger"));
                     } catch (Exception e) {
                         LoggerHandler.error(e);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Could not Import. Data invalid"));
@@ -453,14 +453,14 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
 
                             this.minecraft.keyboardHandler.setClipboard(dataToCopy);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Exported Button on your clipboard"));
                         } catch (Exception e) {
                             LoggerHandler.error(e);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("An error has occurred"));
@@ -511,7 +511,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
     private boolean save() {
         if(selectedEventTriggerId != null) {
             if(nameEditBox.getValue().isBlank()) {
-                SystemToast.add(minecraft.getToastManager(),
+                SystemToast.add(minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Event Trigger name is empty"));
@@ -522,7 +522,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
             if(!Objects.equals(selectedEventTriggerId, nameEditBox.getValue())
                     && CustomEventTriggerDataHandler.instance().getCustomEventTriggerData().eventTriggerList.containsKey(nameEditBox.getValue())
             ) {
-                SystemToast.add(minecraft.getToastManager(),
+                SystemToast.add(minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Event Trigger name already exist"));
@@ -533,7 +533,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
             if(Arrays.stream(EventTrigger.values()).noneMatch(eventTrigger ->
                     eventTrigger.name().equals(eventEditBox.getValue())
             )) {
-                SystemToast.add(minecraft.getToastManager(),
+                SystemToast.add(minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Event does not exist"));
@@ -572,7 +572,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
                 BUTTON_WIDTH / 4, BUTTON_HEIGHT,
                 button -> {
                     if(this.save()) {
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("Event trigger saved"),
                                 Component.literal(selectedEventTriggerId));
@@ -661,7 +661,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
 
 
@@ -681,7 +681,7 @@ public class CustomEventTriggerMakerScreen extends Screen implements ScreenConst
 
         if(keyEvent.hasControlDown() && keyEvent.key() == GLFW.GLFW_KEY_S) {
             if(this.save()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("Event trigger saved"),
                         Component.literal(selectedEventTriggerId));

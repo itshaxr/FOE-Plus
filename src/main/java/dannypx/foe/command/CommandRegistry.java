@@ -20,7 +20,7 @@ import dannypx.foe.type.custom_value.*;
 import dannypx.foe.type.tracker.TrackerAction;
 import dannypx.foe.type.tracker.TrackerType;
 import me.fzzyhmstrs.fzzy_config.api.ConfigApiJava;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
@@ -45,23 +45,23 @@ public class CommandRegistry {
                     if (crew) dannypx.foe.handler.logic.PeopleListCommand.crew(page);
                     else dannypx.foe.handler.logic.PeopleListCommand.friends(page);
                 });
-                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal(name)
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal(name)
                         .executes(c -> { show.accept(1); return 1; })
-                        .then(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager
+                        .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands
                                 .argument("page", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
                                 .executes(c -> { show.accept(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "page")); return 1; })));
             }
         });
         // /changelog: FOE+'s changelog (what's new in each version)
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("changelog").executes(c -> {
-                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.ChangelogScreen(null)));
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("changelog").executes(c -> {
+                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(new dannypx.foe.screens.ChangelogScreen(null)));
                     return 1;
                 })));
         // /cryptids and /cryptid: every cryptid, where and when
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             for (String name : new String[]{"cryptids", "cryptid"})
-                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal(name).executes(c -> {
+                dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal(name).executes(c -> {
                     Minecraft.getInstance().execute(dannypx.foe.handler.logic.CryptidsCommand::show);
                     return 1;
                 }));
@@ -92,36 +92,36 @@ public class CommandRegistry {
                         )
                         // the Session Summary card: this session, or your last one (its chat lines' [Open card])
                         .then(command("session").executes(context -> {
-                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, false)));
+                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, false)));
                                     return 1;
                                 })
                                 .then(command("last").executes(context -> {
-                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, true)));
+                                    Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, true)));
                                     return 1;
                                 })
                                         // the mini event weekend's own page (its summary's [Open card])
                                         .then(command("mini").executes(context -> {
                                             var e = dannypx.foe.handler.logic.MiniWeekend.lastEnded();
-                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(e == null
+                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(e == null
                                                     ? dannypx.foe.screens.FoeMainScreen.atSessionEvents(null, false)
                                                     : dannypx.foe.screens.FoeMainScreen.atSessionEvent(null, e)));
                                             return 1;
                                         }))
                                         // its Events tab (the chat line's events)
                                         .then(command("events").executes(context -> {
-                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atSessionEvents(null, true)));
+                                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.FoeMainScreen.atSessionEvents(null, true)));
                                             return 1;
                                         }))))
                         .then(command("setup").executes(context -> {
-                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.ShareSetupScreen(null)));
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(new dannypx.foe.screens.ShareSetupScreen(null)));
                             return 1;
                         }))
                         .then(command("trades").executes(context -> {
-                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atTrades(null)));
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.FoeMainScreen.atTrades(null)));
                             return 1;
                         }))
                         .then(command("friend").executes(Command.Friend::open)
-                                .then(command("add").then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                .then(command("add").then(ClientCommands.argument("name", StringArgumentType.word())
                                         .suggests((context, builder) -> {
                                             if (Minecraft.getInstance().getConnection() != null) {
                                                 Minecraft.getInstance().getConnection().getOnlinePlayers().forEach(p -> builder.suggest(p.getProfile().name()));
@@ -129,7 +129,7 @@ public class CommandRegistry {
                                             return builder.buildFuture();
                                         })
                                         .executes(Command.Friend::add)))
-                                .then(command("remove").then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                .then(command("remove").then(ClientCommands.argument("name", StringArgumentType.word())
                                         .suggests((context, builder) -> {
                                             dannypx.foe.handler.logic.FriendsHandler.instance().all().values().forEach(builder::suggest);
                                             return builder.buildFuture();
@@ -139,7 +139,7 @@ public class CommandRegistry {
                         )
                         .then(command("item").executes(Command.Foe::copyHeldItem))
                         // an event's [Teleport] button: /travel, then to your favourite spot at that place
-                        .then(command("travel").then(ClientCommandManager.argument("place", StringArgumentType.word())
+                        .then(command("travel").then(ClientCommands.argument("place", StringArgumentType.word())
                                 .suggests((context, builder) -> {
                                     for (var l : dannypx.foe.helper.FoeLocations.Location.values()) builder.suggest(l.id);
                                     return builder.buildFuture();
@@ -286,25 +286,25 @@ public class CommandRegistry {
                         )
                         .then(command("tracker")
                                 .then(command("set")
-                                        .then(ClientCommandManager.argument("tracker", StringArgumentType.string()).then(
-                                                ClientCommandManager.argument("value", StringArgumentType.string())
+                                        .then(ClientCommands.argument("tracker", StringArgumentType.string()).then(
+                                                ClientCommands.argument("value", StringArgumentType.string())
                                                         .executes(Command.DataTracker::setValue)
                                         ))
                                 )
                                 .then(command("toggle")
-                                        .then(ClientCommandManager.argument("tracker", StringArgumentType.string())
+                                        .then(ClientCommands.argument("tracker", StringArgumentType.string())
                                                 .executes(Command.DataTracker::toggleValue)
                                         )
                                 )
                                 .then(command("add")
-                                        .then(ClientCommandManager.argument("tracker", StringArgumentType.string()).then(
-                                                ClientCommandManager.argument("value", IntegerArgumentType.integer(0))
+                                        .then(ClientCommands.argument("tracker", StringArgumentType.string()).then(
+                                                ClientCommands.argument("value", IntegerArgumentType.integer(0))
                                                         .executes(Command.DataTracker::addValue)
                                         ))
                                 )
                                 .then(command("subtract")
-                                        .then(ClientCommandManager.argument("tracker", StringArgumentType.string()).then(
-                                                ClientCommandManager.argument("value", IntegerArgumentType.integer(0))
+                                        .then(ClientCommands.argument("tracker", StringArgumentType.string()).then(
+                                                ClientCommands.argument("value", IntegerArgumentType.integer(0))
                                                         .executes(Command.DataTracker::subtractValue)
                                         ))
                                 )
@@ -313,36 +313,36 @@ public class CommandRegistry {
                                 .then(command("set")
                                         .then(command("fish")
                                                 .then(command("total")
-                                                        .then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                 context -> Command.DataStats.updateTotal(context, "fish")
                                                         ))
                                                 )
                                                 .then(command("size")
-                                                        .then(ClientCommandManager.argument("field", StringArgumentType.string())
-                                                                .then(command("amount").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(ClientCommands.argument("field", StringArgumentType.string())
+                                                                .then(command("amount").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "fish", "size", "amount")
                                                                 )))
-                                                                .then(command("caught_on").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                                .then(command("caught_on").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "fish", "size", "caught_on")
                                                                 )))
                                                         )
                                                 )
                                                 .then(command("variant")
-                                                        .then(ClientCommandManager.argument("field", StringArgumentType.string())
-                                                                .then(command("amount").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(ClientCommands.argument("field", StringArgumentType.string())
+                                                                .then(command("amount").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "fish", "variant", "amount")
                                                                 )))
-                                                                .then(command("caught_on").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                                .then(command("caught_on").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "fish", "variant", "caught_on")
                                                                 )))
                                                         )
                                                 )
                                                 .then(command("rarity")
-                                                        .then(ClientCommandManager.argument("field", StringArgumentType.string())
-                                                                .then(command("amount").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(ClientCommands.argument("field", StringArgumentType.string())
+                                                                .then(command("amount").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "fish", "rarity", "amount")
                                                                 )))
-                                                                .then(command("caught_on").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                                .then(command("caught_on").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "fish", "rarity", "caught_on")
                                                                 )))
                                                         )
@@ -350,35 +350,35 @@ public class CommandRegistry {
                                         )
                                         .then(command("pet")
                                                 .then(command("total")
-                                                        .then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(context -> Command.DataStats.updateTotal(context, "pet")))
+                                                        .then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(context -> Command.DataStats.updateTotal(context, "pet")))
                                                 )
                                                 .then(command("rarity")
-                                                        .then(ClientCommandManager.argument("field", StringArgumentType.string())
-                                                                .then(command("amount").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(ClientCommands.argument("field", StringArgumentType.string())
+                                                                .then(command("amount").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "pet", "rarity", "amount")
                                                                 )))
-                                                                .then(command("caught_on").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                                .then(command("caught_on").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "pet", "rarity", "caught_on")
                                                                 )))
                                                         )
                                                 )
                                                 .then(command("rating")
-                                                        .then(ClientCommandManager.argument("field", StringArgumentType.string())
-                                                                .then(command("amount").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(ClientCommands.argument("field", StringArgumentType.string())
+                                                                .then(command("amount").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "pet", "rating", "amount")
                                                                 )))
-                                                                .then(command("caught_on").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                                .then(command("caught_on").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                         context -> Command.DataStats.updateField(context, "pet", "rating", "caught_on")
                                                                 )))
                                                         )
                                                 )
                                         )
                                         .then(command("item")
-                                                .then(ClientCommandManager.argument("field", StringArgumentType.string())
-                                                        .then(command("amount").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                .then(ClientCommands.argument("field", StringArgumentType.string())
+                                                        .then(command("amount").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                 context -> Command.DataStats.updateField(context, "item","amount")
                                                         )))
-                                                        .then(command("caught_on").then(ClientCommandManager.argument("value", IntegerArgumentType.integer()).executes(
+                                                        .then(command("caught_on").then(ClientCommands.argument("value", IntegerArgumentType.integer()).executes(
                                                                 context -> Command.DataStats.updateField(context, "item","caught_on")
                                                         )))
                                                 )
@@ -386,7 +386,7 @@ public class CommandRegistry {
                                 )
                         )
                         .then(command("get_color")
-                                .then(ClientCommandManager.argument("glyph", StringArgumentType.string())
+                                .then(ClientCommands.argument("glyph", StringArgumentType.string())
                                         .executes(Command.Helper::getColor))
                         )
                         .executes(Command.Foe::openMainScreen)
@@ -418,11 +418,11 @@ public class CommandRegistry {
             }
 
             public static int openConfig(CommandContext<FabricClientCommandSource> context) {
-                return executeCommand(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.FoeSettingsScreen(null)));
+                return executeCommand(() -> Minecraft.getInstance().gui.setScreen(new dannypx.foe.screens.FoeSettingsScreen(null)));
             }
 
             public static int openMainScreen(CommandContext<FabricClientCommandSource> context) {
-                return executeCommand(() -> Minecraft.getInstance().setScreen(new dannypx.foe.screens.FoeMainScreen(Minecraft.getInstance().screen)));
+                return executeCommand(() -> Minecraft.getInstance().gui.setScreen(new dannypx.foe.screens.FoeMainScreen(Minecraft.getInstance().gui.screen())));
             }
 
             public static int exportPlaceholderData(CommandContext<FabricClientCommandSource> context) {
@@ -454,7 +454,7 @@ public class CommandRegistry {
 
         static class Friend {
             public static int open(CommandContext<FabricClientCommandSource> context) {
-                return executeCommand(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atFriends(null)));
+                return executeCommand(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.FoeMainScreen.atFriends(null)));
             }
 
             private static void say(Component line) {
@@ -799,7 +799,7 @@ public class CommandRegistry {
                                 Minecraft minecraft = Minecraft.getInstance();
 
                                 if(index >= 0) {
-                                    if(minecraft.screen instanceof ContainerScreen genericContainerScreen) {
+                                    if(minecraft.gui.screen() instanceof ContainerScreen genericContainerScreen) {
                                         TrackerValue trackerValue = ItemStackValue.of(genericContainerScreen.getMenu().slots.get(index.intValue()).getItem());
                                         return updateValue(context, TrackerAction.SET, tracker, trackerValue);
                                     } else {
@@ -961,7 +961,7 @@ public class CommandRegistry {
 
     //region Command Builder
     private static LiteralArgumentBuilder<FabricClientCommandSource> command(String command) {
-        return ClientCommandManager.literal(command);
+        return ClientCommands.literal(command);
     }
 
     private static int executeCommand(CommandContext<FabricClientCommandSource> context, List<Component> feedback, ExecuteCallback executeCallback) {

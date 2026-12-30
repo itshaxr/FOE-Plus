@@ -194,7 +194,7 @@ public class SeasonEventHandler {
     /// From the packet listener: a menu's items arrived; when it's the /event menu you opened, read it.
     public void onContent(int containerId, List<ItemStack> items) {
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> c)) return;
+        if (!(mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> c)) return;
         if (c.getMenu().containerId != containerId || !TITLE.equals(c.getTitle().getString())) return;
         List<ItemStack> menu = items.size() > 36 ? items.subList(0, items.size() - 36) : items;
         readMenu(menu);

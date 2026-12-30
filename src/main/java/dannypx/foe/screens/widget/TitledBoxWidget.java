@@ -2,7 +2,7 @@ package dannypx.foe.screens.widget;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -24,7 +24,7 @@ public class TitledBoxWidget extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(@NotNull GuiGraphics g, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, BACKGROUND);
         g.fill(x + 1, y, x + w - 1, y + 1, BORDER);
@@ -33,7 +33,7 @@ public class TitledBoxWidget extends AbstractWidget {
         g.fill(x + w - 1, y + 1, x + w, y + h - 1, BORDER);
         Component title = getMessage().copy().withStyle(ChatFormatting.BOLD);
         var font = Minecraft.getInstance().font;
-        g.drawString(font, title, x + w / 2 - font.width(title) / 2, y + 5, TITLE, true);
+        g.text(font, title, x + w / 2 - font.width(title) / 2, y + 5, TITLE, true);
     }
 
     @Override

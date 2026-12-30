@@ -96,7 +96,7 @@ public final class CollectionsSync {
     public static void tick() {
         if (otherSince == 0L) return;
         long now = System.currentTimeMillis();
-        if (Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
+        if (Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
             otherMenuAt = now;
             return;
         }
@@ -261,7 +261,7 @@ public final class CollectionsSync {
                 else line.append(Component.literal("Not the same as /collections: ").withStyle(ChatFormatting.YELLOW))
                         .append(Component.literal(String.join(", ", diff.subList(0, Math.min(4, diff.size())))
                                 + (diff.size() > 4 ? " and " + (diff.size() - 4) + " more" : "")).withStyle(ChatFormatting.GRAY));
-                mc.player.displayClientMessage(line, false);
+                mc.player.sendSystemMessage(line);
             }
             return true;
         }
@@ -276,9 +276,9 @@ public final class CollectionsSync {
         if (mc.player != null) {
             String shown = String.join(", ", changed.subList(0, Math.min(4, changed.size())))
                     + (changed.size() > 4 ? " and " + (changed.size() - 4) + " more" : "");
-            mc.player.displayClientMessage(dannypx.foe.helper.FoeChat.line("STATS", dannypx.foe.helper.FoeChat.AQUA)
+            mc.player.sendSystemMessage(dannypx.foe.helper.FoeChat.line("STATS", dannypx.foe.helper.FoeChat.AQUA)
                     .append(Component.literal("Updated from /collections: ").withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal(shown).withStyle(ChatFormatting.GRAY)), false);
+                    .append(Component.literal(shown).withStyle(ChatFormatting.GRAY)));
         }
         return true;
     }

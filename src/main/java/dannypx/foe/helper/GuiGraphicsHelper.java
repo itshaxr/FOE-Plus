@@ -6,8 +6,8 @@ import java.util.stream.Collectors;
 
 import dannypx.foe.type.StringStyle;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.render.state.GuiTextRenderState;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.CommonColors;
@@ -16,7 +16,7 @@ import org.joml.Matrix3x2f;
 public class GuiGraphicsHelper {
     /// A one-character icon (a symbol or a coloured emoji) drawn exactly centred on (cx, cy), with its shadow. Text
     /// is measured with the gap after it, and half pixels count, so it doesn't sit a pixel off to one side.
-    public static void drawCentredIcon(GuiGraphics g, Font font, Component icon, float cx, float cy, int colour) {
+    public static void drawCentredIcon(GuiGraphicsExtractor g, Font font, Component icon, float cx, float cy, int colour) {
         float w = Math.max(1, font.width(icon) - 1);
         String text = icon.getString();
         boolean picture = !text.isEmpty() && text.codePointAt(0) >= 0x1F000;
@@ -27,11 +27,11 @@ public class GuiGraphicsHelper {
         g.pose().pushMatrix();
         g.pose().translate(x - ix, y - iy);
         // a coloured emoji gets no shadow: a darkened copy of the picture one pixel down and right only smudges it
-        g.drawString(font, icon, ix, iy, colour, !picture);
+        g.text(font, icon, ix, iy, colour, !picture);
         g.pose().popMatrix();
     }
 
-    public static void drawString(GuiGraphics guiGraphics, Font font, Component component, int x, int y, StringStyle... stringStyles) {
+    public static void drawString(GuiGraphicsExtractor guiGraphics, Font font, Component component, int x, int y, StringStyle... stringStyles) {
         EnumSet<StringStyle> styles = stringStyles.length == 0
                 ? EnumSet.noneOf(StringStyle.class)
                 : EnumSet.copyOf(Arrays.asList(stringStyles));
@@ -41,7 +41,7 @@ public class GuiGraphicsHelper {
     /// Each piece of the text in its own style, the component's own text first and then its siblings (each taking
     /// its parent's style where it has none of its own). Only the siblings were drawn before, so a name whose text
     /// sat in the component itself (a fish's, since a server update) came out as just its last piece, a letter.
-    private static int drawString(GuiGraphics guiGraphics, Font font, Component component, int x, int y, EnumSet<StringStyle> styles) {
+    private static int drawString(GuiGraphicsExtractor guiGraphics, Font font, Component component, int x, int y, EnumSet<StringStyle> styles) {
         int[] at = {x};
         component.visit((style, text) -> {
             if (!text.isEmpty()) at[0] = drawGlyphs(guiGraphics, font, text, at[0], y, style, styles);
@@ -50,7 +50,7 @@ public class GuiGraphicsHelper {
         return at[0];
     }
 
-    private static int drawGlyphs(GuiGraphics guiGraphics, Font font, String text, int x, int y, Style style, EnumSet<StringStyle> styles) {
+    private static int drawGlyphs(GuiGraphicsExtractor guiGraphics, Font font, String text, int x, int y, Style style, EnumSet<StringStyle> styles) {
         boolean shadow = styles.contains(StringStyle.SHADOW);
         boolean middle = styles.contains(StringStyle.MIDDLE);
         boolean hasCustomFont = styles.contains(StringStyle.HAS_CUSTOM_FONT);
@@ -69,7 +69,7 @@ public class GuiGraphicsHelper {
             int cWidth = font.width(Component.literal(glyph).setStyle(style));
             int yAdjust = computeYAdjustment(glyph, middle, hasCustomFont, smallCaps);
 
-            guiGraphics.guiRenderState.submitText(
+            guiGraphics.guiRenderState.addText(
                     new GuiTextRenderState(
                             font,
                             Component.literal(glyph).setStyle(style).getVisualOrderText(),
@@ -143,7 +143,7 @@ public class GuiGraphicsHelper {
 
     /// A left-to-right gradient as one vertical gradient turned on its side (one draw instead of
     /// one per column of pixels).
-    public static void drawHorizontalGradient(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int leftColor, int rightColor) {
+    public static void drawHorizontalGradient(GuiGraphicsExtractor guiGraphics, int x1, int y1, int x2, int y2, int leftColor, int rightColor) {
         int width = x2 - x1, height = y2 - y1;
         if (width <= 0 || height <= 0) return;
         guiGraphics.pose().pushMatrix();
@@ -158,7 +158,7 @@ public class GuiGraphicsHelper {
 
     /// A 1px line as one thin rectangle turned to point from (x1, y1) to (x2, y2) (one draw
     /// instead of one per pixel).
-    public static void drawLine(GuiGraphics guiGraphics,
+    public static void drawLine(GuiGraphicsExtractor guiGraphics,
                                 int x1, int y1,
                                 int x2, int y2,
                                 int color) {
@@ -180,7 +180,7 @@ public class GuiGraphicsHelper {
 
     /// An item's own tooltip, drawn now (not queued for the frame): a screen drawn over a menu after the
     /// menu's tooltips were already drawn still shows the item's tooltip, in the item's own frame.
-    public static void itemTooltipNow(GuiGraphics g, Font font, net.minecraft.world.item.ItemStack stack, int x, int y) {
+    public static void itemTooltipNow(GuiGraphicsExtractor g, Font font, net.minecraft.world.item.ItemStack stack, int x, int y) {
         if (stack == null || stack.isEmpty()) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
         dannypx.foe.handler.renderer.SkinTooltip.hover(stack);
@@ -190,7 +190,7 @@ public class GuiGraphicsHelper {
         stack.getTooltipImage().ifPresent(img -> lines.add(lines.isEmpty() ? 0 : 1, net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent.create(img)));
         if (lines.isEmpty()) return;
         g.nextStratum();
-        g.renderTooltip(font, lines, x, y, net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE,
-                stack.get(net.minecraft.core.component.DataComponents.TOOLTIP_STYLE));
+        g.tooltip(font, lines, x, y, net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE,
+                stack.get(net.minecraft.core.component.DataComponents.TOOLTIP_STYLE), true);
     }
 }

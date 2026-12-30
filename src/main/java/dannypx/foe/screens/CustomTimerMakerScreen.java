@@ -18,7 +18,7 @@ import dannypx.foe.type.type_adapter.PatternAdapter;
 import java.util.*;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
@@ -29,7 +29,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
     //region Fields
@@ -75,17 +75,17 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
     }
 
     @Override
-    public void render(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         this.renderBox(guiGraphics, mouseX, mouseY, delta);
 
-        super.render(guiGraphics, mouseX, mouseY, delta);
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         this.renderComponent(guiGraphics, mouseX, mouseY, delta);
         this.renderTooltip(guiGraphics, mouseX, mouseY, delta);
-        this.buttonList.render(guiGraphics, mouseX, mouseY, delta);
+        this.buttonList.extractRenderState(guiGraphics, mouseX, mouseY, delta);
     }
 
-    private void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    private void renderTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         if(isPeriodCheckBox.isMouseOver(mouseX, mouseY)) {
             guiGraphics.setComponentTooltipForNextFrame(font, List.of(
                     Component.literal("'period' mode is for timers that require a period of ON and OFF time").withStyle(ChatFormatting.GRAY),
@@ -229,15 +229,15 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
         }
     }
 
-    private void renderComponent(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        guiGraphics.drawCenteredString(font,
+    private void renderComponent(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        guiGraphics.centeredText(font,
                 this.header,
                 (BUTTON_WIDTH + PADDING * 2) + (this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2)) / 2,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2,
                 CommonColors.WHITE
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Name"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING),
@@ -245,7 +245,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Timer"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 2,
@@ -253,7 +253,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Off Timer"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 3,
@@ -261,7 +261,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Offset"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 4,
@@ -269,7 +269,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Notif."),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 5,
@@ -277,7 +277,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Notif. End"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING + (this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2) - PADDING * 2) / 2,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 5,
@@ -285,7 +285,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger C.Notif."),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 6,
@@ -293,7 +293,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger C.Notif. End"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING + (this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2) - PADDING * 2) / 2,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 6,
@@ -301,7 +301,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Tracker"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 7,
@@ -309,7 +309,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Trigger Track. End"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING + (this.minecraft.getWindow().getGuiScaledWidth() - (BUTTON_WIDTH + PADDING * 2) - PADDING * 2) / 2,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 7,
@@ -317,7 +317,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 true
         );
 
-        guiGraphics.drawString(font,
+        guiGraphics.text(font,
                 Component.literal("Clear Triggers"),
                 (BUTTON_WIDTH + PADDING * 2) + PADDING,
                 PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 8,
@@ -366,7 +366,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                             Component.literal(String.format("%02d", remainingTimeMid.value1())).withStyle(ChatFormatting.YELLOW)
                     );
 
-                    guiGraphics.drawString(font,
+                    guiGraphics.text(font,
                             onTimerComponent,
                             (BUTTON_WIDTH + PADDING * 2) + PADDING + sideWidth,
                             PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 9,
@@ -374,7 +374,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                             true
                     );
 
-                    guiGraphics.drawString(font,
+                    guiGraphics.text(font,
                             offTimerComponent,
                             (BUTTON_WIDTH + PADDING * 2) + PADDING + sideWidth,
                             PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 9 + (font.lineHeight + PADDING_QUART) * 1,
@@ -388,7 +388,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                             Component.literal(" period").withStyle(ChatFormatting.GRAY)
                     );
 
-                    guiGraphics.drawString(font,
+                    guiGraphics.text(font,
                             isOnTimerComponent,
                             (BUTTON_WIDTH + PADDING * 2) + PADDING + sideWidth,
                             PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 9 + (font.lineHeight + PADDING_QUART) * 2,
@@ -411,7 +411,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                             Component.literal(String.format("%02d", remainingTime.value1())).withStyle(ChatFormatting.YELLOW)
                     );
 
-                    guiGraphics.drawString(font,
+                    guiGraphics.text(font,
                             onTimerComponent,
                             (BUTTON_WIDTH + PADDING * 2) + PADDING + sideWidth,
                             PADDING + widgetHeight / 2 - font.lineHeight / 2 + (widgetHeight + PADDING) * 9,
@@ -434,15 +434,15 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
         return Triplet.of(second, minute, hour);
     }
 
-    private void renderBox(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta)
+    private void renderBox(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta)
     {
         guiGraphics.fill(
                 (BUTTON_WIDTH + PADDING * 2), 0,
                 this.minecraft.getWindow().getGuiScaledWidth(),
                 this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3,
                 0x99000000);
-        guiGraphics.hLine((BUTTON_WIDTH + PADDING * 2), this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
-        guiGraphics.vLine((BUTTON_WIDTH + PADDING * 2), 0, this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
+        guiGraphics.horizontalLine((BUTTON_WIDTH + PADDING * 2), this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
+        guiGraphics.verticalLine((BUTTON_WIDTH + PADDING * 2), 0, this.minecraft.getWindow().getGuiScaledHeight() - (BUTTON_HEIGHT + PADDING_HALF) - 3, CommonColors.DARK_GRAY);
     }
 
     private void renderWidgets() {
@@ -818,7 +818,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                         }
 
                         if(data.value4() > FishOnMCExtras.TIMER_VERSION) {
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Could not Import. Imported Timer is made on a newer version"));
@@ -842,14 +842,14 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                         buttonList.addEntry(buttonEntry);
                         buttonEntryMap.put(id, buttonEntry);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Imported Timer"));
                     } catch (Exception e) {
                         LoggerHandler.error(e);
 
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("FOE+"),
                                 Component.literal("Could not Import. Data invalid"));
@@ -887,14 +887,14 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
 
                             this.minecraft.keyboardHandler.setClipboard(dataToCopy);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("Exported Button on your clipboard"));
                         } catch (Exception e) {
                             LoggerHandler.error(e);
 
-                            SystemToast.add(this.minecraft.getToastManager(),
+                            SystemToast.add(this.minecraft.gui.toastManager(),
                                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                     Component.literal("FOE+"),
                                     Component.literal("An error has occurred"));
@@ -945,7 +945,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
     private boolean save() {
         if(selectedTimerId != null) {
             if(nameEditBox.getValue().isBlank()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Timer name is empty"));
@@ -956,7 +956,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
             if(!Objects.equals(selectedTimerId, nameEditBox.getValue())
                     && CustomTimerDataHandler.instance().getCustomTimerData().timerList.containsKey(nameEditBox.getValue())
             ) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Timer name already exist"));
@@ -967,7 +967,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
             try {
                 Integer.parseInt(timerEditBox.getValue());
             } catch (NumberFormatException e) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Timer is not correct format"));
@@ -982,7 +982,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                     Integer.parseInt(offTimerEditBox.getValue());
                 }
             } catch (NumberFormatException e) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Off Timer is not correct format"));
@@ -995,7 +995,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
             try {
                 Integer.parseInt(offsetEditBox.getValue());
             } catch (NumberFormatException e) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("FOE+"),
                         Component.literal("Offset is not correct format"));
@@ -1061,7 +1061,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
                 BUTTON_WIDTH / 4, BUTTON_HEIGHT,
                 button -> {
                     if(this.save()) {
-                        SystemToast.add(this.minecraft.getToastManager(),
+                        SystemToast.add(this.minecraft.gui.toastManager(),
                                 SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                                 Component.literal("Timer saved"),
                                 Component.literal(selectedTimerId));
@@ -1222,7 +1222,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
     public boolean keyPressed(KeyEvent keyEvent) {
         if(keyEvent.hasControlDown() && keyEvent.key() == GLFW.GLFW_KEY_S) {
             if(this.save()) {
-                SystemToast.add(this.minecraft.getToastManager(),
+                SystemToast.add(this.minecraft.gui.toastManager(),
                         SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                         Component.literal("Timer saved"),
                         Component.literal(selectedTimerId));
@@ -1234,7 +1234,7 @@ public class CustomTimerMakerScreen extends Screen implements ScreenConstants {
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
     //endregion
 }

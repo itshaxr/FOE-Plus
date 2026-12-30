@@ -4,7 +4,7 @@ import dannypx.foe.handler.logic.ConnectionHandler;
 import dannypx.foe.handler.logic.KeyBindHandler;
 import dannypx.foe.handler.renderer.ItemRendererHandler;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import dannypx.foe.config.Configs;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(GuiGraphics.class)
+@Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsMixin {
     /// A tooltip on one of FOE+'s menus has the menu's room, not the screen's (MenuScale).
     @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "guiWidth", at = @At("RETURN"))
@@ -30,7 +30,7 @@ public abstract class GuiGraphicsMixin {
 
     /// A tooltip about to be drawn, with its lines as they'll show (however it was made): for a pet wearing a skin,
     /// the server's frame (pictures in its font) recoloured in the skin's colours (SkinTooltip).
-    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "renderTooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             at = @org.spongepowered.asm.mixin.injection.At("HEAD"), argsOnly = true)
     private java.util.List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> foe$skinFrame(
             java.util.List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> lines) {
@@ -44,23 +44,24 @@ public abstract class GuiGraphicsMixin {
     }
 
     /// The tooltip drawn: a pet's price on its name's row (PetTooltipPrice), over the text.
-    @Inject(method = "renderTooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+    @Inject(method = "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;Z)V",
             at = @At("TAIL"))
     private void foe$petPrice(Font font, java.util.List<net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent> lines,
                               int x, int y, net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner positioner,
-                              net.minecraft.resources.Identifier style, CallbackInfo ci) {
-        GuiGraphics g = (GuiGraphics) (Object) this;
+                              net.minecraft.resources.Identifier style, boolean spaceAfterFirst, CallbackInfo ci) {
+        GuiGraphicsExtractor g = (GuiGraphicsExtractor) (Object) this;
         dannypx.foe.helper.Safe.run("pet tooltip price", () -> dannypx.foe.handler.renderer.PetTooltipPrice.draw(g, font));
     }
 
     /// Hovering something in chat: an item there (a shared item's [name]) gets what a menu's tooltip gets: a pet
     /// its price, a bait its worth (that one through the item's tooltip lines). A bait the server sends as text
     /// only (its name and lines, no item) gets its worth here, at your price for it.
-    @Inject(method = "renderComponentHoverEffect", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "componentHoverEffect", at = @At("HEAD"), cancellable = true)
     private void foe$chatHover(Font font, net.minecraft.network.chat.Style style, int x, int y, CallbackInfo ci) {
         if (style == null || !ConnectionHandler.instance().isOnServer() || !Configs.mainConfig.enableMod.get()) return;
         try {
-            if (style.getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowItem(ItemStack item)) {
+            if (style.getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowItem(net.minecraft.world.item.ItemStackTemplate shared)) {
+                ItemStack item = shared.create();
                 // only on the item's name, not anywhere on its message
                 if (dannypx.foe.helper.ChatHoverSpot.onName(style.getHoverEvent(), item.getHoverName().getString(), x, y) == Boolean.FALSE) {
                     ci.cancel();
@@ -79,7 +80,7 @@ public abstract class GuiGraphicsMixin {
                 boolean item = worth != null || (sent != null && text.getString().split("\n").length > 2);
                 if (item && dannypx.foe.helper.ChatHoverSpot.onName(style.getHoverEvent(), dannypx.foe.helper.ChatHoverSpot.firstLine(text), x, y) == Boolean.FALSE) {
                     if (sent != null) {
-                        GuiGraphics g = (GuiGraphics) (Object) this;
+                        GuiGraphicsExtractor g = (GuiGraphicsExtractor) (Object) this;
                         g.setTooltipForNextFrame(font, font.split(Component.literal(sent).withStyle(net.minecraft.ChatFormatting.GRAY), 300), x, y);
                     }
                     ci.cancel();
@@ -87,7 +88,7 @@ public abstract class GuiGraphicsMixin {
                 }
                 if (worth == null) dannypx.foe.handler.fetch.TooltipHandler.noteChatHover("text", text.getString());
                 if (worth != null) {
-                    GuiGraphics g = (GuiGraphics) (Object) this;
+                    GuiGraphicsExtractor g = (GuiGraphicsExtractor) (Object) this;
                     g.setTooltipForNextFrame(font, font.split(worth, Math.max(this.foe$width() / 2, 200)), x, y);
                     ci.cancel();
                 }
@@ -99,21 +100,19 @@ public abstract class GuiGraphicsMixin {
     }
 
     private int foe$width() {
-        return ((GuiGraphics) (Object) this).guiWidth();
+        return ((GuiGraphicsExtractor) (Object) this).guiWidth();
     }
 
     @Shadow public abstract Matrix3x2fStack pose();
 
-    @Shadow public abstract void drawString(Font font, Component component, int x, int y, int color, boolean shadow);
-
-    @Inject(method = "renderItemCount", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "itemCount", at = @At("HEAD"), cancellable = true)
     private void renderItemCountInject(Font font, ItemStack stack, int x, int y, String stackCountText, CallbackInfo ci) {
         if(ConnectionHandler.instance().isOnServer()
                 && Configs.mainConfig.enableMod.get()
                 && Configs.mixinConfig.guiGraphicsMixinRenderItemCount.get()
         ) {
             long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
-            GuiGraphics g = (GuiGraphics) (Object) this;
+            GuiGraphicsExtractor g = (GuiGraphicsExtractor) (Object) this;
             int depth = dannypx.foe.helper.Safe.depth(g.pose());
             try {
                 if(Configs.rendererConfig.useSmallStackCountNumber.get()) {
@@ -129,14 +128,14 @@ public abstract class GuiGraphicsMixin {
         }
     }
 
-    @Inject(method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;"))
+    @Inject(method = "itemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;pushMatrix()Lorg/joml/Matrix3x2fStack;"))
     private void renderItemDecorationsInject(Font font, ItemStack stack, int x, int y, String stackCountString, CallbackInfo ci) {
         if(ConnectionHandler.instance().isOnServer()
                 && Configs.mainConfig.enableMod.get()
                 && Configs.mixinConfig.guiGraphicsMixinRenderItemDecorations.get()
         ) {
             long _p = dannypx.foe.handler.logic.FoeProfiler.mark();
-            GuiGraphics g = (GuiGraphics) (Object) this;
+            GuiGraphicsExtractor g = (GuiGraphicsExtractor) (Object) this;
             // a marker that can't read an item (the server changed its lore) is skipped, never a crash
             int depth = dannypx.foe.helper.Safe.depth(g.pose());
             try {
@@ -163,5 +162,14 @@ public abstract class GuiGraphicsMixin {
             }
             dannypx.foe.handler.logic.FoeProfiler.end("items: markers on each item", _p);
         }
+    }
+
+    /// A tooltip's first line used to stand a little apart from the rest in every tooltip; since 26 only items' do. FOE+'s own
+    /// screens, and what it adds to chests and the inventory, keep it.
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "setTooltipForNextFrameInternal(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;ZZ)V", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+    private boolean foe$firstLineApart(boolean apart) {
+        var screen = net.minecraft.client.Minecraft.getInstance().gui.screen();
+        return apart || screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
+                || screen != null && screen.getClass().getName().startsWith("dannypx.foe.");
     }
 }

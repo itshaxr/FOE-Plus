@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dannypx.foe.screens.widget.SmallButtonBuilder;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -75,19 +75,19 @@ public class DefaultModScreen extends Screen implements ScreenConstants {
                 width - PADDING_HALF - 50 - PADDING_HALF - 50,
                 height - PADDING_HALF - BUTTON_HEIGHT,
                 50, BUTTON_HEIGHT,
-                button -> this.minecraft.setScreen(new DebugHandlerScreen(this.minecraft.screen)))
+                button -> this.minecraft.gui.setScreen(new DebugHandlerScreen(this.minecraft.gui.screen())))
                 .icon("Debug")
                 .color(0xFF800000)
                 .build();
     }
 
     @Override
-    public void render(@NonNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
     }
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
 }

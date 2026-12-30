@@ -9,7 +9,7 @@ import dannypx.foe.type.tracker.TrackerAction;
 import dannypx.foe.type.tracker.TrackerType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.CharacterEvent;
@@ -19,7 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.CommonColors;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -277,13 +277,13 @@ public class EditCustomTrackerWidget extends AbstractWidget implements ScreenCon
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         int entryStartY = getY() + headerHeight + PADDING + (editBoxHeight + PADDING) * 2;
 
         guiGraphics.fill(getX(), getY(), getRight(), getBottom(), 0x55000000);
-        guiGraphics.hLine(getX(), getRight(), getBottom(), CommonColors.GRAY);
-        guiGraphics.vLine(getX(), 0, getBottom(), CommonColors.GRAY);
-        guiGraphics.drawCenteredString(
+        guiGraphics.horizontalLine(getX(), getRight(), getBottom(), CommonColors.GRAY);
+        guiGraphics.verticalLine(getX(), 0, getBottom(), CommonColors.GRAY);
+        guiGraphics.centeredText(
                 minecraft.font,
                 header,
                 getX() + width / 2,
@@ -291,11 +291,11 @@ public class EditCustomTrackerWidget extends AbstractWidget implements ScreenCon
                 CommonColors.WHITE
         );
 
-        idEditBox.render(guiGraphics, mouseX, mouseY, delta);
-        useTrackerCheckbox.render(guiGraphics, mouseX, mouseY, delta);
-        isPersistentCheckbox.render(guiGraphics, mouseX, mouseY, delta);
-        trackerTypeButton.render(guiGraphics, mouseX, mouseY, delta);
-        defaultValueEditBox.render(guiGraphics, mouseX, mouseY, delta);
+        idEditBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        useTrackerCheckbox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        isPersistentCheckbox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        trackerTypeButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        defaultValueEditBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         if(defaultValueEditBox.isMouseOver(mouseX, mouseY)) {
             guiGraphics.setComponentTooltipForNextFrame(minecraft.font, List.of(
@@ -331,7 +331,7 @@ public class EditCustomTrackerWidget extends AbstractWidget implements ScreenCon
 
             LineEntry entry = entries.get(i);
             entry.setPosition(getX() + PADDING, entryY, width - PADDING - PADDING - scrollbarWidth - PADDING);
-            entry.render(guiGraphics, mouseX, mouseY, delta);
+            entry.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         }
 
         int totalContentHeight = entries.size() * LineEntry.HEIGHT;
@@ -665,18 +665,18 @@ public class EditCustomTrackerWidget extends AbstractWidget implements ScreenCon
             );
         }
 
-        public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-            actionIdEditBoxWidget.render(guiGraphics, mouseX, mouseY, delta);
-            trackerActionEditBoxWidget.render(guiGraphics, mouseX, mouseY, delta);
-            conditionEditBoxWidget.render(guiGraphics, mouseX, mouseY, delta);
-            valueToUseEditBoxWidget.render(guiGraphics, mouseX, mouseY, delta);
-            addButton.render(guiGraphics, mouseX, mouseY, delta);
-            deleteButton.render(guiGraphics, mouseX, mouseY, delta);
+        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+            actionIdEditBoxWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            trackerActionEditBoxWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            conditionEditBoxWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            valueToUseEditBoxWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            addButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            deleteButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
             this.renderTooltips(guiGraphics, mouseX, mouseY, delta);
         }
 
-        private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        private void renderTooltips(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
             if(actionIdEditBoxWidget.isMouseOver(mouseX, mouseY)) {
                 guiGraphics.setTooltipForNextFrame(minecraftClient.font, Component.literal("Action ID"), mouseX, mouseY);
             }

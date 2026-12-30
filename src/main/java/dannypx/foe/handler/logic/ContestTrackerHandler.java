@@ -370,7 +370,7 @@ public class ContestTrackerHandler {
     /// Where extra chat lines go (the chat window; swapped out in tests).
     java.util.function.Consumer<Component> chatSink = line -> {
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.gui != null) mc.gui.getChat().addMessage(line);
+        if (mc != null && mc.gui != null) mc.gui.hud.getChat().addClientSystemMessage(line);
     };
 
     /// A player chat message was shown: it ends any contest block.

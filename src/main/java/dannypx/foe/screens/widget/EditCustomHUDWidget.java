@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -247,13 +247,13 @@ public class EditCustomHUDWidget extends AbstractWidget implements ScreenConstan
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         int entryStartY = getY() + headerHeight + PADDING + (editBoxHeight + PADDING) * 2;
 
         guiGraphics.fill(getX(), getY(), getRight(), getBottom(), 0x55000000);
-        guiGraphics.hLine(getX(), getRight(), getBottom(), CommonColors.GRAY);
-        guiGraphics.vLine(getX(), 0, getBottom(), CommonColors.GRAY);
-        guiGraphics.drawCenteredString(
+        guiGraphics.horizontalLine(getX(), getRight(), getBottom(), CommonColors.GRAY);
+        guiGraphics.verticalLine(getX(), 0, getBottom(), CommonColors.GRAY);
+        guiGraphics.centeredText(
                 minecraft.font,
                 header,
                 getX() + width / 2,
@@ -262,7 +262,7 @@ public class EditCustomHUDWidget extends AbstractWidget implements ScreenConstan
         );
 
         // Draw scale text
-        guiGraphics.drawString(
+        guiGraphics.text(
                 minecraft.font,
                 "Scale",
                 getX() + width / 3,
@@ -271,11 +271,11 @@ public class EditCustomHUDWidget extends AbstractWidget implements ScreenConstan
                 true
         );
 
-        idEditBox.render(guiGraphics, mouseX, mouseY, delta);
-        scaleEditBox.render(guiGraphics, mouseX, mouseY, delta);
-        showBackgroundCheckBox.render(guiGraphics, mouseX, mouseY, delta);
-        showBarsCheckBox.render(guiGraphics, mouseX, mouseY, delta);
-        showElementCheckBox.render(guiGraphics, mouseX, mouseY, delta);
+        idEditBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        scaleEditBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        showBackgroundCheckBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        showBarsCheckBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        showElementCheckBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         guiGraphics.enableScissor(
                 getX() + PADDING,
@@ -294,7 +294,7 @@ public class EditCustomHUDWidget extends AbstractWidget implements ScreenConstan
 
             LineEntry entry = entries.get(i);
             entry.setPosition(getX() + PADDING, entryY, width - PADDING - PADDING - scrollbarWidth - PADDING);
-            entry.render(guiGraphics, mouseX, mouseY, delta);
+            entry.extractRenderState(guiGraphics, mouseX, mouseY, delta);
             renderedEntries.add(entry);
         }
 
@@ -568,24 +568,24 @@ public class EditCustomHUDWidget extends AbstractWidget implements ScreenConstan
             );
         }
 
-        public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-            editBoxWidget.render(guiGraphics, mouseX, mouseY, delta);
-            isCentreWidget.render(guiGraphics, mouseX, mouseY, delta);
-            isSmallWidget.render(guiGraphics, mouseX, mouseY, delta);
-            addButton.render(guiGraphics, mouseX, mouseY, delta);
-            deleteButton.render(guiGraphics, mouseX, mouseY, delta);
+        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+            editBoxWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            isCentreWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            isSmallWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            addButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            deleteButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
             this.renderTooltips(guiGraphics, mouseX, mouseY, delta);
         }
 
-        private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        private void renderTooltips(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
             if(editBoxWidget.isFocused()
                     && editBoxWidget.isMouseOver(mouseX, mouseY)) {
                 guiGraphics.setTooltipForNextFrame(minecraftClient.font, Component.literal("You can also use placeholders. See wiki"), mouseX, mouseY);
             }
         }
 
-        public void renderSuggestions(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        public void renderSuggestions(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
             editBoxWidget.renderSuggestions(guiGraphics, mouseX, mouseY);
         }
 

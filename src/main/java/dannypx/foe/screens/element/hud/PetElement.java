@@ -13,7 +13,7 @@ import dannypx.foe.type.StringStyle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -50,7 +50,7 @@ public class PetElement extends Element {
     static final int BAR_W = 40, HEIGHT = 42;
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         var cfg = Configs.hudConfig;
         if (!FoeRBoxes.shows(cfg.showPetElement.get(), isCopy)) return;
         float scale = FoeRBoxes.scale(cfg.petElementScale.get());
@@ -92,7 +92,7 @@ public class PetElement extends Element {
     }
 
     /// Draws the box at `x` (its left edge, or its right edge when `right`), `y`; returns how wide it came out.
-    private int draw(GuiGraphics g, Font font, int x, int y, boolean right) {
+    private int draw(GuiGraphicsExtractor g, Font font, int x, int y, boolean right) {
         int railX = right ? x - FoeRBoxes.BOX : x + FoeRBoxes.BOX;
         if (!InventoryHandler.instance().hasPet()) {
             Component none = Component.literal("No pet equipped").withStyle(ChatFormatting.GRAY);
@@ -159,7 +159,7 @@ public class PetElement extends Element {
         g.pose().pushMatrix();
         g.pose().translate(FoeRBoxes.inside(x, right), y + 3);
         g.pose().scale(1.5f, 1.5f);
-        g.renderItem(pet.getItemStack(), 0, 0);
+        g.item(pet.getItemStack(), 0, 0);
         g.pose().popMatrix();
         FoeRBoxes.rail(g, railX, y + 2, rail1, FoeRBoxes.RAIL_H, right, ring);
         FoeRBoxes.rail(g, railX, y + 16, rail2, FoeRBoxes.RAIL_H, right, ring);
@@ -173,7 +173,7 @@ public class PetElement extends Element {
             g.pose().pushMatrix();
             g.pose().translate(hx, y + 32.5f);
             g.pose().scale(HELD / 16f, HELD / 16f);
-            g.renderItem(held, 0, 0);
+            g.item(held, 0, 0);
             g.pose().popMatrix();
             // a size smaller than the lines above, centred in its bar
             g.pose().pushMatrix();

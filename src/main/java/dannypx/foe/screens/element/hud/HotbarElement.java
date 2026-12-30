@@ -13,7 +13,7 @@ import dannypx.foe.type.StringStyle;
 import dannypx.foe.type.tuple.Pair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -71,7 +71,7 @@ public class HotbarElement extends Element {
 
     //region Methods
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         int scaledWidth = (int) (Minecraft.getInstance().getWindow().getGuiScaledWidth() * (1 / dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.hotbarElementScale.get())));
         int scaledHeight = (int) (Minecraft.getInstance().getWindow().getGuiScaledHeight() * (1 / dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.hotbarElementScale.get())));
 
@@ -106,7 +106,7 @@ public class HotbarElement extends Element {
         guiGraphics.pose().popMatrix();
     }
 
-    private void renderHotbar(GuiGraphics guiGraphics, int x, int y) {
+    private void renderHotbar(GuiGraphicsExtractor guiGraphics, int x, int y) {
         //region Texture
         int hotbarX = 25;
         int hotbarY = 25;
@@ -119,7 +119,7 @@ public class HotbarElement extends Element {
         //endregion
     }
 
-    private void renderItems(GuiGraphics guiGraphics, Font font, int x, int y) {
+    private void renderItems(GuiGraphicsExtractor guiGraphics, Font font, int x, int y) {
         //region Items
         if(Minecraft.getInstance().player != null) {
             int itemX = 30;
@@ -132,7 +132,7 @@ public class HotbarElement extends Element {
                 ItemStack item = Minecraft.getInstance().player.getInventory().getNonEquipmentItems().get(i);
                 Pair<Boolean, TagObject> validatedItem = ValidateItem.isServerItem(item, true);
 
-                guiGraphics.renderItem(item, x + itemX + (18 * i), y + itemY);
+                guiGraphics.item(item, x + itemX + (18 * i), y + itemY);
 
                 // Pet markers (ported from FOECollab): this hotbar draws items itself, so the
                 // decoration hook that adds them elsewhere doesn't run here.
@@ -170,7 +170,7 @@ public class HotbarElement extends Element {
         //endregion
     }
 
-    private void renderSelector(GuiGraphics guiGraphics, int x, int y) {
+    private void renderSelector(GuiGraphicsExtractor guiGraphics, int x, int y) {
 
         if(Minecraft.getInstance().player != null) {
             //region Texture
@@ -187,7 +187,7 @@ public class HotbarElement extends Element {
         }
     }
 
-    private void renderSelectedItemName(GuiGraphics guiGraphics, Font font, int x, int y) {
+    private void renderSelectedItemName(GuiGraphicsExtractor guiGraphics, Font font, int x, int y) {
         if(Minecraft.getInstance().player != null) {
             int index = Minecraft.getInstance().player.getInventory().getSelectedSlot();
             ItemStack selectedStack = Minecraft.getInstance().player.getInventory().getNonEquipmentItems().get(index);
@@ -209,13 +209,13 @@ public class HotbarElement extends Element {
                 long time = Math.min(500, this.heldItemTooltipFade + 2000 - System.currentTimeMillis());
                 float alpha = Math.min((((float) time) / 500) * 255, 255);
                 if(alpha > 5f) {
-                    guiGraphics.drawStringWithBackdrop(font, selectedStack.getHoverName(), itemNameX, itemNameY, width, ARGB.color((int) alpha, CommonColors.WHITE));
+                    guiGraphics.textWithBackdrop(font, selectedStack.getHoverName(), itemNameX, itemNameY, width, ARGB.color((int) alpha, CommonColors.WHITE));
                 }
             }
         }
     }
 
-    private void renderParts(GuiGraphics guiGraphics, int x, int y) {
+    private void renderParts(GuiGraphicsExtractor guiGraphics, int x, int y) {
         //region Texture
         int gearX = 35;
 
@@ -236,14 +236,14 @@ public class HotbarElement extends Element {
             ItemStack pole = fishingRodTagObject.getPoleItem().isEmpty() ? ItemStack.EMPTY : fishingRodTagObject.getPoleItem().getFirst().getItemStack();
             ItemStack line = fishingRodTagObject.getLineItem().isEmpty() ? ItemStack.EMPTY : fishingRodTagObject.getLineItem().getFirst().getItemStack();
 
-            guiGraphics.renderItem(reel, x + partsX, y + partsY);
-            guiGraphics.renderItem(pole, x + partsX + 18, y + partsY);
-            guiGraphics.renderItem(line, x + partsX + 36, y + partsY);
+            guiGraphics.item(reel, x + partsX, y + partsY);
+            guiGraphics.item(pole, x + partsX + 18, y + partsY);
+            guiGraphics.item(line, x + partsX + 36, y + partsY);
         }
         //endregion
     }
 
-    private void renderArmor(GuiGraphics guiGraphics, int x, int y) {
+    private void renderArmor(GuiGraphicsExtractor guiGraphics, int x, int y) {
         //region Texture
         int gearX = 125;
 
@@ -263,14 +263,14 @@ public class HotbarElement extends Element {
             ItemStack leggings = Minecraft.getInstance().player.getItemBySlot(EquipmentSlot.LEGS);
             ItemStack boots = Minecraft.getInstance().player.getItemBySlot(EquipmentSlot.FEET);
 
-            guiGraphics.renderItem(chestplate, x + armorX, y + armorY);
-            guiGraphics.renderItem(leggings, x + armorX + 18, y + armorY);
-            guiGraphics.renderItem(boots, x + armorX + 36, y + armorY);
+            guiGraphics.item(chestplate, x + armorX, y + armorY);
+            guiGraphics.item(leggings, x + armorX + 18, y + armorY);
+            guiGraphics.item(boots, x + armorX + 36, y + armorY);
         }
         //endregion
     }
 
-    private void renderBait(GuiGraphics guiGraphics, Font font, int x, int y) {
+    private void renderBait(GuiGraphicsExtractor guiGraphics, Font font, int x, int y) {
         if(Minecraft.getInstance().player != null) {
             int partsX = 4;
             int partsY = 30;
@@ -292,7 +292,7 @@ public class HotbarElement extends Element {
                 );
                 //endregion
                 //region Items
-                guiGraphics.renderItem(bait.getItemStack(), x + partsX, y + partsY);
+                guiGraphics.item(bait.getItemStack(), x + partsX, y + partsY);
 
                 if(Configs.rendererConfig.showStackCountOnBait.get()) {
                     boolean isSmall = Configs.rendererConfig.useSmallStackCountNumber.get();

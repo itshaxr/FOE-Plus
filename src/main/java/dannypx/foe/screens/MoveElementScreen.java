@@ -16,7 +16,7 @@ import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedFloat;
 import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -421,7 +421,7 @@ public class MoveElementScreen extends Screen {
     private boolean partsOpen = false;
     private int partsX;
 
-    private void drawParts(GuiGraphics g, MovableBoxWidget box, int first, int last) {
+    private void drawParts(GuiGraphicsExtractor g, MovableBoxWidget box, int first, int last) {
         String id = box == null ? null : hudIds.get(box);
         List<String> parts = id == null ? List.of() : HudCombine.box(id);
         if (!partsOpen || parts.size() < 3) { partsOpen = false; return; }
@@ -455,7 +455,7 @@ public class MoveElementScreen extends Screen {
         return false;
     }
 
-    private void renderPartButtons(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderPartButtons(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         makePartButtons(mouseX, mouseY);
         if (partButtons.isEmpty()) return;
         g.nextStratum();
@@ -469,7 +469,7 @@ public class MoveElementScreen extends Screen {
 
     /// One part button: a dark square with an edge (green when it's on, white when pointed at) and its picture,
     /// drawn in pixels (a server's font can draw ▲ ▼ as something else).
-    static void drawPartButton(GuiGraphics g, net.minecraft.client.gui.Font font, int x, int y, String glyph, int colour, boolean on, boolean hot) {
+    static void drawPartButton(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, String glyph, int colour, boolean on, boolean hot) {
         int s = PartButton.SIZE;
         int edge = hot ? 0xFFF2F2F2 : on ? 0xFF6BE36B : 0xFFA8B4C0;
         g.fill(x, y, x + s, y + s, hot ? 0xF8505A60 : 0xF8181C20);
@@ -508,14 +508,14 @@ public class MoveElementScreen extends Screen {
                     g.fill(x + s - 4 - i, y + 3 + i, x + s - 3 - i, y + 4 + i, c);
                 }
             }
-            default -> g.drawString(font, glyph, x + (s - font.width(glyph)) / 2 + 1, y + 2, c, false);
+            default -> g.text(font, glyph, x + (s - font.width(glyph)) / 2 + 1, y + 2, c, false);
         }
     }
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
         before = snapshot();
-        if (event.button() == 0) {
+        if (event.button() == 1) {
             if (ink.click(event.x(), event.y())) return true;
             if (inside(card, event) || inside(list, event)) return true;
             if (inside(strip, event)) {
@@ -542,21 +542,21 @@ public class MoveElementScreen extends Screen {
         if (top != null && !otherUnder) {
             List<MovableBoxWidget> order = boxesBottomToTop();
             for (MovableBoxWidget w : order) if (w.visible && w.isMouseOver(event.x(), event.y())) top = w;
-            if (event.button() == 0) {
+            if (event.button() == 1) {
                 top.raise();
                 pick(top);
             }
             if (top.mouseClicked(event, doubled)) {
                 setFocused(top);
-                if (event.button() == 0) setDragging(true);
-                dragging = event.button() == 0 ? top : null;
+                if (event.button() == 1) setDragging(true);
+                dragging = event.button() == 1 ? top : null;
                 zoneBefore = zone(top);
                 pressed = new double[]{event.x(), event.y()};
                 moved = false;
                 return true;
             }
         }
-        if (event.button() == 0) pick(null);
+        if (event.button() == 1) pick(null);
         return super.mouseClicked(event, doubled);
     }
 
@@ -716,12 +716,12 @@ public class MoveElementScreen extends Screen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent e) {
-        if (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_Z && minecraft.hasControlDown()) {
+        if (e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_Z && minecraft.hasControlDown()) {
             undo();
             return true;
         }
-        int dx = e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT ? -1 : e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT ? 1 : 0;
-        int dy = e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_UP ? -1 : e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN ? 1 : 0;
+        int dx = e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_LEFT ? -1 : e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_RIGHT ? 1 : 0;
+        int dy = e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_UP ? -1 : e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_DOWN ? 1 : 0;
         if (dx != 0 || dy != 0) {
             MovableBoxWidget w = pickedBox();
             if (w != null && dragging == null) {
@@ -751,7 +751,7 @@ public class MoveElementScreen extends Screen {
 
     private static final int BAR = HudInk.BAR, GAP = 6;
 
-    private void drawTools(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawTools(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         MovableBoxWidget box = pickedBox();
         int cx = stripAt == null ? width / 2 : Math.round(stripAt[0] * width);
@@ -818,7 +818,7 @@ public class MoveElementScreen extends Screen {
         }));
         out.add(ink.buttons(ty, new String[]{"Undo", "Show / hide", "Presets"}, listOpen ? 1 : -1,
                 new String[]{undo.isEmpty() ? "Nothing to undo yet" : "Take back the last change (Ctrl + Z)", "Turn HUDs on or off", "Save this layout, or switch to another"},
-                new Runnable[]{this::undo, () -> { listOpen = !listOpen; sidewaysOpen = partsOpen = false; }, () -> minecraft.setScreen(new HudPresetsScreen(this))}, i -> i == 0 && undo.isEmpty()));
+                new Runnable[]{this::undo, () -> { listOpen = !listOpen; sidewaysOpen = partsOpen = false; }, () -> minecraft.gui.setScreen(new HudPresetsScreen(this))}, i -> i == 0 && undo.isEmpty()));
         out.add(ink.done(ty, this::onClose));
         // (a very small window: Done stays on the screen, Snap goes)
         if (HudInk.barWidth(out) > width - 8) out.remove(1);
@@ -838,7 +838,7 @@ public class MoveElementScreen extends Screen {
         List<HudInk.Group> out = new ArrayList<>();
         String id = hudIds.get(box);
         String name = less < 2 || id == null ? title(box) : HudCombine.name(id) + (HudCombine.box(id).size() > 1 ? " + " + (HudCombine.box(id).size() - 1) : "");
-        if (less < 3) out.add(new HudInk.Group(this.font.width(StudioScreen.bold(name)) + 4, x -> ink.g.drawString(this.font, StudioScreen.bold(name), x + 4, ty + 5, HudInk.TITLE, false)));
+        if (less < 3) out.add(new HudInk.Group(this.font.width(StudioScreen.bold(name)) + 4, x -> ink.g.text(this.font, StudioScreen.bold(name), x + 4, ty + 5, HudInk.TITLE, false)));
         ValidatedFloat scale = scales.get(box);
         if (scale != null) {
             float[] r = range(scale);
@@ -983,7 +983,7 @@ public class MoveElementScreen extends Screen {
     }
 
     /// The choices, each with a little picture and what it does.
-    private void drawSideways(GuiGraphics g, MovableBoxWidget box, int first, int last) {
+    private void drawSideways(GuiGraphicsExtractor g, MovableBoxWidget box, int first, int last) {
         if (!sidewaysOpen || box == null) return;
         String id = hudIds.get(box);
         Alignment a = box.element().alignment;
@@ -1046,7 +1046,7 @@ public class MoveElementScreen extends Screen {
         return out;
     }
 
-    private void drawList(GuiGraphics g, int cx, int first, int last) {
+    private void drawList(GuiGraphicsExtractor g, int cx, int first, int last) {
         list = AWAY;
         if (!listOpen) return;
         List<PanelElement> all = new ArrayList<>();
@@ -1165,13 +1165,13 @@ public class MoveElementScreen extends Screen {
     private void look(String id) {
         if (parentScreen instanceof HudEditorScreen e) {
             e.edit(id);
-            minecraft.setScreen(e);
-        } else minecraft.setScreen(HudEditorScreen.on(this, id));
+            minecraft.gui.setScreen(e);
+        } else minecraft.gui.setScreen(HudEditorScreen.on(this, id));
     }
 
     /// The hotbar is drawn here, to drag: not by the game too.
     public static boolean showsHotbar() {
-        return Minecraft.getInstance().screen instanceof MoveElementScreen;
+        return Minecraft.getInstance().gui.screen() instanceof MoveElementScreen;
     }
 
     @Override
@@ -1239,7 +1239,7 @@ public class MoveElementScreen extends Screen {
             @Override
             public void onConfig() {
                 Minecraft mc = Minecraft.getInstance();
-                mc.setScreen(icon ? CustomHudIconMakerScreen.on(mc.screen, id) : CustomHudMakerScreen.on(mc.screen, id));
+                mc.gui.setScreen(icon ? CustomHudIconMakerScreen.on(mc.gui.screen(), id) : CustomHudMakerScreen.on(mc.gui.screen(), id));
             }
         });
         float now = icon ? CustomHudIconDataHandler.instance().getCustomHudIconData().customHudIconDataList.get(id).getScale()
@@ -1527,16 +1527,16 @@ public class MoveElementScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.fill(0, 0, this.width, this.height, 0x59000000);
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         // the HUD boxes are drawn after the rest, each on its own layer, the last one clicked on top
         MovableBoxWidget.deferred = true;
         try {
-            super.render(guiGraphics, mouseX, mouseY, delta);
+            super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         } finally {
             MovableBoxWidget.deferred = false;
         }
@@ -1551,13 +1551,13 @@ public class MoveElementScreen extends Screen {
             e.render(guiGraphics);
             if (e instanceof dannypx.foe.screens.element.hud.PanelElement p) {
                 int[] r = dannypx.foe.screens.element.hud.PanelElement.COPY_DRAWN.get(p.lookId());
-                if (r != null) guiGraphics.renderOutline(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, 0x6655FF55);
+                if (r != null) guiGraphics.outline(r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, 0x6655FF55);
             }
         }
         guiGraphics.nextStratum();
 
         int bar = barStripHeight();
-        if (bar > 0 && tab == 2) guiGraphics.renderOutline(0, 0, this.width, bar, 0x99FFFFFF);
+        if (bar > 0 && tab == 2) guiGraphics.outline(0, 0, this.width, bar, 0x99FFFFFF);
         renderSize(guiGraphics);
         drawTools(guiGraphics, mouseX, mouseY);
         renderPartButtons(guiGraphics, mouseX, mouseY);
@@ -1566,7 +1566,7 @@ public class MoveElementScreen extends Screen {
 
     /// While Shift-dragging over another HUD: that one outlined green (and what will happen) or red (and why not).
     /// After a drop, what happened.
-    private void renderCombine(GuiGraphics g) {
+    private void renderCombine(GuiGraphicsExtractor g) {
         Component text = null;
         int tx = this.width / 2, ty = this.height / 2;
         MovableBoxWidget sideDrag = ctrlDragging();
@@ -1581,7 +1581,7 @@ public class MoveElementScreen extends Screen {
                 // the bar shows where it will sit: as tall as it is, as far down as you hold it (on one that's there
                 // already: a line where it goes among them)
                 if (ok) g.fill(side.x() - (side.h() == 0 ? 2 : 0), side.y() - (side.h() == 0 ? 1 : 2), side.x() + side.w() + (side.h() == 0 ? 2 : 0), side.y() + side.h() + (side.h() == 0 ? 1 : 2), colour);
-                g.renderOutline(target.getX() - 2, target.getY() - 2, target.getWidth() + 4, target.getHeight() + 4, colour);
+                g.outline(target.getX() - 2, target.getY() - 2, target.getWidth() + 4, target.getHeight() + 4, colour);
                 text = ok ? Component.literal("Let go to combine " + dannypx.foe.screens.element.hud.HudCombine.name(id) + " into "
                         + dannypx.foe.screens.element.hud.HudCombine.name(tid) + ", on its " + (side.left() ? "left" : "right") + side.words()).withStyle(ChatFormatting.GREEN)
                         : Component.literal(tid == null ? "That HUD can't have one beside it" : dannypx.foe.screens.element.hud.HudCombine.name(id) + " can't go beside "
@@ -1607,8 +1607,8 @@ public class MoveElementScreen extends Screen {
                 Spot spot = pair != null && pair[0].equals(into) ? spotIn(drawnOf(target, into), minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()), false) : null;
                 if (spot != null) g.fill(spot.x() - 2, spot.y() - 1, spot.x() + spot.w() + 2, spot.y() + 1, 0xFF55FF55);
                 int colour = pair != null ? 0xFF55FF55 : 0xFFFF5555;
-                g.renderOutline(target.getX() - 3, target.getY() - 3, target.getWidth() + 6, target.getHeight() + 6, colour);
-                g.renderOutline(target.getX() - 2, target.getY() - 2, target.getWidth() + 4, target.getHeight() + 4, colour);
+                g.outline(target.getX() - 3, target.getY() - 3, target.getWidth() + 6, target.getHeight() + 6, colour);
+                g.outline(target.getX() - 2, target.getY() - 2, target.getWidth() + 4, target.getHeight() + 4, colour);
                 text = pair != null
                         ? Component.literal("Let go to show " + dannypx.foe.screens.element.hud.HudCombine.name(pair[1]) + " inside "
                         + dannypx.foe.screens.element.hud.HudCombine.name(pair[0]) + (spot != null && spot.at() > 1 ? spot.words() : "")).withStyle(ChatFormatting.GREEN)
@@ -1769,7 +1769,7 @@ public class MoveElementScreen extends Screen {
         return percent(scale.get(), r[0], r[1]);
     }
 
-    private void renderSize(GuiGraphics g) {
+    private void renderSize(GuiGraphicsExtractor g) {
         if (sized == null || ink.dragging() || net.minecraft.util.Util.getMillis() - sizedAt > SIZE_SHOWN_MS) return;
         int cx, y;
         if (sized == Configs.hudConfig.topBarScale) {
@@ -1792,7 +1792,7 @@ public class MoveElementScreen extends Screen {
 
     @Override
     public void onClose() {
-        this.minecraft.setScreen(this.parentScreen);
+        this.minecraft.gui.setScreen(this.parentScreen);
     }
 
     @Override

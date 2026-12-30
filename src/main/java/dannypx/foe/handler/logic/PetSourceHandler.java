@@ -232,7 +232,7 @@ public final class PetSourceHandler {
     /// A pet menu (pets, merging, the pet shop, the auction house...) open right now.
     public void notePetMenu() {
         try {
-            var screen = net.minecraft.client.Minecraft.getInstance().screen;
+            var screen = net.minecraft.client.Minecraft.getInstance().gui.screen();
             if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
                 String title = ChatFormatting.stripFormatting(screen.getTitle().getString());
                 if (title != null && (title.toLowerCase(Locale.ROOT).contains("pet") || title.toLowerCase(Locale.ROOT).contains("auction")

@@ -10,7 +10,7 @@ import dannypx.foe.type.Alignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -83,7 +83,7 @@ public class TopBarElement extends Element {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         if (!shown() || !LoadingHandler.instance().isLoadingDone()) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -102,7 +102,7 @@ public class TopBarElement extends Element {
     /// Lays the bar out across `screenWidth` and draws it. The left comes with or without its level
     /// bar, the right in levels 0-2 (see [#rightText]) and the middle in levels 0-3 (see
     /// [#middleText]); the shorter ones are only built when the fuller ones don't fit.
-    public static void drawBar(GuiGraphics guiGraphics, Font font, int screenWidth, int alpha,
+    public static void drawBar(GuiGraphicsExtractor guiGraphics, Font font, int screenWidth, int alpha,
                                java.util.function.Function<Boolean, Component> lefts,
                                java.util.function.IntFunction<Component> middles,
                                java.util.function.IntFunction<Component> rights, Component community0) {
@@ -130,7 +130,7 @@ public class TopBarElement extends Element {
                 ? dannypx.foe.handler.fetch.ChummerHandler.instance().inRange() : null;
         // (in Move HUDs, what one looks like: it's where the chummer goes, so it has no box there)
         if (chummer == null && Configs.hudConfig.showChummerPanel.get() && Configs.hudConfig.chummerInTopBar.get()
-                && Minecraft.getInstance().screen instanceof dannypx.foe.screens.MoveElementScreen) chummer = dannypx.foe.handler.fetch.ChummerHandler.instance().sample();
+                && Minecraft.getInstance().gui.screen() instanceof dannypx.foe.screens.MoveElementScreen) chummer = dannypx.foe.handler.fetch.ChummerHandler.instance().sample();
         chummerRoom = middleX - leftEnd >= chummerWidth(font, dannypx.foe.handler.fetch.ChummerHandler.instance().sample()) + PADDING * 2;
         int chummerX = -1, chummerW = chummer == null ? 0 : chummerWidth(font, chummer);
         if (chummer != null && middleX - leftEnd >= chummerW + PADDING * 2) chummerX = leftEnd + (middleX - leftEnd - chummerW) / 2;
@@ -152,10 +152,10 @@ public class TopBarElement extends Element {
         }
 
         guiGraphics.fill(0, 0, screenWidth, PADDING * 2 + font.lineHeight, alpha);
-        guiGraphics.drawString(font, left, PADDING, PADDING, 0xFFFFFFFF, true);
-        guiGraphics.drawString(font, middle, middleX, PADDING, 0xFFFFFFFF, true);
-        guiGraphics.drawString(font, right, screenWidth - font.width(right) - PADDING, PADDING, 0xFFFFFFFF, true);
-        if (communityX >= 0) guiGraphics.drawString(font, community, communityX, PADDING, 0xFFFFFFFF, true);
+        guiGraphics.text(font, left, PADDING, PADDING, 0xFFFFFFFF, true);
+        guiGraphics.text(font, middle, middleX, PADDING, 0xFFFFFFFF, true);
+        guiGraphics.text(font, right, screenWidth - font.width(right) - PADDING, PADDING, 0xFFFFFFFF, true);
+        if (communityX >= 0) guiGraphics.text(font, community, communityX, PADDING, 0xFFFFFFFF, true);
         if (chummerX >= 0) drawChummer(guiGraphics, font, chummer, chummerX);
     }
 
@@ -207,7 +207,7 @@ public class TopBarElement extends Element {
     }
 
     /// The rarity's badge cut short: its first letter and its right edge, drawn at `x`, its top at `y`.
-    private static void drawShortBadge(GuiGraphics g, Font font, Component rarity, int x, int y) {
+    private static void drawShortBadge(GuiGraphicsExtractor g, Font font, Component rarity, int x, int y) {
         int w = font.width(rarity);
         if (w <= 0) return;
         if (w <= SHORT_LEFT + SHORT_RIGHT) {
@@ -224,16 +224,16 @@ public class TopBarElement extends Element {
     }
 
     /// The chummer's own model (the item the server shows on it), {@code size} pixels square.
-    private static void drawIcon(GuiGraphics g, dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo c, int x, int y, int size) {
+    private static void drawIcon(GuiGraphicsExtractor g, dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo c, int x, int y, int size) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(size / 16f, size / 16f);
-        g.renderItem(dannypx.foe.handler.fetch.ChummerHandler.instance().icon(c), 0, 0);
+        g.item(dannypx.foe.handler.fetch.ChummerHandler.instance().icon(c), 0, 0);
         g.pose().popMatrix();
     }
 
     /// The chummer at `x`, in the style picked (see {@link dannypx.foe.type.ChummerStyle}).
-    private static void drawChummer(GuiGraphics g, Font font, dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo c, int x) {
+    private static void drawChummer(GuiGraphicsExtractor g, Font font, dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo c, int x) {
         Component rarity = chummerRarity(c);
         Component time = chummerTime(c);
         int timeW = font.width(time);
@@ -243,19 +243,19 @@ public class TopBarElement extends Element {
                 if (b > 0) drawShortBadge(g, font, rarity, x, PADDING);
                 int ix = x + (b > 0 ? b + CHUMMER_GAP : 0);
                 drawIcon(g, c, ix, PADDING - 2, CHUMMER_ICON);
-                g.drawString(font, time, ix + CHUMMER_ICON + CHUMMER_GAP, PADDING, 0xFFFFFFFF, true);
+                g.text(font, time, ix + CHUMMER_ICON + CHUMMER_GAP, PADDING, 0xFFFFFFFF, true);
             }
             case SHORT_CORNER -> {
                 drawIcon(g, c, x + 2, PADDING - 3, CHUMMER_ICON_BIG);
                 drawShortBadge(g, font, rarity, x, PADDING + 5);
-                g.drawString(font, time, x + CHUMMER_ICON_BIG + 3, PADDING, 0xFFFFFFFF, true);
+                g.text(font, time, x + CHUMMER_ICON_BIG + 3, PADDING, 0xFFFFFFFF, true);
             }
             default -> {
                 int col = Math.max(font.width(rarity), timeW);
                 int cx = x + CHUMMER_ICON_BIG + CHUMMER_GAP;
                 drawIcon(g, c, x, PADDING - 3, CHUMMER_ICON_BIG);
                 PanelElement.drawText(g, font, rarity.getVisualOrderText(), cx + (col - font.width(rarity)) / 2, 3);
-                g.drawString(font, time, cx + (col - timeW) / 2, PADDING + 5, 0xFFFFFFFF, true);
+                g.text(font, time, cx + (col - timeW) / 2, PADDING + 5, 0xFFFFFFFF, true);
             }
         }
     }

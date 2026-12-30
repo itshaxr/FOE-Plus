@@ -2,7 +2,7 @@ package dannypx.foe.screens.widget;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -48,7 +48,7 @@ public class SortPanelWidget extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(@NotNull GuiGraphics g, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         Font font = Minecraft.getInstance().font;
         g.fill(x, y, x + w, y + h, EDGE);
@@ -56,7 +56,7 @@ public class SortPanelWidget extends AbstractWidget {
         g.fill(x + 1, y + 1, x + w - 1, y + HEAD, BAND);
         g.fill(x + 1, y + HEAD, x + w - 1, y + HEAD + 1, EDGE);
         Component title = getMessage().copy().withStyle(net.minecraft.ChatFormatting.BOLD);
-        g.drawString(font, title, x + (w - font.width(title)) / 2, y + 3, TITLE, false);
+        g.text(font, title, x + (w - font.width(title)) / 2, y + 3, TITLE, false);
         if (hint == null || hint.isEmpty()) return;
         g.fill(x + 1, y + hintTop, x + w - 1, y + hintTop + 1, RULE);
         int ly = y + hintTop + 4;
@@ -64,7 +64,7 @@ public class SortPanelWidget extends AbstractWidget {
             g.pose().pushMatrix();
             g.pose().translate(x + 4, ly);
             g.pose().scale(SMALL, SMALL);
-            g.drawString(font, line, 0, 0, HINT, false);
+            g.text(font, line, 0, 0, HINT, false);
             g.pose().popMatrix();
             ly += 7;
         }

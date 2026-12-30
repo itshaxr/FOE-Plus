@@ -5,7 +5,7 @@ import dannypx.foe.item.PetTagObject;
 import dannypx.foe.item.ValidateItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -166,10 +166,10 @@ public final class PetTooltipPrice {
     }
 
     /// After the tooltip is drawn: the price on its row, ending `inset` in from the box's right side.
-    public static void draw(GuiGraphics g, Font font) {
+    public static void draw(GuiGraphicsExtractor g, Font font) {
         if (price == null || !placed) return;
         int x = bx + bw - inset - font.width(price);
-        g.drawString(font, price, x, by + rowY, 0xFFFFFFFF, true);
+        g.text(font, price, x, by + rowY, 0xFFFFFFFF, true);
         price = null;
         placed = false;
     }

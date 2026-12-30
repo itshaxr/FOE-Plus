@@ -5,7 +5,7 @@ import dannypx.foe.helper.TextHelper;
 import dannypx.foe.type.tuple.Pair;
 import dannypx.foe.screens.DefaultModScreen;
 import dannypx.foe.screens.widget.ButtonListWidget;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -50,10 +50,10 @@ public class DebugHandlerScreen extends DefaultModScreen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         this.updateFields();
-        this.handlerList.render(guiGraphics, mouseX, mouseY, delta);
+        this.handlerList.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         this.renderHandlerFields(guiGraphics, mouseX, mouseY, delta);
     }
 
@@ -92,7 +92,7 @@ public class DebugHandlerScreen extends DefaultModScreen {
         return handlerList;
     }
 
-    private void renderHandlerFields(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    private void renderHandlerFields(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         if(selectedHandler != null) {
             AtomicInteger atomicInteger = new AtomicInteger(0);
             handlerFields.get(selectedHandler).forEach((name, value) -> {
@@ -108,7 +108,7 @@ public class DebugHandlerScreen extends DefaultModScreen {
                 int componentHeight = font.lineHeight;
                 int color = CommonColors.WHITE;
 
-                guiGraphics.drawString(font, component, componentx, componenty, color, true);
+                guiGraphics.text(font, component, componentx, componenty, color, true);
 
                 if(mouseX >= componentx && mouseX <= componentx + componentWidth
                         && mouseY >= componenty && mouseY <= componenty + componentHeight) {
@@ -145,7 +145,7 @@ public class DebugHandlerScreen extends DefaultModScreen {
 
             minecraftClient.keyboardHandler.setClipboard(json);
 
-            SystemToast.add(minecraftClient.getToastManager(),
+            SystemToast.add(minecraftClient.gui.toastManager(),
                     SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                     Component.literal("FOE+"),
                     Component.literal("Copied " + hoveredName + " JSON"));

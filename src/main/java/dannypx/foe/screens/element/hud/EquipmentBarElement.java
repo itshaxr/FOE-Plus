@@ -13,7 +13,7 @@ import dannypx.foe.type.tuple.Pair;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +37,7 @@ public class EquipmentBarElement extends Element {
     /// HUD layout so panels stay out of it.
     public static dannypx.foe.helper.HudLayout.Rect bounds() {
         Minecraft mc = Minecraft.getInstance();
-        if (!Configs.hudConfig.showEquipmentBar.get() || mc.player == null || !LoadingHandler.instance().isLoadingDone() || mc.options.hideGui) return null;
+        if (!Configs.hudConfig.showEquipmentBar.get() || mc.player == null || !LoadingHandler.instance().isLoadingDone() || mc.gui.hud.isHidden()) return null;
         if (FoeRHotbar.active()) return null;
         float scale = scale();
         int[] at = place(scale);
@@ -67,10 +67,10 @@ public class EquipmentBarElement extends Element {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         Minecraft mc = Minecraft.getInstance();
         if (!Configs.hudConfig.showEquipmentBar.get() || mc.player == null || !LoadingHandler.instance().isLoadingDone()) return;
-        if (mc.options.hideGui) return;
+        if (mc.gui.hud.isHidden()) return;
         // the FOE-R style's bottom bar shows the rod parts and armour itself
         if (FoeRHotbar.active()) return;
         float scale = scale();
@@ -82,7 +82,7 @@ public class EquipmentBarElement extends Element {
     }
 
     /// The bar with its top-left at x, y (at its own size; for the HUD mover too).
-    public static void drawAt(GuiGraphics guiGraphics, int left, int top) {
+    public static void drawAt(GuiGraphicsExtractor guiGraphics, int left, int top) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         int alpha = Math.round(Configs.hudConfig.equipmentBarOpacity.get() / 100f * 255f) << 24;
@@ -104,7 +104,7 @@ public class EquipmentBarElement extends Element {
         drawPart(guiGraphics, font, partsLeft + STEP * 2, top, alpha, line, "ʟ");
     }
 
-    private static void drawArmor(GuiGraphics guiGraphics, Font font, int x, int y, int alpha, ItemStack stack, String placeholder) {
+    private static void drawArmor(GuiGraphicsExtractor guiGraphics, Font font, int x, int y, int alpha, ItemStack stack, String placeholder) {
         String rarity = null;
         if (!stack.isEmpty()) {
             Pair<Boolean, TagObject> item = ValidateItem.isServerItem(stack, true);
@@ -113,7 +113,7 @@ public class EquipmentBarElement extends Element {
         drawBox(guiGraphics, font, x, y, alpha, stack, rarity, placeholder);
     }
 
-    private static void drawPart(GuiGraphics guiGraphics, Font font, int x, int y, int alpha, List<TagObject> part, String placeholder) {
+    private static void drawPart(GuiGraphicsExtractor guiGraphics, Font font, int x, int y, int alpha, List<TagObject> part, String placeholder) {
         if (part.isEmpty()) {
             drawBox(guiGraphics, font, x, y, alpha, ItemStack.EMPTY, null, placeholder);
         } else {
@@ -122,7 +122,7 @@ public class EquipmentBarElement extends Element {
         }
     }
 
-    private static void drawBox(GuiGraphics guiGraphics, Font font, int x, int y, int alpha, ItemStack stack, String rarity, String placeholder) {
+    private static void drawBox(GuiGraphicsExtractor guiGraphics, Font font, int x, int y, int alpha, ItemStack stack, String rarity, String placeholder) {
         guiGraphics.fill(x, y, x + BOX, y + BOX, alpha);
 
         int color = FoeLocations.rarityColor(rarity);
@@ -132,11 +132,11 @@ public class EquipmentBarElement extends Element {
         if (!stack.isEmpty()) {
             // rarity circles or squares, as on the hotbar
             dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawRarityCircle(guiGraphics, stack, x + 2, y + 2);
-            guiGraphics.renderItem(stack, x + 2, y + 2);
+            guiGraphics.item(stack, x + 2, y + 2);
             dannypx.foe.handler.renderer.ItemRendererHandler.instance().drawMaxRodPart(guiGraphics, stack, x + 2, y + 2);
         } else {
             Component text = Component.literal(placeholder).withStyle(ChatFormatting.GRAY);
-            guiGraphics.drawString(font, text, x + BOX / 2 - font.width(text) / 2, y + BOX / 2 - font.lineHeight / 2, 0xFFFFFFFF, true);
+            guiGraphics.text(font, text, x + BOX / 2 - font.width(text) / 2, y + BOX / 2 - font.lineHeight / 2, 0xFFFFFFFF, true);
         }
     }
 }

@@ -3,7 +3,7 @@ package dannypx.foe.screens.element.hud;
 import dannypx.foe.config.Configs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -62,12 +62,12 @@ public final class FoeRBoxes {
     }
 
     /// The box at `x` (its left edge; its right edge when `right`), `y`: a dark edge, the coloured ring, dark glass.
-    static void box(GuiGraphics g, int x, int y, boolean right, int ring) {
+    static void box(GuiGraphicsExtractor g, int x, int y, boolean right, int ring) {
         box(g, x, y, right, ring, BOX);
     }
 
     /// The same, `w` wide (the location's box is as wide as its weather needs).
-    static void box(GuiGraphics g, int x, int y, boolean right, int ring, int w) {
+    static void box(GuiGraphicsExtractor g, int x, int y, boolean right, int ring, int w) {
         int left = right ? x - w : x;
         g.fill(left, y, left + w, y + BOX, 0xFF0B0B0B);
         g.fill(left + 1, y + 1, left + w - 1, y + BOX - 1, 0xFF000000 | ring);
@@ -104,7 +104,7 @@ public final class FoeRBoxes {
 
     /// Draws the weather's pictures side by side from `x`, their top at `y` (a symbol without a picture as itself, in
     /// `color`).
-    static void drawWeather(GuiGraphics g, Font font, String weather, int x, int y, int color) {
+    static void drawWeather(GuiGraphicsExtractor g, Font font, String weather, int x, int y, int color) {
         for (int cp : weatherSymbols(weather)) {
             int i = weatherIcon(cp);
             if (i >= 0) {
@@ -113,7 +113,7 @@ public final class FoeRBoxes {
                 x += WEATHER_ICON + 1;
             } else {
                 String s = new String(Character.toChars(cp));
-                g.drawString(font, s, x, y + 2, 0xFF000000 | color, true);
+                g.text(font, s, x, y + 2, 0xFF000000 | color, true);
                 x += font.width(s) + 1;
             }
         }
@@ -126,7 +126,7 @@ public final class FoeRBoxes {
 
     /// A rail `len` long leaving the box at `x` (running right, or left when `right`): dark, fading to nothing, with
     /// a nib in the ring's colour where it starts.
-    static void rail(GuiGraphics g, int x, int y, int len, int h, boolean right, int ring) {
+    static void rail(GuiGraphicsExtractor g, int x, int y, int len, int h, boolean right, int ring) {
         for (int i = 0; i < len; i++) {
             float k = 1f - (float) i / len;
             // as see-through as the box's glass (its opacity setting), with or without a colour picked
@@ -143,13 +143,13 @@ public final class FoeRBoxes {
     }
 
     /// Text starting `TEXT_IN` from `from` (the rail's start), or ending there when `right`.
-    static void text(GuiGraphics g, Font font, Component text, int from, int y, boolean right) {
+    static void text(GuiGraphicsExtractor g, Font font, Component text, int from, int y, boolean right) {
         int x = right ? from - TEXT_IN - font.width(text) : from + TEXT_IN;
         PanelElement.drawText(g, font, text.getVisualOrderText(), x, y);
     }
 
     /// A level bar `w` wide, its top at `y`: the game's own look or FOE+'s (as picked for every XP bar).
-    static void levelBar(GuiGraphics g, int x, int y, int w, float fraction, int light, int dark, int c) {
+    static void levelBar(GuiGraphicsExtractor g, int x, int y, int w, float fraction, int light, int dark, int c) {
         if (GameXpBar.gameStyle()) PetPanelElement.drawGameBar(g, x, y - 3, w, fraction, c);
         else PetPanelElement.drawBar(g, x, y, w, fraction, GameXpBar.foeLight(light, c), GameXpBar.foeDark(dark, c), true, 2);
     }

@@ -5,9 +5,9 @@ import dannypx.foe.handler.logic.TradeLog;
 import dannypx.foe.helper.FoeLocations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -94,7 +94,7 @@ final class TradePage implements MenuPage {
 
     //region Drawing
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         List<TradeLog.Trade> shown = shown();
         if (picked != null && !TradeLog.trades().contains(picked)) picked = null;
@@ -122,7 +122,7 @@ final class TradePage implements MenuPage {
     }
 
     private void list(List<TradeLog.Trade> shown, int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int l = x + 9, r = x + w - 9;
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 2, SEC);
@@ -131,10 +131,10 @@ final class TradePage implements MenuPage {
         long net = 0;
         for (TradeLog.Trade t : all) net += t.net();
         Component n = StudioScreen.bold(String.format(Locale.ROOT, "%,d", all.size()));
-        g.drawString(font, n, l, y + 10, TITLE, false);
+        g.text(font, n, l, y + 10, TITLE, false);
         ink.text(all.size() == 1 ? "trade" : "trades", l + font.width(n) + 4, y + 10, SAY);
         Component sum = StudioScreen.bold(signed(net));
-        g.drawString(font, sum, r - font.width(sum), y + 10, net > 0 ? GREEN : net < 0 ? RED : SAY, false);
+        g.text(font, sum, r - font.width(sum), y + 10, net > 0 ? GREEN : net < 0 ? RED : SAY, false);
         if (ink.over(r - font.width(sum) - 2, y + 7, font.width(sum) + 4, 14)) ink.hint = "What you came out with over all of them, about";
 
         box(g, l, y + 24, r - l, FIELD, find.isFocused() ? SEC : 0xFF2D4C6A, WELL);
@@ -197,12 +197,12 @@ final class TradePage implements MenuPage {
     }
 
     private void face(String name, int x, int y, int size) {
-        PlayerFaceRenderer.draw(ink.g, skin(name), x, y, size, 0xFFFFFFFF);
+        PlayerFaceExtractor.extractRenderState(ink.g, skin(name), x, y, size, 0xFFFFFFFF);
     }
 
     /// The trade picked: who, when and where, both sides, and how you came out.
     private void trade(int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 2, SEC);
         TradeLog.Trade t = picked;
@@ -225,7 +225,7 @@ final class TradePage implements MenuPage {
             }
         });
         box(g, right - dw, y + 9, dw, FIELD, od || asked ? 0xFFC9555F : 0xFF8E3A42, asked ? 0xFF8E2A32 : od ? 0xFF6B2A34 : 0xFF51212A);
-        g.drawCenteredString(font, del, right - dw / 2, y + 14, 0xFFFFD6D6);
+        g.centeredText(font, del, right - dw / 2, y + 14, 0xFFFFD6D6);
         right -= dw + 6;
         if (!wide()) {
             ink.btn(right - 40, y + 9, 40, FIELD, "Back", false, false, true, "Back to your trades", () -> open = false);
@@ -233,12 +233,12 @@ final class TradePage implements MenuPage {
         }
         face(t.partner, l, y + 8, 20);
         Component who = StudioScreen.bold(t.partner);
-        if (l + 27 + font.width(who) <= right) g.drawString(font, who, l + 27, y + 9, TITLE, false);
+        if (l + 27 + font.width(who) <= right) g.text(font, who, l + 27, y + 9, TITLE, false);
         else ink.text(ink.fit(t.partner, right - l - 27), l + 27, y + 9, TITLE);
         String date = date(t.at);
         ink.text(ink.fit(date, right - l - 27), l + 27, y + 20, SAY);
         int ax = l + 27 + font.width(date) + 7;
-        if (t.place != null && ax + font.width(t.place) <= right) g.drawString(font, FoeLocations.styledName(t.place), ax, y + 20, 0xFFFFFFFF, false);
+        if (t.place != null && ax + font.width(t.place) <= right) g.text(font, FoeLocations.styledName(t.place), ax, y + 20, 0xFFFFFFFF, false);
 
         int top = y + 35, verdictH = 36, bottom = y + h - 8 - verdictH - 6, cw = (r - l - 6) / 2;
         gaveAt = new int[]{l, top, cw, bottom - top};
@@ -250,13 +250,13 @@ final class TradePage implements MenuPage {
 
     /// One side: its items (scrolling when there are more than fit), and its total. Returns the scroll.
     private int side(int[] at, String title, int colour, List<TradeLog.Entry> items, long low, long high, int scroll) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int x = at[0], y = at[1], w = at[2], h = at[3];
         box(g, x, y, w, h, CARD_EDGE, CARD);
         g.fill(x + 1, y, x + w - 1, y + 2, colour);
         int unpriced = 0;
         for (TradeLog.Entry e : items) if (!e.priced) unpriced++;
-        g.drawString(font, StudioScreen.bold(title), x + 7, y + 8, colour, false);
+        g.text(font, StudioScreen.bold(title), x + 7, y + 8, colour, false);
         String total = TradeLog.range(low, high) + (unpriced > 0 ? "+" : "");
         ink.right(total, x + w - 7, y + 8, TITLE);
         if (unpriced > 0 && ink.over(x + w - 7 - font.width(total), y + 6, font.width(total), 12)) ink.hint = unpriced + (unpriced == 1 ? " thing has" : " things have") + " no price set";
@@ -274,7 +274,7 @@ final class TradePage implements MenuPage {
             ItemStack pic = TradeLog.picture(e);
             if (pic != null && !pic.isEmpty()) {
                 try {
-                    g.renderItem(pic, x + 6, ry + 4);
+                    g.item(pic, x + 6, ry + 4);
                 } catch (RuntimeException ignored) {
                     // (a picture the pack hasn't)
                 }
@@ -287,7 +287,7 @@ final class TradePage implements MenuPage {
             // (a name too long for beside its price goes on under it, in place of what it is)
             List<FormattedCharSequence> over = cut.equals(name) ? List.of() : font.split(Component.literal(name), beside);
             if (over.size() == 2 && font.width(over.get(1)) <= right - (x + 27)) {
-                for (int k = 0; k < 2; k++) g.drawString(font, over.get(k), x + 27, ry + 4 + k * 10, 0xFF000000 | e.color, false);
+                for (int k = 0; k < 2; k++) g.text(font, over.get(k), x + 27, ry + 4 + k * 10, 0xFF000000 | e.color, false);
             } else {
                 ink.text(cut, x + 27, ry + 4, 0xFF000000 | e.color);
                 ink.text(ink.fit(sub, right - (x + 27)), x + 27, ry + 14, DIM);
@@ -306,7 +306,7 @@ final class TradePage implements MenuPage {
 
     /// How you came out, and the two sides against each other.
     private void verdict(TradeLog.Trade t, int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int v = t.verdict();
         box(g, x, y, w, h, v > 0 ? 0xFF2F8A4A : v < 0 ? 0xFF8E3A42 : CARD_EDGE, v > 0 ? 0xFF173D25 : v < 0 ? 0xFF3A1A22 : CARD);
         long lo = t.gotLow() - t.gaveHigh(), hi = t.gotHigh() - t.gaveLow();
@@ -315,7 +315,7 @@ final class TradePage implements MenuPage {
         Component bold = StudioScreen.bold(amount);
         if (font.width(words) + font.width(bold) > w - 16) words = v > 0 ? "Ahead by about " : v < 0 ? "Behind by about " : "About even";
         ink.text(words, x + 8, y + 8, TITLE);
-        g.drawString(font, bold, x + 8 + font.width(words), y + 8, v > 0 ? GREEN : RED, false);
+        g.text(font, bold, x + 8 + font.width(words), y + 8, v > 0 ? GREEN : RED, false);
         long gave = (t.gaveLow() + t.gaveHigh()) / 2, got = (t.gotLow() + t.gotHigh()) / 2;
         int bx = x + 8, bw = w - 16, by = y + h - 13;
         g.fill(bx, by, bx + bw, by + 6, 0xFF071220);

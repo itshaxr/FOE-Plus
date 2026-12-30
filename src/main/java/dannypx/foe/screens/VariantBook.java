@@ -5,7 +5,7 @@ import dannypx.foe.handler.store.VariantTracker;
 import dannypx.foe.handler.store.VariantTracker.Species;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -179,10 +179,10 @@ public final class VariantBook {
     }
 
     /// The variant's badge, centred on `cx`.
-    void badge(GuiGraphics g, Variant v, int cx, int y, int tint) {
+    void badge(GuiGraphicsExtractor g, Variant v, int cx, int y, int tint) {
         if (hasGlyph(v)) {
             int w = font().width(v.glyph());
-            g.drawString(font(), v.glyph(), cx - w / 2, y, tint, false);
+            g.text(font(), v.glyph(), cx - w / 2, y, tint, false);
         } else {
             int w = badgeWidth(v);
             g.blit(RenderPipelines.GUI_TEXTURED, v.picture(), cx - w / 2, y, 0f, 0f, w, 7, w, 7, tint);

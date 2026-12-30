@@ -9,14 +9,14 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean;
 import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -155,7 +155,7 @@ public final class PricePage implements MenuPage {
         EditBox b = new EditBox(font, 0, 0, 60, 10, Component.literal(label));
         b.setBordered(false);
         b.setMaxLength(longest);
-        if (digits) b.setFilter(t -> t.matches("\\d*"));
+        if (digits) dannypx.foe.compat.Edit.filter(b, t -> t.matches("\\d*"));
         b.setTextColor(TITLE);
         if (was != null) {
             b.setValue(was.getValue());
@@ -190,7 +190,7 @@ public final class PricePage implements MenuPage {
 
     //region Drawing
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         work();
         find.visible = false;
@@ -205,7 +205,7 @@ public final class PricePage implements MenuPage {
         g.fill(rx, y, rx + rw, y + h, PANEL);
         g.fill(rx, y, rx + rw, y + 2, SEC);
         if (groupsOpen && !wide()) {
-            ink.g.drawString(font, StudioScreen.bold("Groups"), rx + 9, y + 11, TITLE, false);
+            ink.g.text(font, StudioScreen.bold("Groups"), rx + 9, y + 11, TITLE, false);
             ink.btn(rx + rw - 9 - 42, y + 7, 42, FIELD, "Back", false, false, true, null, () -> groupsOpen = false);
             groups(rx + 5, y + 28, rw - 10, h - 32, Math.max(1, rw / 150));
         } else prices(rx + 9, rw - 18);
@@ -225,7 +225,7 @@ public final class PricePage implements MenuPage {
 
     /// The groups, under their headings (BAITS, ITEMS, YOURS), over `cols` columns.
     private void groups(int x, int y, int w, int h, int cols) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         Group[] gs = Group.values();
         int heads = cols == 1 ? 3 : 0, row = Math.max(13, Math.min(15, (h - heads * 11) / gs.length)), rows = (gs.length + cols - 1) / cols;
         int need = rows * row + heads * 11, each = w / cols;
@@ -249,7 +249,7 @@ public final class PricePage implements MenuPage {
     }
 
     private void groupRow(Group gr, int x, int y, int w, int row) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         boolean on = gr == group && !searching() && !groupsOpen;
         boolean o = ink.hot(x, y, w, row, null, () -> {
             group = gr;
@@ -267,8 +267,8 @@ public final class PricePage implements MenuPage {
         String badge = rarityGroup(gr) ? FishRarity.badgeOf(gr.label) : null;
         ItemStack icon = icons.get(gr);
         if (icon != null) item(icon, x + 6, y + (row - 16) / 2, 16);
-        if (gr == Group.MINE) g.drawString(font, StudioScreen.bold("$"), x + 11, ty, AMBER, false);
-        if (badge != null) g.drawString(font, badge, tx, ty - 1, 0xFFFFFFFF, false);
+        if (gr == Group.MINE) g.text(font, StudioScreen.bold("$"), x + 11, ty, AMBER, false);
+        if (badge != null) g.text(font, badge, tx, ty - 1, 0xFFFFFFFF, false);
         else ink.text(gr.label, tx, ty, on || o ? 0xFFFFFFFF : TEXT);
         ink.right(String.valueOf(counts.getOrDefault(gr, 0)), x + w - 7, ty, on ? SEC : DIM);
     }
@@ -284,7 +284,7 @@ public final class PricePage implements MenuPage {
     }
 
     private void prices(int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int hy = y + 8, top = y + 31, bottom = y + h - 7;
         // the heading, and the search over everything
         int tx = x;
@@ -296,13 +296,13 @@ public final class PricePage implements MenuPage {
         String badge = !searching() && rarityGroup(group) ? FishRarity.badgeOf(group.label) : null;
         int sw = Math.min(150, w / 2);
         if (badge != null) {
-            g.drawString(font, badge, tx, hy + 3, 0xFFFFFFFF, false);
+            g.text(font, badge, tx, hy + 3, 0xFFFFFFFF, false);
             tx += font.width(badge) + 5;
-            g.drawString(font, StudioScreen.bold("baits"), tx, hy + 4, TITLE, false);
+            g.text(font, StudioScreen.bold("baits"), tx, hy + 4, TITLE, false);
             tx += font.width(StudioScreen.bold("baits")) + 6;
         } else {
             Component t = StudioScreen.bold(name);
-            if (tx + font.width(t) < x + w - sw - 8) g.drawString(font, t, tx, hy + 4, TITLE, false);
+            if (tx + font.width(t) < x + w - sw - 8) g.text(font, t, tx, hy + 4, TITLE, false);
             else ink.text(ink.fit(name, x + w - sw - 8 - tx), tx, hy + 4, TITLE);
             tx += font.width(t) + 6;
         }
@@ -393,7 +393,7 @@ public final class PricePage implements MenuPage {
         for (int i = 0; i < rs.size(); i++) {
             Rarity r = rs.get(i);
             int cx = x + from + i % per * (each + 5), cy = y + i / per * 30;
-            ink.g.drawString(font, FishRarity.badgeOf(r.name()), cx, cy, 0xFFFFFFFF, false);
+            ink.g.text(font, FishRarity.badgeOf(r.name()), cx, cy, 0xFFFFFFFF, false);
             EditBox b = rarityBoxes.get(i);
             lay(b, cx, cy + 10, each, 14, 0xFF2D4C6A);
             ink.text("$", cx + 6, cy + 14, SAY);
@@ -417,7 +417,7 @@ public final class PricePage implements MenuPage {
     }
 
     private void card(WikiBaits.Bait b, EditBox price, int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         Long own = BaitPriceOverrides.get(b.name());
         Rarity r = rarityOf(b);
         boolean o = ink.over(x, y, w, h);
@@ -426,8 +426,8 @@ public final class PricePage implements MenuPage {
         List<FormattedCharSequence> lines = font.split(Component.literal(cardName(b)), w - 27 - priceW - 9);
         String badge = badged(b) ? FishRarity.badgeOf(b.rarity()) : null;
         int ty = y + (h - lines.size() * 10 - (badge != null ? 10 : 0)) / 2 + 1, colour = badge != null ? TITLE : 0xFF000000 | nameColor(b, r);
-        for (FormattedCharSequence l : lines) { g.drawString(font, l, x + 27, ty, colour, false); ty += 10; }
-        if (badge != null) g.drawString(font, badge, x + 27, ty, 0xFFFFFFFF, false);
+        for (FormattedCharSequence l : lines) { g.text(font, l, x + 27, ty, colour, false); ty += 10; }
+        if (badge != null) g.text(font, badge, x + 27, ty, 0xFFFFFFFF, false);
         int px = x + w - priceW - 5, py = y + (h - FIELD) / 2, cross = own != null ? 13 : 0;
         lay(price, px, py, priceW, 14, own != null ? 0xFF8A6A22 : 0xFF2D4C6A);
         price.setWidth(priceW - 14 - 3 - cross);
@@ -462,7 +462,7 @@ public final class PricePage implements MenuPage {
 
     private void item(ItemStack s, int x, int y, int room) {
         try {
-            ink.g.renderItem(s, x, y);
+            ink.g.item(s, x, y);
         } catch (RuntimeException ignored) {
             // (a picture the pack hasn't)
         }
@@ -476,7 +476,7 @@ public final class PricePage implements MenuPage {
         String reset = "Reset all";
         int bw = font.width(reset) + 16, bx = r - bw;
         if (!small || !groupsOpen) {
-            boolean o = ink.hot(bx, footY, bw, FOOT, "Every price back to how FOE+ starts", () -> ConfirmReset.restore(Minecraft.getInstance().screen,
+            boolean o = ink.hot(bx, footY, bw, FOOT, "Every price back to how FOE+ starts", () -> ConfirmReset.restore(Minecraft.getInstance().gui.screen(),
                     "every price here (the rarities, each bait, and your bait pack, chummer, shard, amulet and cryptid item prices)", () -> {
                         for (Rarity rr : rarities()) rr.price().accept(rr.start());
                         Configs.mainConfig.save();
@@ -485,7 +485,7 @@ public final class PricePage implements MenuPage {
                         stale = true;
                     }));
             box(ink.g, bx, footY, bw, FOOT, o ? 0xFFC9555F : 0xFF8E3A42, o ? 0xFF6B2A34 : 0xFF51212A);
-            ink.g.drawCenteredString(font, reset, bx + bw / 2, footY + 7, 0xFFFFD6D6);
+            ink.g.centeredText(font, reset, bx + bw / 2, footY + 7, 0xFFFFD6D6);
             r = bx - 12;
         }
         Object[][] all = {{"Value in tooltips", Configs.mainConfig.baitTooltipValue, "Hover a bait or item to see its worth"}, {"Total in chat", Configs.mainConfig.baitboxValueChat, "Adds up each bait pack you open"}};

@@ -11,7 +11,7 @@ import dannypx.foe.helper.WikiBaits;
 import dannypx.foe.item.FishingRodTagObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -19,7 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -435,7 +435,7 @@ final class BaitPage implements MenuPage {
         ink.g.pose().translate(x + off, y + off);
         ink.g.pose().scale(k, k);
         try {
-            ink.g.renderItem(s, 0, 0);
+            ink.g.item(s, 0, 0);
         } catch (RuntimeException ignored) {
             // (a picture the pack hasn't)
         }
@@ -470,7 +470,7 @@ final class BaitPage implements MenuPage {
 
     /// Everything but the text boxes themselves (widgets, drawn after this).
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         mx = mouseX;
         my = mouseY;
@@ -512,7 +512,7 @@ final class BaitPage implements MenuPage {
         if (footW < ow + 6) return;
         red(r - ew - 6 - ow, footY, ow, FOOT, reset, "Every change you made goes: back to the list FOE+ came with", () -> {
             Minecraft mc = Minecraft.getInstance();
-            ConfirmReset.restore(mc.screen, "the bait abuse list (every change you made to it)", () -> {
+            ConfirmReset.restore(mc.gui.screen(), "the bait abuse list (every change you made to it)", () -> {
                 BaitAbuse.reset();
                 pick(null);
             });
@@ -549,7 +549,7 @@ final class BaitPage implements MenuPage {
     private void red(int x, int y, int w, int h, String s, String tip, Runnable run) {
         boolean sureNow = s.equals("Sure?"), o = ink.hot(x, y, w, h, tip, run);
         box(ink.g, x, y, w, h, o || sureNow ? 0xFFC9555F : 0xFF8E3A42, sureNow ? 0xFF8E2A32 : o ? 0xFF6B2A34 : 0xFF51212A);
-        ink.g.drawCenteredString(font, s, x + w / 2, y + (h - 8) / 2 + 1, 0xFFFFD6D6);
+        ink.g.centeredText(font, s, x + w / 2, y + (h - 8) / 2 + 1, 0xFFFFD6D6);
     }
 
     /// One that asks "Sure?" and does it on the second click.
@@ -560,7 +560,7 @@ final class BaitPage implements MenuPage {
 
     //region The places
     private void places(List<String> places, int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 2, SEC);
         int foot = editing ? 22 : 0, room = h - 5 - foot, n = Math.max(1, places.size());
@@ -576,7 +576,7 @@ final class BaitPage implements MenuPage {
     }
 
     private void placeRow(String p, int x, int ry, int w, int row, String here, String q) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         boolean on = p.equalsIgnoreCase(at) && mode != Mode.PLACES && !searching(), found = q.isEmpty() || BaitAbuse.all().stream().anyMatch(e -> e.place.equalsIgnoreCase(p) && matches(e, q));
         boolean o = ink.hot(x, ry, w, row, null, () -> go(p));
         if (on) {
@@ -593,8 +593,8 @@ final class BaitPage implements MenuPage {
             room -= font.width("here") + 6;
         }
         if (!found) ink.text(ink.fit(p, room), tx, ty, OFF);
-        else if (font.width(p) <= room) g.drawString(font, placeName(p), tx, ty, 0xFFFFFFFF, true);
-        else g.drawString(font, placeName(ink.fit(p, room)), tx, ty, 0xFFFFFFFF, true);
+        else if (font.width(p) <= room) g.text(font, placeName(p), tx, ty, 0xFFFFFFFF, true);
+        else g.text(font, placeName(ink.fit(p, room)), tx, ty, 0xFFFFFFFF, true);
     }
 
     /// The places on a page of their own (a narrow window).
@@ -629,7 +629,7 @@ final class BaitPage implements MenuPage {
 
     //region The baits
     private void baits(int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int hy = y + 8, r = x + w;
         if (at.isEmpty()) {
             ink.centre("Your list is empty", x + w / 2, y + h / 2 - 9, TEXT);
@@ -672,8 +672,8 @@ final class BaitPage implements MenuPage {
             search(r - sw, hy, sw);
             free -= sw + 8;
         }
-        if (font.width(title) <= free) g.drawString(font, title, tx, hy + 4, 0xFFFFFFFF, true);
-        else g.drawString(font, placeName(ink.fit(place, free)), tx, hy + 4, 0xFFFFFFFF, true);
+        if (font.width(title) <= free) g.text(font, title, tx, hy + 4, 0xFFFFFFFF, true);
+        else g.text(font, placeName(ink.fit(place, free)), tx, hy + 4, 0xFFFFFFFF, true);
 
         // under them: what a bait pulls, or what can be done to the one picked
         int bottom = y + h - 8;
@@ -749,7 +749,7 @@ final class BaitPage implements MenuPage {
 
     /// One goal: its badge, the fish of it that live here, and its baits, best first.
     private void goal(String place, String goal, int x, int y, int w, int cardW, int high, boolean two, String rod) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         String rarity = rarityOf(goal), badge = FishRarity.badgeOf(rarity);
         int free = w;
         if (editing) {
@@ -766,7 +766,7 @@ final class BaitPage implements MenuPage {
             } else ink.hot(x, y - 3, Math.min(nameW, free), 14, "Click to change what these baits are for", () -> changeGoal(place, goal));
         }
         if (badge != null) {
-            g.drawString(font, badge, x, y, 0xFFFFFFFF, false);
+            g.text(font, badge, x, y, 0xFFFFFFFF, false);
             List<VariantTracker.Species> fish = fishOf(place, rarity);
             int fits = (w + 1) / 17, n = fish.size() > fits ? fits - 1 : fish.size();
             for (int i = 0; i < n; i++) fish(fish.get(i), x + i * 17, y + 11);
@@ -779,8 +779,8 @@ final class BaitPage implements MenuPage {
             }
         } else {
             Component title = StudioScreen.bold(goal);
-            if (font.width(title) <= free) g.drawString(font, title, x, y, 0xFF55FFFF, true);
-            else g.drawString(font, ink.fit(goal, free), x, y, 0xFF55FFFF, true);
+            if (font.width(title) <= free) g.text(font, title, x, y, 0xFF55FFFF, true);
+            else g.text(font, ink.fit(goal, free), x, y, 0xFF55FFFF, true);
             if (goal.toLowerCase(Locale.ROOT).contains("pet")) ink.text(ink.fit("The most pet XP", w), x, y + 14, DIM);
         }
         g.fill(x, y + HEAD - 4, x + w, y + HEAD - 3, LINE);
@@ -824,12 +824,12 @@ final class BaitPage implements MenuPage {
 
     /// One place in the order: a bait, or the ones tied for it, beside its number.
     private void card(List<BaitAbuse.Entry> es, String goal, int rank, int x, int y, int w, int h, int high, boolean two, String rod) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         boolean first = rank == 1, tied = es.size() > 1;
         box(g, x, y, w, h, first ? FIRST_EDGE : CARD_EDGE, CARD);
         g.fill(x + 1, y + 1, x + TAB, y + h - 1, first ? FIRST : WELL);
         Component n = StudioScreen.bold(String.valueOf(rank));
-        g.drawString(font, n, x + TAB / 2 + 1 - font.width(n) / 2, y + h / 2 - (tied ? 8 : 4), first ? 0xFFFFFFFF : TEXT, first);
+        g.text(font, n, x + TAB / 2 + 1 - font.width(n) / 2, y + h / 2 - (tied ? 8 : 4), first ? 0xFFFFFFFF : TEXT, first);
         if (tied) ink.centre("tie", x + TAB / 2 + 1, y + h / 2 + 3, first ? 0xFFC8F5EE : DIM);
         int rows = tied && two ? (es.size() + 1) / 2 : es.size(), cols = tied && two ? 2 : 1, each = (w - TAB) / cols;
         for (int i = 0; i < es.size(); i++) {
@@ -857,7 +857,7 @@ final class BaitPage implements MenuPage {
             boolean told = on && high2 + 11 + 4 <= eh && font.width("On your rod") <= ex + ew - 3 - nx;
             if (on && !told) g.fill(ex + ew - 3, ey + 3, ex + ew - 1, ey + eh - 3, GREEN);
             int ty = ey + (eh - high2 - (told ? 11 : 0)) / 2 + 1, colour = baitColour(e.bait);
-            for (FormattedCharSequence l : lines) { g.drawString(font, l, nx, ty, colour, false); ty += 10; }
+            for (FormattedCharSequence l : lines) { g.text(font, l, nx, ty, colour, false); ty += 10; }
             if (!e.condition.isBlank()) { ink.text(ink.fit(e.condition, ex + ew - 2 - nx), nx, ty + 1, AMBER); ty += 11; }
             if (told) ink.text("On your rod", nx, ty + 1, GREEN);
             else if (on && o) ink.hint = "On your rod";
@@ -867,7 +867,7 @@ final class BaitPage implements MenuPage {
 
     /// The bait pointed at: its picture, how likely it is to pull, and the fish here that it does.
     private void about(int x, int y, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         BaitAbuse.Entry e = shown != null && shown.place.equalsIgnoreCase(at) && BaitAbuse.all().contains(shown) ? shown : null;
         if (e == null) for (String goal : BaitAbuse.goals(at)) { e = BaitAbuse.of(at, goal).getFirst(); break; }
         if (e == null) return;
@@ -967,7 +967,7 @@ final class BaitPage implements MenuPage {
         if (find.visible && mode != Mode.PLACES) {
             int sw = wide() ? 134 : w;
             search(x + w - sw, y + 8, sw);
-            if (wide()) ink.g.drawString(font, StudioScreen.bold("Results"), x, y + 12, TITLE, false);
+            if (wide()) ink.g.text(font, StudioScreen.bold("Results"), x, y + 12, TITLE, false);
         } else search(x, y + 8, w);
         List<BaitAbuse.Entry> found = new ArrayList<>();
         for (String p : BaitAbuse.places()) for (String goal : BaitAbuse.goals(p)) for (BaitAbuse.Entry e : BaitAbuse.of(p, goal)) if (matches(e, q)) found.add(e);
@@ -993,10 +993,10 @@ final class BaitPage implements MenuPage {
             int bw = badge != null ? font.width(badge) : font.width(e.goal);
             boolean fits = tx + bw + 30 <= r;
             if (fits) {
-                if (badge != null) ink.g.drawString(font, badge, r - bw, cy + 16, 0xFFFFFFFF, false);
+                if (badge != null) ink.g.text(font, badge, r - bw, cy + 16, 0xFFFFFFFF, false);
                 else ink.text(e.goal, r - bw, cy + 16, 0xFF55FFFF);
             }
-            ink.g.drawString(font, placeName(ink.fit(e.place, r - tx - (fits ? bw + 5 : 0))), tx, cy + 16, 0xFFFFFFFF, false);
+            ink.g.text(font, placeName(ink.fit(e.place, r - tx - (fits ? bw + 5 : 0))), tx, cy + 16, 0xFFFFFFFF, false);
         }
         if (most > 0) bar(x + w - 3, top, see * (high + 4) - 4, see, rows, scroll, most);
     }
@@ -1040,7 +1040,7 @@ final class BaitPage implements MenuPage {
     }
 
     private void adding(int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int hy = y + 8, top = y + 31;
         Component title = StudioScreen.bold("Add a bait");
         String badge = FishRarity.badgeOf(rarityOf(addGoal));
@@ -1048,11 +1048,11 @@ final class BaitPage implements MenuPage {
         int words = font.width(title) + 8 + font.width(goal) + 6 + font.width(addPlace), sw = 134;
         if (words + 8 + sw > w) { sw = w; top += 20; }
         lay(name, x + w - sw, sw == w ? hy + 20 : hy, sw, "Find a bait");
-        g.drawString(font, title, x, hy + 4, TITLE, false);
+        g.text(font, title, x, hy + 4, TITLE, false);
         int tx = x + font.width(title) + 8;
-        g.drawString(font, goal, tx, badge != null ? hy + 3 : hy + 4, 0xFFFFFFFF, false);
+        g.text(font, goal, tx, badge != null ? hy + 3 : hy + 4, 0xFFFFFFFF, false);
         tx += font.width(goal) + 6;
-        if (x + w - (sw == w ? 0 : sw + 8) - tx > 20) g.drawString(font, placeName(ink.fit(addPlace, x + w - (sw == w ? 0 : sw + 8) - tx)), tx, hy + 4, 0xFFFFFFFF, true);
+        if (x + w - (sw == w ? 0 : sw + 8) - tx > 20) g.text(font, placeName(ink.fit(addPlace, x + w - (sw == w ? 0 : sw + 8) - tx)), tx, hy + 4, 0xFFFFFFFF, true);
 
         List<Pick> all = picks();
         int high = 25, room = y + h - 8 - top, cols = Math.max(1, (w - 3) / 118), see = Math.max(1, (room + 4) / (high + 4)), rows = (all.size() + cols - 1) / cols;
@@ -1070,7 +1070,7 @@ final class BaitPage implements MenuPage {
             item(picture(k.name()), cx + 5, cy + (high - 16) / 2, 16);
             List<FormattedCharSequence> lines = font.split(Component.literal(k.own() ? "+ Add \"" + k.name() + "\"" : k.name()), each - 30);
             int n = Math.min(2, lines.size()), ty = cy + (high - n * 10) / 2 + 1, c = k.own() ? PICKED : baitColour(k.name());
-            for (int l = 0; l < n; l++, ty += 10) g.drawString(font, lines.get(l), cx + 26, ty, k.here() ? c : dim(c), false);
+            for (int l = 0; l < n; l++, ty += 10) g.text(font, lines.get(l), cx + 26, ty, k.here() ? c : dim(c), false);
         }
         if (most > 0) bar(x + w - 3, top, see * (high + 4) - 4, see, rows, scroll, most);
     }
@@ -1082,9 +1082,9 @@ final class BaitPage implements MenuPage {
 
     //region Giving a name
     private void asking(int x, int w) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int hy = y + 8;
-        g.drawString(font, StudioScreen.bold(ask.title()), x, hy + 4, TITLE, false);
+        g.text(font, StudioScreen.bold(ask.title()), x, hy + 4, TITLE, false);
         int top = y + 31;
         most = 0;
         if (!ask.picks().isEmpty()) {
@@ -1097,11 +1097,11 @@ final class BaitPage implements MenuPage {
                 boolean o = ink.hot(cx, cy, each, high, null, () -> ask.done().accept(p));
                 box(g, cx, cy, each, high, o ? SEC : CARD_EDGE, o ? 0xFF1B3450 : CARD);
                 String badge = ask.goals() ? FishRarity.badgeOf(rarityOf(p)) : null;
-                if (badge != null) g.drawString(font, badge, cx + (each - font.width(badge)) / 2, cy + 9, 0xFFFFFFFF, false);
+                if (badge != null) g.text(font, badge, cx + (each - font.width(badge)) / 2, cy + 9, 0xFFFFFFFF, false);
                 else if (ask.goals()) ink.centre(p, cx + each / 2, cy + 9, 0xFF55FFFF);
                 else {
                     Component n = placeName(ink.fit(p, each - 8));
-                    g.drawString(font, n, cx + (each - font.width(n)) / 2, cy + 9, 0xFFFFFFFF, true);
+                    g.text(font, n, cx + (each - font.width(n)) / 2, cy + 9, 0xFFFFFFFF, true);
                 }
             }
             top += (Math.min(picks.size(), fits) + cols - 1) / cols * (high + 6) + 6;
@@ -1136,10 +1136,10 @@ final class BaitPage implements MenuPage {
         Drop d = drop();
         if (d == null) return;
         Slot s = d.by();
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         if (d.where() == 0) {
-            g.renderOutline(s.x(), s.y(), s.w(), s.h(), GREEN);
-            g.renderOutline(s.x() + 1, s.y() + 1, s.w() - 2, s.h() - 2, GREEN);
+            g.outline(s.x(), s.y(), s.w(), s.h(), GREEN);
+            g.outline(s.x() + 1, s.y() + 1, s.w() - 2, s.h() - 2, GREEN);
         } else if (s.two()) {
             int lx = d.where() < 0 ? s.x() - TAB - 4 : s.x() + s.w() + 1;
             g.fill(lx, s.y(), lx + 2, s.y() + s.h(), GREEN);
@@ -1152,7 +1152,7 @@ final class BaitPage implements MenuPage {
 
     /// The bait being dragged, at the mouse.
     private void ghost() {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.nextStratum();
         int gw = font.width(held.bait) + 32, gx = mx + 6, gy = my - 11;
         box(g, gx, gy, gw, 22, PICKED, 0xF01B3F60);

@@ -1,6 +1,6 @@
 package dannypx.foe.handler.renderer;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
@@ -30,7 +30,7 @@ public final class SkinTooltip {
         if (System.nanoTime() - hoveredAt > 250_000_000L) return null;
         // an item hovered in chat counts wherever chat is drawn
         if (fromChat) return hovered;
-        if (!(net.minecraft.client.Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>))
+        if (!(net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>))
             return null;
         return hovered;
     }
@@ -450,7 +450,7 @@ public final class SkinTooltip {
     }
 
     /// Draws the tooltip's box round the text at (x, y), w by h, framed in the skin's colours. True when drawn.
-    public static boolean draw(GuiGraphics g, int x, int y, int w, int h) {
+    public static boolean draw(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         int[] c = current();
         if (c == null) return false;
         int x0 = x - 3, y0 = y - 3, x1 = x + w + 3, y1 = y + h + 3;

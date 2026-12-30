@@ -4,7 +4,7 @@ import dannypx.foe.handler.logic.CommunityEventHandler;
 import dannypx.foe.handler.logic.CommunityRateHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -79,7 +79,7 @@ final class CommunityCatches {
 
     /// Draws the bar on its line (called by the panel just before each line).
     /// `right`: the box's right edge for text (the bar runs to it, however wide the box is), 0 when not known.
-    void beforeLine(GuiGraphics g, Font font, Component line, int x, int y, int right) {
+    void beforeLine(GuiGraphicsExtractor g, Font font, Component line, int x, int y, int right) {
         if (!line.getString().equals(BAR)) return;
         int w = right > x ? Math.max(font.width(line), right - x) : font.width(line);
         if (GameXpBar.gameStyle()) {

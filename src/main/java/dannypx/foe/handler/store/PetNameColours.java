@@ -256,7 +256,7 @@ public final class PetNameColours {
     /// Once a second while a menu is open: the pets in it (your pets menu, a chest, a trade).
     public static void tick() {
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) return;
+        if (!(mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) return;
         if (++tickCount % 20 != 0) return;
         for (var slot : screen.getMenu().slots) {
             ItemStack s = slot.getItem();

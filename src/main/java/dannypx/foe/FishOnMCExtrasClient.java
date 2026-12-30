@@ -24,8 +24,8 @@ import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.client.Minecraft;
@@ -210,7 +210,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
             if (screen instanceof net.minecraft.client.gui.screens.TitleScreen
                     && Configs.mainConfig.enableMod.get()
                     && Configs.mainConfig.useCustomTitleScreen.get()) {
-                minecraft.setScreen(new dannypx.foe.screens.FoeTitleScreen());
+                minecraft.gui.setScreen(new dannypx.foe.screens.FoeTitleScreen());
             }
         });
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
@@ -220,13 +220,13 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
             dannypx.foe.helper.Safe.run("item dump", () -> dannypx.foe.handler.logic.ItemDumpHandler.instance().onTooltip(stack));
             dannypx.foe.handler.logic.FoeProfiler.end("items: tooltips", _p);
         });
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register(this::onLivingEntityFeatureRenderingRegistrationCallback);
+        LivingEntityRenderLayerRegistrationCallback.EVENT.register(this::onLivingEntityFeatureRenderingRegistrationCallback);
 
         this.initHudRenderer();
     }
 
-    private void onLivingEntityFeatureRenderingRegistrationCallback(EntityType<? extends LivingEntity> entityType, LivingEntityRenderer<?,?,?> livingEntityRenderer, LivingEntityFeatureRendererRegistrationCallback.RegistrationHelper registrationHelper, EntityRendererProvider.Context context) {
-        if (entityType == EntityType.PLAYER && livingEntityRenderer instanceof AvatarRenderer<?> avatarRenderer) {
+    private void onLivingEntityFeatureRenderingRegistrationCallback(EntityType<? extends LivingEntity> entityType, LivingEntityRenderer<?,?,?> livingEntityRenderer, LivingEntityRenderLayerRegistrationCallback.RegistrationHelper registrationHelper, EntityRendererProvider.Context context) {
+        if (entityType == net.minecraft.world.entity.EntityTypes.PLAYER && livingEntityRenderer instanceof AvatarRenderer<?> avatarRenderer) {
             registrationHelper.register(RodCubeLayer.create(avatarRenderer));
         }
     }
@@ -239,7 +239,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         if(minecraftClient.options.guiScale().get() == 0) {
             minecraftClient.options.guiScale().set(3);
             minecraftClient.options.save();
-            minecraftClient.resizeDisplay();
+            minecraftClient.resizeGui();
         }
     }
 
@@ -449,7 +449,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
     }
 
     private void registerEntityModels() {
-        EntityModelLayerRegistry.registerModelLayer(FishingHookEntityModel.MODEL_LAYER, FishingHookEntityModel::generateModel);
-        EntityModelLayerRegistry.registerModelLayer(FishingHookEntityModel.ROUND_LAYER, FishingHookEntityModel::generateRoundModel);
+        ModelLayerRegistry.registerModelLayer(FishingHookEntityModel.MODEL_LAYER, FishingHookEntityModel::generateModel);
+        ModelLayerRegistry.registerModelLayer(FishingHookEntityModel.ROUND_LAYER, FishingHookEntityModel::generateRoundModel);
     }
 }

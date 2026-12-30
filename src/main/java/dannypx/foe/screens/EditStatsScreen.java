@@ -8,13 +8,13 @@ import dannypx.foe.item.FishTagObject;
 import dannypx.foe.item.PetTagObject;
 import dannypx.foe.item.TagObject;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -212,7 +212,7 @@ public class EditStatsScreen extends Screen implements MenuScale.Fits {
         box = new EditBox(font, c.x() + 4, c.y() + 2, c.w() - 8, 10, Component.literal("Number"));
         box.setBordered(false);
         box.setMaxLength(11);
-        box.setFilter(t -> t.matches("[\\d,]*"));
+        dannypx.foe.compat.Edit.filter(box, t -> t.matches("[\\d,]*"));
         box.setValue(String.valueOf(c.get().getAsInt()));
         box.setTextColor(SoundsScreen.TXT);
         addRenderableWidget(box);
@@ -312,14 +312,14 @@ public class EditStatsScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractBackground(g, mouseX, mouseY, delta);
         g.fill(0, 0, width, height, 0x60000000);
         SoundsScreen.card(g, px, py, pw, ph, SoundsScreen.BG);
         SoundsScreen.outline(g, px, py, pw, ph, SoundsScreen.LINE);
         g.fill(px + 12, py + 10, px + 15, py + 26, 0xFFFFAA00);
-        g.drawString(font, Component.literal("Edit Stats").withStyle(ChatFormatting.BOLD), px + 20, py + 10, SoundsScreen.TXT, false);
-        g.drawString(font, "Click any number to change it", px + 20, py + 21, SoundsScreen.DIM, false);
+        g.text(font, Component.literal("Edit Stats").withStyle(ChatFormatting.BOLD), px + 20, py + 10, SoundsScreen.TXT, false);
+        g.text(font, "Click any number to change it", px + 20, py + 21, SoundsScreen.DIM, false);
         g.fill(px + 10, py + 34, px + pw - 10, py + 35, SoundsScreen.LINE);
 
         g.enableScissor(px + 2, top, px + pw - 2, bottom);
@@ -337,14 +337,14 @@ public class EditStatsScreen extends Screen implements MenuScale.Fits {
         }
         String foot = before.isEmpty() ? "Changed numbers save straight away · Undo puts back this visit's changes"
                 : before.size() + (before.size() == 1 ? " number" : " numbers") + " changed · Undo puts them back";
-        g.drawString(font, font.plainSubstrByWidth(foot, pw - 24), px + 12, py + ph - 18, before.isEmpty() ? SoundsScreen.FAINT : 0xFFFFC857, false);
+        g.text(font, font.plainSubstrByWidth(foot, pw - 24), px + 12, py + ph - 18, before.isEmpty() ? SoundsScreen.FAINT : 0xFFFFC857, false);
     }
 
-    private void column(GuiGraphics g, List<Item> items, int x, String title, int mouseX, int mouseY) {
+    private void column(GuiGraphicsExtractor g, List<Item> items, int x, String title, int mouseX, int mouseY) {
         int y = top - scroll;
-        g.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), x, y, 0xFFFFAA00, false);
-        g.drawString(font, "CAUGHT", x + colW - 104, y, SoundsScreen.FAINT, false);
-        g.drawString(font, "DRY", x + colW - 36, y, SoundsScreen.FAINT, false);
+        g.text(font, Component.literal(title).withStyle(ChatFormatting.BOLD), x, y, 0xFFFFAA00, false);
+        g.text(font, "CAUGHT", x + colW - 104, y, SoundsScreen.FAINT, false);
+        g.text(font, "DRY", x + colW - 36, y, SoundsScreen.FAINT, false);
         g.fill(x, y + 10, x + colW, y + 11, SoundsScreen.LINE);
         y += HEAD;
         String side = title.equals("FISH") ? "L" : "R";
@@ -352,7 +352,7 @@ public class EditStatsScreen extends Screen implements MenuScale.Fits {
             Item it = items.get(i);
             if (it.gap()) { y += GAP; continue; }
             if (it.heading()) {
-                g.drawString(font, it.label(), x, y + 3, 0xFFFFFFFF, false);
+                g.text(font, it.label(), x, y + 3, 0xFFFFFFFF, false);
                 g.fill(x + font.width(it.label()) + 6, y + 7, x + colW, y + 8, SoundsScreen.LINE);
                 y += SUB;
                 continue;
@@ -369,14 +369,14 @@ public class EditStatsScreen extends Screen implements MenuScale.Fits {
 
     /// A number, right-aligned in its place: the open box's well instead while it's being typed in; a faint underline
     /// when pointed at (it can be clicked); a gold dot when changed this visit.
-    private void number(GuiGraphics g, int x, int y, int w, String id, String text, int colour, int mouseX, int mouseY) {
+    private void number(GuiGraphicsExtractor g, int x, int y, int w, String id, String text, int colour, int mouseX, int mouseY) {
         if (editing != null && editing.id().equals(id)) {
             SoundsScreen.card(g, x, y - 1, w, 12, WELL);
             SoundsScreen.outline(g, x, y - 1, w, 12, SoundsScreen.ACC);
             return;
         }
         int tx = x + w - 2 - font.width(text);
-        g.drawString(font, text, tx, y + 1, colour, false);
+        g.text(font, text, tx, y + 1, colour, false);
         boolean hot = mouseX >= x - 2 && mouseX < x + w && mouseY >= y - 1 && mouseY < y + LINE - 1 && mouseY >= top && mouseY < bottom;
         if (hot) g.fill(tx, y + 10, x + w - 2, y + 11, SoundsScreen.ACC);
         if (before.containsKey(id)) SoundsScreen.card(g, tx - 6, y + 3, 3, 3, 0xFFFFC857);
@@ -386,7 +386,7 @@ public class EditStatsScreen extends Screen implements MenuScale.Fits {
     @Override
     public void onClose() {
         if (box != null) { close(true); }
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
     }
 
     @Override

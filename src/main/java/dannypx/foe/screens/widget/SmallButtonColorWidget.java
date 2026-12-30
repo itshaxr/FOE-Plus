@@ -9,7 +9,7 @@ import dannypx.foe.screens.element.Element;
 import dannypx.foe.type.StringStyle;
 import dannypx.foe.type.tuple.Pair;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -65,21 +65,21 @@ class SmallButtonColorWidget extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         this.renderBox(guiGraphics);
         this.renderIcon(guiGraphics);
         this.requestCursor(guiGraphics);
     }
 
-    private void requestCursor(@NotNull GuiGraphics guiGraphics) {
+    private void requestCursor(@NotNull GuiGraphicsExtractor guiGraphics) {
         if(this.isHovered()) guiGraphics.requestCursor(CursorTypes.POINTING_HAND);
     }
 
-    private void renderBox(GuiGraphics guiGraphics) {
+    private void renderBox(GuiGraphicsExtractor guiGraphics) {
         (isHovered ? box_hover : box).value2().render(guiGraphics);
     }
 
-    private void renderIcon(GuiGraphics guiGraphics) {
+    private void renderIcon(GuiGraphicsExtractor guiGraphics) {
         Matcher m = PATTERN.matcher(icon.getString());
 
         if (m.matches()) {
@@ -91,7 +91,7 @@ class SmallButtonColorWidget extends AbstractWidget {
                     guiGraphics.pose().translate(getX() + ((float) width / 2) - 6, getY() + ((float) height / 2) - 6);
                     guiGraphics.pose().scale(12f / 16f, 12f / 16f);
 
-                    guiGraphics.renderItem(itemStack, 0, 0);
+                    guiGraphics.item(itemStack, 0, 0);
 
                     guiGraphics.pose().popMatrix();
                 }

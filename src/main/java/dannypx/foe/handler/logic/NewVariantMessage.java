@@ -29,7 +29,7 @@ public final class NewVariantMessage {
         Component place = placeName(location);
         net.minecraft.world.item.ItemStack icon = fish.getItemStack();
         Minecraft.getInstance().execute(() -> {
-            var chat = Minecraft.getInstance().gui.getChat();
+            var chat = Minecraft.getInstance().gui.hud.getChat();
             boolean gigantic = variant.equals(dannypx.foe.handler.store.VariantTracker.GIGANTIC);
             boolean candy = variant.equals("candycane");
             Component then = gigantic ? FoeChat.GIGANTIC_THEN : candy ? candyCane() : FoeChat.variantThen(variant);
@@ -44,10 +44,10 @@ public final class NewVariantMessage {
                         .append(Component.literal(have + "/" + of).withStyle(have >= of ? ChatFormatting.GREEN : ChatFormatting.GRAY))
                         .append(Component.literal(" ")).append(place.copy())
                         .append(Component.literal("!").withStyle(ChatFormatting.GRAY));
-                chat.addMessage(line);
+                chat.addClientSystemMessage(line);
             }
             if (of > 0 && have >= of && c.newVariantLocationDone.get()) {
-                chat.addMessage(FoeChat.prefix().append(Component.literal("All ").withStyle(ChatFormatting.GREEN))
+                chat.addClientSystemMessage(FoeChat.prefix().append(Component.literal("All ").withStyle(ChatFormatting.GREEN))
                         .append(badge.copy())
                         .append(Component.literal(" at ").withStyle(ChatFormatting.GREEN))
                         .append(place.copy())
@@ -62,7 +62,7 @@ public final class NewVariantMessage {
         Component name = fish.getName() == null ? Component.literal("?") : fish.getName().copy();
         net.minecraft.world.item.ItemStack icon = fish.getItemStack();
         Component line = bestLine(FoeChat.itemIcon(icon), name, lbWas, inWas, lb, in, Configs.hudConfig.catchPopupUnits.get() == dannypx.foe.type.PopupUnits.METRIC);
-        if (line != null) Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.getChat().addMessage(line));
+        if (line != null) Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(line));
     }
 
     /// The purple of the server's own "PB! You just caught a ..." line.

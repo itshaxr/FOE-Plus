@@ -14,9 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /// A pet is a player head: this is where one's drawn, already where and how the server holds it.
 @Mixin(PlayerHeadSpecialRenderer.class)
 public abstract class PlayerHeadSpecialRendererMixin {
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/PlayerSkinRenderCache$RenderInfo;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IIZI)V",
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/PlayerSkinRenderCache$RenderInfo;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IIZI)V",
             at = @At("HEAD"), cancellable = true, require = 0)
-    private void foe$pet(PlayerSkinRenderCache.RenderInfo info, ItemDisplayContext context, PoseStack pose, SubmitNodeCollector collector, int light, int overlay, boolean foil, int outline, CallbackInfo ci) {
-        if (info != null && Pet3D.draw(info.playerSkin(), pose, collector, light)) ci.cancel();
+    private void foe$pet(PlayerSkinRenderCache.RenderInfo info, PoseStack pose, SubmitNodeCollector collector, int light, int overlay, boolean foil, int outline, CallbackInfo ci) {
+        if (info != null && Pet3D.inHand(info.playerSkin(), pose, collector, light)) ci.cancel();
     }
 }

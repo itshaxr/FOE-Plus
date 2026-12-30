@@ -10,7 +10,7 @@ import dannypx.foe.type.BobberModel;
 import dannypx.foe.type.BobberShape;
 import dannypx.foe.type.BobberStyle;
 import dannypx.foe.type.CustomBobber;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -400,7 +400,7 @@ public class BobberScreen extends StudioScreen {
 
     /// Draws `what` (a style or a figure) turned by `yaw`, `size` by `size`, with `wet` rows from there down under water
     /// (below 0: none are).
-    private void picture(GuiGraphics g, Object key, Object what, int x, int y, int size, float yaw, float pitch, int wet, boolean always) {
+    private void picture(GuiGraphicsExtractor g, Object key, Object what, int x, int y, int size, float yaw, float pitch, int wet, boolean always) {
         int want = Math.max(16, Math.min(640, (int) Math.round(size * MenuScale.gui())));
         Picture p = pictures.computeIfAbsent(key, k -> new Picture());
         var tm = minecraft.getTextureManager();
@@ -460,7 +460,7 @@ public class BobberScreen extends StudioScreen {
 
     //region Drawing
     @Override
-    void draw(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         long now = net.minecraft.util.Util.getMillis();
         float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
@@ -482,9 +482,9 @@ public class BobberScreen extends StudioScreen {
             g.pose().pushMatrix();
             g.pose().translate(rx, wy + PAD + 2);
             g.pose().scale(2f, 2f);
-            g.drawString(font, bold(fit(style() == BobberStyle.CUSTOM ? "Your own bobber" : name(style()), rw / 2 - 20)), 0, 0, 0xFFFFFFFF, true);
+            g.text(font, bold(fit(style() == BobberStyle.CUSTOM ? "Your own bobber" : name(style()), rw / 2 - 20)), 0, 0, 0xFFFFFFFF, true);
             g.pose().popMatrix();
-            g.drawString(font, "Pick a part, then its color. Neon ones come out softer.", rx, wy + PAD + 22, DIM, false);
+            g.text(font, "Pick a part, then its color. Neon ones come out softer.", rx, wy + PAD + 22, DIM, false);
             field.draw(g, font, mouseX, mouseY);
             return;
         }
@@ -493,7 +493,7 @@ public class BobberScreen extends StudioScreen {
             box(g, rx + rw - fw, wy + PAD, fw, 22, find.isFocused() ? ACCENT : EDGE, WELL);
             FoeMainScreen.lens(g, rx + rw - fw + 6, wy + PAD + 8, DIM);
         }
-        if (tab == Tab.FIGURES) g.drawString(font, fit("In place of your bobber. Everyone with FOE+ sees it.", rw), rx, wy + PAD + 28, DIM, false);
+        if (tab == Tab.FIGURES) g.text(font, fit("In place of your bobber. Everyone with FOE+ sees it.", rw), rx, wy + PAD + 28, DIM, false);
 
         List<Object> all = cards();
         g.enableScissor(rx - 1, gridY, rx + rw + 1, gridY + gridH);
@@ -503,7 +503,7 @@ public class BobberScreen extends StudioScreen {
             card(g, all.get(i), cardX(i), y, over(mouseX, mouseY, cardX(i), y, cardW, cardH) && over(mouseX, mouseY, rx, gridY, rw, gridH), now);
         }
         g.disableScissor();
-        if (all.isEmpty()) g.drawCenteredString(font, "No bobber is called that", rx + rw / 2, gridY + gridH / 2 - 4, DIM);
+        if (all.isEmpty()) g.centeredText(font, "No bobber is called that", rx + rw / 2, gridY + gridH / 2 - 4, DIM);
         int most = mostScroll();
         if (most > 0) {
             int bh = Math.max(20, gridH * gridH / (gridH + most)), by = gridY + Math.round((gridH - bh) * scroll / most);
@@ -512,13 +512,13 @@ public class BobberScreen extends StudioScreen {
         }
         int y = wy + wh - PAD - Math.max(20, from.size() * 10) + (from.size() < 2 ? 6 : 1);
         for (var l : from) {
-            g.drawString(font, l, rx, y, SOFT, false);
+            g.text(font, l, rx, y, SOFT, false);
             y += 10;
         }
     }
 
     /// The lake with `show` floating on it.
-    private void water(GuiGraphics g, Object show, long now) {
+    private void water(GuiGraphicsExtractor g, Object show, long now) {
         g.enableScissor(lx, stageY, lx + lw, stageY + stageH);
         stage(g, false, lx, stageY, lw, stageH, 0.36f);
         float pop = Math.min(1f, (now - shownAt) / 220f);
@@ -549,15 +549,15 @@ public class BobberScreen extends StudioScreen {
         if (now - noteAt < 3500L && !note.isEmpty()) {
             int w = Math.min(lw - 12, font.width(note) + 14);
             box(g, lx + (lw - w) / 2, stageY + 7, w, 17, noteOk ? 0xFF2F9E57 : 0xFFB8434A, 0xF0071220);
-            g.drawCenteredString(font, fit(note, w - 8), lx + lw / 2, stageY + 12, noteOk ? GREEN : 0xFFFF9A9A);
+            g.centeredText(font, fit(note, w - 8), lx + lw / 2, stageY + 12, noteOk ? GREEN : 0xFFFF9A9A);
         } else if (now - turnedAt < 0 || turnedAt == 0L) {
             // (until you've turned it once)
-            g.drawCenteredString(font, "Drag to turn it", lx + lw / 2, stageY + stageH - 13, 0xB0FFFFFF);
+            g.centeredText(font, "Drag to turn it", lx + lw / 2, stageY + stageH - 13, 0xB0FFFFFF);
         }
     }
 
     /// Ripples running out from it: the far halves behind it, the near ones in front.
-    private void rings(GuiGraphics g, int cx, int cy, int size, float t, boolean far) {
+    private void rings(GuiGraphicsExtractor g, int cx, int cy, int size, float t, boolean far) {
         for (int k = 0; k < 3; k++) {
             float p = (t / 3.2f + k / 3f) % 1f, r = size * (0.2f + 0.36f * p);
             int a = (int) (190 * (1 - p) * Math.min(1f, p * 6)) << 24;
@@ -571,33 +571,33 @@ public class BobberScreen extends StudioScreen {
     }
 
     /// Its name, whether it's yours, and its size.
-    private void words(GuiGraphics g, Object show, boolean trying, int mouseX, int mouseY, long now) {
+    private void words(GuiGraphicsExtractor g, Object show, boolean trying, int mouseX, int mouseY, long now) {
         int y = stageY + stageH + 5;
-        g.drawString(font, bold(fit(name(show), lw - 6)), lx + 2, y, 0xFFFFFFFF, true);
+        g.text(font, bold(fit(name(show), lw - 6)), lx + 2, y, 0xFFFFFFFF, true);
         String state = tab == Tab.RECOLOUR ? "Not saved yet" : trying ? "Click it to use it" : "On your line";
         g.fill(lx + 2, y + 14, lx + 6, y + 18, trying ? 0xFFFFC23A : tab == Tab.RECOLOUR ? ACCENT : 0xFF4FD06A);
-        g.drawString(font, state, lx + 10, y + 12, trying ? 0xFFFFD87A : tab == Tab.RECOLOUR ? SOFT : GREEN, false);
+        g.text(font, state, lx + 10, y + 12, trying ? 0xFFFFD87A : tab == Tab.RECOLOUR ? SOFT : GREEN, false);
         // who made it
         String maker = show instanceof BobberModel m && m.maker() != null ? "Made by " + m.maker() : null;
         boolean beside = maker != null && 10 + font.width(state) + 8 + font.width(maker) <= lw - 2;
-        if (beside) g.drawString(font, maker, lx + lw - 2 - font.width(maker), y + 12, SOFT, false);
+        if (beside) g.text(font, maker, lx + lw - 2 - font.width(maker), y + 12, SOFT, false);
 
         // how big yours is drawn
         float v = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Configs.rendererConfig.bobberScale.get()));
         String size = (v == (int) v ? String.valueOf((int) v) : String.valueOf(v)) + "x";
         int[] s = slider();
         boolean hot = sliding || over(mouseX, mouseY, s[0] - 4, s[1] - 7, s[2] + 8, 15);
-        g.drawString(font, "Size", lx + 2, sizeY + 4, TEXT, false);
+        g.text(font, "Size", lx + 2, sizeY + 4, TEXT, false);
         int k = Math.round((v - SIZE_MIN) / (SIZE_MAX - SIZE_MIN) * s[2]);
         g.fill(s[0], s[1], s[0] + s[2], s[1] + 2, 0xFF34506C);
         g.fill(s[0], s[1], s[0] + k, s[1] + 2, ACCENT);
         box(g, s[0] + k - 3, s[1] - 4, 6, 10, hot ? 0xFFFEFEFE : 0xFF7CC8FF, 0xFF3A92D6);
-        g.drawString(font, size, lx + lw - 2 - font.width(size), sizeY + 4, TITLE, false);
+        g.text(font, size, lx + lw - 2 - font.width(size), sizeY + 4, TITLE, false);
         if (hot && !sliding) tip("How big your own bobber is drawn. Only you see it");
         // whether one with a front keeps turning to you
         {
             boolean over = over(mouseX, mouseY, lx, sizeY + 17, lw, 16);
-            g.drawString(font, "Turn to face you", lx + 2, sizeY + 21, over ? 0xFFFEFEFE : TEXT, false);
+            g.text(font, "Turn to face you", lx + 2, sizeY + 21, over ? 0xFFFEFEFE : TEXT, false);
             ToggleSwitch.draw(g, lx + lw - 28, sizeY + 18, 26, 13, Configs.rendererConfig.bobberFacesYou.get(), "bobber faces you");
             if (over) tip("Animals and figures keep turning to whoever cast them. Off: they sit still");
         }
@@ -605,7 +605,7 @@ public class BobberScreen extends StudioScreen {
             // (on a small screen the maker goes here instead)
             boolean credit = maker != null && !beside;
             String a = credit ? maker : figure() == BobberModel.OFF ? "Click a figure to use it" : null;
-            if (a != null) g.drawCenteredString(font, fit(a, lw - 4), lx + lw / 2, sizeY + 47, credit ? SOFT : DIM);
+            if (a != null) g.centeredText(font, fit(a, lw - 4), lx + lw / 2, sizeY + 47, credit ? SOFT : DIM);
         }
     }
 
@@ -613,7 +613,7 @@ public class BobberScreen extends StudioScreen {
         return new int[]{lx + 30, sizeY + 7, lw - 30 - 34};
     }
 
-    private void card(GuiGraphics g, Object o, int x, int y, boolean hot, long now) {
+    private void card(GuiGraphicsExtractor g, Object o, int x, int y, boolean hot, long now) {
         boolean on = o instanceof BobberModel m ? m == figure() : o == style() && figure() == BobberModel.OFF;
         int glow = on ? 0xFF4FD06A : hot ? 0xFF7CC8FF : 0xFF23425F;
         if (hot || on) box(g, x - 1, y - 1, cardW + 2, cardH + 2, glow & 0x60FFFFFF, 0);
@@ -626,7 +626,7 @@ public class BobberScreen extends StudioScreen {
         // (back as it was once you've left it)
         String name = name(o);
         g.fill(x + 1, y + cardH - 14, x + cardW - 1, y + cardH - 1, on ? 0xFF1C5437 : hot ? 0xFF1E4468 : 0xFF0D1A2A);
-        g.drawCenteredString(font, fit(name, cardW - 4), x + cardW / 2, y + cardH - 11, on || hot ? 0xFFFFFFFF : TEXT);
+        g.centeredText(font, fit(name, cardW - 4), x + cardW / 2, y + cardH - 11, on || hot ? 0xFFFFFFFF : TEXT);
         if (font.width(name) > cardW - 4 && hot) tip(name);
         if (on) {
             box(g, x + cardW - 15, y + 3, 12, 12, 0xFF1C5437, 0xFF4FD06A);
@@ -635,8 +635,8 @@ public class BobberScreen extends StudioScreen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
         // the parts' colours, on their buttons
         if (tab == Tab.RECOLOUR) for (Btn b : buttons) for (int i = 0; i < colours.length; i++)
             if (b.h() == 24 && b.text().equals(partName(i))) box(g, b.x() + 5, b.y() + 5, 14, 14, 0xFF071220, dannypx.foe.helper.Swatch.solid(colours[i]));
@@ -648,7 +648,7 @@ public class BobberScreen extends StudioScreen {
     public boolean mouseClicked(MouseButtonEvent e, boolean twice) {
         double mx = e.x(), my = e.y();
         if (super.mouseClicked(e, twice)) return true;
-        if (e.button() != 0) return false;
+        if (e.button() != 1) return false;
         if (find != null && over(mx, my, rx + rw - 130, wy + PAD, 130, 22)) {
             setFocused(find);
             return true;
@@ -728,7 +728,7 @@ public class BobberScreen extends StudioScreen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        if (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+        if (e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_ESCAPE) {
             // a step back first: out of the colours, out of the search
             if (tab == Tab.RECOLOUR) { tab(Tab.BOBBERS); return true; }
             if (!search.isEmpty() && find != null) { find.setValue(""); return true; }

@@ -14,7 +14,7 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedString;
 import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedNumber;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -244,7 +244,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         if (v == null) return "";
         if (v instanceof me.fzzyhmstrs.fzzy_config.util.EnumTranslatable t && v instanceof Enum<?> e) {
             String key = t.prefix() + "." + e.name();
-            if (I18n.exists(key)) return I18n.get(key);
+            if (net.minecraft.locale.Language.getInstance().has(key)) return I18n.get(key);
         }
         String s = v.toString();
         if (v instanceof Enum<?> e && s.equals(e.name())) {
@@ -355,7 +355,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     private static final net.minecraft.resources.Identifier SCENES = net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/settings_scenes.png");
     private static final int SCENE_W = 572, SCENE_ROWS = 8;
 
-    static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
+    static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge, int fill) {
         FoeMainScreen.box(g, x, y, w, h, edge, fill);
     }
 
@@ -433,18 +433,18 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
 
     public static void open(Object entry) {
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreen(at(mc.screen, entry));
+        mc.gui.setScreen(at(mc.gui.screen(), entry));
     }
 
     /// Opens on the topic `name` ("HUDs", "Items"...), or the first one.
     public static void openCategory(String name) {
         Minecraft mc = Minecraft.getInstance();
-        FoeSettingsScreen s = new FoeSettingsScreen(mc.screen);
+        FoeSettingsScreen s = new FoeSettingsScreen(mc.gui.screen());
         SettingsMap.Topic t = s.map.topic(name.equalsIgnoreCase("HUD") ? "HUDs" : name);
         s.topic = t == null ? s.map.topics.getFirst() : t;
         s.page = null;
         s.settle();
-        mc.setScreen(s);
+        mc.gui.setScreen(s);
     }
 
     /// Opens on the page with the group `fieldName` of `config` (a HUD's).
@@ -902,11 +902,11 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
 
     private static final dannypx.foe.screens.element.Element NONE = new dannypx.foe.screens.element.Element(0, 0, 0f, 0f, dannypx.foe.type.Alignment.TOP_LEFT, Component.empty(), true) {};
 
-    private void drawPreview(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawPreview(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = cx + cw - SIDE_W, w = SIDE_W, h = bodyH;
         g.fill(x, bodyY, x + w, bodyY + h, PANEL);
         g.fill(x, bodyY, x + w, bodyY + 2, topic.colour);
-        g.drawString(font, bold("How it looks"), x + 9, bodyY + 9, TITLE, false);
+        g.text(font, bold("How it looks"), x + 9, bodyY + 9, TITLE, false);
         int ax = x + 6, ay = bodyY + 24, aw = w - 12, ah = h - 30;
         // a lake at dusk behind it, as it'd sit over the game
         g.enableScissor(ax, ay, ax + aw, ay + ah);
@@ -920,9 +920,9 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
                 case ALBINO -> "Albino"; case MELANISTIC -> "Melanistic"; case TROPHY -> "Trophy";
                 case FABLED -> "Fabled"; case CANDY_CANE -> "Candy Cane";
             };
-            g.drawCenteredString(font, name + " · " + dannypx.foe.handler.renderer.VariantPulse.strength(v) + "%", ax + aw / 2, ay + ph + 16, TITLE);
-            g.drawCenteredString(font, "Point at another", ax + aw / 2, ay + ph + 30, SOFT);
-            g.drawCenteredString(font, "to see its pulse", ax + aw / 2, ay + ph + 40, SOFT);
+            g.centeredText(font, name + " · " + dannypx.foe.handler.renderer.VariantPulse.strength(v) + "%", ax + aw / 2, ay + ph + 16, TITLE);
+            g.centeredText(font, "Point at another", ax + aw / 2, ay + ph + 30, SOFT);
+            g.centeredText(font, "to see its pulse", ax + aw / 2, ay + ph + 40, SOFT);
             g.disableScissor();
             return;
         }
@@ -960,14 +960,14 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         }
         if (off) {
             g.fill(ax, ay, ax + aw, ay + ah, 0xF0071220);
-            g.drawCenteredString(font, bold("It's off"), ax + aw / 2, ay + ah / 2 - 18, TITLE);
+            g.centeredText(font, bold("It's off"), ax + aw / 2, ay + ah / 2 - 18, TITLE);
             int[] r = turnOnAt();
             boolean hot = over(mouseX, mouseY, r[0], r[1], r[2], r[3]);
             StudioScreen.paint(g, font, r[0], r[1], r[2], r[3], "Turn it on", false, true, true, hot);
         } else if (pw <= 0) {
             boolean in = page.id.equals("invwarning");
-            g.drawCenteredString(font, in ? "It shows in the" : "Nothing on it", ax + aw / 2, ay + ah / 2 - 9, SOFT);
-            g.drawCenteredString(font, in ? "Wrong Gear box now" : "right now", ax + aw / 2, ay + ah / 2 + 1, SOFT);
+            g.centeredText(font, in ? "It shows in the" : "Nothing on it", ax + aw / 2, ay + ah / 2 - 9, SOFT);
+            g.centeredText(font, in ? "Wrong Gear box now" : "right now", ax + aw / 2, ay + ah / 2 + 1, SOFT);
         }
         g.disableScissor();
     }
@@ -996,7 +996,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.fill(0, 0, width, height, 0x50000000);
         for (int i = 1; i <= 5; i++) box(g, wx - 2 - i, wy - i, ww + 4 + 2 * i, wh + 4 + 2 * i, ((int) (0x30 * (1 - i / 6f))) << 24, 0);
         box(g, wx - 2, wy - 2, ww + 4, wh + 4, FoeMainScreen.EDGE, RIM);
@@ -1016,8 +1016,8 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         for (Cell c : cells) if (seen(c.y(), c.h())) drawCell(g, c, off + c.y(), mouseX, mouseY);
         g.disableScissor();
         if (searching() && cards.isEmpty() && cells.isEmpty()) {
-            g.drawCenteredString(font, "Nothing here is called that", cx + cw / 2, bodyY + bodyH / 2 - 10, TEXT);
-            g.drawCenteredString(font, "Try one word, like moon, badge or tip", cx + cw / 2, bodyY + bodyH / 2 + 2, DIM);
+            g.centeredText(font, "Nothing here is called that", cx + cw / 2, bodyY + bodyH / 2 - 10, TEXT);
+            g.centeredText(font, "Try one word, like moon, badge or tip", cx + cw / 2, bodyY + bodyH / 2 + 2, DIM);
         }
         if (contentH > bodyH) {
             int x = cx + rowsW + 4, th = Math.max(16, bodyH * bodyH / contentH), ty = bodyY + (bodyH - th) * scroll / (contentH - bodyH);
@@ -1026,7 +1026,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         }
         if (hasPreview() && !narrow) drawPreview(g, mouseX, mouseY);
         drawFooter(g, mouseX, mouseY);
-        super.render(g, mouseX, mouseY, delta);   // the search and text boxes
+        super.extractRenderState(g, mouseX, mouseY, delta);   // the search and text boxes
         // (once the mouse has rested on something, so words don't jump over what you're reading)
         long now = net.minecraft.util.Util.getMillis();
         if (Math.abs(mouseX - tipX) + Math.abs(mouseY - tipY) > 2) {
@@ -1051,7 +1051,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         return y + h > scroll && y < scroll + bodyH;
     }
 
-    private void drawRail(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawRail(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int lh = logoH(), y = wy + 9;
         if (lh > 0) {
             FoeMainScreen.logo(g, wx + 10, y, rail - 20, lh);
@@ -1060,9 +1060,9 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         box(g, wx + 6, y, rail - 12, 20, find.isFocused() ? ACCENT : EDGE, 0xFF12263B);
         FoeMainScreen.lens(g, wx + 11, y + 6, DIM);
         if (wh >= 300) {
-            g.drawString(font, "Settings", wx + 8, wy + wh - 14, DIM, false);
+            g.text(font, "Settings", wx + 8, wy + wh - 14, DIM, false);
             String v = FoeMainScreen.version();
-            g.drawString(font, v, wx + rail - 8 - font.width(v), wy + wh - 14, DIM, false);
+            g.text(font, v, wx + rail - 8 - font.width(v), wy + wh - 14, DIM, false);
         }
         for (int i = 0; i < map.topics.size(); i++) {
             SettingsMap.Topic t = map.topics.get(i);
@@ -1074,7 +1074,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             } else if (hot) g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xFF12263B);
             int room = Math.min(24, r[3] - 2);
             FoeMainScreen.picture(g, t.icon, r[0] + 5, r[1] + (r[3] - room) / 2, room);
-            g.drawString(font, on ? bold(t.name) : Component.literal(t.name), r[0] + 10 + room, r[1] + (r[3] - 8) / 2 + 1, on ? 0xFFFFFFFF : hot ? TITLE : TEXT, false);
+            g.text(font, on ? bold(t.name) : Component.literal(t.name), r[0] + 10 + room, r[1] + (r[3] - 8) / 2 + 1, on ? 0xFFFFFFFF : hot ? TITLE : TEXT, false);
         }
     }
 
@@ -1089,7 +1089,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         return page != null && !searching() && !alone();
     }
 
-    private void drawHeader(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int y = wy + PAD;
         SettingsMap.Topic t = searching() ? null : topic;
         int colour = t == null ? ACCENT : t.colour;
@@ -1136,7 +1136,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], hot ? 0xFFFEFEFE : on ? 0xFF4CC46A : 0xFFB9C8D8);
             g.fill(r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1, hot ? 0xFF1D3A5A : 0xFF0B1828);
             String word = on ? "On" : "Off";
-            g.drawString(font, bold(word), r[0] + 9, r[1] + 8, on ? 0xFF8FF0A8 : TEXT, false);
+            g.text(font, bold(word), r[0] + 9, r[1] + 8, on ? 0xFF8FF0A8 : TEXT, false);
             ToggleSwitch.draw(g, r[0] + r[2] - 36, r[1] + 5, 28, 14, on, "head:" + page.name);
         }
         boolean big = font.width(bold(title)) * 2 <= room;
@@ -1144,13 +1144,13 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             g.pose().pushMatrix();
             g.pose().translate(tx, says.size() > 1 ? y + 3 : y + 6);
             g.pose().scale(2f, 2f);
-            g.drawString(font, bold(title), 0, 0, 0xFFFFFFFF, true);
+            g.text(font, bold(title), 0, 0, 0xFFFFFFFF, true);
             g.pose().popMatrix();
-        } else g.drawString(font, bold(font.plainSubstrByWidth(title, room - 10)), tx, says.size() > 1 ? y + 7 : y + 10, 0xFFFFFFFF, true);
+        } else g.text(font, bold(font.plainSubstrByWidth(title, room - 10)), tx, says.size() > 1 ? y + 7 : y + 10, 0xFFFFFFFF, true);
         for (int i = 0; i < Math.min(2, says.size()); i++) {
             int ly = y + (says.size() > 1 ? 21 + i * 10 : 27);
-            if (i == 1 && says.size() > 2) g.drawString(font, fit(rest(says, 1), room), tx, ly, TITLE, true);
-            else g.drawString(font, says.get(i), tx, ly, TITLE, true);
+            if (i == 1 && says.size() > 2) g.text(font, fit(rest(says, 1), room), tx, ly, TITLE, true);
+            else g.text(font, says.get(i), tx, ly, TITLE, true);
         }
         if (says.size() > 2 && over(mouseX, mouseY, tx, y + 4, room, HEADER - 8)) tip("", blurb);
     }
@@ -1170,26 +1170,26 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         return font.width(s) <= room ? s : font.plainSubstrByWidth(s, Math.max(0, room - font.width("…"))).stripTrailing() + "…";
     }
 
-    private void drawHead(GuiGraphics g, Head h, int y, int mouseX, int mouseY) {
+    private void drawHead(GuiGraphicsExtractor g, Head h, int y, int mouseX, int mouseY) {
         int x = cx + h.x();
         boolean hot = h.to() != null && over(mouseX, mouseY, x, y, font.width(bold(h.text())), 11) && inBody(mouseX, mouseY);
         int room = h.w();
         if (h.cols() != null) for (int i = 0; i < h.cols().size(); i++) {
             int[] at = h.colAt()[i];
             String s = h.cols().get(i);
-            g.drawString(font, s, cx + at[0] + (at[1] - font.width(s)) / 2, y + 2, DIM, false);
+            g.text(font, s, cx + at[0] + (at[1] - font.width(s)) / 2, y + 2, DIM, false);
             room = Math.min(room, at[0] - 6);
         }
         Component name = bold(h.text());
         if (font.width(name) > room) name = Component.literal(fit(h.text(), room));
-        g.drawString(font, name, x, y + 2, hot ? 0xFFFFFFFF : h.colour(), false);
+        g.text(font, name, x, y + 2, hot ? 0xFFFFFFFF : h.colour(), false);
         if (hot) {
             g.fill(x, y + 11, x + font.width(name), y + 12, 0xFFFEFEFE);
             tip("", "Open this page");
         }
     }
 
-    private void drawCard(GuiGraphics g, Card c, int y, int mouseX, int mouseY) {
+    private void drawCard(GuiGraphicsExtractor g, Card c, int y, int mouseX, int mouseY) {
         SettingsMap.Page p = c.page();
         int x = cx + c.x(), w = c.w(), h = c.h(), colour = p.topic.colour;
         boolean hot = over(mouseX, mouseY, x, y, w, h) && inBody(mouseX, mouseY);
@@ -1209,12 +1209,12 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         List<FormattedCharSequence> lines = c.words() ? font.split(Component.literal(p.blurb), room) : List.of();
         int fits = Math.min(lines.size(), Math.max(0, (h - 8 - 11) / 10));
         int ty = y + (h - 9 - fits * 10) / 2 + 1;
-        g.drawString(font, name, tx, ty, on ? TITLE : DIM, false);
+        g.text(font, name, tx, ty, on ? TITLE : DIM, false);
         for (int i = 0; i < fits; i++) {
             if (i == fits - 1 && fits < lines.size()) {
                 // the last line there's room for, with more to come
-                g.drawString(font, fit(rest(lines, i), room), tx, ty + 11 + i * 10, on ? SOFT : DIM, false);
-            } else g.drawString(font, lines.get(i), tx, ty + 11 + i * 10, on ? SOFT : DIM, false);
+                g.text(font, fit(rest(lines, i), room), tx, ty + 11 + i * 10, on ? SOFT : DIM, false);
+            } else g.text(font, lines.get(i), tx, ty + 11 + i * 10, on ? SOFT : DIM, false);
         }
         if (sw != null) {
             ToggleSwitch.draw(g, sw[0], sw[1], sw[2], sw[3], on, "card:" + p.name);
@@ -1247,7 +1247,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         return new int[]{left - 14, y + c.h() / 2 - 5, 11, 11};
     }
 
-    private void drawCell(GuiGraphics g, Cell c, int y, int mouseX, int mouseY) {
+    private void drawCell(GuiGraphicsExtractor g, Cell c, int y, int mouseX, int mouseY) {
         SettingsMap.Line l = c.line();
         int x = cx + c.x(), w = c.w(), h = c.h();
         boolean live = inBody(mouseX, mouseY), hot = live && over(mouseX, mouseY, x, y, w, h);
@@ -1261,8 +1261,8 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         int tx = first ? x + 37 : x + 8, room = first ? x + w - 4 - tx : left - 6 - tx;
         String name = fit(l.name, room);
         int ty = y + (h - 9 - c.words().size() * 10) / 2 + 1;
-        g.drawString(font, name, tx, ty, TITLE, false);
-        for (int i = 0; i < c.words().size(); i++) g.drawString(font, c.words().get(i), tx, ty + 11 + i * 10, DIM, false);
+        g.text(font, name, tx, ty, TITLE, false);
+        for (int i = 0; i < c.words().size(); i++) g.text(font, c.words().get(i), tx, ty + 11 + i * 10, DIM, false);
 
         if (hot) {
             for (Node n : l.all()) if (pulseVariant(n.entry) != null) pulsed = pulseVariant(n.entry);
@@ -1291,12 +1291,12 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     }
 
     /// An option's control, `w` wide with its middle at `mid`.
-    private void control(GuiGraphics g, SettingsMap.Line l, Node n, int x, int mid, int w, boolean live, int mouseX, int mouseY) {
+    private void control(GuiGraphicsExtractor g, SettingsMap.Line l, Node n, int x, int mid, int w, boolean live, int mouseX, int mouseY) {
         Object v = get(n.entry);
         boolean hot = live && over(mouseX, mouseY, x, mid - 8, w, 16);
         if (l.placeY != null) {
             String at = v + "%, " + get(l.placeY.entry) + "%";
-            g.drawString(font, at, x + w - 48 - font.width(at), mid - 4, DIM, false);
+            g.text(font, at, x + w - 48 - font.width(at), mid - 4, DIM, false);
             button(g, x + w - 44, mid - 8, 44, 16, "Move", live, mouseX, mouseY);
             return;
         }
@@ -1309,7 +1309,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
                     g.fill(x + 5 + i, mid + d * i, x + 6 + i, mid + 1 + d * i, back ? 0xFFFEFEFE : SOFT);
                     g.fill(x + w - 6 - i, mid + d * i, x + w - 5 - i, mid + 1 + d * i, hot && !back ? 0xFFFEFEFE : SOFT);
                 }
-                g.drawCenteredString(font, fit(choiceName(v), w - 24), x + w / 2, mid - 4, TITLE);
+                g.centeredText(font, fit(choiceName(v), w - 24), x + w / 2, mid - 4, TITLE);
             }
             case SLIDER -> {
                 double lo = min(n.entry), hi = max(n.entry), d = ((Number) v).doubleValue();
@@ -1319,17 +1319,17 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
                 g.fill(x, mid - 1, x + k, mid + 1, ACCENT);
                 box(g, x + k - 3, mid - 5, 6, 10, hot || dragging == n ? 0xFFFEFEFE : 0xFF7CC8FF, 0xFF3A92D6);
                 String s = number(v, n);
-                g.drawString(font, s, x + w - font.width(s), mid - 4, TITLE, false);
+                g.text(font, s, x + w - font.width(s), mid - 4, TITLE, false);
             }
             case KEY -> {
                 boolean waiting = listening == n;
                 box(g, x, mid - 7, w, 14, waiting || hot ? ACCENT : EDGE, WELL);
                 if (waiting) {
-                    if ((net.minecraft.util.Util.getMillis() / 400) % 2 == 0) g.drawCenteredString(font, Component.literal("> Press a key <").withStyle(ChatFormatting.YELLOW), x + w / 2, mid - 4, TITLE);
+                    if ((net.minecraft.util.Util.getMillis() / 400) % 2 == 0) g.centeredText(font, Component.literal("> Press a key <").withStyle(ChatFormatting.YELLOW), x + w / 2, mid - 4, TITLE);
                 } else {
                     boolean none = v instanceof me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound;
                     String key = none ? "Not set" : v instanceof me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybind kb ? kb.keybind().getString() : "?";
-                    g.drawCenteredString(font, fit(key, w - 6), x + w / 2, mid - 4, none ? OFF : TITLE);
+                    g.centeredText(font, fit(key, w - 6), x + w / 2, mid - 4, none ? OFF : TITLE);
                 }
             }
             case COLOR -> {
@@ -1339,7 +1339,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
                 boolean none = own && (n.entry == dannypx.foe.config.Configs.hudConfig.catchPopupBorderColor || n.entry == dannypx.foe.config.Configs.hudConfig.petPopupBorderColor);
                 box(g, x, mid - 7, w, 14, hot ? ACCENT : EDGE, WELL);
                 g.fill(x + 2, mid - 5, x + 18, mid + 5, none ? WELL : dannypx.foe.helper.Swatch.solid(rgb));
-                g.drawString(font, fit(none ? "No box" : own ? "Default" : String.format(Locale.ROOT, "#%06X", rgb), w - 23), x + 22, mid - 4, own ? DIM : TITLE, false);
+                g.text(font, fit(none ? "No box" : own ? "Default" : String.format(Locale.ROOT, "#%06X", rgb), w - 23), x + 22, mid - 4, own ? DIM : TITLE, false);
             }
             case TEXT -> box(g, x, mid - 7, w, 14, boxes.get(n) != null && boxes.get(n).isFocused() || hot ? ACCENT : EDGE, WELL);
             case OPEN -> button(g, x, mid - 8, w, 16, "Open", live, mouseX, mouseY);
@@ -1347,10 +1347,10 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         }
     }
 
-    private void button(GuiGraphics g, int x, int y, int w, int h, String s, boolean live, int mouseX, int mouseY) {
+    private void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String s, boolean live, int mouseX, int mouseY) {
         boolean hot = live && over(mouseX, mouseY, x, y, w, h);
         box(g, x, y, w, h, hot ? 0xFF7CC8FF : 0xFF33597D, hot ? 0xFF2D5984 : 0xFF1E3D5E);
-        g.drawCenteredString(font, s, x + w / 2, y + (h - 8) / 2 + 1, hot ? 0xFFFFFFFF : TITLE);
+        g.centeredText(font, s, x + w / 2, y + (h - 8) / 2 + 1, hot ? 0xFFFFFFFF : TITLE);
     }
 
     /// The buttons along the bottom: {name, x, w}, left to right (Done is on its own at the right).
@@ -1372,7 +1372,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         return out;
     }
 
-    private void drawFooter(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawFooter(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int y = wy + wh - 6 - FOOT;
         int x = cx;
         for (Object[] b : footer()) {
@@ -1380,11 +1380,11 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             x = (int) b[1] + (int) b[2] + 8;
         }
         String hint = searching() ? "Esc clears the search" : page != null ? "" : "Click a card to open it";
-        if (!hint.isEmpty() && x + font.width(hint) < cx + cw - 70) g.drawString(font, hint, x, y + 6, DIM, false);
+        if (!hint.isEmpty() && x + font.width(hint) < cx + cw - 70) g.text(font, hint, x, y + 6, DIM, false);
         boolean hot = over(mouseX, mouseY, cx + cw - 64, y, 64, FOOT);
         box(g, cx + cw - 64, y, 64, FOOT, hot ? 0xFF7CC8FF : ACCENT, hot ? 0xFF3A92D6 : 0xFF2A78B8);
         g.fill(cx + cw - 63, y + 1, cx + cw - 1, y + 2, 0x40FFFFFF);
-        g.drawCenteredString(font, "Done", cx + cw - 32, y + 6, 0xFFFFFFFF);
+        g.centeredText(font, "Done", cx + cw - 32, y + 6, 0xFFFFFFFF);
     }
     //endregion
 
@@ -1397,9 +1397,9 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         click();
         // all of FOE+ off: asks first
         if (n.entry == dannypx.foe.config.Configs.mainConfig.enableMod && Boolean.TRUE.equals(get(n.entry))) {
-            minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+            minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
                 if (yes) set(n, false);
-                minecraft.setScreen(this);
+                minecraft.gui.setScreen(this);
             }, Component.literal("Turn all of FOE+ off?"), Component.literal("Nothing of it works until you turn it back on here (/foe config)."),
                     Component.literal("Turn it off").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
             return;
@@ -1410,13 +1410,13 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        int button = event.button();
+        int button = dannypx.foe.compat.Mouse.old(event.button());
         // waiting for a key: a mouse side button is the key; any other click puts it down
         if (listening != null) {
             Node n = listening;
             listening = null;
             if (button >= 2) {
-                set(n, new me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindSimple(button, me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.MOUSE,
+                set(n, new me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindSimple(event.button(), me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.MOUSE,
                         false, false, false));
                 return true;
             }
@@ -1466,8 +1466,8 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         for (Object[] b : footer()) if (over(mx, my, (int) b[1], fy, (int) b[2], FOOT)) {
             click();
             switch ((String) b[0]) {
-                case "Move HUDs" -> minecraft.setScreen(new MoveElementScreen(this));
-                case "HUD Editor" -> minecraft.setScreen(new HudEditorScreen(this));
+                case "Move HUDs" -> minecraft.gui.setScreen(new MoveElementScreen(this));
+                case "HUD Editor" -> minecraft.gui.setScreen(new HudEditorScreen(this));
                 default -> confirmReset();
             }
             return true;
@@ -1526,7 +1526,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             if (l.placeY != null) {
                 if (mx >= x + w - 44) {
                     click();
-                    minecraft.setScreen(new MoveElementScreen(this));
+                    minecraft.gui.setScreen(new MoveElementScreen(this));
                 }
                 return true;
             }
@@ -1567,7 +1567,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             case COLOR -> {
                 click();
                 String of = searching() || page == null ? "" : page.name + ": ";
-                minecraft.setScreen(new ColorPickerScreen(this, of + l.name, String.valueOf(get(n.entry)), ownColour(n.entry), c -> setQuiet(n, c), () -> n.config.save()));
+                minecraft.gui.setScreen(new ColorPickerScreen(this, of + l.name, String.valueOf(get(n.entry)), ownColour(n.entry), c -> setQuiet(n, c), () -> n.config.save()));
             }
             default -> { }
         }
@@ -1594,7 +1594,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             case "share" -> new ShareSetupScreen(this);
             default -> null;
         };
-        if (s != null) minecraft.setScreen(s);
+        if (s != null) minecraft.gui.setScreen(s);
         else if (to.equals("classic")) ConfigApiJava.INSTANCE.openScreen(dannypx.foe.FishOnMCExtras.MOD_ID);
         else if (map.page(to) != null) show(map.page(to).topic, map.page(to));
     }
@@ -1657,9 +1657,9 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     }
 
     private static boolean modifier(int key) {
-        return key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT
-                || key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL
-                || key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT;
+        return key == dannypx.foe.compat.GLFW.GLFW_KEY_LEFT_SHIFT || key == dannypx.foe.compat.GLFW.GLFW_KEY_RIGHT_SHIFT
+                || key == dannypx.foe.compat.GLFW.GLFW_KEY_LEFT_CONTROL || key == dannypx.foe.compat.GLFW.GLFW_KEY_RIGHT_CONTROL
+                || key == dannypx.foe.compat.GLFW.GLFW_KEY_LEFT_ALT || key == dannypx.foe.compat.GLFW.GLFW_KEY_RIGHT_ALT;
     }
 
     @Override
@@ -1668,8 +1668,8 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             Node n = listening;
             listening = null;
             int key = event.key();
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) return true;
-            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE || key == org.lwjgl.glfw.GLFW.GLFW_KEY_DELETE) {
+            if (key == dannypx.foe.compat.GLFW.GLFW_KEY_ESCAPE) return true;
+            if (key == dannypx.foe.compat.GLFW.GLFW_KEY_BACKSPACE || key == dannypx.foe.compat.GLFW.GLFW_KEY_DELETE) {
                 set(n, me.fzzyhmstrs.fzzy_config.screen.context.FzzyKeybindUnbound.INSTANCE);
                 return true;
             }
@@ -1679,13 +1679,13 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
                     !alone && event.hasControlDown(), !alone && event.hasShiftDown(), !alone && event.hasAltDown()));
             return true;
         }
-        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_F && event.hasControlDown()) {
+        if (event.key() == dannypx.foe.compat.GLFW.GLFW_KEY_F && event.hasControlDown()) {
             setFocused(find);
             find.setFocused(true);
             return true;
         }
         // Esc steps back: out of the search, to the topic's cards, then out
-        if (event.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+        if (event.key() == dannypx.foe.compat.GLFW.GLFW_KEY_ESCAPE) {
             if (searching()) {
                 clearSearch();
                 scroll = 0;
@@ -1703,14 +1703,14 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     /// Asks first (a window of its own, so it can't be clicked by mistake), then puts this page's settings back.
     private void confirmReset() {
         SettingsMap.Page p = page;
-        minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+        minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
             if (yes) {
                 List<Node> all = new ArrayList<>();
                 if (p.on != null) all.add(p.on);
                 for (SettingsMap.Section s : p.sections) for (SettingsMap.Line l : s.lines) all.addAll(l.all());
                 putBack(all);
             }
-            minecraft.setScreen(this);
+            minecraft.gui.setScreen(this);
         }, Component.literal("Reset " + p.name + "?"),
                 Component.literal("Every setting on this page goes back to how FOE+ starts. It can't be undone."),
                 Component.literal("Reset").withStyle(ChatFormatting.RED), Component.literal("Cancel")));
@@ -1730,7 +1730,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override

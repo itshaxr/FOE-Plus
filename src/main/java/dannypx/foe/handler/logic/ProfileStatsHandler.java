@@ -102,7 +102,7 @@ public class ProfileStatsHandler {
         if ((luckBoosted && !luck) || (scaleBoosted && !scale)) SilentMenuHandler.instance().requestSoon(StoreTimerHandler.BOOSTER_REFRESH_DELAY_MS);
         luckBoosted = luck;
         scaleBoosted = scale;
-        if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return;
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
         List<ItemStack> items = new java.util.ArrayList<>();
         for (Slot slot : screen.getMenu().slots) {
             if (!(slot.container instanceof Inventory)) items.add(slot.getItem());

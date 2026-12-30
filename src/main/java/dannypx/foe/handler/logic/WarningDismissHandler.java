@@ -59,8 +59,8 @@ public class WarningDismissHandler {
         Minecraft mc = Minecraft.getInstance();
         var loc = here();
         if (loc == null) {
-            if (mc.player != null) mc.player.displayClientMessage(Component.literal("The warning box is hidden or shown for each location: go to one first.")
-                    .withStyle(ChatFormatting.GRAY), true);
+            if (mc.player != null) mc.player.sendOverlayMessage(Component.literal("The warning box is hidden or shown for each location: go to one first.")
+                    .withStyle(ChatFormatting.GRAY));
             return;
         }
         java.util.Set<String> at = hiddenAt();
@@ -71,10 +71,10 @@ public class WarningDismissHandler {
         if (mc.player == null) return;
         String place = dannypx.foe.helper.FoeLocations.displayName(loc);
         if (hide) {
-            mc.player.displayClientMessage(Component.literal("Warning box hidden at " + place + " (press " + key() + " here to show it again).")
-                    .withStyle(ChatFormatting.GRAY), true);
+            mc.player.sendOverlayMessage(Component.literal("Warning box hidden at " + place + " (press " + key() + " here to show it again).")
+                    .withStyle(ChatFormatting.GRAY));
         } else {
-            mc.player.displayClientMessage(Component.literal("Warning box shown again at " + place + ".").withStyle(ChatFormatting.YELLOW), true);
+            mc.player.sendOverlayMessage(Component.literal("Warning box shown again at " + place + ".").withStyle(ChatFormatting.YELLOW));
         }
     }
 }

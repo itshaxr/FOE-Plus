@@ -140,7 +140,7 @@ final class FrogMoves {
         Vector3f s = size[i], p = place[i];
         if (s.x <= -0.98f && s.y <= -0.98f) return false;
         pose.translate(x + p.x * SIZE, y - p.y * SIZE, z - p.z * SIZE);
-        pose.mulPose(spin[i]);
+        pose.rotate(spin[i]);
         if (s.x != 0f || s.y != 0f || s.z != 0f) pose.scale(1f + s.x, 1f + s.y, 1f + s.z);
         pose.translate(-x, -y, -z);
         return true;

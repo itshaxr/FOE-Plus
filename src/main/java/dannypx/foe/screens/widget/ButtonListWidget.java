@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -44,10 +44,10 @@ public class ButtonListWidget extends AbstractSelectionList<ButtonListWidget.@No
     }
 
     @Override
-    public void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float deltaTicks) {
-        super.renderWidget(guiGraphics, mouseX, mouseY, deltaTicks);
+    public void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float deltaTicks) {
+        super.extractWidgetRenderState(guiGraphics, mouseX, mouseY, deltaTicks);
 
-        guiGraphics.drawCenteredString(
+        guiGraphics.centeredText(
                 minecraft.font,
                 Component.literal(headerTitle),
                 getX() + getRowWidth() / 2,
@@ -150,8 +150,8 @@ public class ButtonListWidget extends AbstractSelectionList<ButtonListWidget.@No
         }
 
         @Override
-        public void renderContent(
-                @NotNull GuiGraphics guiGraphics,
+        public void extractContent(
+                @NotNull GuiGraphicsExtractor guiGraphics,
                 int mouseX,
                 int mouseY,
                 boolean hovered,
@@ -161,7 +161,7 @@ public class ButtonListWidget extends AbstractSelectionList<ButtonListWidget.@No
                     getX() + (getContentWidth() - button.getWidth()) / 2,
                     getY()
             );
-            button.render(guiGraphics, mouseX, mouseY, delta);
+            button.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
             if(smallButton != null) {
                 smallButton.setPosition(
@@ -169,7 +169,7 @@ public class ButtonListWidget extends AbstractSelectionList<ButtonListWidget.@No
                         getY()
                 );
 
-                smallButton.render(guiGraphics, mouseX, mouseY, delta);
+                smallButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
             }
 
             if(upButton != null) {
@@ -178,7 +178,7 @@ public class ButtonListWidget extends AbstractSelectionList<ButtonListWidget.@No
                         getY() + 1
                 );
 
-                upButton.render(guiGraphics, mouseX, mouseY, delta);
+                upButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
             }
 
             if(downButton != null) {
@@ -187,7 +187,7 @@ public class ButtonListWidget extends AbstractSelectionList<ButtonListWidget.@No
                         getY() + getContentHeight() / 2 + 1
                 );
 
-                downButton.render(guiGraphics, mouseX, mouseY, delta);
+                downButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
             }
         }
     }

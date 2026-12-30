@@ -1,6 +1,6 @@
 package dannypx.foe.helper;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /// A small red padlock drawn with pixels (no font glyph that some packs lack): the bait lock on the bait boxes.
 public final class LockIcon {
@@ -18,7 +18,7 @@ public final class LockIcon {
     static final int RED = 0xFFFF3B3B, DARK_RED = 0xFFB01818, OUTLINE = 0xFF1A0505, HOLE = 0xFF2A0808;
 
     /// The lock with its top-left at (x, y), each of its pixels `px` GUI pixels; (SIZE + 2) * px across with the outline.
-    public static void draw(GuiGraphics g, int x, int y, int px) {
+    public static void draw(GuiGraphicsExtractor g, int x, int y, int px) {
         px = Math.max(1, px);
         // the dark outline: every empty cell next to a filled one
         for (int r = -1; r <= SIZE; r++) {

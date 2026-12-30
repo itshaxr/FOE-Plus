@@ -10,7 +10,7 @@ import dannypx.foe.helper.FoeLocations;
 import dannypx.foe.screens.VariantBook.Place;
 import dannypx.foe.screens.VariantBook.Variant;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -142,7 +142,7 @@ final class TrackerPage implements MenuPage {
 
     //region Drawing
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         pointed = null;
         Variant v = VariantBook.VARIANTS.get(variantAt);
@@ -206,7 +206,7 @@ final class TrackerPage implements MenuPage {
         int bx = x + half + 4, ww = w - half - 4;
         boolean o = ink.hot(bx, y, ww, th, placesOpen ? "Back to its fish" : "Pick another location", () -> placesOpen = !placesOpen);
         box(ink.g, bx, y, ww, th, placesOpen ? SEC : o ? HudInk.LIGHT : CARD_EDGE, placesOpen ? SEC_DARK : o ? LIT : PANEL);
-        ink.g.drawString(font, FoeLocations.styledName(p.name()), bx + 7, y + 6, 0xFFFFFFFF, true);
+        ink.g.text(font, FoeLocations.styledName(p.name()), bx + 7, y + 6, 0xFFFFFFFF, true);
         ink.icon(placesOpen ? "up" : "down", bx + ww - 14, y + 5, o || placesOpen ? 0xFFFEFEFE : SAY);
         String got = book.caughtAt(v, p, list) + "/" + list.size();
         if (font.width(FoeLocations.styledName(p.name())) + font.width(got) + 32 <= ww) ink.right(got, bx + ww - 18, y + 6, SAY);
@@ -227,7 +227,7 @@ final class TrackerPage implements MenuPage {
     }
 
     private void places(Variant v, int lx, int top, int lw, int lh, int cols) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.fill(lx, top, lx + lw, top + lh, PANEL);
         g.fill(lx, top, lx + lw, top + 2, SEC);
         List<Place> all = VariantBook.PLACES;
@@ -249,7 +249,7 @@ final class TrackerPage implements MenuPage {
                 picture(Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/candycane_border/" + p.icon() + ".png"), cx + 6, iy, is, -1);
             } else picture(book.locationIcon(v, p), cx + 6, iy, is, -1);
             int tx = cx + 6 + is + 6, tr = cx + cw - 7, ty = bars ? ry + (rh - 13) / 2 : ry + (rh - 8) / 2 + (rh > 10 ? 1 : 0);
-            g.drawString(font, FoeLocations.styledName(p.name()), tx, ty, 0xFFFFFFFF, true);
+            g.text(font, FoeLocations.styledName(p.name()), tx, ty, 0xFFFFFFFF, true);
             ink.right(got + "/" + list.size(), tr, ty, done ? GREEN : on ? HudInk.WHITE : SAY);
             if (bars) bar(tx, ty + 11, tr - tx, got, list.size(), done ? GREEN : SEC);
         }
@@ -283,7 +283,7 @@ final class TrackerPage implements MenuPage {
     }
 
     private void species(Variant v, int fx, int top, int fw, int fh) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int end = top + fh, l = fx + 7, r = fx + fw - 7, hy = top + 8, gw = fw - 14;
         g.fill(fx, top, fx + fw, end, PANEL);
         g.fill(fx, top, fx + fw, top + 2, SEC);
@@ -291,11 +291,11 @@ final class TrackerPage implements MenuPage {
         List<Species> list = book.speciesAt(v, place), missing = new ArrayList<>(), caught = new ArrayList<>();
         for (Species s : list) (VariantTracker.instance().caught(v.key(), place.id(), s.id()) ? caught : missing).add(s);
         if (list.isEmpty()) {
-            if (wide()) g.drawString(font, FoeLocations.styledName(place.name()), l, hy + 3, 0xFFFFFFFF, true);
+            if (wide()) g.text(font, FoeLocations.styledName(place.name()), l, hy + 3, 0xFFFFFFFF, true);
             String why = book.folder(v) == null ? v.name() + " isn't out yet: its fish show here once the server adds them" : "No " + v.name() + " fish live here";
             int ty = top + fh / 2 - 8;
             for (FormattedCharSequence line : font.split(Component.literal(why), gw)) {
-                g.drawString(font, line, fx + (fw - font.width(line)) / 2, ty, SAY, false);
+                g.text(font, line, fx + (fw - font.width(line)) / 2, ty, SAY, false);
                 ty += 10;
             }
             return;
@@ -321,7 +321,7 @@ final class TrackerPage implements MenuPage {
             }
         }
         // (on a narrow window its button above says which)
-        if (wide()) g.drawString(font, FoeLocations.styledName(place.name()), l, hy + 3, 0xFFFFFFFF, true);
+        if (wide()) g.text(font, FoeLocations.styledName(place.name()), l, hy + 3, 0xFFFFFFFF, true);
 
         // the details in full where all the species still show, else in a row
         int gy = hy + 20, foot = DETAILS;
@@ -377,7 +377,7 @@ final class TrackerPage implements MenuPage {
     private void fish(String folder, Species s, int px, int py, int size, boolean bright) {
         Identifier p = book.pictureOf(folder, s.id());
         if (p != null) picture(p, px, py, size, bright ? 0xFFFFFFFF : 0xFF969696);
-        else ink.g.renderItem(new ItemStack(Items.COD), px + (size - 16) / 2, py + (size - 16) / 2);
+        else ink.g.item(new ItemStack(Items.COD), px + (size - 16) / 2, py + (size - 16) / 2);
     }
 
     /// "x3", or null where there's nothing to say (/comp says which gigantics you have, not how many).
@@ -435,7 +435,7 @@ final class TrackerPage implements MenuPage {
     private static final int WORDS = 100;
 
     private void card(Variant v, Place place, Species s, boolean have, boolean comp, String folder, List<String> names, int cx, int cy, int cw, int ch) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int size = ch >= 36 ? 32 : 16, pad = size == 32 ? 4 : 2, tx = cx + pad + size + (size == 32 ? 5 : 2), edge = cx + cw - 4;
         fish(folder, s, cx + pad, cy + (ch - size) / 2, size, have);
         // the bait to use for it, at the end
@@ -452,22 +452,22 @@ final class TrackerPage implements MenuPage {
             if (n != null) ink.right(n, edge - 2, cy + (ch - 8) / 2 + 1, GREEN);
             int ty = cy + (ch - lines.size() * step - (badge == null ? -2 : 7) + 1) / 2;
             for (FormattedCharSequence line : lines) {
-                g.drawString(font, line, tx, ty, HudInk.WHITE, false);
+                g.text(font, line, tx, ty, HudInk.WHITE, false);
                 ty += step;
             }
-            if (badge != null) g.drawString(font, badge, tx, ty - 1, 0xFFFFFFFF, false);
+            if (badge != null) g.text(font, badge, tx, ty - 1, 0xFFFFFFFF, false);
             return;
         }
         Component full = badge == null ? null : Component.literal(badge), small = badge == null ? null : dannypx.foe.screens.element.hud.PanelElement.shortBadges(full);
         Words at = words(font::width, name, full == null ? 0 : font.width(full), small == null ? 0 : font.width(small), nw, edge - tx);
         if (at == null) at = new Words(ink.fit(name, edge - tx), null, true, 1);
         int ty = cy + (ch - 16) / 2, by = ty + (at.second == null ? step - 1 : 9), bx = tx;
-        g.drawString(font, at.first, tx, ty, HudInk.WHITE, false);
+        g.text(font, at.first, tx, ty, HudInk.WHITE, false);
         if (at.second != null) {
-            g.drawString(font, at.second, tx, by, HudInk.WHITE, false);
+            g.text(font, at.second, tx, by, HudInk.WHITE, false);
             bx += font.width(at.second) + 2;
         }
-        if (full != null) g.drawString(font, at.full ? full : small, bx, by, 0xFFFFFFFF, false);
+        if (full != null) g.text(font, at.full ? full : small, bx, by, 0xFFFFFFFF, false);
         if (n != null) ink.right(n, edge - 1, at.countAt == 0 ? ty : ty + 9, GREEN);
     }
 
@@ -476,7 +476,7 @@ final class TrackerPage implements MenuPage {
         fish(folder, s, cx + (cw - 16) / 2, cy + (tall ? 2 + (ch - 28) / 2 : 1), 16, have);
         String badge = badge(place, s);
         // its rarity as FOE+'s one-letter badge
-        if (badge != null) ink.g.drawString(font, dannypx.foe.screens.element.hud.PanelElement.shortBadges(Component.literal(badge)), cx + 3, cy + ch - 10, 0xFFFFFFFF, false);
+        if (badge != null) ink.g.text(font, dannypx.foe.screens.element.hud.PanelElement.shortBadges(Component.literal(badge)), cx + 3, cy + ch - 10, 0xFFFFFFFF, false);
         String n = count(v, place, s, have, comp);
         if (n != null && font.width(n) + 12 <= cw) ink.right(n, cx + cw - 2, cy + ch - 9, GREEN);
     }
@@ -487,7 +487,7 @@ final class TrackerPage implements MenuPage {
 
     private void bait(BaitTargets.Target b, int px, int py) {
         ItemStack pic = baitPic(b.name());
-        if (!pic.isEmpty()) ink.g.renderItem(pic, px, py);
+        if (!pic.isEmpty()) ink.g.item(pic, px, py);
     }
 
     /// Whether you have it, in words.
@@ -500,7 +500,7 @@ final class TrackerPage implements MenuPage {
     /// The species under the list: its picture, whether you have it and where else it lives, and its best three baits
     /// here. While editing, buttons to fix its count.
     private void details(Variant v, Place place, Species s, boolean have, boolean comp, String folder, List<String> names, int l, int dy, int dw) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         box(g, l, dy + 2, 52, 52, have ? GREEN_EDGE : CARD_EDGE, WELL);
         fish(folder, s, l + 10, dy + 12, 32, true);
         // the baits as wide as they need, the rest for its name
@@ -513,12 +513,12 @@ final class TrackerPage implements MenuPage {
         if (name.size() > 2) name = name.subList(0, 2);
         if (name.size() > 1) ty -= 5;
         for (FormattedCharSequence line : name) {
-            g.drawString(font, line, tx, ty, HudInk.WHITE, false);
+            g.text(font, line, tx, ty, HudInk.WHITE, false);
             ty += 11;
         }
         String badge = badge(place, s);
         if (badge != null) {
-            g.drawString(font, badge, tx, ty, 0xFFFFFFFF, false);
+            g.text(font, badge, tx, ty, 0xFFFFFFFF, false);
             ty += 12;
         }
         if (editing) {
@@ -567,7 +567,7 @@ final class TrackerPage implements MenuPage {
         String badge = badge(place, s), says = state(v, place, s, have, comp);
         int sx = tx;
         if (badge != null) {
-            ink.g.drawString(font, badge, tx, dy + 12, 0xFFFFFFFF, false);
+            ink.g.text(font, badge, tx, dy + 12, 0xFFFFFFFF, false);
             sx += font.width(badge) + 5;
         }
         if (font.width(says) <= bx - 6 - sx) ink.text(says, sx, dy + 13, have ? GREEN : RED);
@@ -653,7 +653,7 @@ final class TrackerPage implements MenuPage {
     /// Esc: from the locations back to the fish, then from editing back to looking.
     @Override
     public boolean key(KeyEvent e) {
-        if (e.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) return false;
+        if (e.key() != dannypx.foe.compat.GLFW.GLFW_KEY_ESCAPE) return false;
         if (placesOpen && !wide()) placesOpen = false;
         else if (editing) editing = false;
         else return false;

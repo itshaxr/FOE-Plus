@@ -47,7 +47,7 @@ public abstract class ChatScreenMixin {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void injectTagTab(net.minecraft.client.input.KeyEvent event, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
         try {
-            if (event.key() != org.lwjgl.glfw.GLFW.GLFW_KEY_TAB || foe$tagRest == null) return;
+            if (event.key() != dannypx.foe.compat.GLFW.GLFW_KEY_TAB || foe$tagRest == null) return;
             if (this.input.getCursorPosition() != this.input.getValue().length()) return;
             String rest = foe$tagRest;
             foe$tagRest = null;

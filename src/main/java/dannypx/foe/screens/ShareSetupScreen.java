@@ -5,7 +5,7 @@ import dannypx.foe.handler.store.SetupShare;
 import dannypx.foe.handler.store.SetupShare.Part;
 import dannypx.foe.helper.FoeChat;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -219,13 +219,13 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         String label = "Undo last import";
         int w = SoundsScreen.fit(label);
         addRenderableWidget(new SoundsScreen.Flat(px + 10, py + ph - 24, w, 16, Component.literal(label), SoundsScreen.Look.DANGER, b ->
-                minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
+                minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
                     if (yes && SetupShare.undo()) {
                         done = "Your setup is back as it was";
                         FoeChat.info("Your setup is back as it was before the code", FoeChat.GREEN);
                         recount();
                     }
-                    minecraft.setScreen(this);
+                    minecraft.gui.setScreen(this);
                 }, Component.literal("Put your setup back?"),
                         Component.literal("Everything goes back to how it was before you used the last code" + made() + "."),
                         Component.literal("Put it back"), Component.literal("Cancel"))))
@@ -289,26 +289,26 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     //endregion
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractBackground(g, mouseX, mouseY, delta);
         g.fill(0, 0, width, height, 0x70000000);
         SoundsScreen.card(g, px, py, pw, ph, SoundsScreen.BG);
         SoundsScreen.outline(g, px, py, pw, ph, SoundsScreen.LINE);
         g.fill(px + 12, py + 10, px + 15, py + 26, SoundsScreen.ACC);
-        g.drawString(font, Component.literal("Share Setup").withStyle(ChatFormatting.BOLD), px + 20, py + 10, SoundsScreen.TXT, false);
-        g.drawString(font, "Send your HUDs, looks and sounds as one code, or put in someone else's", px + 20, py + 21, SoundsScreen.DIM, false);
+        g.text(font, Component.literal("Share Setup").withStyle(ChatFormatting.BOLD), px + 20, py + 10, SoundsScreen.TXT, false);
+        g.text(font, "Send your HUDs, looks and sounds as one code, or put in someone else's", px + 20, py + 21, SoundsScreen.DIM, false);
         g.fill(px + 10, py + 34, px + pw - 10, py + 35, SoundsScreen.LINE);
         g.fill(px + 10, py + ph - BOTTOM, px + pw - 10, py + ph - BOTTOM + 1, SoundsScreen.LINE);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         List<Component> tip = null;
         if (tab == 0) tip = renderMine(g, mouseX, mouseY);
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
         if (tab == 1) tip = renderUse(g, mouseX, mouseY);
         if (!done.isEmpty())
-            g.drawString(font, done, px + pw - 10 - font.width(done) - (tab == 1 && read.ok() ? SoundsScreen.fit("Use this setup") + 8 : 0), py + ph - 20, SoundsScreen.GREEN, false);
+            g.text(font, done, px + pw - 10 - font.width(done) - (tab == 1 && read.ok() ? SoundsScreen.fit("Use this setup") + 8 : 0), py + ph - 20, SoundsScreen.GREEN, false);
         if (tip != null) {
             List<FormattedCharSequence> lines = new ArrayList<>();
             for (Component c : tip) lines.add(c.getVisualOrderText());
@@ -316,35 +316,35 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         }
     }
 
-    private List<Component> renderMine(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, "WHAT TO SHARE", px + 10, py + TOP + 2, SoundsScreen.FAINT, false);
+    private List<Component> renderMine(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.text(font, "WHAT TO SHARE", px + 10, py + TOP + 2, SoundsScreen.FAINT, false);
         int ny = py + TOP + 14 + 4 * 21 + 6;
         for (var line : font.split(Component.literal("Your code has only what you've changed. Never in a code: your stats, trades, friends, "
                 + "crew, prices, keybinds, pictures on your HUDs or your own sound files."), 204)) {
-            g.drawString(font, line, px + 10, ny, SoundsScreen.FAINT, false);
+            g.text(font, line, px + 10, ny, SoundsScreen.FAINT, false);
             ny += 10;
         }
         int x = px + 10 + 214, w = px + pw - 10 - x, y = py + TOP;
         SoundsScreen.card(g, x, y, w, 88, SoundsScreen.CARD);
-        g.drawString(font, "YOUR CODE", x + 8, y + 6, SoundsScreen.FAINT, false);
+        g.text(font, "YOUR CODE", x + 8, y + 6, SoundsScreen.FAINT, false);
         SoundsScreen.card(g, x + 8, y + 18, w - 16, 16, 0xFF0F151D);
         SoundsScreen.outline(g, x + 8, y + 18, w - 16, 16, SoundsScreen.LINE);
-        g.drawString(font, font.plainSubstrByWidth(code, w - 32) + "…", x + 13, y + 22, SoundsScreen.DIM, false);
+        g.text(font, font.plainSubstrByWidth(code, w - 32) + "…", x + 13, y + 22, SoundsScreen.DIM, false);
         boolean tooLong = code.length() > 1900;
         String size = String.format(Locale.ROOT, "%,d characters  ·  %d changed setting%s", code.length(), codeSettings, codeSettings == 1 ? "" : "s");
-        g.drawString(font, size, x + 8, y + 40, tooLong ? SoundsScreen.GOLD : SoundsScreen.DIM, false);
+        g.text(font, size, x + 8, y + 40, tooLong ? SoundsScreen.GOLD : SoundsScreen.DIM, false);
         if (tooLong) {
             String say = "Too long for one Discord message: send the file";
             for (String shorter : new String[]{"Too long for Discord: send the file", "Too long: send the file"}) if (font.width(say) > w - 16) say = shorter;
-            g.drawString(font, say, x + 8, y + 51, SoundsScreen.GOLD, false);
+            g.text(font, say, x + 8, y + 51, SoundsScreen.GOLD, false);
         }
 
         int[] pv = minePreview();
-        g.drawString(font, pick == SetupShare.Pick.SOUNDS ? "SOUNDS ONLY: NO HUDS IN THIS CODE" : "WHAT THEY'LL SEE", pv[0], pv[1] - 11, SoundsScreen.FAINT, false);
+        g.text(font, pick == SetupShare.Pick.SOUNDS ? "SOUNDS ONLY: NO HUDS IN THIS CODE" : "WHAT THEY'LL SEE", pv[0], pv[1] - 11, SoundsScreen.FAINT, false);
         return drawScreen(g, pv[0], pv[1], pv[2], pv[3], mineBoxes, mineRead, mouseX, mouseY);
     }
 
-    private List<Component> renderUse(GuiGraphics g, int mouseX, int mouseY) {
+    private List<Component> renderUse(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = px + 10;
         if (!read.ok()) {
             String msg = read.error() == null || read.error().isEmpty()
@@ -352,7 +352,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
                     : read.error();
             int y = py + TOP + 30;
             for (var line : font.split(Component.literal(msg), pw - 20)) {
-                g.drawString(font, line, x, y, read.error() != null && !read.error().isEmpty() ? RED : SoundsScreen.FAINT, false);
+                g.text(font, line, x, y, read.error() != null && !read.error().isEmpty() ? RED : SoundsScreen.FAINT, false);
                 y += 10;
             }
             return null;
@@ -360,8 +360,8 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         // whose it is
         int hx = x + SoundsScreen.fit("Paste code") + 10;
         String when = read.made() > 0 ? new java.text.SimpleDateFormat("MMM d", Locale.ENGLISH).format(new java.util.Date(read.made())) : "";
-        g.drawString(font, Component.literal(read.by() + "'s setup").withStyle(ChatFormatting.BOLD), hx, py + TOP, SoundsScreen.TXT, false);
-        g.drawString(font, read.kind() + "  ·  FOE+ " + read.mod() + (when.isEmpty() ? "" : "  ·  " + when), hx, py + TOP + 10, SoundsScreen.DIM, false);
+        g.text(font, Component.literal(read.by() + "'s setup").withStyle(ChatFormatting.BOLD), hx, py + TOP, SoundsScreen.TXT, false);
+        g.text(font, read.kind() + "  ·  FOE+ " + read.mod() + (when.isEmpty() ? "" : "  ·  " + when), hx, py + TOP + 10, SoundsScreen.DIM, false);
 
         int[] pv = usePreview();
         List<Component> tip = drawScreen(g, pv[0], pv[1], pv[2], pv[3], boxes, read, mouseX, mouseY);
@@ -370,7 +370,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         List<String> kept = chosen.contains(Part.SOUNDS) ? SetupShare.keptSoundNames(read) : List.of();
         int lx = px + 10 + leftW() + 10, lw = px + pw - 10 - lx, ly = pv[1], lh = py + ph - BOTTOM - 6 - ly - (kept.isEmpty() ? 0 : 11);
         SoundsScreen.card(g, lx, ly, lw, lh, SoundsScreen.CARD);
-        g.drawString(font, changes.isEmpty() ? "NOTHING WOULD CHANGE" : changes.size() + " CHANGE" + (changes.size() == 1 ? "" : "S"), lx + 8, ly + 6, SoundsScreen.FAINT, false);
+        g.text(font, changes.isEmpty() ? "NOTHING WOULD CHANGE" : changes.size() + " CHANGE" + (changes.size() == 1 ? "" : "S"), lx + 8, ly + 6, SoundsScreen.FAINT, false);
         // rows: a heading where the group changes, then each change (its name, then from → to)
         List<Object> rows = new ArrayList<>();
         String group = null;
@@ -387,17 +387,17 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
             if (used + rh > avail) break;
             if (row instanceof String head) {
                 String h = head.isEmpty() ? "OTHER" : head.toUpperCase(Locale.ROOT);
-                g.drawString(font, font.plainSubstrByWidth(h, lw - 20), lx + 8, y + 2, SoundsScreen.ACC, false);
+                g.text(font, font.plainSubstrByWidth(h, lw - 20), lx + 8, y + 2, SoundsScreen.ACC, false);
                 g.fill(lx + 8 + Math.min(lw - 20, font.width(h)) + 5, y + 6, lx + lw - 10, y + 7, SoundsScreen.LINE);
             } else if (row instanceof SetupShare.Change c) {
-                g.drawString(font, font.plainSubstrByWidth(c.what(), lw - 22), lx + 10, y, SoundsScreen.TXT, false);
+                g.text(font, font.plainSubstrByWidth(c.what(), lw - 22), lx + 10, y, SoundsScreen.TXT, false);
                 String from = font.plainSubstrByWidth(c.from(), (lw - 44) / 2), to = font.plainSubstrByWidth(c.to(), (lw - 44) / 2);
                 int fx = lx + 10;
-                g.drawString(font, from, fx, y + 10, SoundsScreen.FAINT, false);
+                g.text(font, from, fx, y + 10, SoundsScreen.FAINT, false);
                 fx += font.width(from);
-                g.drawString(font, "  →  ", fx, y + 10, SoundsScreen.DIM, false);
+                g.text(font, "  →  ", fx, y + 10, SoundsScreen.DIM, false);
                 fx += font.width("  →  ");
-                g.drawString(font, to, fx, y + 10, SoundsScreen.ACC, false);
+                g.text(font, to, fx, y + 10, SoundsScreen.ACC, false);
             }
             y += rh;
             used += rh;
@@ -411,7 +411,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
             SoundsScreen.card(g, lx + lw - 5, top, 2, bar, 0xFF4A5868);
         }
         if (!kept.isEmpty())
-            g.drawString(font, font.plainSubstrByWidth("Kept as yours (their own sound files): " + String.join(", ", kept), lw), lx, ly + lh + 3, SoundsScreen.FAINT, false);
+            g.text(font, font.plainSubstrByWidth("Kept as yours (their own sound files): " + String.join(", ", kept), lw), lx, ly + lh + 3, SoundsScreen.FAINT, false);
         return tip;
     }
 
@@ -419,7 +419,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     /// A screen with the HUDs on it as they'd be: each in its own box colour, border and title, a HUD combined with
     /// others drawn as the one box they make (the ones inside it under it, the ones beside it in their own columns).
     /// Returns the tooltip for the HUD pointed at, or null.
-    private List<Component> drawScreen(GuiGraphics g, int sx, int sy, int sw, int sh, List<SetupShare.Box> list,
+    private List<Component> drawScreen(GuiGraphicsExtractor g, int sx, int sy, int sw, int sh, List<SetupShare.Box> list,
                                        SetupShare.Read r, int mouseX, int mouseY) {
         // the world behind: sky, then water
         int water = sy + sh * 58 / 100;
@@ -455,7 +455,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         SoundsScreen.outline(g, sx - 1, sy - 1, sw + 2, sh + 2, SoundsScreen.LINE);
         if (list.isEmpty()) {
             String none = "No HUDs to show";
-            g.drawString(font, none, sx + (sw - font.width(none)) / 2, sy + sh / 2 - 4, SoundsScreen.DIM, false);
+            g.text(font, none, sx + (sw - font.width(none)) / 2, sy + sh / 2 - 4, SoundsScreen.DIM, false);
         }
         if (hot == null) return null;
         List<Component> tip = new ArrayList<>();
@@ -473,7 +473,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         return tip;
     }
 
-    private void drawBar(GuiGraphics g, SetupShare.Box b, int x, int y, int w, int h) {
+    private void drawBar(GuiGraphicsExtractor g, SetupShare.Box b, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, 0xA0101820);
         SoundsScreen.outline(g, x, y, w, h, 0xFF4A5A6C);
         if (b.name().equals("Hotbar") || b.name().equals("Bottom bar")) {
@@ -482,7 +482,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         }
     }
 
-    private void drawRing(GuiGraphics g, int x, int y, int w, int h) {
+    private void drawRing(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         int cx = x + w / 2, cy = y + h / 2, rr = Math.max(2, Math.min(w, h) / 2);
         for (int a = 0; a < 48; a++) {
             double t = a * Math.PI * 2 / 48;
@@ -493,7 +493,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
 
     /// A HUD: its box colour, its border, its title on the border (theirs, else its name), lines of text as grey bars,
     /// and the HUDs combined with it in their places.
-    private void drawHud(GuiGraphics g, SetupShare.Box b, SetupShare.Read r, int x, int y, int w, int h) {
+    private void drawHud(GuiGraphicsExtractor g, SetupShare.Box b, SetupShare.Read r, int x, int y, int w, int h) {
         HudLooks.Look l = SetupShare.lookOf(r, b.look());
         int op = l.opacity >= 0 ? l.opacity : 55;
         int bg = (Math.max(0, Math.min(255, Math.round(op / 100f * 255f))) << 24) | (l.boxColor & 0xFFFFFF);
@@ -538,7 +538,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     }
 
     /// A title on a little plate, centred on `cx`, at half size.
-    private void smallTitle(GuiGraphics g, String title, int cx, int y, int border, boolean framed, HudLooks.Look l) {
+    private void smallTitle(GuiGraphicsExtractor g, String title, int cx, int y, int border, boolean framed, HudLooks.Look l) {
         String t = title.toUpperCase(Locale.ROOT);
         int tw = (font.width(t) + 1) / 2;
         int colour = l.titleColor >= 0 ? 0xFF000000 | l.titleColor : 0xFFFFFFFF;
@@ -547,12 +547,12 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         g.pose().pushMatrix();
         g.pose().translate(cx - tw / 2f + 0.5f, y - 1f);
         g.pose().scale(0.5f, 0.5f);
-        g.drawString(font, t, 0, 0, colour, false);
+        g.text(font, t, 0, 0, colour, false);
         g.pose().popMatrix();
     }
 
     /// Lines of text as thin bars of different lengths (the same each frame).
-    private static void textBars(GuiGraphics g, int x, int y, int w, int h, int seed) {
+    private static void textBars(GuiGraphicsExtractor g, int x, int y, int w, int h, int seed) {
         if (w < 4 || h < 2) return;
         java.util.Random rnd = new java.util.Random(seed);
         for (int ly = y; ly + 1 < y + h; ly += 3) {
@@ -573,7 +573,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
 
     @Override
     public void onClose() {
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
     }
 
     @Override

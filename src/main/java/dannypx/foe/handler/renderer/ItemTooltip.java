@@ -2,7 +2,7 @@ package dannypx.foe.handler.renderer;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
@@ -25,7 +25,7 @@ import java.util.List;
 final class ItemTooltip {
     private ItemTooltip() {}
 
-    static void draw(GuiGraphics g, Font font, ItemStack stack, int mouseX, int mouseY) {
+    static void draw(GuiGraphicsExtractor g, Font font, ItemStack stack, int mouseX, int mouseY) {
         draw(g, font, stack, mouseX, mouseY, List.of());
     }
 
@@ -33,7 +33,7 @@ final class ItemTooltip {
 
     /// The tooltip, with a box just above it (below when there's no room) saying what's on at the place:
     /// "⚡ Frenzy!   23:41 left", "✦ Fabled Fish!   until caught". Lined up with the tooltip's left edge.
-    static void draw(GuiGraphics g, Font font, ItemStack stack, int mouseX, int mouseY, List<PlaceEvents.Banner> banners) {
+    static void draw(GuiGraphicsExtractor g, Font font, ItemStack stack, int mouseX, int mouseY, List<PlaceEvents.Banner> banners) {
         if (stack == null || stack.isEmpty()) return;
         List<Component> lines = Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
         if (lines.isEmpty()) return;
@@ -42,7 +42,7 @@ final class ItemTooltip {
         stack.getTooltipImage().ifPresent(image -> parts.add(Math.min(1, parts.size()), ClientTooltipComponent.create(image)));
         g.nextStratum();
         if (banners == null || banners.isEmpty()) {
-            g.renderTooltip(font, parts, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, stack.get(DataComponents.TOOLTIP_STYLE));
+            g.tooltip(font, parts, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE, stack.get(DataComponents.TOOLTIP_STYLE), true);
             return;
         }
         int boxH = boxHeight(banners.size());
@@ -53,7 +53,7 @@ final class ItemTooltip {
             System.arraycopy(r, 0, at, 0, 5);
             return new Vector2i(r[0], r[1]);
         };
-        g.renderTooltip(font, parts, mouseX, mouseY, pos, stack.get(DataComponents.TOOLTIP_STYLE));
+        g.tooltip(font, parts, mouseX, mouseY, pos, stack.get(DataComponents.TOOLTIP_STYLE), true);
         g.nextStratum();
         drawBox(g, font, banners, at, g.guiWidth());
     }
@@ -73,7 +73,7 @@ final class ItemTooltip {
         return new int[]{x, y, w, h, 1};
     }
 
-    private static void drawBox(GuiGraphics g, Font font, List<PlaceEvents.Banner> banners, int[] at, int screenW) {
+    private static void drawBox(GuiGraphicsExtractor g, Font font, List<PlaceEvents.Banner> banners, int[] at, int screenW) {
         int content = 0;
         for (PlaceEvents.Banner b : banners) content = Math.max(content, lineWidth(font, b));
         int w = Math.max(at[2] + 6, content + PAD_X * 2), h = boxHeight(banners.size());
@@ -93,8 +93,8 @@ final class ItemTooltip {
             int col = 0xFF000000 | b.color();
             Component title = Component.empty().append(b.icon())
                     .append(Component.literal(b.title()).withStyle(st -> st.withBold(true).withColor(b.color())));
-            g.drawString(font, title, x0 + PAD_X, ty, col, true);
-            g.drawString(font, Component.literal(b.detail()), x0 + w - PAD_X - font.width(b.detail()), ty, 0xFFD8D8D8, true);
+            g.text(font, title, x0 + PAD_X, ty, col, true);
+            g.text(font, Component.literal(b.detail()), x0 + w - PAD_X - font.width(b.detail()), ty, 0xFFD8D8D8, true);
             ty += LINE_H;
         }
     }

@@ -120,7 +120,7 @@ public final class HudPresets {
         String to = n.get((i + 1) % n.size());
         if (load(to)) {
             var mc = net.minecraft.client.Minecraft.getInstance();
-            mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("HUD: ").withStyle(net.minecraft.ChatFormatting.GRAY)
+            mc.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal("HUD: ").withStyle(net.minecraft.ChatFormatting.GRAY)
                     .append(net.minecraft.network.chat.Component.literal(to).withStyle(net.minecraft.ChatFormatting.GOLD)), false);
         }
     }

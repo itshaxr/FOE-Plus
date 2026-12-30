@@ -3,7 +3,7 @@ package dannypx.foe.handler.renderer;
 import dannypx.foe.handler.logic.QuestQuickStart;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -156,7 +156,7 @@ public final class QuestRestartPanel {
     }
 
     /// Drawn just before the menu's tooltip.
-    public static void draw(Screen screen, GuiGraphics g, int mouseX, int mouseY) {
+    public static void draw(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
         if (!(screen instanceof ContainerScreen c)) return;
         Font font = Minecraft.getInstance().font;
         Place p = place(c, font);
@@ -182,11 +182,11 @@ public final class QuestRestartPanel {
         rounded(g, 1, 1, W - 1, h - 1, BG);
 
         // the title, a short accent under it, and where you are
-        g.drawString(font, "Quest Restart", PAD, TITLE_Y, TITLE, false);
+        g.text(font, "Quest Restart", PAD, TITLE_Y, TITLE, false);
         var loc = dannypx.foe.handler.logic.PetLocationHandler.currentLocation();
         Component where = loc == null ? Component.literal("Unknown location").withColor(SUB & 0xFFFFFF)
                 : dannypx.foe.helper.FoeChat.place(dannypx.foe.helper.FoeLocations.displayName(loc));
-        g.drawString(font, where, PAD, SUB_Y, 0xFFFFFFFF, false);
+        g.text(font, where, PAD, SUB_Y, 0xFFFFFFFF, false);
         g.fill(PAD, RULE1_Y, W - PAD, RULE1_Y + 1, DIVIDER);
 
         // what a right-click starts here
@@ -212,48 +212,48 @@ public final class QuestRestartPanel {
             }
             String t = word(b.value());
             int tc = on ? 0xFF000000 | brighter(colour) : hot ? BTN_TEXT_HOT : BTN_TEXT;
-            g.drawString(font, t, b.x() + (b.w() - font.width(t) + 1) / 2, b.y() + 3, tc, false);
+            g.text(font, t, b.x() + (b.w() - font.width(t) + 1) / 2, b.y() + 3, tc, false);
         }
 
         // per slot
         g.fill(PAD, RULE3_Y, W - PAD, RULE3_Y + 1, DIVIDER);
         boolean per = QuestQuickStart.perSlot();
         boolean slotHot = mx >= PAD && mx < W - PAD && my >= SLOT_Y && my < SLOT_Y + 14;
-        g.drawString(font, "Per slot", PAD, SLOT_Y + 3, slotHot ? BTN_TEXT_HOT : KEY, false);
+        g.text(font, "Per slot", PAD, SLOT_Y + 3, slotHot ? BTN_TEXT_HOT : KEY, false);
         dannypx.foe.screens.SoundsScreen.toggle(g, W - PAD - dannypx.foe.screens.SoundsScreen.TOGGLE_W, SLOT_Y + 1, per, "questPerSlot");
 
         // the note
         g.fill(PAD, RULE4_Y, W - PAD, RULE4_Y + 1, DIVIDER);
         int ny = NOTE_Y;
         for (FormattedCharSequence line : note(font)) {
-            g.drawString(font, line, PAD, ny, SUB, false);
+            g.text(font, line, PAD, ny, SUB, false);
             ny += LINE;
         }
         g.pose().popMatrix();
     }
 
     /// One "Rarity      Legendary" row: the name on the left, the value on the right in its colour.
-    private static void row(GuiGraphics g, Font font, String key, String value, boolean kind, int y) {
-        g.drawString(font, key, PAD, y, KEY, false);
+    private static void row(GuiGraphicsExtractor g, Font font, String key, String value, boolean kind, int y) {
+        g.text(font, key, PAD, y, KEY, false);
         String v = value == null ? "Pick one" : kind ? value : word(value);
         int c = value == null ? SUB : 0xFF000000 | colourOf(value, kind);
-        g.drawString(font, v, W - PAD - font.width(v) + 1, y, c, false);
+        g.text(font, v, W - PAD - font.width(v) + 1, y, c, false);
     }
 
     /// A section label ("DIFFICULTY"): small capitals, muted.
-    private static void label(GuiGraphics g, Font font, String t, int x, int y) {
-        g.drawString(font, dannypx.foe.helper.FoeChat.smallCapsWord(t), x, y, SUB, false);
+    private static void label(GuiGraphicsExtractor g, Font font, String t, int x, int y) {
+        g.text(font, dannypx.foe.helper.FoeChat.smallCapsWord(t), x, y, SUB, false);
     }
 
     /// A rectangle with its corners cut by a pixel (a soft, rounded look at this size).
-    private static void rounded(GuiGraphics g, int x0, int y0, int x1, int y1, int c) {
+    private static void rounded(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int c) {
         g.fill(x0 + 1, y0, x1 - 1, y1, c);
         g.fill(x0, y0 + 1, x0 + 1, y1 - 1, c);
         g.fill(x1 - 1, y0 + 1, x1, y1 - 1, c);
     }
 
     /// The tab on the menu's edge: a small dark card with an arrow (pointing out to show, back in to hide).
-    private static void drawTab(GuiGraphics g, int x, int y, boolean open, boolean hot) {
+    private static void drawTab(GuiGraphicsExtractor g, int x, int y, boolean open, boolean hot) {
         rounded(g, x, y, x + TAB, y + TAB, hot ? ACCENT : EDGE);
         rounded(g, x + 1, y + 1, x + TAB - 1, y + TAB - 1, hot ? BTN_HOT : BG);
         int c = hot || open ? ACCENT : BTN_TEXT;
@@ -293,14 +293,14 @@ public final class QuestRestartPanel {
         Place p = place(c, mc.font);
         if (p == null) return true;
         if (onTab(p, event.x(), event.y())) {
-            if (event.button() == 0) {
+            if (event.button() == 1) {
                 QuestQuickStart.setPanelOpen(!QuestQuickStart.panelOpen());
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
             }
             return false;
         }
         if (!onPanel(p, event.x(), event.y())) return true;
-        if (event.button() != 0) return false;
+        if (event.button() != 1) return false;
         double mx = (event.x() - p.x()) / p.s(), my = (event.y() - p.y()) / p.s();
         if (mx >= PAD && mx < W - PAD && my >= SLOT_Y && my < SLOT_Y + 14) {
             QuestQuickStart.setPerSlot(!QuestQuickStart.perSlot());

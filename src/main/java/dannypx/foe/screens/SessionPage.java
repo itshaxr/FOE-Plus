@@ -21,7 +21,7 @@ import dannypx.foe.helper.Safe;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -32,7 +32,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -271,7 +271,7 @@ final class SessionPage implements MenuPage {
     private boolean split() { return w >= 560; }
 
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         read(false);
         // (a screenshot has nothing pointed at)
         if (shooting > 0) ink.begin(g, -9999, -9999);
@@ -556,7 +556,7 @@ final class SessionPage implements MenuPage {
     private int panel(String title, int px, int py, int pw, int ph) {
         ink.g.fill(px, py, px + pw, py + ph, PANEL);
         ink.g.fill(px, py, px + pw, py + 2, SEC);
-        if (title != null) ink.g.drawString(font, StudioScreen.bold(title), px + 9, py + 9, HudInk.WHITE, false);
+        if (title != null) ink.g.text(font, StudioScreen.bold(title), px + 9, py + 9, HudInk.WHITE, false);
         return py + 24;
     }
 
@@ -565,7 +565,7 @@ final class SessionPage implements MenuPage {
         ink.g.pose().pushMatrix();
         ink.g.pose().translate(px, py);
         ink.g.pose().scale(k, k);
-        ink.g.renderItem(s, 0, 0);
+        ink.g.item(s, 0, 0);
         ink.g.pose().popMatrix();
     }
 
@@ -585,7 +585,7 @@ final class SessionPage implements MenuPage {
     }
 
     private void stat(Stat s, int px, int py, int pw, int sh) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         if (ink.over(px, py, pw, sh) && s.tip != null) ink.hint = s.tip;
         box(g, px, py, pw, sh, CARD_EDGE, PANEL);
         int side = pw >= 100 ? sh : 0, tx = px + side + (side > 0 && sh >= 34 ? 7 : 6), room = px + pw - 5 - tx;
@@ -602,7 +602,7 @@ final class SessionPage implements MenuPage {
         g.pose().pushMatrix();
         g.pose().translate(tx, py + (sh >= 34 ? 19 + (1.5f - k) * 4 : 16));
         g.pose().scale(k, k);
-        g.drawString(font, v, 0, 0, s.colour, false);
+        g.text(font, v, 0, 0, s.colour, false);
         g.pose().popMatrix();
     }
 
@@ -614,7 +614,7 @@ final class SessionPage implements MenuPage {
         int sw = share && pw >= 200 ? font.width("100%") + 8 : 0, l = px + bw + 8, r = px + pw - sw - nw - 8;
         for (int i = 0; i < keys.length; i++) {
             int ty = py + i * step;
-            ink.g.drawString(font, mark(keys[i]), px, ty, 0xFFFFFFFF, false);
+            ink.g.text(font, mark(keys[i]), px, ty, 0xFFFFFFFF, false);
             fill(l, ty + 1, r, 6, counts[i], most, colours[i]);
             ink.right(num(counts[i]), px + pw - sw, ty, counts[i] > 0 ? HudInk.WHITE : SAY);
             if (sw > 0) ink.right(total == 0 ? "0%" : Math.round(counts[i] * 100f / total) + "%", px + pw, ty, SAY);
@@ -638,7 +638,7 @@ final class SessionPage implements MenuPage {
 
     /// A fish, big: its picture, name, badges and a line or two about it.
     private void big(String title, ItemStack pic, String name, String rarity, String kind, String says, int colour, int px, int py, int pw, int ph, String none) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int ty = panel(title, px, py, pw, ph), size = Math.min(64, ph - 36), tx = px + 9 + size + 9, tw = px + pw - 9 - tx, ly = ty + 2;
         box(g, px + 9, ty, size, size, CARD_EDGE, WELL);
         if (name == null) {
@@ -647,12 +647,12 @@ final class SessionPage implements MenuPage {
         }
         item(pic, px + 9 + (size - 48) / 2, ty + (size - 48) / 2, 3f);
         SessionSummary.FishName parts = SessionSummary.fishName(name);
-        for (FormattedCharSequence line : font.split(StudioScreen.bold(parts.fish()), tw)) { g.drawString(font, line, tx, ly, rarity(rarity), false); ly += 10; }
+        for (FormattedCharSequence line : font.split(StudioScreen.bold(parts.fish()), tw)) { g.text(font, line, tx, ly, rarity(rarity), false); ly += 10; }
         ly += 2;
         int bx = tx;
         for (Component b : marks(parts, rarity, kind)) {
             if (bx > tx && bx + font.width(b) > tx + tw) { bx = tx; ly += 10; }
-            g.drawString(font, b, bx, ly, 0xFFFFFFFF, false);
+            g.text(font, b, bx, ly, 0xFFFFFFFF, false);
             bx += font.width(b) + 4;
         }
         ink.text(says, tx, ly + 13, colour);
@@ -683,7 +683,7 @@ final class SessionPage implements MenuPage {
 
     /// Those lines: each across the whole width where there's room and few of them, else as small cards. Returns their end.
     private int bests(List<Best> all, int px, int py, int pw) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         if (pw >= 420 && all.size() <= 3) {
             for (int i = 0; i < all.size(); i++, py += 26) {
                 Best b = all.get(i);
@@ -698,7 +698,7 @@ final class SessionPage implements MenuPage {
                     SessionBook.drawMaxIcons(g, b.pet, nx - 3, py + 8);
                     nx += 16;
                 }
-                for (Component m : b.marks) { g.drawString(font, m, nx, py + 8, 0xFFFFFFFF, false); nx += font.width(m) + 4; }
+                for (Component m : b.marks) { g.text(font, m, nx, py + 8, 0xFFFFFFFF, false); nx += font.width(m) + 4; }
                 ink.right(b.right, px + pw - 8, py + 8, GOLD);
             }
             return py - 2;
@@ -720,8 +720,8 @@ final class SessionPage implements MenuPage {
             for (int k = b.marks.size() - 1; k >= 0; k--) {
                 Component m = b.marks.get(k);
                 int mw = font.width(m);
-                if (up - mw >= upLeft) { g.drawString(font, m, up - mw, cy + 4, 0xFFFFFFFF, false); up -= mw + 4; }
-                else if (down - mw >= downLeft) { g.drawString(font, m, down - mw, cy + 15, 0xFFFFFFFF, false); down -= mw + 4; }
+                if (up - mw >= upLeft) { g.text(font, m, up - mw, cy + 4, 0xFFFFFFFF, false); up -= mw + 4; }
+                else if (down - mw >= downLeft) { g.text(font, m, down - mw, cy + 15, 0xFFFFFFFF, false); down -= mw + 4; }
             }
         }
         return py + (all.size() + cols - 1) / cols * (high + 3) - 3;
@@ -794,7 +794,7 @@ final class SessionPage implements MenuPage {
             for (var q : VariantBook.PLACES) if (FoeLocations.fromName(q.name()) != null && FoeLocations.fromName(q.name()) == FoeLocations.fromName(p.name())) key = q.icon();
             if (key != null) ink.g.blit(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("textures/item/customitems/locations/" + key + ".png"), px + 9, ty - 4, 0f, 0f, 16, 16, 16, 16, -1);
             int l = key == null ? px + 9 : px + 31;
-            ink.g.drawString(font, FoeLocations.styledName(p.name()), l, ty - 2, 0xFFFFFFFF, true);
+            ink.g.text(font, FoeLocations.styledName(p.name()), l, ty - 2, 0xFFFFFFFF, true);
             ink.right(SessionSummary.duration(p.ms()), px + pw - 9, ty - 2, HudInk.WHITE);
             fill(l, ty + 9, px + pw - 9, 2, (int) (p.ms() / 1000), (int) (most / 1000), SEC);
         }
@@ -854,16 +854,16 @@ final class SessionPage implements MenuPage {
     }
 
     private void bestPet(int px, int py, int pw, int ph) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         PetPull p = bestPet;
         int ty = panel(query.isBlank() ? "Best pet" : "Best match", px, py, pw, ph), size = 50, tx = px + 9 + size + 9;
         box(g, px + 9, ty, size, size, CARD_EDGE, WELL);
         if (p == null) { ink.text(petsInAll == 0 ? "No pets yet" : "None match", tx, ty + 21, SAY); return; }
         item(PetNameColours.head(p.name()), px + 10, ty + 1, 3f);
         Component name = StudioScreen.bold(bare(p.name()));
-        g.drawString(font, name, tx, ty + 2, seen(p.shownColor()), false);
+        g.text(font, name, tx, ty + 2, seen(p.shownColor()), false);
         SessionBook.drawMaxIcons(g, p, tx + font.width(name) + 4, ty + 2);
-        g.drawString(font, mark(p.rarity()), tx, ty + 14, 0xFFFFFFFF, false);
+        g.text(font, mark(p.rarity()), tx, ty + 14, 0xFFFFFFFF, false);
         String q = rating(p.rating());
         ink.text(q, tx, ty + 27, 0xFF000000 | p.ratingColor());
         ink.text(percent(p), tx + (q.isEmpty() ? 0 : font.width(q) + 4), ty + 27, GOLD);
@@ -883,7 +883,7 @@ final class SessionPage implements MenuPage {
             ink.text(ink.fit(bare(p.name()), (room ? r - mw - 4 : r) - px - 73), px + 73, ty + 3, seen(p.shownColor()));
             if (room) {
                 SessionBook.drawMaxIcons(ink.g, p, px + 73 + font.width(bare(p.name())) + 3, ty + 3);
-                ink.g.drawString(font, mark(p.rarity()), r - mw, ty + 3, 0xFFFFFFFF, false);
+                ink.g.text(font, mark(p.rarity()), r - mw, ty + 3, 0xFFFFFFFF, false);
             }
             ink.right(percent(p), px + pw - 9, ty + 3, GOLD);
         }
@@ -916,7 +916,7 @@ final class SessionPage implements MenuPage {
     /// Every pet, the latest first: what it is, how you got it, how good it is, when and where. Under how many there are of
     /// each rarity and the search.
     private void table(int px, int top, int pw, int ph) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         panel(null, px, top, pw, ph);
         int l = px + 9, r = px + pw - 9, fr = r;
         if (!roomy()) {
@@ -932,7 +932,7 @@ final class SessionPage implements MenuPage {
             int gap = Math.min(9, room / 4), hx = l;
             for (int i = 0; i < 5; i++) {
                 Component m = mark(SessionSummary.RARITIES[i]);
-                g.drawString(font, m, hx, top + 11, 0xFFFFFFFF, false);
+                g.text(font, m, hx, top + 11, 0xFFFFFFFF, false);
                 hx += font.width(m) + 4;
                 ink.text(num(petRarities[i]), hx, top + 11, petRarities[i] > 0 ? HudInk.WHITE : SAY);
                 hx += font.width(num(petRarities[i])) + gap;
@@ -953,7 +953,7 @@ final class SessionPage implements MenuPage {
             String s = petsInAll > 0 ? "No pets match \"" + query.trim() + "\". Try a pet (capybara), a % (90+, 50-60), a quality (amazing), a rarity (epic), how you got it (contest) or a place."
                     : period == NOW ? "No pets yet this session. Every one you get shows here, with how good it is." : period == LAST ? "You got no pets that session."
                     : period == DAY ? "No pets in the last 24 hours." : "No pets yet. Every one you get is kept here, with how good it is.";
-            for (FormattedCharSequence line : font.split(Component.literal(s), Math.min(300, pw - 18))) { g.drawString(font, line, l, hy, SAY, false); hy += 11; }
+            for (FormattedCharSequence line : font.split(Component.literal(s), Math.min(300, pw - 18))) { g.text(font, line, l, hy, SAY, false); hy += 11; }
             return;
         }
         String when = period == NOW ? "h:mma" : "MMM d, h:mma";
@@ -999,12 +999,12 @@ final class SessionPage implements MenuPage {
             String n = ink.fit(bare(p.name()), cw[0] - 19 - (marks > 0 ? marks + 3 : 0));
             ink.text(n, l + 15, ry + 3, seen(p.shownColor()));
             SessionBook.drawMaxIcons(g, p, l + 15 + font.width(n) + 3, ry + 3);
-            if (on[1]) g.drawString(font, mark(p.rarity()), cx[1], ry + 3, 0xFFFFFFFF, false);
+            if (on[1]) g.text(font, mark(p.rarity()), cx[1], ry + 3, 0xFFFFFFFF, false);
             if (on[2] && p.source() != null) ink.text(p.source(), cx[2], ry + 3, SessionBook.sourceColour(p.source()));
             if (on[3]) ink.text(rating(p.rating()), cx[3], ry + 3, 0xFF000000 | p.ratingColor());
             ink.right(percent(p), pr, ry + 3, HudInk.WHITE);
             if (on[5]) ink.text(date(when, p.at()), cx[5], ry + 3, SAY);
-            if (on[6] && p.place() != null && !p.place().isBlank()) g.drawString(font, FoeLocations.styledName(SessionBook.shortPlace(p.place())), cx[6], ry + 3, 0xFFFFFFFF, false);
+            if (on[6] && p.place() != null && !p.place().isBlank()) g.text(font, FoeLocations.styledName(SessionBook.shortPlace(p.place())), cx[6], ry + 3, 0xFFFFFFFF, false);
         }
         if (tableMost > 0) bar(px + pw - 6, first, top + ph - 5 - first, rows, pets.size(), tableAt, tableMost, v -> tableAt = v);
     }
@@ -1048,13 +1048,13 @@ final class SessionPage implements MenuPage {
     /// Nothing in the list: what goes there.
     private void nothing(int top, int ph, String title, String says) {
         int ty = panel(title, x, top, w, ph);
-        for (FormattedCharSequence line : font.split(Component.literal(says), Math.min(360, w - 18))) { ink.g.drawString(font, line, x + 9, ty, SAY, false); ty += 11; }
+        for (FormattedCharSequence line : font.split(Component.literal(says), Math.min(360, w - 18))) { ink.g.text(font, line, x + 9, ty, SAY, false); ty += 11; }
     }
 
     /// The picked one's name along its panel's top, with a way back to the list where they take turns. `when` goes under it
     /// if there's no room beside it. Returns where the rest starts.
     private int head(int px, int top, int pw, int ph, String name, int colour, String place, String when) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         panel(null, px, top, pw, ph);
         int l = px + 9, r = px + pw - 9;
         if (!split()) {
@@ -1063,12 +1063,12 @@ final class SessionPage implements MenuPage {
         }
         Component n = StudioScreen.bold(name), at = place == null || place.isEmpty() ? null : FoeLocations.styledName(place);
         if (l + font.width(n) > r) n = Component.literal(ink.fit(name, r - l));
-        g.drawString(font, n, l, top + 11, colour, false);
+        g.text(font, n, l, top + 11, colour, false);
         int nx = l + font.width(n) + 8, ty = top + 11;
         if (at != null) {
             // (the place under the name where they don't fit side by side)
             if (nx + font.width(at) > r) { nx = l; ty += 12; }
-            g.drawString(font, at, nx, ty, 0xFFFFFFFF, true);
+            g.text(font, at, nx, ty, 0xFFFFFFFF, true);
             nx += font.width(at) + 10;
         }
         if (nx + font.width(when) > r) { ty += 12; ink.text(ink.fit(when, r - l), l, ty, SAY); }
@@ -1115,7 +1115,7 @@ final class SessionPage implements MenuPage {
             int nx = l + 22 + font.width(e.what()) + 6;
             if (e.place() != null && !e.place().isEmpty()) {
                 Component p = FoeLocations.styledName(SessionBook.shortPlace(e.place()));
-                if (nx + font.width(p) <= r) ink.g.drawString(font, p, nx, ry + 5, 0xFFFFFFFF, false);
+                if (nx + font.width(p) <= r) ink.g.text(font, p, nx, ry + 5, 0xFFFFFFFF, false);
             }
             String fish = num(e.fish()) + " fish", when = e.on() ? "On now" : date("MMM d, h:mm a", e.at());
             ink.text(when, l + 22, ry + 17, e.on() ? GREEN : SAY);
@@ -1135,7 +1135,7 @@ final class SessionPage implements MenuPage {
         boolean christmas = "Christmas Event".equals(e.what());
         boolean weekend = d != null && !christmas && (d.bestPulled() != null || d.bestEventPet() != null || d.bestQuestPet() != null || d.questShards() > 0 || d.missionShards() > 0);
         scrolling(px + 9, from, pw - 14, top + ph - 4 - from, (sy, room) -> {
-            GuiGraphics g = ink.g;
+            GuiGraphicsExtractor g = ink.g;
             int l = px + 9, iw = Math.min(room, pw - 18), ty = sy;
             boolean full = iw >= 440;
             List<Stat> all = new ArrayList<>();
@@ -1152,7 +1152,7 @@ final class SessionPage implements MenuPage {
             boolean six = all.size() == 6;
             ty = stats(all, l, ty, iw, six ? full ? 3 : 2 : full ? 4 : 2, full && !six ? 36 : 28) + 6;
             if (d == null) {
-                for (FormattedCharSequence line : font.split(Component.literal("This event was before FOE+ kept what you got in each one."), iw)) { g.drawString(font, line, l, ty, SAY, false); ty += 11; }
+                for (FormattedCharSequence line : font.split(Component.literal("This event was before FOE+ kept what you got in each one."), iw)) { g.text(font, line, l, ty, SAY, false); ty += 11; }
                 return ty;
             }
             List<Best> bests = new ArrayList<>();
@@ -1234,7 +1234,7 @@ final class SessionPage implements MenuPage {
             if (c.location != null && !c.location.isEmpty()) {
                 Component p = FoeLocations.styledName(c.location);
                 if (l + 22 + font.width(p) + 6 > r - font.width(when)) p = FoeLocations.styledName(SessionBook.shortPlace(c.location));
-                ink.g.drawString(font, p, l + 22, ry + 17, 0xFFFFFFFF, false);
+                ink.g.text(font, p, l + 22, ry + 17, 0xFFFFFFFF, false);
             }
             ink.right(when, r, ry + 17, SAY);
         });
@@ -1279,7 +1279,7 @@ final class SessionPage implements MenuPage {
         }
         int from = head(px, top, pw, ph, contestName(c), GOLD, c.location, date("EEE, MMM d, h:mm a", c.at));
         scrolling(px + 9, from, pw - 14, top + ph - 4 - from, (sy, room) -> {
-            GuiGraphics g = ink.g;
+            GuiGraphicsExtractor g = ink.g;
             int l = px + 9, iw = Math.min(room, pw - 18), ty = sy;
             boolean full = iw >= 440;
             ty = stats(List.of(
@@ -1304,7 +1304,7 @@ final class SessionPage implements MenuPage {
                 if (won == null) { ink.text(ink.fit(prizeName(name), cw - 54 - font.width(many) - 4), bx + 46, by + 16, learnt != 0 ? seen(learnt) : HudInk.WHITE); continue; }
                 ink.text(name, bx + 46, by + 6, seen(won.shownColor()));
                 SessionBook.drawMaxIcons(g, won, bx + 46 + font.width(name) + 3, by + 6);
-                g.drawString(font, mark(won.rarity()), bx + 46, by + 17, 0xFFFFFFFF, false);
+                g.text(font, mark(won.rarity()), bx + 46, by + 17, 0xFFFFFFFF, false);
                 String q = rating(won.rating());
                 ink.text(q, bx + 46, by + 28, 0xFF000000 | won.ratingColor());
                 ink.text(percent(won), bx + 46 + (q.isEmpty() ? 0 : font.width(q) + 4), by + 28, GOLD);
@@ -1412,11 +1412,11 @@ final class SessionPage implements MenuPage {
         Minecraft mc = Minecraft.getInstance();
         int l = x - 6, r = x + w + 6, b = y + h + 6;
         double k = MenuScale.gui(); // the picture's pixels in one of the menu's
-        int t = (mc.screen instanceof FoeMainScreen m ? m.sceneTop() : y) - 6;
+        int t = (mc.gui.screen() instanceof FoeMainScreen m ? m.sceneTop() : y) - 6;
         // (after this frame is done)
         mc.schedule(() -> {
             shooting = 0;
-            net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget(), image -> {
+            net.minecraft.client.Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
                 try {
                     int ix = (int) Math.round(l * k), iy = Math.max(0, (int) Math.round(t * k));
                     int iw = Math.min((int) Math.round((r - l) * k), image.getWidth() - ix), ih = Math.min((int) Math.round((b - t) * k), image.getHeight() - iy);

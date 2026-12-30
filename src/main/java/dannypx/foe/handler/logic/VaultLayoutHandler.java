@@ -90,7 +90,7 @@ public final class VaultLayoutHandler {
 
     /// The tackle box is the menu open now.
     static boolean inTackleBox() {
-        return Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen && screen.getMenu() instanceof ChestMenu
+        return Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen && screen.getMenu() instanceof ChestMenu
                 && dannypx.foe.handler.fetch.GenericContainerScreenHandler.isTackleBox(screen.getTitle().getString());
     }
 
@@ -120,7 +120,7 @@ public final class VaultLayoutHandler {
     //region The open vault page
     /// The open vault page's title ("Personal Vault #2"), or null when no vault is open.
     static String page() {
-        if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)
                 || !(screen.getMenu() instanceof ChestMenu)) return null;
         if (inTackleBox()) return TACKLE_BOX;
         String title = screen.getTitle().getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
@@ -130,7 +130,7 @@ public final class VaultLayoutHandler {
     /// The page's item slots and what's in each (null: empty).
     private static Map<Integer, ItemStack> pageSlots() {
         Map<Integer, ItemStack> out = new TreeMap<>();
-        if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)
                 || !(screen.getMenu() instanceof ChestMenu chest)) return out;
         int itemSlots = chest.getRowCount() * 9 - 9; // the bottom row holds the page arrows (the tackle box's, its buttons)
         for (Slot slot : screen.getMenu().slots) {
@@ -289,7 +289,7 @@ public final class VaultLayoutHandler {
     static void reset() { saved = new Saved(); }
 
     private static void message(Minecraft mc, String text, ChatFormatting color) {
-        if (mc.player != null) mc.player.displayClientMessage(Component.literal(text).withStyle(color), true);
+        if (mc.player != null) mc.player.sendOverlayMessage(Component.literal(text).withStyle(color));
     }
     //endregion
 }

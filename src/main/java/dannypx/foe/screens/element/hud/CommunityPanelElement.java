@@ -4,7 +4,7 @@ import dannypx.foe.config.Configs;
 import dannypx.foe.type.Alignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -59,7 +59,7 @@ public class CommunityPanelElement extends PanelElement {
     }
 
     @Override
-    protected void beforeLine(GuiGraphics g, Font font, Component line, int x, int y) {
+    protected void beforeLine(GuiGraphicsExtractor g, Font font, Component line, int x, int y) {
         community().beforeLine(g, font, line, x, y, lineRightEdge);
     }
 }

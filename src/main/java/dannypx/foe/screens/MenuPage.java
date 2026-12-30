@@ -1,7 +1,7 @@
 package dannypx.foe.screens;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
@@ -24,7 +24,7 @@ interface MenuPage {
     List<EditBox> place(Font font, int x, int y, int w, int h, int footY);
 
     /// Everything but the text boxes themselves (widgets, drawn after this).
-    void draw(GuiGraphics g, int mouseX, int mouseY);
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY);
 
     /// What the menu says along its foot, and how wide that can be.
     Component hint();

@@ -64,7 +64,7 @@ public final class BobberTimerHandler {
 
     private static int overlayTime(Minecraft mc) {
         try {
-            return ((GuiAccessor) mc.gui).getOverlayMessageTime();
+            return ((GuiAccessor) mc.gui.hud).getOverlayMessageTime();
         } catch (RuntimeException e) {
             return 0;
         }

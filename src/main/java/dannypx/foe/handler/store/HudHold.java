@@ -85,7 +85,7 @@ public final class HudHold {
 
     /// Every second, in the game: a HUD that has been on screen a while, the same size, is looked at once.
     public static void tick(Minecraft mc) {
-        if (mc.player == null || mc.screen != null || ++ticks % 20 != 0) return;
+        if (mc.player == null || mc.gui.screen() != null || ++ticks % 20 != 0) return;
         try {
             if (done == null) done = new TreeSet<>(Files.exists(file()) ? Files.readAllLines(file()) : List.of());
             Map<String, int[]> now = PanelElement.drawnNow();

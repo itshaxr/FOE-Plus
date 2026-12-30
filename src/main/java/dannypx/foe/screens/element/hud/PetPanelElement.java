@@ -7,7 +7,7 @@ import dannypx.foe.item.PetTagObject;
 import dannypx.foe.type.Alignment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -382,17 +382,17 @@ public class PetPanelElement extends PanelElement {
     }
 
     /// A progress bar `w` wide, 5 tall, filled to `fraction` with a gradient and a soft shine running along it.
-    static void drawBar(GuiGraphics g, int x, int top, int w, float fraction, int light, int dark) {
+    static void drawBar(GuiGraphicsExtractor g, int x, int top, int w, float fraction, int light, int dark) {
         drawBar(g, x, top, w, fraction, light, dark, true);
     }
 
     /// The same, with or without the shine running along it.
-    static void drawBar(GuiGraphics g, int x, int top, int w, float fraction, int light, int dark, boolean shine) {
+    static void drawBar(GuiGraphicsExtractor g, int x, int top, int w, float fraction, int light, int dark, boolean shine) {
         drawBar(g, x, top, w, fraction, light, dark, shine, 5);
     }
 
     /// The same, `h` pixels tall.
-    static void drawBar(GuiGraphics g, int x, int top, int w, float fraction, int light, int dark, boolean shine, int h) {
+    static void drawBar(GuiGraphicsExtractor g, int x, int top, int w, float fraction, int light, int dark, boolean shine, int h) {
         g.fill(x - 1, top - 1, x + w + 1, top + h + 1, 0xFF0B0B0B);
         g.fill(x, top, x + w, top + h, 0xFF2A2A2A);
         int fill = Math.round(w * Math.max(0f, Math.min(1f, fraction)));
@@ -417,7 +417,7 @@ public class PetPanelElement extends PanelElement {
     }
 
     @Override
-    protected void beforeLine(GuiGraphics g, Font font, Component line, int x, int y) {
+    protected void beforeLine(GuiGraphicsExtractor g, Font font, Component line, int x, int y) {
         // FOE+ bars: the bar goes in its room in the level line
         String text = line.getString();
         int at = text.indexOf(BAR);
@@ -440,7 +440,7 @@ public class PetPanelElement extends PanelElement {
 
     /// The game's own XP bar, as in the pet's tooltip (a struck-through line, teal over dark grey, with the
     /// text's shadow), but filled to the exact pixel so it slides instead of jumping a space at a time.
-    static void drawGameBar(GuiGraphics g, int x, int y, int w, float fraction, int c) {
+    static void drawGameBar(GuiGraphicsExtractor g, int x, int y, int w, float fraction, int c) {
         int fill = Math.round(w * Math.max(0f, Math.min(1f, fraction)));
         int teal = 0xFF000000 | GameXpBar.fill(c), grey = 0xFF555555;
         g.pose().pushMatrix();

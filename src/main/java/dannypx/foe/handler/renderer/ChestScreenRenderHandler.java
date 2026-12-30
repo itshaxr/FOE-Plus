@@ -7,7 +7,7 @@ import dannypx.foe.search.editbox.SearchBarEditBox;
 import dannypx.foe.type.tuple.Pair;
 import dannypx.foe.config.Configs;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -57,12 +57,12 @@ public class ChestScreenRenderHandler extends ScreenHandler {
                 SorterBoxes.add(widgets, chest.getMenu().getRowCount(), "chest");
             }
 
-            widgets.forEach(Screens.getButtons(screen)::add);
+            widgets.forEach(Screens.getWidgets(screen)::add);
         }
     }
 
     @Override
-    public void render(Screen screen, GuiGraphics guiGraphics, int mouseX, int mouseY, float tickDelta) {
+    public void render(Screen screen, GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float tickDelta) {
         super.render(screen, guiGraphics, mouseX, mouseY, tickDelta);
 
         if(searchBarWidget != null) searchBarWidget.renderHelp(guiGraphics, mouseX, mouseY, tickDelta);
@@ -78,7 +78,7 @@ public class ChestScreenRenderHandler extends ScreenHandler {
 
     public void onClose(Screen screen) {
         screen.setFocused(null);
-        Screens.getButtons(screen).remove(searchBarWidget);
+        Screens.getWidgets(screen).remove(searchBarWidget);
         SearchHandler.instance().setFocused(false);
         SearchHandler.instance().setOnScreen(false);
         searchBarWidget = null;

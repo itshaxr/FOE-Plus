@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "dannypx.foe.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "mixins": [
     "inject.BlockLightSectionStorageMixin",
     "inject.EntityMixin",
@@ -17,6 +17,8 @@
   "client": [
     "inject.PackRepositoryMixin",
     "inject.FzzyTitleMixin",
+    "inject.FriendsKeyMixin",
+    "inject.ItemLayerMixin",
     "accessor.AbstractSelectionListAccessor",
     "accessor.AnvilScreenAccessor",
     "accessor.FishingHookAccessor",
@@ -30,7 +32,6 @@
     "accessor.ClientTextTooltipAccessor",
     "accessor.ModelManagerAccessor",
     "accessor.GuiAccessor",
-    "accessor.LevelRendererAccessor",
     "accessor.LevelParticlesPacketAccessor",
     "accessor.MinecraftAccessor",
     "accessor.PlayerTabOverlayAccessor",
@@ -66,9 +67,9 @@
     "inject.HumanoidArmorLayerMixin",
     "inject.InventoryScreenMixin",
     "inject.ItemInHandLayerMixin",
-    "inject.ItemInHandRendererMixin",
+    "inject.FirstPersonHandsMixin",
     "inject.JumpableVehicleBarMixin",
-    "inject.LevelRendererBrightnessGetterMixin",
+    "inject.BrightnessGetterMixin",
     "inject.LivingEntityRendererMixin",
     "inject.LivingEntityRenderStateMixin",
     "inject.LoadingOverlayMixin",
@@ -79,7 +80,7 @@
     "inject.PlayerTabOverlayMixin",
     "inject.RecipeBookWidgetMixin",
     "inject.TextDisplayRendererMixin",
-    "inject.NameTagFeatureRendererMixin",
+    "inject.SubmitNodeCollectionMixin",
     "inject.TooltipRenderUtilMixin"
   ]
 }

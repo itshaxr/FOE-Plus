@@ -3,7 +3,7 @@ package dannypx.foe.screens;
 import dannypx.foe.FishOnMCExtras;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlainTextButton;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -21,7 +21,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.network.EventLoopGroupHolder;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.List;
 import java.util.Random;
@@ -117,23 +117,23 @@ public class FoeTitleScreen extends Screen {
             ConnectScreen.startConnecting(this, this.minecraft, ServerAddress.parseString(SERVER_ADDRESS), data, false, null);
         }).bounds(columnLeft(), y, BUTTON_FULL_WIDTH, BUTTON_HEIGHT).build());
 
-        this.addRenderableWidget(Button.builder(SINGLEPLAYER, b -> this.minecraft.setScreen(new SelectWorldScreen(this)))
+        this.addRenderableWidget(Button.builder(SINGLEPLAYER, b -> this.minecraft.gui.setScreen(new SelectWorldScreen(this)))
                 .bounds(columnLeft(), y + BUTTON_LINE_HEIGHT, BUTTON_HALF_WIDTH, BUTTON_HEIGHT).build());
 
-        this.addRenderableWidget(Button.builder(MULTIPLAYER, b -> this.minecraft.setScreen(
+        this.addRenderableWidget(Button.builder(MULTIPLAYER, b -> this.minecraft.gui.setScreen(
                         this.minecraft.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this)))
                 .bounds(columnRightHalf(), y + BUTTON_LINE_HEIGHT, BUTTON_HALF_WIDTH, BUTTON_HEIGHT).build());
 
         Button mods = Button.builder(MODS, b -> {
                     Screen modsScreen = createModMenuScreen();
-                    if (modsScreen != null) this.minecraft.setScreen(modsScreen);
+                    if (modsScreen != null) this.minecraft.gui.setScreen(modsScreen);
                 })
                 .bounds(columnLeft(), y + BUTTON_LINE_HEIGHT * 2, BUTTON_FULL_WIDTH, BUTTON_HEIGHT).build();
         mods.active = FabricLoader.getInstance().isModLoaded("modmenu");
         this.addRenderableWidget(mods);
 
         int bottomRow = (int) (y + BUTTON_LINE_HEIGHT * 3.5);
-        this.addRenderableWidget(Button.builder(OPTIONS, b -> this.minecraft.setScreen(new OptionsScreen(this, this.minecraft.options)))
+        this.addRenderableWidget(Button.builder(OPTIONS, b -> this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options)))
                 .bounds(columnLeft(), bottomRow, BUTTON_HALF_WIDTH, BUTTON_HEIGHT).build());
 
         this.addRenderableWidget(Button.builder(QUIT, b -> this.minecraft.stop())
@@ -141,7 +141,7 @@ public class FoeTitleScreen extends Screen {
 
         int copyrightWidth = this.font.width(COPYRIGHT);
         this.addRenderableWidget(new PlainTextButton(this.width - copyrightWidth - 2, this.height - 10, copyrightWidth, 10, COPYRIGHT,
-                b -> this.minecraft.setScreen(new CreditsAndAttributionScreen(this)), this.font));
+                b -> this.minecraft.gui.setScreen(new CreditsAndAttributionScreen(this)), this.font));
     }
 
     /// Mod Menu is optional, so open its screen by reflection instead of depending on it.
@@ -155,13 +155,13 @@ public class FoeTitleScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-        super.render(guiGraphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         this.renderLogo(guiGraphics);
         this.renderServerStatus(guiGraphics);
     }
 
-    private void renderLogo(GuiGraphics guiGraphics) {
+    private void renderLogo(GuiGraphicsExtractor guiGraphics) {
         if (festive()) { renderWinterLogo(guiGraphics); return; }
         int size = 512 / 4;
         guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, LOGO,
@@ -224,7 +224,7 @@ public class FoeTitleScreen extends Screen {
     }
 
     /// The winter scene, slowly panning there and back: the fire and candles flicker, and snow falls past the window.
-    private void renderWinter(GuiGraphics g) {
+    private void renderWinter(GuiGraphicsExtractor g) {
         long now = System.currentTimeMillis();
         float drawWidth = width, drawHeight = width * 9f / 16f;
         if (drawHeight < height) { drawHeight = height; drawWidth = height * 16f / 9f; }
@@ -250,7 +250,7 @@ public class FoeTitleScreen extends Screen {
     }
 
     /// Snow falling outside the window: only drawn on its glass, never on the frame or the wall.
-    private void windowSnow(GuiGraphics g, long now, float k) {
+    private void windowSnow(GuiGraphicsExtractor g, long now, float k) {
         boolean[] mask = glass();
         double t = now / 1000.0;
         java.util.Random r = new java.util.Random(77);
@@ -269,7 +269,7 @@ public class FoeTitleScreen extends Screen {
     }
 
     /// The festive logo, as wide as the buttons, its lights chasing.
-    private void renderWinterLogo(GuiGraphics g) {
+    private void renderWinterLogo(GuiGraphicsExtractor g) {
         int w = BUTTON_FULL_WIDTH + 10, h = w * LOGO_TEX_H / LOGO_TEX_W;
         int cx = Math.max(width / 4, 40 + BUTTON_FULL_WIDTH / 2);
         int x = cx - w / 2, y = height / 2 - 16 - h;
@@ -279,7 +279,7 @@ public class FoeTitleScreen extends Screen {
     }
     //endregion
 
-    private void renderServerStatus(GuiGraphics guiGraphics) {
+    private void renderServerStatus(GuiGraphicsExtractor guiGraphics) {
         int centerX = Math.max(width / 4, 90 + 40);
         int textY = height / 2 - 11;
 
@@ -295,7 +295,7 @@ public class FoeTitleScreen extends Screen {
                     .append(Component.literal(String.valueOf(result.online())).withStyle(ChatFormatting.BOLD, ChatFormatting.YELLOW))
                     .append(Component.literal(" players online."));
         }
-        guiGraphics.drawCenteredString(this.font, line, centerX, textY, 0xFFFFFFFF);
+        guiGraphics.centeredText(this.font, line, centerX, textY, 0xFFFFFFFF);
 
         Identifier pingIcon;
         if (result == null) pingIcon = null;
@@ -314,7 +314,7 @@ public class FoeTitleScreen extends Screen {
     }
 
     @Override
-    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         if (festive()) { renderWinter(guiGraphics); return; }
         long now = System.currentTimeMillis();
         if (shown < 0) { shown = 0; shownSince = now; }
@@ -331,7 +331,7 @@ public class FoeTitleScreen extends Screen {
     }
 
     /// One picture, covering the screen a little zoomed in, at its place in the drift.
-    private void drawPicture(GuiGraphics g, int index, long sinceMs, float alpha) {
+    private void drawPicture(GuiGraphicsExtractor g, int index, long sinceMs, float alpha) {
         // Cover the screen at 16:9, cropping whichever side is too long, then zoom in so there is room to move.
         float drawWidth = width, drawHeight = width * 9f / 16f;
         if (drawHeight < height) { drawHeight = height; drawWidth = height * 16f / 9f; }

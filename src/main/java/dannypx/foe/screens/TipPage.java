@@ -8,16 +8,16 @@ import me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean;
 import me.fzzyhmstrs.fzzy_config.validation.number.ValidatedInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.PlayerSkin;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -137,7 +137,7 @@ final class TipPage implements MenuPage {
         EditBox b = new EditBox(font, 0, 0, 60, 10, Component.literal(label));
         b.setBordered(false);
         b.setMaxLength(9);
-        b.setFilter(t -> t.matches("\\d*"));
+        dannypx.foe.compat.Edit.filter(b, t -> t.matches("\\d*"));
         b.setValue(was != null && was.isFocused() ? was.getValue() : value);
         b.setFocused(was != null && was.isFocused());
         b.setHint(Component.literal(hint).withColor(SAY));
@@ -295,7 +295,7 @@ final class TipPage implements MenuPage {
     private int viewTop, viewBottom;
 
     @Override
-    public void draw(GuiGraphics g, int mouseX, int mouseY) {
+    public void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         ink.begin(g, mouseX, mouseY);
         settle();
         if (resetAsked && System.currentTimeMillis() - resetAt > 4_000L) resetAsked = false;
@@ -382,7 +382,7 @@ final class TipPage implements MenuPage {
                         resetAt = System.currentTimeMillis();
                     });
                     box(ink.g, bx, ty + 4, bw, 14, o || resetAsked ? 0xFFC9555F : 0xFF6B2E36, resetAsked ? 0xFF8E2A32 : o ? 0xFF6B2A34 : 0xFF3A1A22);
-                    ink.g.drawCenteredString(font, s, bx + bw / 2, ty + 7, 0xFFFFD6D6);
+                    ink.g.centeredText(font, s, bx + bw / 2, ty + 7, 0xFFFFD6D6);
                 }
                 default -> {
                     int max = Configs.autotipConfig.sessionLimit.get();
@@ -401,7 +401,7 @@ final class TipPage implements MenuPage {
 
     private void tile(int x, int y, String label, long total, int count, int colour) {
         ink.text(label, x + 8, y + 7, SAY);
-        ink.g.drawString(font, StudioScreen.bold(money(total)), x + 8, y + 20, colour, false);
+        ink.g.text(font, StudioScreen.bold(money(total)), x + 8, y + 20, colour, false);
         ink.text(String.format(Locale.ROOT, "%,d", count) + (count == 1 ? " tip" : " tips"), x + 8, y + 33, DIM);
     }
 
@@ -425,7 +425,7 @@ final class TipPage implements MenuPage {
             int tx = cx + 6 + ps + 6, ty = cy + 2 + (head - 18) / 2 + 1;
             String badge = FishRarity.badgeOf(k.rarity());
             if (badge != null) {
-                ink.g.drawString(font, badge, tx, ty, lit ? 0xFFFFFFFF : 0xFF8A8A8A, false);
+                ink.g.text(font, badge, tx, ty, lit ? 0xFFFFFFFF : 0xFF8A8A8A, false);
                 ink.text("chummer", tx, ty + 11, lit ? TEXT : DIM);
             } else {
                 ink.text("Reaction", tx, ty, lit ? TITLE : DIM);
@@ -447,15 +447,15 @@ final class TipPage implements MenuPage {
     private void chummer(int x, int y, int room) {
         double gui = MenuScale.gui();
         float k = (float) (Math.max(1, Math.floor(room * gui / 16 + 0.001)) / gui), off = (room - 16 * k) / 2;
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.pose().pushMatrix();
         g.pose().translate(x + off, y + off);
         g.pose().scale(k, k);
         try {
             net.minecraft.world.item.ItemStack pic = dannypx.foe.handler.store.ItemPrices.chummerPicture();
             var seen = dannypx.foe.handler.fetch.ChummerHandler.instance();
-            if (!pic.isEmpty()) g.renderItem(pic, 0, 0);
-            else if (seen.seenModel()) g.renderItem(seen.lastIcon(), 0, 0);
+            if (!pic.isEmpty()) g.item(pic, 0, 0);
+            else if (seen.seenModel()) g.item(seen.lastIcon(), 0, 0);
             else g.blit(RenderPipelines.GUI_TEXTURED, dannypx.foe.screens.element.hud.ChummerPanelElement.BUCKET, 0, 0, 0f, 0f, 16, 16, 16, 16);
         } catch (RuntimeException ignored) {
             // (no picture then)
@@ -465,14 +465,14 @@ final class TipPage implements MenuPage {
 
     /// Who's never tipped: a name box, who to add, and each one with a cross to take them off.
     private void never(int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         List<String> names = names();
         Map<String, PlayerInfo> online = online();
         g.fill(x, y, x + w, y + h, PANEL);
         g.fill(x, y, x + w, y + 2, 0xFF34506C);
         int left = x + 9, right = x + w - 9, fw = Math.min(150, (right - left) / 2);
         Component title = StudioScreen.bold("Never tip");
-        g.drawString(font, title, left, y + 11, TITLE, false);
+        g.text(font, title, left, y + 11, TITLE, false);
         String count = names.isEmpty() ? "" : String.valueOf(names.size());
         ink.text(count, left + font.width(title) + 7, y + 11, SAY);
         ink.btn(right - 42, y + 7, 42, FIELD, "+ Add", false, !name.getValue().isBlank(), !name.getValue().isBlank(), "They needn't be online", () -> add(name.getValue()));
@@ -540,7 +540,7 @@ final class TipPage implements MenuPage {
             ink.text(s, x + 5, y + 4, o ? 0xFFFFFFFF : TEXT);
             return;
         }
-        PlayerFaceRenderer.draw(ink.g, skin(face, on), x + 3, y + 2, 11, on != null ? 0xFFFFFFFF : 0xFF7A7A7A);
+        PlayerFaceExtractor.extractRenderState(ink.g, skin(face, on), x + 3, y + 2, 11, on != null ? 0xFFFFFFFF : 0xFF7A7A7A);
         ink.text(ink.fit(s, w - 36), x + 19, y + 4, on != null ? TITLE : TEXT);
         for (int d = 0; d < 5; d++) {
             int c = o ? 0xFFFF9A9A : 0xFF9A5560;
@@ -553,8 +553,8 @@ final class TipPage implements MenuPage {
 
     /// Your last tips: who, what for, how much and when.
     private void tips(int x, int y, int w, int h) {
-        GuiGraphics g = ink.g;
-        g.drawString(font, StudioScreen.bold("Recent tips"), x, y + 8, TITLE, false);
+        GuiGraphicsExtractor g = ink.g;
+        g.text(font, StudioScreen.bold("Recent tips"), x, y + 8, TITLE, false);
         List<AutotipHandler.Tip> log = AutotipHandler.instance().getLog();
         tipsAt = new int[]{x - 9, y, w + 18, h};
         int top = y + 22, high = 25, see = Math.max(1, (h - 22) / high);
@@ -573,13 +573,13 @@ final class TipPage implements MenuPage {
             int ry = top + i * high;
             g.fill(x, ry, right, ry + 1, LINE);
             PlayerInfo on = online.get(t.player().toLowerCase(Locale.ROOT));
-            PlayerFaceRenderer.draw(g, skin(t.player(), on), x, ry + 5, 16, on != null ? 0xFFFFFFFF : 0xFF8A8A8A);
+            PlayerFaceExtractor.extractRenderState(g, skin(t.player(), on), x, ry + 5, 16, on != null ? 0xFFFFFFFF : 0xFF8A8A8A);
             String much = money(t.amount()), when = ago(t.time());
             ink.right(much, right, ry + 5, GREEN);
             ink.right(when, right, ry + 15, DIM);
             ink.text(ink.fit(t.player(), right - font.width(much) - 5 - (x + 21)), x + 21, ry + 5, TITLE);
             String rarity = rarityOf(t.reason()), badge = FishRarity.badgeOf(rarity);
-            if (badge != null) g.drawString(font, badge, x + 21, ry + 14, 0xFFFFFFFF, false);
+            if (badge != null) g.text(font, badge, x + 21, ry + 14, 0xFFFFFFFF, false);
             else ink.text(capital(t.reason()), x + 21, ry + 15, SEC);
         }
         if (tipMost > 0) bar(x + w - 3, top, see * high - 2, see, log.size(), tipScroll, tipMost);

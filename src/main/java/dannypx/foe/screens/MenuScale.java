@@ -62,7 +62,7 @@ public final class MenuScale {
     /// Screen pixels per menu pixel, for what's lined up with the screen's own: the menus' scale while one's open.
     static double gui() {
         Minecraft mc = Minecraft.getInstance();
-        return of(mc.screen) ? scale(mc.getWindow()) : mc.getWindow().getGuiScale();
+        return of(mc.gui.screen()) ? scale(mc.getWindow()) : mc.getWindow().getGuiScale();
     }
 
     /// How many menus are being drawn (one can draw the one behind it).

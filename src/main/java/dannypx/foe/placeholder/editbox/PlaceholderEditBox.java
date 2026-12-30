@@ -5,7 +5,7 @@ import dannypx.foe.placeholder.highlight.PlaceholderSuggestionEngine;
 import dannypx.foe.placeholder.highlight.PlaceholderSyntaxHighlighter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.List;
 
@@ -130,11 +130,11 @@ public class PlaceholderEditBox extends EditBox {
     }
 
     @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.renderWidget(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+        super.extractWidgetRenderState(guiGraphics, mouseX, mouseY, partialTick);
     }
 
-    public void renderSuggestions(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    public void renderSuggestions(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         if(!isFocused() || !isSuggesting()) return;
 
         guiGraphics.nextStratum();
@@ -153,7 +153,7 @@ public class PlaceholderEditBox extends EditBox {
             if(i == highlighted) guiGraphics.fill(x, rowTop, x + width, rowTop + ROW_HEIGHT, 0x803366CC);
             int textColor = (i == highlighted) ? 0xFFFFFF55 : 0xFFCCCCCC;
             String label = item.name() + (item.isFunction() ? "(...)" : "");
-            guiGraphics.drawString(font, label, x + 3, rowTop + 2, textColor, false);
+            guiGraphics.text(font, label, x + 3, rowTop + 2, textColor, false);
         }
     }
 }

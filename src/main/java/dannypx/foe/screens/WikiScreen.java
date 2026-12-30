@@ -5,7 +5,7 @@ import dannypx.foe.helper.wiki.WikiLayout;
 import dannypx.foe.helper.wiki.WikiNet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -14,7 +14,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.net.URI;
 import java.net.URLDecoder;
@@ -393,9 +393,9 @@ public class WikiScreen extends Screen {
             viewing = null;
             return true;
         }
-        if (event.button() == 3) { goBack(); return true; }
-        if (event.button() == 4) { goForward(); return true; }
-        if (event.button() == 0) {
+        if (event.button() == 4) { goBack(); return true; }
+        if (event.button() == 5) { goForward(); return true; }
+        if (event.button() == 1) {
             int barX = viewRight + 4;
             if (maxScroll() > 0 && event.x() >= barX && event.x() < barX + 6 && event.y() >= viewTop && event.y() < viewBottom) {
                 draggingBar = true;
@@ -473,34 +473,34 @@ public class WikiScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
         dannypx.foe.helper.wiki.WikiNet.releasePictures();
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractBackground(g, mouseX, mouseY, delta);
         g.fill(left, top, right, bottom, 0xE0101418);
-        g.renderOutline(left, top, right - left, bottom - top, 0xFF5A6770);
+        g.outline(left, top, right - left, bottom - top, 0xFF5A6770);
         g.fill(left + 1, top + 1, right - 1, top + 6 + BAR + 2, 0x40000000);
         g.fill(viewLeft - 4, viewTop - 2, viewRight + 12, viewBottom + 2, 0x50000000);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
         ensureLayout();
 
         // the page's title, and where it is
         int tx = left + 8 + 22 * 3 + 4;
         String t = font.plainSubstrByWidth(title, Math.max(20, searchLeft - tx - 8));
-        g.drawString(font, Component.literal(t).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), tx, top + 6 + 5, 0xFFFFFFFF, true);
+        g.text(font, Component.literal(t).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), tx, top + 6 + 5, 0xFFFFFFFF, true);
         String where = current.startsWith("?") ? "wiki.fishonmc.net  ·  search" : "wiki.fishonmc.net  ·  " + current;
-        g.drawString(font, Component.literal(where).withStyle(ChatFormatting.DARK_GRAY), viewLeft, top + 6 + BAR + 3, 0xFFFFFFFF, false);
+        g.text(font, Component.literal(where).withStyle(ChatFormatting.DARK_GRAY), viewLeft, top + 6 + BAR + 3, 0xFFFFFFFF, false);
 
         if (layout == null) {
             String s = status.isEmpty() ? "Loading..." : status;
-            g.drawCenteredString(font, Component.literal(s).withStyle(status.startsWith("Couldn't") ? ChatFormatting.RED : ChatFormatting.GRAY),
+            g.centeredText(font, Component.literal(s).withStyle(status.startsWith("Couldn't") ? ChatFormatting.RED : ChatFormatting.GRAY),
                     (viewLeft + viewRight) / 2, (viewTop + viewBottom) / 2, 0xFFFFFFFF);
         } else {
             drawPage(g, mouseX, mouseY);
@@ -510,14 +510,14 @@ public class WikiScreen extends Screen {
             int w = font.width(note) + 12;
             int nx = width / 2 - w / 2, ny = viewBottom - 20;
             g.fill(nx, ny, nx + w, ny + 14, 0xE0202830);
-            g.renderOutline(nx, ny, w, 14, 0xFF5A6770);
-            g.drawString(font, Component.literal(note).withStyle(ChatFormatting.YELLOW), nx + 6, ny + 3, 0xFFFFFFFF, false);
+            g.outline(nx, ny, w, 14, 0xFF5A6770);
+            g.text(font, Component.literal(note).withStyle(ChatFormatting.YELLOW), nx + 6, ny + 3, 0xFFFFFFFF, false);
         }
 
         if (viewing != null) drawViewer(g);
     }
 
-    private void drawPage(GuiGraphics g, int mouseX, int mouseY) {
+    private void drawPage(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int ox = viewLeft, oy = viewTop - scroll;
         WikiLayout.Hit hover = hitAt(mouseX, mouseY);
         g.enableScissor(viewLeft - 2, viewTop, viewRight + 2, viewBottom);
@@ -531,12 +531,12 @@ public class WikiScreen extends Screen {
                     int th = Math.round(font.lineHeight * tx.scale());
                     if (oy + tx.y() > viewBottom || oy + tx.y() + th < viewTop) continue;
                     if (tx.scale() == 1f) {
-                        g.drawString(font, tx.text(), ox + tx.x(), oy + tx.y(), 0xFFFFFFFF, false);
+                        g.text(font, tx.text(), ox + tx.x(), oy + tx.y(), 0xFFFFFFFF, false);
                     } else {
                         g.pose().pushMatrix();
                         g.pose().translate(ox + tx.x(), oy + tx.y());
                         g.pose().scale(tx.scale(), tx.scale());
-                        g.drawString(font, tx.text(), 0, 0, 0xFFFFFFFF, true);
+                        g.text(font, tx.text(), 0, 0, 0xFFFFFFFF, true);
                         g.pose().popMatrix();
                     }
                 }
@@ -548,7 +548,7 @@ public class WikiScreen extends Screen {
                         g.blit(RenderPipelines.GUI_TEXTURED, pic.id(), px, py, 0f, 0f, p.w(), p.h(), pic.width(), pic.height(), pic.width(), pic.height());
                     } else {
                         g.fill(px, py, px + p.w(), py + p.h(), 0x30FFFFFF);
-                        g.renderOutline(px, py, p.w(), p.h(), 0x40FFFFFF);
+                        g.outline(px, py, p.w(), p.h(), 0x40FFFFFF);
                     }
                 }
             }
@@ -595,20 +595,20 @@ public class WikiScreen extends Screen {
         return "Open";
     }
 
-    private void drawViewer(GuiGraphics g) {
+    private void drawViewer(GuiGraphicsExtractor g) {
         g.fill(0, 0, width, height, 0xC0000000);
         WikiNet.Picture pic = WikiNet.picture(viewing);
         if (pic == null) {
-            g.drawCenteredString(font, Component.literal("Loading the picture...").withStyle(ChatFormatting.GRAY), width / 2, height / 2, 0xFFFFFFFF);
+            g.centeredText(font, Component.literal("Loading the picture...").withStyle(ChatFormatting.GRAY), width / 2, height / 2, 0xFFFFFFFF);
         } else {
             float k = Math.min((width - 40) / (float) pic.width(), (height - 50) / (float) pic.height());
             k = Math.min(k, 3f);
             int w = Math.max(1, Math.round(pic.width() * k)), h = Math.max(1, Math.round(pic.height() * k));
             int x = width / 2 - w / 2, y = height / 2 - h / 2 - 6;
             g.blit(RenderPipelines.GUI_TEXTURED, pic.id(), x, y, 0f, 0f, w, h, pic.width(), pic.height(), pic.width(), pic.height());
-            g.renderOutline(x - 1, y - 1, w + 2, h + 2, 0xFF5A6770);
+            g.outline(x - 1, y - 1, w + 2, h + 2, 0xFF5A6770);
         }
-        g.drawCenteredString(font, Component.literal("Click anywhere to close").withStyle(ChatFormatting.DARK_GRAY), width / 2, height - 16, 0xFFFFFFFF);
+        g.centeredText(font, Component.literal("Click anywhere to close").withStyle(ChatFormatting.DARK_GRAY), width / 2, height - 16, 0xFFFFFFFF);
     }
 
     @Override

@@ -273,8 +273,12 @@ public final class WikiLayout {
         } catch (RuntimeException ignored) {
             return -1;
         }
-        ChatFormatting f = ChatFormatting.getByName(v.replace("grey", "gray"));
-        if (f != null && f.getColor() != null) return f.getColor();
+        // one of the game's own colors, by its name ("dark blue", "darkblue", "dark_blue")
+        String name = v.replace("grey", "gray").replaceAll("[^a-z]", "");
+        for (ChatFormatting f : ChatFormatting.values()) {
+            var color = net.minecraft.network.chat.TextColor.fromLegacyFormat(f);
+            if (color != null && f.name().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "").equals(name)) return color.getValue();
+        }
         return switch (v) {
             case "orange" -> 0xFFA500;
             case "purple" -> 0x800080;

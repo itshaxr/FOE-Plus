@@ -197,7 +197,7 @@ public class DailyQuestHandler {
     public void tick() {
         Minecraft mc = Minecraft.getInstance();
         this.tickAutoRefresh(mc);
-        if (!menuOpen || !(mc.screen instanceof AbstractContainerScreen<?> screen)) {
+        if (!menuOpen || !(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
             return;
         }
         List<ItemStack> items = new ArrayList<>();

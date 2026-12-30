@@ -12,7 +12,7 @@ import dannypx.foe.type.StringStyle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -49,7 +49,7 @@ public class LocationElement extends Element {
     static final int HEIGHT = 30, SKY = 0x4FC3F7;
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         var cfg = Configs.hudConfig;
         if (!FoeRBoxes.shows(cfg.showLocationElement.get(), isCopy)) return;
         float scale = FoeRBoxes.scale(cfg.locationElementScale.get());
@@ -80,7 +80,7 @@ public class LocationElement extends Element {
     /// Draws the box at `x` (its left edge, or its right edge when `right`), `y`; returns how wide it came out.
     /// The box holds the weather and the temperature; the rails the place (and your spot in it), then the time and
     /// the place's climate.
-    private int draw(GuiGraphics g, Font font, int x, int y, boolean right) {
+    private int draw(GuiGraphicsExtractor g, Font font, int x, int y, boolean right) {
         BossEventHandler boss = BossEventHandler.instance();
         Component weather = boss.getWeather();
         Component temperature = boss.getTemperature();

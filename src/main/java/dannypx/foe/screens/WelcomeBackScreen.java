@@ -4,7 +4,7 @@ import dannypx.foe.handler.io.OldProfile;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -43,9 +43,9 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
 
     /// Every tick: opens it over the title screen when there's something to tell.
     public static void tick(Minecraft mc) {
-        if (mc.level != null || mc.getOverlay() != null || !(mc.screen instanceof FoeTitleScreen || mc.screen instanceof TitleScreen)) return;
+        if (mc.level != null || mc.gui.overlay() != null || !(mc.gui.screen() instanceof FoeTitleScreen || mc.gui.screen() instanceof TitleScreen)) return;
         OldProfile.Profile p = OldProfile.news();
-        if (p != null) mc.setScreen(new WelcomeBackScreen(mc.screen, p));
+        if (p != null) mc.gui.setScreen(new WelcomeBackScreen(mc.gui.screen(), p));
     }
 
     @Override
@@ -64,12 +64,12 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
 
     /// The title screen itself, at its own scale, dimmed.
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         float f = 1.0F / MenuScale.factor();
         g.pose().pushMatrix();
         g.pose().scale(f, f);
-        parent.renderBackground(g, -1, -1, delta);
-        parent.render(g, -1, -1, delta);
+        parent.extractBackground(g, -1, -1, delta);
+        parent.extractRenderState(g, -1, -1, delta);
         g.pose().popMatrix();
         g.nextStratum();
         g.fill(0, 0, width, height, 0x90000000);
@@ -80,8 +80,8 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
         g.fill(wx, wy, wx + ww, wy + wh, 0xFF0B1725);
         HudInk.window(g, wx, wy, ww, wh);
         ink.begin(g, mouseX, mouseY);
@@ -95,7 +95,7 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
         g.pose().pushMatrix();
         g.pose().translate(wx + 14, wy + 14);
         g.pose().scale(2.0F, 2.0F);
-        g.drawString(font, Component.literal(picking ? "Other profiles" : "Welcome back!").withStyle(ChatFormatting.BOLD), 0, 0, -1, true);
+        g.text(font, Component.literal(picking ? "Other profiles" : "Welcome back!").withStyle(ChatFormatting.BOLD), 0, 0, -1, true);
         g.pose().popMatrix();
         if (picking) {
             others.draw(g, mouseX, mouseY);
@@ -111,7 +111,7 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
         int x = wx + 14;
         int w = ww - 28;
         int y = wy + SCENE + 13;
-        g.drawString(font, StudioScreen.bold(ink.fit("Looks like you played " + on() + ".", w - 40)), x, y, HudInk.TITLE, false);
+        g.text(font, StudioScreen.bold(ink.fit("Looks like you played " + on() + ".", w - 40)), x, y, HudInk.TITLE, false);
         ink.text(ink.fit("Use the same stats and setup here? The old profile stays as it was.", w), x, y + 13, SAY);
         int cy = y + 30;
         int right = x + w - 12;
@@ -122,7 +122,7 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
             right = number(right, cy, from.fish(), "fish");
         }
 
-        g.drawString(font, StudioScreen.bold(ink.fit(from.name(), right - x - 24)), x + 10, cy + 9, HudInk.TITLE, false);
+        g.text(font, StudioScreen.bold(ink.fit(from.name(), right - x - 24)), x + 10, cy + 9, HudInk.TITLE, false);
         if (from.played() > 0L) {
             ink.text(ink.fit("Last played " + ProfilePage.day(from.played()), right - x - 14), x + 10, cy + 20, SAY);
         }
@@ -150,13 +150,13 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
     private int number(int right, int cy, int n, String what) {
         Component c = StudioScreen.bold(String.format(Locale.ROOT, "%,d", n));
         int w = Math.max(font.width(c), font.width(what));
-        ink.g.drawString(font, c, right - font.width(c), cy + 9, HudInk.TITLE, false);
+        ink.g.text(font, c, right - font.width(c), cy + 9, HudInk.TITLE, false);
         ink.right(what, right, cy + 20, SAY);
         return right - w - 16;
     }
 
     /// A little green tick.
-    private static void tick(GuiGraphics g, int x, int y) {
+    private static void tick(GuiGraphicsExtractor g, int x, int y) {
         int[][] dots = new int[][]{{0, 3}, {1, 4}, {2, 5}, {3, 4}, {4, 3}, {5, 2}, {6, 1}};
 
         for (int[] d : dots) {
@@ -176,7 +176,7 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && (picking && others.click(event.x(), event.y()) || ink.click(event.x(), event.y()))) return true;
+        if (event.button() == 1 && (picking && others.click(event.x(), event.y()) || ink.click(event.x(), event.y()))) return true;
         return super.mouseClicked(event, doubleClick);
     }
 
@@ -196,6 +196,6 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
 
     private void done() {
         OldProfile.seen();
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 }

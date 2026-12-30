@@ -751,7 +751,7 @@ public final class NotifySounds {
     private static void flashWindow() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.isWindowActive()) return;
-        org.lwjgl.glfw.GLFW.glfwRequestWindowAttention(mc.getWindow().handle());
+        dannypx.foe.compat.Mouse.askForAttention();
     }
 
     /// A player's chat line ("! [227] Gorkinzola » awoooo"), not the server's.

@@ -384,7 +384,7 @@ public final class BaitboxHandler {
             if (kinds == 1) { usedPack = fewer; usedPackAt = now; }
         }
         packs = have;
-        net.minecraft.client.gui.screens.Screen open = mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs && packageOpen(cs) ? cs : null;
+        net.minecraft.client.gui.screens.Screen open = mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs && packageOpen(cs) ? cs : null;
         if (open != null && open != packMenu) {
             menuPack = now - heldPackAt < 3_000L ? heldPack : -1;
             menuPackAt = now;
@@ -407,7 +407,7 @@ public final class BaitboxHandler {
         // over a few ticks; telling at the first slot gave a fraction of the box) and every item in it has been
         // opened (each starts as an "Unopened" ?, revealed one at a time; telling at the first reveal gave one stack).
         long now0 = System.currentTimeMillis();
-        net.minecraft.client.gui.screens.Screen open = mc.screen;
+        net.minecraft.client.gui.screens.Screen open = mc.gui.screen();
         if (open instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs && cs != toldFor && packageOpen(cs)) {
             long[] got = baitIn(cs.getMenu());
             if (cs != pendingFor || !java.util.Arrays.equals(got, pendingGot)) {

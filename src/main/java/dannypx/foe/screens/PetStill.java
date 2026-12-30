@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dannypx.foe.FishOnMCExtras;
 import dannypx.foe.helper.Safe;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -25,7 +25,7 @@ final class PetStill {
     private static int number = 0;
 
     /// Draws it `room` by `room`. False: there's no picture of it.
-    static boolean draw(GuiGraphics g, String file, int x, int y, int room) {
+    static boolean draw(GuiGraphicsExtractor g, String file, int x, int y, int room) {
         if (file == null) return false;
         int size = Math.max(16, Math.min(512, (int) Math.round(room * MenuScale.gui())));
         String key = file + "/" + size;

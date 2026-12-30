@@ -43,14 +43,14 @@ public final class BobberModels {
         poseStack.pushPose();
         turn(poseStack, turn);
         // outsides only: a flat piece's two sides are in the same place, and would flicker
-        faces(poseStack, collector, RenderTypes.entityCutout(model.texture()), light, mesh.faces);
+        faces(poseStack, collector, RenderTypes.entityCutoutCull(model.texture()), light, mesh.faces);
         poseStack.popPose();
         return true;
     }
 
     /// Turns what's drawn next this far round (radians).
     public static void turn(PoseStack poseStack, float turn) {
-        if (turn != 0f) poseStack.mulPose(Axis.YP.rotation(turn));
+        if (turn != 0f) poseStack.rotate(Axis.YP.rotation(turn));
     }
 
     /// The quarter turn that looks back at someone looking this way (degrees, as the game has it): square with the blocks.

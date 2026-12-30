@@ -186,8 +186,9 @@ public final class FoeChat {
             var state = new net.minecraft.client.renderer.item.ItemStackRenderState();
             mc.getItemModelResolver().updateForTopItem(state, stack, net.minecraft.world.item.ItemDisplayContext.GUI, mc.level, mc.player, 0);
             if (state.isEmpty()) return Component.empty();
-            var sprite = state.pickParticleIcon(net.minecraft.util.RandomSource.create(0L));
-            if (sprite == null) return Component.empty();
+            var material = state.pickParticleMaterial(net.minecraft.util.RandomSource.create(0L));
+            if (material == null) return Component.empty();
+            var sprite = material.sprite();
             net.minecraft.resources.Identifier name = sprite.contents().name();
             if (name.equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation())) return Component.empty();
             // Chat names atlases by id ("minecraft:items"); the sprite knows its texture location.
@@ -206,7 +207,7 @@ public final class FoeChat {
 
     public static void send(Component line) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.player != null) mc.player.displayClientMessage(line, false);
+        if (mc != null && mc.player != null) mc.player.sendSystemMessage(line);
     }
 
     /// A plain status message: [FOE+] text (green for done, red for a problem, gray otherwise).

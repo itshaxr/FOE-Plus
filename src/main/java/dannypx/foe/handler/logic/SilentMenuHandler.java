@@ -168,7 +168,7 @@ public class SilentMenuHandler {
     private boolean quiet() {
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
-        if (mc.player == null || mc.getConnection() == null || mc.screen != null) return false;
+        if (mc.player == null || mc.getConnection() == null || mc.gui.screen() != null) return false;
         if (now - lastScreenSeen < QUIET_AFTER_SCREEN_MS || now - lastUserActivity < QUIET_AFTER_ACTIVITY_MS) return false;
         if (now - lastBackgroundCommandAt < BACKGROUND_COMMAND_GAP_MS) return false;
         // you've just clicked a chest or someone: what that opens is still on its way, and ours would take its place
@@ -364,7 +364,7 @@ public class SilentMenuHandler {
         if (containerId != -1 && now - openedAt > (current == Target.COLLECTIONS ? COLLECTIONS_ANSWER_MS : ANSWER_MS)) close(mc);
         // Asked, but the menu never came (e.g. the command doesn't exist here): stop waiting.
         if (current != null && containerId == -1 && now > expectMenuUntil) current = null;
-        if (mc.screen != null) lastScreenSeen = now;
+        if (mc.gui.screen() != null) lastScreenSeen = now;
         boolean bobberOut = mc.player.fishing != null;
         if (bobberOut) lastFishingSeen = now;
 
@@ -486,7 +486,7 @@ public class SilentMenuHandler {
                     CompSyncHandler.instance().noteOwnAction();
                     if (mc.getConnection() != null)
                         mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(id, stateId,
-                                (short) slot, (byte) 0, net.minecraft.world.inventory.ClickType.PICKUP,
+                                (short) slot, (byte) 0, net.minecraft.world.inventory.ContainerInput.PICKUP,
                                 new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), net.minecraft.network.HashedStack.EMPTY));
                 }
                 openedAt = System.currentTimeMillis();

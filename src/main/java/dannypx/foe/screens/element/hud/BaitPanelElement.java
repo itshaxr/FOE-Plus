@@ -41,7 +41,7 @@ public class BaitPanelElement extends PanelElement {
     @Override boolean carries() { return super.carries() && !foeR(); }
 
     @Override
-    public void render(net.minecraft.client.gui.GuiGraphics g) {
+    public void render(net.minecraft.client.gui.GuiGraphicsExtractor g) {
         if (!foeR()) {
             super.render(g);
             return;
@@ -95,7 +95,7 @@ public class BaitPanelElement extends PanelElement {
         // locked tacklebox: a red ring and the red padlock in its top corner, as the other styles show it
         boolean lock = bait != null && locked();
         FoeRHotbar.frame(g, x, y, SLOT_W, SLOT_H, lock ? 0xFF3B3B : -1);
-        g.renderItem(stack, x + (SLOT_W - 16) / 2, y + 3);
+        g.item(stack, x + (SLOT_W - 16) / 2, y + 3);
         if (lock) {
             g.nextStratum();
             int lw = dannypx.foe.helper.LockIcon.SIZE + 2;
@@ -103,7 +103,7 @@ public class BaitPanelElement extends PanelElement {
         }
         String n = shortCount(count);
         var font = mc.font;
-        g.drawString(font, n, x + (SLOT_W - font.width(n) + 1) / 2, y + SLOT_H - 11, 0xFFFFFFFF, true);
+        g.text(font, n, x + (SLOT_W - font.width(n) + 1) / 2, y + SLOT_H - 11, 0xFFFFFFFF, true);
         g.pose().popMatrix();
     }
 

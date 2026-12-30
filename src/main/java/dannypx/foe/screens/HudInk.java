@@ -3,7 +3,7 @@ package dannypx.foe.screens;
 import dannypx.foe.helper.Swatch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -27,13 +27,13 @@ final class HudInk {
     private Bar held;
     /// Only what's between these can be pointed at (what scrolls, inside its frame).
     private int clipTop, clipBottom;
-    GuiGraphics g;
+    GuiGraphicsExtractor g;
     Font font;
     int mx, my;
     /// What the thing under the mouse does, in words.
     String hint;
 
-    void begin(GuiGraphics g, int mouseX, int mouseY) {
+    void begin(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         this.g = g;
         font = Minecraft.getInstance().font;
         mx = mouseX;
@@ -64,7 +64,7 @@ final class HudInk {
 
     //region Words
     void text(String s, int x, int y, int colour) {
-        g.drawString(font, s, x, y, colour, false);
+        g.text(font, s, x, y, colour, false);
     }
 
     void right(String s, int x, int y, int colour) {
@@ -76,7 +76,7 @@ final class HudInk {
     }
 
     void head(String s, int x, int y) {
-        g.drawString(font, StudioScreen.bold(s), x, y, HEAD, false);
+        g.text(font, StudioScreen.bold(s), x, y, HEAD, false);
     }
 
     String fit(String s, int room) {
@@ -85,12 +85,12 @@ final class HudInk {
     //endregion
 
     //region Boxes
-    static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
+    static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge, int fill) {
         FoeMainScreen.box(g, x, y, w, h, edge, fill);
     }
 
     /// A small window, as the O menu's: its rim, its shadow, its night blue.
-    static void window(GuiGraphics g, int x, int y, int w, int h) {
+    static void window(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         for (int i = 1; i <= 3; i++) box(g, x - i, y - i, w + 2 * i, h + 2 * i, ((int) (0x38 * (1 - i / 4f))) << 24, 0);
         box(g, x, y, w, h, FoeSettingsScreen.RIM, 0xF20B1828);
     }
@@ -101,11 +101,11 @@ final class HudInk {
     }
 
     /// A few words on a small box, its middle at `cx`, kept on the screen.
-    static void tag(GuiGraphics g, Component text, int cx, int y, int screenW) {
+    static void tag(GuiGraphicsExtractor g, Component text, int cx, int y, int screenW) {
         Font font = Minecraft.getInstance().font;
         int w = font.width(text) + 12, x = Math.max(2, Math.min(screenW - w - 2, cx - w / 2));
         box(g, x, y, w, 15, FoeSettingsScreen.RIM, 0xF20B1828);
-        g.drawString(font, text, x + 6, y + 4, TEXT, false);
+        g.text(font, text, x + 6, y + 4, TEXT, false);
     }
 
     /// A picture to pick: lit from behind, its name along the bottom, blue when it's the one. True when pointed at.

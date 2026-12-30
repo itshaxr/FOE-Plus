@@ -116,7 +116,7 @@ public final class VaultSortHandler {
 
     private static List<Item> scan(List<Integer> slots, Kind kind) {
         List<Item> items = new ArrayList<>();
-        if (!(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?> screen)
+        if (!(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?> screen)
                 || !(screen.getMenu() instanceof ChestMenu)) return items;
         // The vault's bottom row holds the page arrows; a chest's rows are all items.
         int itemSlots = ITEM_SLOTS;

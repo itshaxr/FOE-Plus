@@ -62,7 +62,7 @@ public class QuestScreenHandler extends Handler {
                 if (minecraft.player != null
                         && slot.container != minecraft.player.getInventory()
                         && slot.getItem().is(ItemTags.SHULKER_BOXES)
-                        && slot.getItem().getItem() != Items.WHITE_SHULKER_BOX
+                        && slot.getItem().getItem() != Items.DYED_SHULKER_BOX.white()
                         && slot.getItem().getHoverName().getString().startsWith("Fishing Quest")
                 ) {
                     QuestDataHandler.Quest quest = this.extractQuestData(slot.getItem());
@@ -84,7 +84,7 @@ public class QuestScreenHandler extends Handler {
         List<QuestDataHandler.Quest> questList = new ArrayList<>();
         for (ItemStack stack : items) {
             if (stack == null || stack.isEmpty()) continue;
-            if (!stack.is(ItemTags.SHULKER_BOXES) || stack.getItem() == Items.WHITE_SHULKER_BOX) continue;
+            if (!stack.is(ItemTags.SHULKER_BOXES) || stack.getItem() == Items.DYED_SHULKER_BOX.white()) continue;
             if (!stack.getHoverName().getString().startsWith("Fishing Quest")) continue;
             try {
                 QuestDataHandler.Quest quest = this.extractQuestData(stack);

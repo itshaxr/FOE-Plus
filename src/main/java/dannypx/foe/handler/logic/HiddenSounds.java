@@ -35,7 +35,7 @@ public final class HiddenSounds {
         else if (comp.running()) mute = true;
         else {
             long last = Math.max(comp.ownActionAt(), silent.lastClosedAt());
-            mute = !(Minecraft.getInstance().screen instanceof AbstractContainerScreen<?>)
+            mute = !(Minecraft.getInstance().gui.screen() instanceof AbstractContainerScreen<?>)
                     && (silent.readBusy() || FriendInfoHandler.instance().crewMenuOnItsWay() || now - last < AFTER_MS && YourClicks.lastAt() <= last);
         }
         if (mute && TOLD.size() < 40 && TOLD.add(id)) LoggerHandler.info("Hidden menu: its sound " + id + " muted");

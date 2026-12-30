@@ -3,11 +3,11 @@ package dannypx.foe.handler.logic;
 import dannypx.foe.FishOnMCExtras;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockModelPart;
-import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
@@ -284,7 +284,7 @@ public final class MapScanHandler {
 
         minY = level.getMinY();
         Area area = area(level);
-        int pcx = mc.player.chunkPosition().x, pcz = mc.player.chunkPosition().z;
+        int pcx = mc.player.chunkPosition().x(), pcz = mc.player.chunkPosition().z();
         int radius = mc.options.getEffectiveRenderDistance() + 1;
         for (int budget = 0; budget < 2; budget++) {
             int bestX = 0, bestZ = 0, best = Integer.MAX_VALUE;
@@ -292,7 +292,7 @@ public final class MapScanHandler {
                 int d = dx * dx + dz * dz;
                 if (d >= best) continue;
                 int cx = pcx + dx, cz = pcz + dz;
-                if (area.chunks.containsKey(ChunkPos.asLong(cx, cz))) continue;
+                if (area.chunks.containsKey(ChunkPos.pack(cx, cz))) continue;
                 LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
                 if (chunk == null || chunk.isEmpty()) continue;
                 best = d; bestX = cx; bestZ = cz;
@@ -300,13 +300,13 @@ public final class MapScanHandler {
             if (best == Integer.MAX_VALUE) return;
             LevelChunk chunk = level.getChunkSource().getChunk(bestX, bestZ, ChunkStatus.FULL, false);
             if (chunk == null) return;
-            area.chunks.put(ChunkPos.asLong(bestX, bestZ), scan(mc, level, chunk));
+            area.chunks.put(ChunkPos.pack(bestX, bestZ), scan(mc, level, chunk));
             scannedThisSecond++;
         }
     }
 
     private Chunk scan(Minecraft mc, ClientLevel level, LevelChunk chunk) {
-        int cx = chunk.getPos().x, cz = chunk.getPos().z;
+        int cx = chunk.getPos().x(), cz = chunk.getPos().z();
         Chunk out = new Chunk(cx, cz);
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         int min = level.getMinY();
@@ -317,7 +317,7 @@ public final class MapScanHandler {
             if (top < min) { out.runs[i] = new int[0]; continue; }       // nothing in this column
             BlockState topState = chunk.getBlockState(at.set(x, top, z));
             int tint;
-            try { tint = mc.getBlockColors().getColor(topState, level, at, 0); } catch (RuntimeException e) { tint = -1; }
+            try { var source = mc.getBlockColors().getTintSource(topState, 0); tint = source == null ? -1 : source.colorInWorld(topState, level, at); } catch (RuntimeException e) { tint = -1; }
             out.tint[i] = tint == -1 ? 0 : (tint | 0xFF000000);
 
             // Down to the real ground: past water and plants as before, and now on through trees too (a crown
@@ -368,8 +368,9 @@ public final class MapScanHandler {
         int mapColor = 0, top = 0, side = 0;
         try { mapColor = state.getMapColor(level, pos).col; } catch (RuntimeException e) { /* unknown */ }
         try {
-            BlockStateModel model = mc.getBlockRenderer().getBlockModel(state);
-            List<BlockModelPart> parts = model.collectParts(RandomSource.create(42L));
+            BlockStateModel model = mc.getModelManager().getBlockStateModelSet().get(state);
+            List<BlockStateModelPart> parts = new java.util.ArrayList<>();
+            model.collectParts(RandomSource.create(42L), parts);
             int[] t = faceColor(parts, Direction.UP, model), s = faceColor(parts, Direction.NORTH, model);
             top = t[0]; side = s[0];
             if (t[1] != 0 || s[1] != 0) flags |= FLAG_TINTED;
@@ -382,14 +383,14 @@ public final class MapScanHandler {
     }
 
     /// {the average colour of the texture on that face (ARGB, 0 = none), 1 when the face is tinted}.
-    private int[] faceColor(List<BlockModelPart> parts, Direction face, BlockStateModel model) {
-        for (BlockModelPart part : parts) {
-            for (BakedQuad q : part.getQuads(face)) return new int[]{spriteColor(q.sprite()), q.isTinted() ? 1 : 0};
+    private int[] faceColor(List<BlockStateModelPart> parts, Direction face, BlockStateModel model) {
+        for (BlockStateModelPart part : parts) {
+            for (BakedQuad q : part.getQuads(face)) return new int[]{spriteColor(q.materialInfo().sprite()), q.materialInfo().tintIndex() != -1 ? 1 : 0};
         }
-        for (BlockModelPart part : parts) {
-            for (BakedQuad q : part.getQuads(null)) if (q.direction() == face) return new int[]{spriteColor(q.sprite()), q.isTinted() ? 1 : 0};
+        for (BlockStateModelPart part : parts) {
+            for (BakedQuad q : part.getQuads(null)) if (q.direction() == face) return new int[]{spriteColor(q.materialInfo().sprite()), q.materialInfo().tintIndex() != -1 ? 1 : 0};
         }
-        return new int[]{spriteColor(model.particleIcon()), 0};
+        return new int[]{spriteColor(model.particleMaterial().sprite()), 0};
     }
 
     private int spriteColor(TextureAtlasSprite sprite) {
@@ -441,15 +442,15 @@ public final class MapScanHandler {
     }
 
     /// While scanning: a small picture of what has been scanned round you (2 pixels a chunk), and the count.
-    public void renderHud(GuiGraphics g) {
+    public void renderHud(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!scanning || mc.player == null || mc.level == null || mc.screen != null) return;
+        if (!scanning || mc.player == null || mc.level == null || mc.gui.screen() != null) return;
         Area area = areas.get(locationName() + "|" + mc.level.dimension().identifier());
         int span = 16, size = (span * 2 + 1) * 2;
         int x0 = 4, y0 = g.guiHeight() / 2 - size / 2;
         g.fill(x0 - 2, y0 - 12, x0 + size + 2, y0 + size + 22, 0xB0101010);
-        g.drawString(mc.font, "FOE+ map scan", x0, y0 - 10, 0xFFFFD873, false);
-        int pcx = mc.player.chunkPosition().x, pcz = mc.player.chunkPosition().z;
+        g.text(mc.font, "FOE+ map scan", x0, y0 - 10, 0xFFFFD873, false);
+        int pcx = mc.player.chunkPosition().x(), pcz = mc.player.chunkPosition().z();
         if (area != null) {
             for (Chunk c : area.chunks.values()) {
                 int dx = c.cx - pcx, dz = c.cz - pcz;
@@ -460,7 +461,7 @@ public final class MapScanHandler {
         }
         g.fill(x0 + span * 2, y0 + span * 2, x0 + span * 2 + 2, y0 + span * 2 + 2, 0xFFFEFEFE);
         String place = area == null ? locationName() : area.location;
-        g.drawString(mc.font, place, x0, y0 + size + 2, 0xFFE8D8B8, false);
-        g.drawString(mc.font, (area == null ? 0 : area.chunks.size()) + " chunks  " + pois.size() + " spots" + (lastRate > 0 ? "  ..." : ""), x0, y0 + size + 12, 0xFFB8A888, false);
+        g.text(mc.font, place, x0, y0 + size + 2, 0xFFE8D8B8, false);
+        g.text(mc.font, (area == null ? 0 : area.chunks.size()) + " chunks  " + pois.size() + " spots" + (lastRate > 0 ? "  ..." : ""), x0, y0 + size + 12, 0xFFB8A888, false);
     }
 }

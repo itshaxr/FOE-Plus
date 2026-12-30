@@ -2,7 +2,7 @@ package dannypx.foe.screens.widget;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
@@ -45,7 +45,7 @@ public class FlatButton extends Button {
     }
 
     @Override
-    protected void renderContents(@NotNull GuiGraphics g, int mouseX, int mouseY, float delta) {
+    protected void extractContents(@NotNull GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean hot = active && isHoveredOrFocused() && look != Look.TAB_ON;
         g.fill(x, y, x + w, y + h, look.edge);
@@ -54,7 +54,7 @@ public class FlatButton extends Button {
         Font font = Minecraft.getInstance().font;
         Component label = getMessage();
         int tw = font.width(label);
-        g.drawString(font, label, x + (w - tw) / 2 + (w - tw) % 2, y + (h - 8) / 2 + 1, hot ? 0xFFFFFFFF : look.text, false);
+        g.text(font, label, x + (w - tw) / 2 + (w - tw) % 2, y + (h - 8) / 2 + 1, hot ? 0xFFFFFFFF : look.text, false);
     }
 
     private static int lighter(int argb) {

@@ -2,7 +2,7 @@ package dannypx.foe.screens;
 
 import dannypx.foe.handler.store.AmuletStars;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -36,7 +36,7 @@ public class AmuletStarsScreen extends Screen implements MenuScale.Fits {
             int c = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
             Component label = c < 0 ? Component.literal("Default").withStyle(ChatFormatting.GRAY)
                     : Component.literal("★ " + hex.toUpperCase(java.util.Locale.ROOT)).withColor(c);
-            addRenderableWidget(Button.builder(label, b -> minecraft.setScreen(new ColorPickerScreen(this, name + " star", hex,
+            addRenderableWidget(Button.builder(label, b -> minecraft.gui.setScreen(new ColorPickerScreen(this, name + " star", hex,
                             AmuletStars.defaultColour(name),
                             v -> AmuletStars.setColour(name, v), AmuletStars::save)))
                     .bounds(left + W - 12 - 110 - 22, y, 110, 18).build());
@@ -55,33 +55,33 @@ public class AmuletStarsScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mx, int my, float d) {
-        super.renderBackground(g, mx, my, d);
+    public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float d) {
+        super.extractBackground(g, mx, my, d);
         int bottom = Math.min(height - 8, height / 2 + 130);
         g.fill(left, top, left + W, bottom, 0xC0101418);
-        g.renderOutline(left, top, W, bottom - top, 0xFF5A6770);
+        g.outline(left, top, W, bottom - top, 0xFF5A6770);
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float d) {
-        super.render(g, mx, my, d);
-        g.drawCenteredString(font, Component.literal("AMULET STARS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
-        g.drawCenteredString(font, Component.literal("The star on a pet holding each amulet").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float d) {
+        super.extractRenderState(g, mx, my, d);
+        g.centeredText(font, Component.literal("AMULET STARS").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), width / 2, top + 8, 0xFFFFFFFF);
+        g.centeredText(font, Component.literal("The star on a pet holding each amulet").withStyle(ChatFormatting.GRAY), width / 2, top + 20, 0xFFFFFFFF);
         int y = top + 36;
         for (int i = scroll; i < Math.min(amulets.size(), scroll + rowsFit); i++) {
             // its picture (once seen in your inventory or a menu), then its name
             net.minecraft.world.item.ItemStack pic = AmuletStars.picture(amulets.get(i));
-            if (!pic.isEmpty()) g.renderItem(pic, left + 10, y + 1);
-            else g.renderOutline(left + 11, y + 2, 14, 14, 0x40FFFFFF);
-            g.drawString(font, font.plainSubstrByWidth(amulets.get(i), W - 12 - 110 - 22 - 20 - 18), left + 30, y + 5, 0xFFFFFFFF, true);
+            if (!pic.isEmpty()) g.item(pic, left + 10, y + 1);
+            else g.outline(left + 11, y + 2, 14, 14, 0x40FFFFFF);
+            g.text(font, font.plainSubstrByWidth(amulets.get(i), W - 12 - 110 - 22 - 20 - 18), left + 30, y + 5, 0xFFFFFFFF, true);
             y += ROW;
         }
-        if (amulets.size() > rowsFit) g.drawString(font, Component.literal("Scroll for more").withStyle(ChatFormatting.DARK_GRAY), left + 12, Math.min(height - 8, height / 2 + 130) - 19, 0xFFFFFFFF, false);
+        if (amulets.size() > rowsFit) g.text(font, Component.literal("Scroll for more").withStyle(ChatFormatting.DARK_GRAY), left + 12, Math.min(height - 8, height / 2 + 130) - 19, 0xFFFFFFFF, false);
     }
 
     @Override
     public void onClose() {
         AmuletStars.save();
-        if (minecraft != null) minecraft.setScreen(parent);
+        if (minecraft != null) minecraft.gui.setScreen(parent);
     }
 }

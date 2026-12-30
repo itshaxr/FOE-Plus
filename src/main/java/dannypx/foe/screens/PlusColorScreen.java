@@ -6,8 +6,8 @@ import dannypx.foe.helper.NameTagMarker;
 import dannypx.foe.nearby_dispatcher.types.ModUserType;
 import dannypx.foe.screens.element.hud.GameXpBar;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -133,7 +133,7 @@ public class PlusColorScreen extends StudioScreen {
 
     //region Drawing
     @Override
-    void draw(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         long now = System.currentTimeMillis();
         int on = selected(), y = wy + PAD;
         scene(g, mouseX, mouseY, now);
@@ -142,14 +142,14 @@ public class PlusColorScreen extends StudioScreen {
         g.pose().pushMatrix();
         g.pose().translate(rx, y + 1);
         g.pose().scale(2f, 2f);
-        g.drawString(font, bold("Your +"), 0, 0, 0xFFFFFFFF, true);
+        g.text(font, bold("Your +"), 0, 0, 0xFFFFFFFF, true);
         g.pose().popMatrix();
-        g.drawString(font, fit("It comes after your name, for everyone with FOE+", rw), rx, y + 21, DIM, false);
+        g.text(font, fit("It comes after your name, for everyone with FOE+", rw), rx, y + 21, DIM, false);
         int rgb = rgbOf(on, now), nw = font.width(bold(nameOf(on)));
         if (rw > 260) {
             box(g, rx + rw - nw - 32, y, nw + 32, 20, dannypx.foe.helper.Swatch.solid(rgb), WELL);
             plus(g, rx + rw - nw - 25, y + 5, 10, rgb);
-            g.drawString(font, bold(nameOf(on)), rx + rw - nw - 8, y + 6, 0xFFFFFFFF, false);
+            g.text(font, bold(nameOf(on)), rx + rw - nw - 8, y + 6, 0xFFFFFFFF, false);
         }
 
         for (int i = 0; i < tiles.size(); i++) {
@@ -166,18 +166,18 @@ public class PlusColorScreen extends StudioScreen {
                 if (hot) tip(t.name());
             } else if (tileH >= 30) {
                 plus(g, x + tileW / 2 - 6, ty + 5 - (hot ? 1 : 0), 13, c);
-                g.drawCenteredString(font, fit(t.name(), tileW - 4), x + tileW / 2, ty + tileH - 12, sel || hot ? 0xFFFFFFFF : TEXT);
+                g.centeredText(font, fit(t.name(), tileW - 4), x + tileW / 2, ty + tileH - 12, sel || hot ? 0xFFFFFFFF : TEXT);
             } else {
                 plus(g, x + 4, ty + tileH / 2 - 5, 10, c);
                 String name = font.width(t.name()) <= tileW - 20 ? t.name() : t.name().replace("Dark ", "Dk ").replace("Light ", "Lt ");
-                g.drawString(font, fit(name, tileW - 20), x + 18, ty + (tileH - 8) / 2 + 1, sel || hot ? 0xFFFFFFFF : TEXT, false);
+                g.text(font, fit(name, tileW - 20), x + 18, ty + (tileH - 8) / 2 + 1, sel || hot ? 0xFFFFFFFF : TEXT, false);
             }
         }
-        g.drawString(font, bold("Or any color"), rx, pickY - 13, on == CUSTOM ? 0xFFFFFFFF : SOFT, false);
+        g.text(font, bold("Or any color"), rx, pickY - 13, on == CUSTOM ? 0xFFFFFFFF : SOFT, false);
         if (on == CUSTOM) {
             int w = font.width(bold("Or any color")) + 8;
             g.fill(rx + w, pickY - 11, rx + w + 4, pickY - 7, 0xFF4FD06A);
-            g.drawString(font, "On now", rx + w + 8, pickY - 13, GREEN, false);
+            g.text(font, "On now", rx + w + 8, pickY - 13, GREEN, false);
         }
         field.draw(g, font, mouseX, mouseY);
     }
@@ -191,7 +191,7 @@ public class PlusColorScreen extends StudioScreen {
     }
 
     /// A +, lit from the top left, with a dark edge.
-    private static void plus(GuiGraphics g, int x, int y, int s, int rgb) {
+    private static void plus(GuiGraphicsExtractor g, int x, int y, int s, int rgb) {
         int t = Math.max(3, s / 3), a = (s - t) / 2, dark = 0xFF000000 | mix(rgb, 0x000000, 0.72f), low = mix(rgb, 0x000000, 0.25f), high = mix(rgb, 0xFFFFFF, 0.45f), c = dannypx.foe.helper.Swatch.solid(rgb);
         g.fill(x + a - 1, y - 1, x + a + t + 1, y + s + 1, dark);
         g.fill(x - 1, y + a - 1, x + s + 1, y + a + t + 1, dark);
@@ -206,7 +206,7 @@ public class PlusColorScreen extends StudioScreen {
     }
 
     /// You, standing still at (`cx`, `feet`): only your head follows the mouse.
-    private void standing(GuiGraphics g, int cx, int feet, int tall, int mouseX, int mouseY) {
+    private void standing(GuiGraphicsExtractor g, int cx, int feet, int tall, int mouseX, int mouseY) {
         var renderer = minecraft.getEntityRenderDispatcher().getRenderer(minecraft.player);
         var state = renderer.createRenderState(minecraft.player, 1f);
         state.lightCoords = 15728880;
@@ -241,12 +241,12 @@ public class PlusColorScreen extends StudioScreen {
         float scale = tall / 2f;
         // (the game places these on the screen itself, whatever scale the menu's drawn at)
         float f = MenuScale.factor();
-        g.submitEntityRenderState(state, scale * f, new org.joml.Vector3f(0f, (feet - (top + bottom) / 2f) / scale, 0f),
+        g.entity(state, scale * f, new org.joml.Vector3f(0f, (feet - (top + bottom) / 2f) / scale, 0f),
                 new org.joml.Quaternionf().rotateZ((float) Math.PI), null, Math.round(lx * f), Math.round(top * f), Math.round((lx + lw) * f), Math.round(bottom * f));
     }
 
     /// You on the dock, your name over your head; and under it, your line in the tab list.
-    private void scene(GuiGraphics g, int mouseX, int mouseY, long now) {
+    private void scene(GuiGraphicsExtractor g, int mouseX, int mouseY, long now) {
         int sy = wy + PAD, cx = lx + lw / 2;
         g.enableScissor(lx, sy, lx + lw, sy + stageH);
         stage(g, true, lx, sy, lw, stageH, 0f);
@@ -268,17 +268,17 @@ public class PlusColorScreen extends StudioScreen {
         g.pose().pushMatrix();
         g.pose().translate(cx - w * k / 2f, ny + (big ? 1 : 0));
         g.pose().scale(k, k);
-        g.drawString(font, you, 0, 0, 0xFFFFFFFF, false);
+        g.text(font, you, 0, 0, 0xFFFFFFFF, false);
         g.pose().popMatrix();
 
         int by = sy + stageH + 8;
-        g.drawString(font, "In the tab list", lx + 2, by, DIM, false);
+        g.text(font, "In the tab list", lx + 2, by, DIM, false);
         box(g, lx, by + 12, lw, 18, EDGE, 0xFF0D1A2A);
         g.fill(lx + 3, by + 15, lx + lw - 3, by + 27, 0x20FFFFFF);
-        if (me() != null) PlayerFaceRenderer.draw(g, FriendsPage.skinOf(me()), lx + 5, by + 17, 8);
-        g.drawString(font, you, lx + 17, by + 17, 0xFFFFFFFF, true);
+        if (me() != null) PlayerFaceExtractor.extractRenderState(g, FriendsPage.skinOf(me()), lx + 5, by + 17, 8);
+        g.text(font, you, lx + 17, by + 17, 0xFFFFFFFF, true);
         for (int i = 0; i < 5; i++) g.fill(lx + lw - 19 + i * 3, by + 25 - 2 - i * 2 + 1, lx + lw - 17 + i * 3, by + 26, 0xFF4FD06A);
-        g.drawString(font, fit(changed ? "Others see it when you close this" : "Turn your head: move the mouse", lw - 4), lx + 2, by + 37, changed ? 0xFFFFD87A : DIM, false);
+        g.text(font, fit(changed ? "Others see it when you close this" : "Turn your head: move the mouse", lw - 4), lx + 2, by + 37, changed ? 0xFFFFD87A : DIM, false);
     }
     //endregion
 
@@ -286,7 +286,7 @@ public class PlusColorScreen extends StudioScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean twice) {
         if (super.mouseClicked(e, twice)) return true;
-        if (e.button() != 0) return false;
+        if (e.button() != 1) return false;
         for (int i = 0; i < tiles.size(); i++) if (over(e.x(), e.y(), tileX(i), tileTop(i), tileW, tileH)) {
             click();
             pick(tiles.get(i).value());

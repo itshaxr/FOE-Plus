@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -175,13 +175,13 @@ public class EditCustomNotificationWidget extends AbstractWidget implements Scre
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         int entryStartY = getY() + headerHeight + PADDING + editBoxHeight + PADDING;
 
         guiGraphics.fill(getX(), getY(), getRight(), getBottom(), 0x55000000);
-        guiGraphics.hLine(getX(), getRight(), getBottom(), CommonColors.GRAY);
-        guiGraphics.vLine(getX(), 0, getBottom(), CommonColors.GRAY);
-        guiGraphics.drawCenteredString(
+        guiGraphics.horizontalLine(getX(), getRight(), getBottom(), CommonColors.GRAY);
+        guiGraphics.verticalLine(getX(), 0, getBottom(), CommonColors.GRAY);
+        guiGraphics.centeredText(
                 minecraft.font,
                 header,
                 getX() + width / 2,
@@ -189,7 +189,7 @@ public class EditCustomNotificationWidget extends AbstractWidget implements Scre
                 CommonColors.WHITE
         );
 
-        guiGraphics.drawString(
+        guiGraphics.text(
                 minecraft.font,
                 "Icon",
                 getX() + width / 2,
@@ -198,8 +198,8 @@ public class EditCustomNotificationWidget extends AbstractWidget implements Scre
                 true
         );
 
-        idEditBox.render(guiGraphics, mouseX, mouseY, delta);
-        iconEditBox.render(guiGraphics, mouseX, mouseY, delta);
+        idEditBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+        iconEditBox.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
         if(iconEditBox.isMouseOver(mouseX, mouseY)) {
             guiGraphics.setComponentTooltipForNextFrame(minecraft.font, List.of(
@@ -228,7 +228,7 @@ public class EditCustomNotificationWidget extends AbstractWidget implements Scre
 
             LineEntry entry = entries.get(i);
             entry.setPosition(getX() + PADDING, entryY, width - PADDING - PADDING - scrollbarWidth - PADDING);
-            entry.render(guiGraphics, mouseX, mouseY, delta);
+            entry.extractRenderState(guiGraphics, mouseX, mouseY, delta);
         }
 
         int totalContentHeight = entries.size() * LineEntry.HEIGHT;
@@ -404,15 +404,15 @@ public class EditCustomNotificationWidget extends AbstractWidget implements Scre
             );
         }
 
-        public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
-            editBoxWidget.render(guiGraphics, mouseX, mouseY, delta);
-            addButton.render(guiGraphics, mouseX, mouseY, delta);
-            deleteButton.render(guiGraphics, mouseX, mouseY, delta);
+        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
+            editBoxWidget.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            addButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
+            deleteButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);
 
             this.renderTooltips(guiGraphics, mouseX, mouseY, delta);
         }
 
-        private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+        private void renderTooltips(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
             if(editBoxWidget.isFocused()
                     && editBoxWidget.isMouseOver(mouseX, mouseY)) {
                 guiGraphics.setTooltipForNextFrame(minecraftClient.font, Component.literal("You can also use placeholders. See wiki"), mouseX, mouseY);

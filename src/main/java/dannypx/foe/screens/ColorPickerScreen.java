@@ -1,7 +1,7 @@
 package dannypx.foe.screens;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -121,13 +121,13 @@ public class ColorPickerScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        parent.render(g, -1, -1, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        parent.extractRenderState(g, -1, -1, delta);
         g.nextStratum();
         g.fill(0, 0, width, height, 0x90000000);
         g.fill(px - 1, py - 1, px + PANEL_W + 1, py + PANEL_H + 1, 0xFF3E6C94);
         g.fill(px, py, px + PANEL_W, py + PANEL_H, 0xFF0D1A28);
-        g.drawString(font, font.plainSubstrByWidth(what, PANEL_W - 20), px + 10, py + 9, 0xFFFFFFFF, true);
+        g.text(font, font.plainSubstrByWidth(what, PANEL_W - 20), px + 10, py + 9, 0xFFFFFFFF, true);
 
         // the wheel, as bright as picked
         int grey = Math.round(v * 255);
@@ -135,25 +135,25 @@ public class ColorPickerScreen extends Screen implements MenuScale.Fits {
         double ang = h * 2 * Math.PI;
         int mx = wx + WHEEL / 2 + (int) Math.round(Math.cos(ang) * s * WHEEL / 2);
         int my = wy + WHEEL / 2 + (int) Math.round(Math.sin(ang) * s * WHEEL / 2);
-        g.renderOutline(mx - 3, my - 3, 7, 7, 0xFF000000);
-        g.renderOutline(mx - 2, my - 2, 5, 5, 0xFFFEFEFE);
+        g.outline(mx - 3, my - 3, 7, 7, 0xFF000000);
+        g.outline(mx - 2, my - 2, 5, 5, 0xFFFEFEFE);
 
         // the brightness: the colour at full brightness down to black
         int full = java.awt.Color.HSBtoRGB(h, s, 1f) | 0xFF000000;
         g.fillGradient(bx, wy, bx + BAR_W, wy + WHEEL, full, 0xFF000000);
-        g.renderOutline(bx - 1, wy - 1, BAR_W + 2, WHEEL + 2, 0xFF22405E);
+        g.outline(bx - 1, wy - 1, BAR_W + 2, WHEEL + 2, 0xFF22405E);
         int ky = wy + Math.round((1 - v) * WHEEL);
         g.fill(bx - 2, ky - 1, bx + BAR_W + 2, ky + 1, 0xFFFEFEFE);
 
         // what it looks like, and its hex
         int sx = bx + BAR_W + 12;
         g.fill(sx, wy, sx + 80, wy + 22, dannypx.foe.helper.Swatch.solid(rgb()));
-        g.renderOutline(sx - 1, wy - 1, 82, 24, 0xFF22405E);
+        g.outline(sx - 1, wy - 1, 82, 24, 0xFF22405E);
         // as an XP bar: the filled part in the colour, the rest grey
         g.fill(sx, wy + 30, sx + 50, wy + 32, dannypx.foe.helper.Swatch.solid(rgb()));
         g.fill(sx + 50, wy + 30, sx + 80, wy + 32, 0xFF555555);
-        if (isDefault) g.drawString(font, "Default", sx + 4, wy + 7, 0xFF000000, false);
-        g.drawString(font, "Hex", sx, wy + 37, 0xFF9FB3C8, false);
+        if (isDefault) g.text(font, "Default", sx + 4, wy + 7, 0xFF000000, false);
+        g.text(font, "Hex", sx, wy + 37, 0xFF9FB3C8, false);
 
         // ready colours
         int ry = wy + WHEEL + 10;
@@ -168,18 +168,18 @@ public class ColorPickerScreen extends Screen implements MenuScale.Fits {
         int by = py + PANEL_H - 22;
         button(g, px + 10, by, 70, "Default", mouseX, mouseY);
         button(g, px + PANEL_W - 80, by, 70, "Done", mouseX, mouseY);
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
-    private void button(GuiGraphics g, int x, int y, int w, String text, int mouseX, int mouseY) {
+    private void button(GuiGraphicsExtractor g, int x, int y, int w, String text, int mouseX, int mouseY) {
         boolean hot = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 16;
         g.fill(x - 1, y - 1, x + w + 1, y + 17, hot ? 0xFF3FA9F5 : 0xFF22405E);
         g.fill(x, y, x + w, y + 16, hot ? 0xFF1B3450 : 0xFF14263A);
-        g.drawCenteredString(font, text, x + w / 2, y + 4, 0xFFFFFFFF);
+        g.centeredText(font, text, x + w / 2, y + 4, 0xFFFFFFFF);
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         // the settings stay behind it, drawn in render
     }
 
@@ -248,7 +248,7 @@ public class ColorPickerScreen extends Screen implements MenuScale.Fits {
     @Override
     public void onClose() {
         done.run();
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override

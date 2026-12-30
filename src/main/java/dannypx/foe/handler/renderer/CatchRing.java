@@ -4,7 +4,7 @@ import dannypx.foe.config.Configs;
 import dannypx.foe.handler.logic.GlyphDump;
 import dannypx.foe.mixin.accessor.GuiAccessor;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
@@ -109,12 +109,12 @@ public final class CatchRing {
         cfg.save();
     }
 
-    public static void render(GuiGraphics g) {
+    public static void render(GuiGraphicsExtractor g) {
         newDefaults();
         if (!Configs.hudConfig.catchRingOn.get()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) return;
-        GuiAccessor gui = (GuiAccessor) mc.gui;
+        if (mc.player == null || mc.gui.hud.isHidden()) return;
+        GuiAccessor gui = (GuiAccessor) mc.gui.hud;
         float p = gui.getOverlayMessageTime() > 0 && mc.player.fishing != null ? progress(gui.getOverlayMessageString()) : -1f;
         // a bar sent in the last second (60 when sent, counting down), not one left over from the last catch
         boolean fresh = gui.getOverlayMessageTime() > 40;
@@ -278,7 +278,7 @@ public final class CatchRing {
 
     /// The ring left of the crosshair, `fraction` filled clockwise from the top, at `alpha`, `size` times its size.
     /// `caught` (0-1, 0 while reeling): the flash and the ripple spreading out after the catch.
-    static void draw(GuiGraphics g, float fraction, float alpha, float size, long now, float caught) {
+    static void draw(GuiGraphicsExtractor g, float fraction, float alpha, float size, long now, float caught) {
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         if (Configs.hudConfig.catchRingOnCrosshair.get()) {
@@ -301,7 +301,7 @@ public final class CatchRing {
     }
 
     /// A preview for Move HUD Elements: filling round and round.
-    public static void preview(GuiGraphics g, double centreX, double centreY, float size) {
+    public static void preview(GuiGraphicsExtractor g, double centreX, double centreY, float size) {
         long now = System.currentTimeMillis();
         float f = (now % 2400L) / 2000f;
         colours = reel();
@@ -312,13 +312,13 @@ public final class CatchRing {
     /// The ring centred on (`centreX`, `centreY`) in gui pixels, drawn pixel by pixel on the GUI's own pixel grid
     /// like the rest of the game's art: a dark outline, the track, and the fill in the server's greens with a light
     /// edge on top, a bright pixel at its head. A catch flashes it white and sends a pixel ring out.
-    static void draw(GuiGraphics g, double centreX, double centreY, float fraction, float alpha, float size, long now, float caught) {
+    static void draw(GuiGraphicsExtractor g, double centreX, double centreY, float fraction, float alpha, float size, long now, float caught) {
         drawOn(g, (int) Math.round(centreX), (int) Math.round(centreY), false, fraction, alpha, size, now, caught);
     }
 
     /// The ring round a pixel corner (cx, cy), or with `onPixel`, round the middle of pixel (cx, cy) (as the
     /// crosshair is), so the gap to it is the same on every side.
-    static void drawOn(GuiGraphics g, int cx, int cy, boolean onPixel, float fraction, float alpha, float size, long now, float caught) {
+    static void drawOn(GuiGraphicsExtractor g, int cx, int cy, boolean onPixel, float fraction, float alpha, float size, long now, float caught) {
         int a = Math.round(255 * Math.max(0f, Math.min(1f, alpha)));
         if (a <= 4) return;
         double half = onPixel ? 0.0 : 0.5;

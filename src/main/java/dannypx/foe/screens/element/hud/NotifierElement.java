@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public class NotifierElement extends Element implements ScreenConstants {
@@ -44,7 +44,7 @@ public class NotifierElement extends Element implements ScreenConstants {
 
     //region Methods
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         int scaledWidth = (int) (Minecraft.getInstance().getWindow().getGuiScaledWidth() * (1 / dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.notifierElementScale.get())));
         int scaledHeight = (int) (Minecraft.getInstance().getWindow().getGuiScaledHeight() * (1 / dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.notifierElementScale.get())));
 
@@ -58,7 +58,7 @@ public class NotifierElement extends Element implements ScreenConstants {
                 xPos = dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementXPosition);
                 yPos = dannypx.foe.helper.HudFine.get(Configs.hudConfig.notifierElementYPosition);
                 alignment = Configs.hudConfig.notifierElementAlignment.get();
-                if (NotifierHandler.instance().hidesServerTitle()) Minecraft.getInstance().gui.clearTitles();
+                if (NotifierHandler.instance().hidesServerTitle()) Minecraft.getInstance().gui.hud.clearTitles();
             }
 
             int x = switch (alignment) {
@@ -99,7 +99,7 @@ public class NotifierElement extends Element implements ScreenConstants {
         guiGraphics.pose().popMatrix();
     }
 
-    private void renderNotifications(GuiGraphics guiGraphics, int x, int y) {
+    private void renderNotifications(GuiGraphicsExtractor guiGraphics, int x, int y) {
         AtomicInteger yTranslation = new AtomicInteger(y);
         for (NotificationElement notificationElement : notificationElements) {
             notificationElement.setX(x);

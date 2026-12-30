@@ -3,9 +3,9 @@ package dannypx.foe.handler.renderer;
 import dannypx.foe.screens.element.hud.FoeRBoxes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -68,7 +68,7 @@ public final class InventoryCalculator {
     //endregion
 
     //region Drawing
-    public static void render(GuiGraphics g, Font font, int invRight, int invTop, int screenW, int mouseX, int mouseY) {
+    public static void render(GuiGraphicsExtractor g, Font font, int invRight, int invTop, int screenW, int mouseX, int mouseY) {
         boolean foeR = FoeRBoxes.on();
         int[] t = tab(invRight, invTop);
         g.fill(t[0] - 1, t[1], t[0] + t[2] + 1, t[1] + t[3], 0xFF000000);
@@ -90,12 +90,12 @@ public final class InventoryCalculator {
         String top = shownAnswer ? "" : expr;
         String shownTop = top;
         while (font.width(shownTop) > dw - 6 && shownTop.length() > 1) shownTop = shownTop.substring(1);
-        g.drawString(font, shownTop, dx + dw - 3 - font.width(shownTop), dy + 3, 0xFF8A9AAA, false);
+        g.text(font, shownTop, dx + dw - 3 - font.width(shownTop), dy + 3, 0xFF8A9AAA, false);
         BigDecimal v = evaluate(expr);
         String answer = expr.isEmpty() ? "0" : v == null ? (shownAnswer ? "Error" : "") : format(v);
         String shownAns = answer;
         if (font.width(shownAns) > dw - 6) shownAns = v == null ? answer : shortMoney(v);
-        g.drawString(font, shownAns, dx + dw - 3 - font.width(shownAns), dy + 13, v == null && shownAnswer ? 0xFFFF5555 : 0xFFFFFFFF, false);
+        g.text(font, shownAns, dx + dw - 3 - font.width(shownAns), dy + 13, v == null && shownAnswer ? 0xFFFF5555 : 0xFFFFFFFF, false);
         // the keys
         for (int r = 0; r < KEYS.length; r++) for (int c = 0; c < COLS; c++) {
             String k = KEYS[r][c];
@@ -108,12 +108,12 @@ public final class InventoryCalculator {
             g.fill(b[0] + 1, b[1] + 1, b[0] + b[2] - 1, b[1] + b[3] - 1, kb);
             g.fill(b[0] + 1, b[1] + 1, b[0] + b[2] - 1, b[1] + 2, lighter(kb));
             int tc = "KMB".contains(k) ? 0xFFFFE08A : 0xFFFFFFFF;
-            g.drawString(font, k, b[0] + (b[2] - font.width(k) + 1) / 2, b[1] + (b[3] - 8) / 2 + 1, tc, true);
+            g.text(font, k, b[0] + (b[2] - font.width(k) + 1) / 2, b[1] + (b[3] - 8) / 2 + 1, tc, true);
         }
     }
 
     /// A tiny calculator, 8 x 10 pixels.
-    private static void icon(GuiGraphics g, int x, int y, int c) {
+    private static void icon(GuiGraphicsExtractor g, int x, int y, int c) {
         g.fill(x, y, x + 8, y + 10, c);
         g.fill(x + 1, y + 1, x + 7, y + 9, 0xFF1B2530);
         g.fill(x + 2, y + 2, x + 6, y + 4, c);
@@ -164,7 +164,7 @@ public final class InventoryCalculator {
         String k = switch (key) {
             case GLFW.GLFW_KEY_KP_0, GLFW.GLFW_KEY_KP_1, GLFW.GLFW_KEY_KP_2, GLFW.GLFW_KEY_KP_3, GLFW.GLFW_KEY_KP_4,
                  GLFW.GLFW_KEY_KP_5, GLFW.GLFW_KEY_KP_6, GLFW.GLFW_KEY_KP_7, GLFW.GLFW_KEY_KP_8, GLFW.GLFW_KEY_KP_9 ->
-                    String.valueOf(key - GLFW.GLFW_KEY_KP_0);
+                    String.valueOf(key == GLFW.GLFW_KEY_KP_0 ? 0 : key - GLFW.GLFW_KEY_KP_1 + 1);
             case GLFW.GLFW_KEY_KP_DECIMAL, GLFW.GLFW_KEY_PERIOD -> ".";
             case GLFW.GLFW_KEY_KP_DIVIDE, GLFW.GLFW_KEY_SLASH -> "÷";
             case GLFW.GLFW_KEY_KP_MULTIPLY -> "×";
@@ -182,7 +182,7 @@ public final class InventoryCalculator {
             case GLFW.GLFW_KEY_0 -> shift ? ")" : "0";
             case GLFW.GLFW_KEY_5 -> shift ? "%" : "5";
             case GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_4, GLFW.GLFW_KEY_6, GLFW.GLFW_KEY_7 ->
-                    shift ? null : String.valueOf(key - GLFW.GLFW_KEY_0);
+                    shift ? null : String.valueOf(key - GLFW.GLFW_KEY_1 + 1);
             default -> null;
         };
         if (k == null) return false;

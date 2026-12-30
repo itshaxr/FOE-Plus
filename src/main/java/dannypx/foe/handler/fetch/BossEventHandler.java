@@ -89,7 +89,7 @@ public class BossEventHandler extends Handler {
     }
 
     private void fetchFromBossBar() {
-        Map<UUID, LerpingBossEvent> bossEventMap = ((BossHealthOverlayAccessor) (minecraft.gui.getBossOverlay())).getEvents();
+        Map<UUID, LerpingBossEvent> bossEventMap = ((BossHealthOverlayAccessor) (minecraft.gui.hud.getBossOverlay())).getEvents();
         boolean[] sawSubLocation = {false};
         if(!bossEventMap.isEmpty()) {
             bossEventMap.forEach(((uuid, lerpingBossEvent) -> {
@@ -264,7 +264,7 @@ public class BossEventHandler extends Handler {
     public java.util.List<String> dump() {
         java.util.List<String> out = new java.util.ArrayList<>();
         try {
-            var map = ((BossHealthOverlayAccessor) (minecraft.gui.getBossOverlay())).getEvents();
+            var map = ((BossHealthOverlayAccessor) (minecraft.gui.hud.getBossOverlay())).getEvents();
             for (var e : map.values()) {
                 String name = e.getName().getString();
                 out.add("TEXT: " + name);
@@ -294,7 +294,7 @@ public class BossEventHandler extends Handler {
                     }
                 }
             }
-            var footer = ((dannypx.foe.mixin.accessor.PlayerTabOverlayAccessor) minecraft.gui.getTabList()).getFooter();
+            var footer = ((dannypx.foe.mixin.accessor.PlayerTabOverlayAccessor) minecraft.gui.hud.getTabList()).getFooter();
             if (footer != null) out.add("TAB FOOTER: " + footer.getString().replace("\n", " | "));
         } catch (RuntimeException ex) {
             out.add("sidebar failed: " + ex);

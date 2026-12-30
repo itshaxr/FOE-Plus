@@ -66,8 +66,8 @@ public final class FileSounds {
         if (why == null || !told.add(why)) return;
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         mc.execute(() -> {
-            if (mc.player != null) mc.player.displayClientMessage(dannypx.foe.helper.FoeChat.line("SOUNDS", dannypx.foe.helper.FoeChat.AQUA)
-                    .append(net.minecraft.network.chat.Component.literal(why).withStyle(net.minecraft.ChatFormatting.RED)), false);
+            if (mc.player != null) mc.player.sendSystemMessage(dannypx.foe.helper.FoeChat.line("SOUNDS", dannypx.foe.helper.FoeChat.AQUA)
+                    .append(net.minecraft.network.chat.Component.literal(why).withStyle(net.minecraft.ChatFormatting.RED)));
         });
     }
 
@@ -214,7 +214,7 @@ public final class FileSounds {
         }
 
         @Override
-        public WeighedSoundEvents resolve(SoundManager manager) {
+        public WeighedSoundEvents getOrResolve(SoundManager manager) {
             // not a sound the game knows: one made here, streamed (so its audio comes from getAudioStream)
             this.sound = new Sound(Identifier.parse(entry.id()), ConstantFloat.of(1f), ConstantFloat.of(1f), 1,
                     Sound.Type.FILE, true, false, 16);

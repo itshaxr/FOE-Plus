@@ -19,9 +19,9 @@ public final class ConfirmReset {
     /// Any reset: its own question, words and button.
     public static void ask(Screen back, String title, String message, String yes, Runnable reset) {
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreen(new ConfirmScreen(ok -> {
+        mc.gui.setScreen(new ConfirmScreen(ok -> {
             if (ok) reset.run();
-            mc.setScreen(back);
+            mc.gui.setScreen(back);
         }, Component.literal(title), Component.literal(message),
                 Component.literal(yes).withStyle(ChatFormatting.RED), Component.literal("Cancel")));
     }

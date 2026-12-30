@@ -2,7 +2,7 @@ package dannypx.foe.screens;
 
 import dannypx.foe.handler.store.HudPresets;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -48,12 +48,12 @@ public class HudPresetsScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         g.fill(0, 0, width, height, 0x59000000);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         ink.begin(g, mouseX, mouseY);
         List<String> all = HudPresets.names();
         int barY = height >= 400 ? height - 64 - HudInk.BAR : height - HudInk.BAR - 5;
@@ -103,7 +103,7 @@ public class HudPresetsScreen extends Screen implements MenuScale.Fits {
         ink.bar(List.of(ink.done(barY + HudInk.IN, this::onClose)), width / 2, barY, width);
         Component say = ink.hint != null ? Component.literal(ink.hint) : note != null && net.minecraft.util.Util.getMillis() - noteAt < 3000 ? note : key();
         HudInk.tag(g, say, width / 2, barY - 20, width);
-        super.render(g, mouseX, mouseY, delta);
+        super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
     /// The key that goes through them.
@@ -173,7 +173,7 @@ public class HudPresetsScreen extends Screen implements MenuScale.Fits {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean twice) {
         if (name.isMouseOver(e.x(), e.y())) return super.mouseClicked(e, twice);
-        if (e.button() == 0 && ink.click(e.x(), e.y())) return true;
+        if (e.button() == 1 && ink.click(e.x(), e.y())) return true;
         name.setFocused(false);
         setFocused(null);
         return false;
@@ -187,7 +187,7 @@ public class HudPresetsScreen extends Screen implements MenuScale.Fits {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        if (name.isFocused() && (e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || e.key() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER)) {
+        if (name.isFocused() && (e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_ENTER || e.key() == dannypx.foe.compat.GLFW.GLFW_KEY_KP_ENTER)) {
             go();
             return true;
         }
@@ -196,7 +196,7 @@ public class HudPresetsScreen extends Screen implements MenuScale.Fits {
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override

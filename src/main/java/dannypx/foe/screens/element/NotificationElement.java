@@ -10,7 +10,7 @@ import java.util.Objects;
 import dannypx.foe.type.StringStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -70,7 +70,7 @@ public class NotificationElement extends Element implements ScreenConstants {
 
     //region Methods
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         if(isError) {
             return;
         }
@@ -79,7 +79,7 @@ public class NotificationElement extends Element implements ScreenConstants {
         this.renderComponent(guiGraphics, font, componentList, rows, columns);
     }
 
-    private void renderComponent(GuiGraphics guiGraphics, Font font, List<Component> componentList, int rows, int columns) {
+    private void renderComponent(GuiGraphicsExtractor guiGraphics, Font font, List<Component> componentList, int rows, int columns) {
         for (int row = 0; row < rows; row++) {
             for (int column = 0; column < columns; column++) {
                 int componentX = itemStack.isEmpty()
@@ -107,13 +107,13 @@ public class NotificationElement extends Element implements ScreenConstants {
         }
     }
 
-    private void renderItem(GuiGraphics guiGraphics, ItemStack itemStack) {
+    private void renderItem(GuiGraphicsExtractor guiGraphics, ItemStack itemStack) {
         if(!itemStack.isEmpty()) {
-            guiGraphics.renderItem(itemStack, x + BOX_PADDING, y + this.height / 2 - 16 / 2);
+            guiGraphics.item(itemStack, x + BOX_PADDING, y + this.height / 2 - 16 / 2);
         }
     }
 
-    private void renderBox(GuiGraphics guiGraphics) {
+    private void renderBox(GuiGraphicsExtractor guiGraphics) {
         // Top Left
         guiGraphics.blit(RenderPipelines.GUI_TEXTURED,
                 BOX_TEXTURE,

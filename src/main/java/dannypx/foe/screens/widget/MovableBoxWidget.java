@@ -5,7 +5,7 @@ import dannypx.foe.screens.element.Element;
 import dannypx.foe.screens.interfaces.ScreenConstants;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -135,14 +135,14 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
 
     /// The box and its HUD, on a layer of their own over everything drawn before (so no part of one goes under another
     /// and part over).
-    public void drawNow(GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    public void drawNow(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         guiGraphics.nextStratum();
         draw(guiGraphics, mouseX, mouseY);
     }
     //endregion
 
     @Override
-    protected void renderWidget(@NotNull GuiGraphics guiGraphics, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float delta) {
         if (deferred) return;
         draw(guiGraphics, mouseX, mouseY);
     }
@@ -150,10 +150,10 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
     /// Picked (clicked last): outlined.
     public boolean picked = false;
 
-    private void draw(GuiGraphics g, int mouseX, int mouseY) {
+    private void draw(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int[] f = frame();
         if (active && (picked || this.isHovered())) {
-            g.renderOutline(f[0] - 3, f[1] - 3, f[2] + 6, f[3] + 6, picked ? 0xFF3FA9F5 : 0x99FFFFFF);
+            g.outline(f[0] - 3, f[1] - 3, f[2] + 6, f[3] + 6, picked ? 0xFF3FA9F5 : 0x99FFFFFF);
         }
         long before = System.nanoTime();
         this.element.render(g);
@@ -296,7 +296,7 @@ public class MovableBoxWidget extends AbstractWidget implements ScreenConstants 
     @Override
     public void onClick(@NotNull MouseButtonEvent click, boolean doubled) {
         if (this.active && this.visible && this.isMouseOver(click.x(), click.y())) {
-            if (click.button() == 0) {
+            if (click.button() == 1) {
                 this.playDownSound(Minecraft.getInstance().getSoundManager());
             } else if (click.button() == 2) {
                 callback.onConfig();

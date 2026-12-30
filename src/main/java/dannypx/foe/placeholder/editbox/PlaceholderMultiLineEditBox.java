@@ -10,7 +10,7 @@ import dannypx.foe.screens.interfaces.ScreenConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.CharacterEvent;
@@ -22,7 +22,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
 import org.jspecify.annotations.NonNull;
-import org.lwjgl.glfw.GLFW;
+import dannypx.foe.compat.GLFW;
 
 import java.util.*;
 
@@ -430,7 +430,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
                 && mouseY >= this.formatTop() && mouseY < this.formatBottom();
     }
 
-    private void renderFormatButton(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderFormatButton(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         int left = this.formatLeft();
         int top = this.formatTop();
         boolean hovered = this.isOverFormatButton(mouseX, mouseY) && !this.isOverSuggestionPanel(mouseX, mouseY);
@@ -503,7 +503,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
                 && mouseY >= this.formatTop() && mouseY < this.formatBottom();
     }
 
-    private void renderMinifyButton(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderMinifyButton(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         int left = this.minifyLeft();
         int top = this.formatTop();
         boolean hovered = this.isOverMinifyButton(mouseX, mouseY) && !this.isOverSuggestionPanel(mouseX, mouseY);
@@ -530,7 +530,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
                 && mouseY >= this.helpTop() && mouseY < this.helpTop() + BUTTON_SIZE;
     }
 
-    private void renderHelpButton(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderHelpButton(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         int left = this.formatLeft();
         int top = this.helpTop();
         boolean hovered = this.isOverHelpButton(mouseX, mouseY) && !this.isOverSuggestionPanel(mouseX, mouseY);
@@ -539,7 +539,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
                 hovered ? BUTTON_HOVER_COLOR : BUTTON_COLOR);
 
         String mark = "?";
-        guiGraphics.drawString(font, mark,
+        guiGraphics.text(font, mark,
                 left + (BUTTON_SIZE - font.width(mark)) / 2 + 1,
                 top + (BUTTON_SIZE - font.lineHeight) / 2 + 1,
                 hovered ? BUTTON_ICON_HOVER_COLOR : BUTTON_ICON_COLOR, false);
@@ -1250,7 +1250,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
     }
 
     @Override
-    protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.updateFrameState(mouseX, mouseY);
         this.resolvePendingPlaceholder();
 
@@ -1280,7 +1280,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         lastMouseX = mouseX;
         lastMouseY = mouseY;
 
-        if (draggingScrollbar && GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) draggingScrollbar = false;
+        if (draggingScrollbar && !dannypx.foe.compat.Mouse.leftDown()) draggingScrollbar = false;
     }
 
     private void resolvePendingPlaceholder() {
@@ -1290,7 +1290,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         }
     }
 
-    private void renderEditorFrame(GuiGraphics guiGraphics, int editorBottom) {
+    private void renderEditorFrame(GuiGraphicsExtractor guiGraphics, int editorBottom) {
         guiGraphics.fill(getX(), getY(), getRight(), editorBottom, BACKGROUND_COLOR);
         guiGraphics.fill(getX(), getY(), getRight(), getY() + 1, BORDER_COLOR);
         guiGraphics.fill(getX(), editorBottom - 1, getRight(), editorBottom, BORDER_COLOR);
@@ -1301,7 +1301,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         guiGraphics.fill(dividerX, getY() + 1, dividerX + 1, editorBottom - 1, GUTTER_DIVIDER_COLOR);
     }
 
-    private void renderEditorText(GuiGraphics guiGraphics) {
+    private void renderEditorText(GuiGraphicsExtractor guiGraphics) {
         int[] strippedToRaw = strippedToRawMap();
         List<PlaceholderSyntaxHighlighter.Span> spans = this.highlightSpans(strippedToRaw);
         PlaceholderStructure structure = this.structure();
@@ -1354,11 +1354,11 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
                 : new BracketHighlight(first, -1, true);
     }
 
-    private void renderGutterNumber(GuiGraphics guiGraphics, VisualLine vl, int lineIdx, int drawY) {
+    private void renderGutterNumber(GuiGraphicsExtractor guiGraphics, VisualLine vl, int lineIdx, int drawY) {
         String numStr = String.valueOf(vl.lineNumber());
         int numX = getX() + GUTTER_LEFT_PAD + (gutterNumberWidth - font.width(numStr));
         int numColor = (lineIdx == cursorLine) ? GUTTER_CURRENT_LINE_COLOR : GUTTER_NUMBER_COLOR;
-        guiGraphics.drawString(font, numStr, numX, drawY, numColor, false);
+        guiGraphics.text(font, numStr, numX, drawY, numColor, false);
     }
 
     private int logicalLineStart(int pos) {
@@ -1366,7 +1366,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         return i < 0 ? 0 : i + 1;
     }
 
-    private void renderIndentGuides(GuiGraphics guiGraphics, VisualLine vl, int textX, int drawY) {
+    private void renderIndentGuides(GuiGraphicsExtractor guiGraphics, VisualLine vl, int textX, int drawY) {
         int logicalStart = this.logicalLineStart(vl.start());
         int i = logicalStart;
         while (i < value.length() && value.charAt(i) == ' ') i++;
@@ -1381,7 +1381,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         }
     }
 
-    private void renderSelection(GuiGraphics guiGraphics, VisualLine vl, int textX, int drawY) {
+    private void renderSelection(GuiGraphicsExtractor guiGraphics, VisualLine vl, int textX, int drawY) {
         int hs = Math.max(this.selStart(), vl.start());
         int he = Math.min(this.selEnd(), vl.end());
         if (he <= hs) return;
@@ -1391,7 +1391,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         guiGraphics.fill(hx1, drawY, hx2, drawY + lineHeight, SELECTION_COLOR);
     }
 
-    private void renderBrackets(GuiGraphics guiGraphics, BracketHighlight bracket, PlaceholderStructure structure, int[] strippedToRaw, VisualLine vl, int textX, int drawY) {
+    private void renderBrackets(GuiGraphicsExtractor guiGraphics, BracketHighlight bracket, PlaceholderStructure structure, int[] strippedToRaw, VisualLine vl, int textX, int drawY) {
         int lineStart = vl.start(), lineEnd = vl.end();
 
         if (bracket.first() >= 0) {
@@ -1404,7 +1404,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         }
     }
 
-    private void renderLineText(GuiGraphics guiGraphics, List<PlaceholderSyntaxHighlighter.Span> spans, VisualLine vl, int textX, int drawY) {
+    private void renderLineText(GuiGraphicsExtractor guiGraphics, List<PlaceholderSyntaxHighlighter.Span> spans, VisualLine vl, int textX, int drawY) {
         int lineStart = vl.start(), lineEnd = vl.end();
 
         MutableComponent rendered = Component.empty();
@@ -1419,11 +1419,11 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         }
         if (cur < lineEnd) rendered.append(plain(value.substring(cur, lineEnd), DEFAULT_TEXT_COLOR));
 
-        guiGraphics.drawString(font, Language.getInstance().getVisualOrder(rendered), textX, drawY, DEFAULT_TEXT_COLOR, false);
+        guiGraphics.text(font, Language.getInstance().getVisualOrder(rendered), textX, drawY, DEFAULT_TEXT_COLOR, false);
         this.underlineErrors(guiGraphics, spans, lineStart, lineEnd, textX, drawY);
     }
 
-    private void renderCaret(GuiGraphics guiGraphics) {
+    private void renderCaret(GuiGraphicsExtractor guiGraphics) {
         if (!isFocused() || this.hasSelection() || (System.currentTimeMillis() / CURSOR_BLINK_INTERVAL_MS) % 2 != 0) return;
 
         int row = cursorLine - scrollLines;
@@ -1435,7 +1435,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         guiGraphics.fill(cx, cy, cx + 1, cy + font.lineHeight + 2, CURSOR_COLOR);
     }
 
-    private void renderScrollbar(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void renderScrollbar(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         if (!this.isScrollbarVisible()) return;
 
         int thumbY = this.scrollThumbY();
@@ -1447,29 +1447,29 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
                 thumbActive ? SCROLLBAR_ACTIVE_COLOR : SCROLLBAR_COLOR);
     }
 
-    private void renderResultFrame(GuiGraphics guiGraphics, int editorBottom) {
+    private void renderResultFrame(GuiGraphicsExtractor guiGraphics, int editorBottom) {
         guiGraphics.fill(getX(), editorBottom, getRight(), getBottom(), BACKGROUND_COLOR);
         guiGraphics.fill(getX(), getBottom() - 1, getRight(), getBottom(), BORDER_COLOR);
         guiGraphics.fill(getX(), editorBottom, getX() + 1, getBottom(), BORDER_COLOR);
         guiGraphics.fill(getRight() - 1, editorBottom, getRight(), getBottom(), BORDER_COLOR);
     }
 
-    private void renderResultText(GuiGraphics guiGraphics, int editorBottom) {
+    private void renderResultText(GuiGraphicsExtractor guiGraphics, int editorBottom) {
         if (pendingResolve || resolvedResult == null || this.getResolvedValue().isEmpty()) {
-            guiGraphics.drawString(font, "awaiting", getX() + PADDING, editorBottom + PADDING, RESULT_AWAITING_COLOR, false);
+            guiGraphics.text(font, "awaiting", getX() + PADDING, editorBottom + PADDING, RESULT_AWAITING_COLOR, false);
         } else {
             if(resolvedResult.success()[1]) {
-                guiGraphics.drawString(font, TextHelper.concat(
+                guiGraphics.text(font, TextHelper.concat(
                         Component.literal("Hidden ").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC),
                         resolvedResult.text()
                 ), getX() + PADDING, editorBottom + PADDING, DEFAULT_TEXT_COLOR, false);
             } else {
-                guiGraphics.drawString(font, resolvedResult.text(), getX() + PADDING, editorBottom + PADDING, DEFAULT_TEXT_COLOR, false);
+                guiGraphics.text(font, resolvedResult.text(), getX() + PADDING, editorBottom + PADDING, DEFAULT_TEXT_COLOR, false);
             }
         }
     }
 
-    private void requestMouseCursor(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    private void requestMouseCursor(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         boolean overPanel = this.isOverSuggestionPanel(mouseX, mouseY);
         if (draggingScrollbar || overPanel || (this.isHovered() && !this.isOverHelpButton(mouseX, mouseY))) {
             boolean pointer = draggingScrollbar
@@ -1485,7 +1485,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         return Component.literal(text).setStyle(Style.EMPTY.withColor(TextColor.fromRgb(rgb)));
     }
 
-    private void underlineErrors(GuiGraphics guiGraphics, List<PlaceholderSyntaxHighlighter.Span> spans, int lineStart, int lineEnd, int textX, int drawY) {
+    private void underlineErrors(GuiGraphicsExtractor guiGraphics, List<PlaceholderSyntaxHighlighter.Span> spans, int lineStart, int lineEnd, int textX, int drawY) {
         for (PlaceholderSyntaxHighlighter.Span span : spans) {
             if (!span.error()) continue;
 
@@ -1499,7 +1499,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         }
     }
 
-    private void markChar(GuiGraphics guiGraphics, int rawIndex, int lineStart, int lineEnd, int textX, int drawY, int color, boolean underline) {
+    private void markChar(GuiGraphicsExtractor guiGraphics, int rawIndex, int lineStart, int lineEnd, int textX, int drawY, int color, boolean underline) {
         if (rawIndex < lineStart || rawIndex >= lineEnd) return;
 
         int x1 = textX + font.width(value.substring(lineStart, rawIndex));
@@ -1527,7 +1527,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
         return this.suggestionIndexAt(this.suggestionPanel(), mouseX, mouseY) >= 0;
     }
 
-    public void renderSuggestions(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    public void renderSuggestions(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         SuggestionPanel panel = this.suggestionPanel();
         if (panel == null) return;
 
@@ -1547,7 +1547,7 @@ public class PlaceholderMultiLineEditBox extends AbstractWidget implements Scree
             if (itemIndex == highlighted) guiGraphics.fill(panel.x(), rowTop, panel.x() + PANEL_WIDTH, rowTop + ROW_HEIGHT, 0x803366CC);
             int textColor = (itemIndex == highlighted) ? 0xFFFFFF55 : 0xFFCCCCCC;
             String label = item.name() + (item.isFunction() ? "(...)" : "");
-            guiGraphics.drawString(font, label, panel.x() + 3, rowTop + 2, textColor, false);
+            guiGraphics.text(font, label, panel.x() + 3, rowTop + 2, textColor, false);
         }
 
         if (items.size() > panel.rows()) {

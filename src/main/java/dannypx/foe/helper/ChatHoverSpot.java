@@ -33,11 +33,11 @@ public final class ChatHoverSpot {
     /// there), so it's left as it was.
     public static Boolean onName(HoverEvent hover, String name, int mouseX, int mouseY) {
         Minecraft mc = Minecraft.getInstance();
-        if (hover == null || name == null || !(mc.screen instanceof ChatScreen) || mc.gui == null) return null;
+        if (hover == null || name == null || !(mc.gui.screen() instanceof ChatScreen) || mc.gui == null) return null;
         String want = squash(name);
         if (want.length() < 2) return null;
         Collector c = new Collector(mc.font, mouseX, mouseY);
-        mc.gui.getChat().captureClickableText(c, mc.getWindow().getGuiScaledHeight(), mc.gui.getGuiTicks(), true);
+        mc.gui.hud.getChat().captureClickableText(c, mc.getWindow().getGuiScaledHeight(), mc.gui.hud.getGuiTicks(), net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND);
         if (c.lines.isEmpty()) return null;
         // the text carrying this hover, in reading order
         c.lines.sort(Comparator.comparingInt(l -> l.y));

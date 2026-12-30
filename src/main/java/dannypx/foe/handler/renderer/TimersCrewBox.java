@@ -11,7 +11,7 @@ import dannypx.foe.type.tuple.Pair;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -211,12 +211,12 @@ public final class TimersCrewBox {
 
     /// Draws the box with its right edge at {@code right}, from {@code top}, no lower than
     /// {@code maxBottom}; places the + button next to "Online".
-    static void render(GuiGraphics g, Font font, int right, int top, int maxBottom, AbstractWidget plus) {
+    static void render(GuiGraphicsExtractor g, Font font, int right, int top, int maxBottom, AbstractWidget plus) {
         render(g, font, right, top, maxBottom, plus, null);
     }
 
     /// The same, with the show/hide-offline button beside the +.
-    static void render(GuiGraphics g, Font font, int right, int top, int maxBottom, AbstractWidget plus, AbstractWidget offline) {
+    static void render(GuiGraphicsExtractor g, Font font, int right, int top, int maxBottom, AbstractWidget plus, AbstractWidget offline) {
         if (offline != null) offline.visible = false;
         var cfg = Configs.inventoryScreenConfig;
         List<Component> timers = timers();
@@ -244,7 +244,7 @@ public final class TimersCrewBox {
             g.fill(left, y, right, y + h, BG);
             g.fill(right - 1, y, right, y + h, 0xFF55FFFF);
             int ty = y + PAD;
-            for (Component c : timers) { g.drawString(font, c, left + PAD, ty, 0xFFFFFFFF, true); ty += LINE; }
+            for (Component c : timers) { g.text(font, c, left + PAD, ty, 0xFFFFFFFF, true); ty += LINE; }
             y += h + GAP;
         }
         if (plus != null) plus.visible = false;
@@ -255,7 +255,7 @@ public final class TimersCrewBox {
             int h = LINE - 3 + PAD * 2;
             g.fill(left, y, right, y + h, BG);
             g.fill(left, y + h - 1, right, y + h, CrewHandler.instance().isCrewNearby() ? 0xFF55FF55 : 0xFFFF5555);
-            g.drawString(font, crew.range(), left + PAD, y + PAD, 0xFFFFFFFF, true);
+            g.text(font, crew.range(), left + PAD, y + PAD, 0xFFFFFFFF, true);
             y += h + GAP;
         }
 
@@ -269,7 +269,7 @@ public final class TimersCrewBox {
         int boxBottomWanted = y + headH + names.size() * LINE + PAD - 3;
         int boxBottom = Math.min(boxBottomWanted, Math.max(y + headH + LINE + PAD, maxBottom));
         g.fill(left, y, right, boxBottom, BG);
-        g.drawString(font, header, left + PAD, y + PAD, 0xFFFFFFFF, true);
+        g.text(font, header, left + PAD, y + PAD, 0xFFFFFFFF, true);
         if (plus != null) {
             plus.visible = true;
             plus.setX(right - PAD - plus.getWidth() + 1);
@@ -286,7 +286,7 @@ public final class TimersCrewBox {
                     : "Show offline names (" + hidden + " hidden)")));
             offline.setAlpha(showing ? 1f : 0.55f);
         }
-        g.drawString(font, legend, left + PAD, y + PAD + LINE, 0xFFFFFFFF, true);
+        g.text(font, legend, left + PAD, y + PAD + LINE, 0xFFFFFFFF, true);
 
         int listTop = y + headH;
         int listH = boxBottom - PAD + 3 - listTop;
@@ -298,7 +298,7 @@ public final class TimersCrewBox {
         int ny = listTop - scroll * LINE;
         for (int i = 0; i < names.size(); i++) {
             if (i == divider) g.fill(left + PAD, ny - 2, right - PAD - 3, ny - 1, 0x60FFFFFF);
-            g.drawString(font, names.get(i), left + PAD, ny, 0xFFFFFFFF, true);
+            g.text(font, names.get(i), left + PAD, ny, 0xFFFFFFFF, true);
             ny += LINE;
         }
         g.disableScissor();

@@ -9,7 +9,7 @@ import dannypx.foe.screens.element.hud.FoeRBoxes;
 import dannypx.foe.handler.store.StatsDataHandler.Stat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -147,7 +147,7 @@ public final class InventoryStatsTab {
     }
     //endregion
 
-    public static void render(GuiGraphics g, Font font, int invRight, int invTop, int invHeight, int screenW, int mouseX, int mouseY) {
+    public static void render(GuiGraphicsExtractor g, Font font, int invRight, int invTop, int invHeight, int screenW, int mouseX, int mouseY) {
         boolean open = open();
         boolean foeR = FoeRBoxes.on();
         int[] t = tab(invRight, invTop);
@@ -155,7 +155,7 @@ public final class InventoryStatsTab {
         g.fill(t[0] - 1, t[1], t[0] + t[2] + 1, t[1] + t[3], 0xFF000000);
         int fill = foeR ? (open ? 0xFF8A6440 : 0xFF6B4A2B) : (open ? 0xFF2A4E6E : 0xFF1B3450);
         g.fill(t[0] - 1, t[1] + 1, t[0] + t[2], t[1] + t[3] - 1, fill);
-        g.drawString(font, Component.literal("S").withStyle(open ? ChatFormatting.YELLOW : ChatFormatting.WHITE), t[0] + 4, t[1] + 5, 0xFFFFFFFF, true);
+        g.text(font, Component.literal("S").withStyle(open ? ChatFormatting.YELLOW : ChatFormatting.WHITE), t[0] + 4, t[1] + 5, 0xFFFFFFFF, true);
         if (in(mouseX, mouseY, t)) g.setTooltipForNextFrame(font, Component.literal(open ? "Hide your fishing stats" : "Show your fishing stats"), mouseX, mouseY);
         editRect = null;
         if (!open || InventoryCalculator.isOpen()) return;
@@ -178,7 +178,7 @@ public final class InventoryStatsTab {
                 g.fill(x + 4 + i, y + 4, x + 5 + i, y + 15, Math.round(0xB0 * k * k) << 24);
             }
             g.fill(x + 4, y + 5, x + 6, y + 14, 0xFFC9A26B);
-            g.drawString(font, title, x + 10, y + 6, 0xFFFFFFFF, true);
+            g.text(font, title, x + 10, y + 6, 0xFFFFFFFF, true);
             innerTop = y + 19;
         } else {
             // FOE+'s panel: a light edge, see-through black, the title on a black plate in the top edge
@@ -186,15 +186,15 @@ public final class InventoryStatsTab {
             g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xC0000000);
             int tw = font.width(title) + 10;
             g.fill(x + w / 2 - tw / 2, y - 5, x + w / 2 + tw / 2, y + 5, 0xFF000000);
-            g.drawCenteredString(font, title, x + w / 2, y - 4, 0xFFFFFFFF);
+            g.centeredText(font, title, x + w / 2, y - 4, 0xFFFFFFFF);
             innerTop = y + 7;
         }
         int labelColor = foeR ? 0xFFD9C8B0 : 0xFFC9D7E6, headColor = foeR ? 0xFFC9A26B : 0xFFFFAA00, dim = 0xFF8A9AAA;
         int left = x + 6, right = x + w - 8;
         int dryRight = right, caughtRight = right - DRY_W;
         // the column names
-        g.drawString(font, "ᴄᴀᴜɢʜᴛ", caughtRight - font.width("ᴄᴀᴜɢʜᴛ"), innerTop, dim, false);
-        g.drawString(font, "ᴅʀʏ", dryRight - font.width("ᴅʀʏ"), innerTop, dim, false);
+        g.text(font, "ᴄᴀᴜɢʜᴛ", caughtRight - font.width("ᴄᴀᴜɢʜᴛ"), innerTop, dim, false);
+        g.text(font, "ᴅʀʏ", dryRight - font.width("ᴅʀʏ"), innerTop, dim, false);
         int listTop = innerTop + 11, listBottom = y + h - 17;
         // the Edit button along the bottom: add what you'd tracked before
         String ed = "✎ Edit";
@@ -203,7 +203,7 @@ public final class InventoryStatsTab {
         boolean edHot = in(mouseX, mouseY, editRect);
         g.fill(ex, ey, ex + ew, ey + 12, edHot ? (foeR ? 0xFF8A6440 : 0xFF2A4E6E) : (foeR ? 0xFF3A2A1A : 0xFF1B3450));
         g.fill(ex, ey, ex + ew, ey + 1, 0x40FFFFFF);
-        g.drawString(font, ed, ex + 5, ey + 2, edHot ? 0xFFFFFFFF : labelColor, false);
+        g.text(font, ed, ex + 5, ey + 2, edHot ? 0xFFFFFFFF : labelColor, false);
         if (edHot) g.setTooltipForNextFrame(font, Component.literal("Set any count or dry streak by hand"), mouseX, mouseY);
 
         List<Row> rows = rows();
@@ -218,7 +218,7 @@ public final class InventoryStatsTab {
         for (Row r : rows) {
             if (r.heading()) {
                 if (r != rows.getFirst()) yy += 3;
-                g.drawString(font, r.label().copy().withStyle(ChatFormatting.BOLD).withColor(headColor & 0xFFFFFF), left, yy, -1, true);
+                g.text(font, r.label().copy().withStyle(ChatFormatting.BOLD).withColor(headColor & 0xFFFFFF), left, yy, -1, true);
                 int lx = left + font.width(r.label().copy().withStyle(ChatFormatting.BOLD)) + 4;
                 g.fill(lx, yy + 4, right, yy + 5, 0x40FFFFFF);
                 yy += ROW_H + 1;
@@ -227,8 +227,8 @@ public final class InventoryStatsTab {
             if (yy + ROW_H > listTop - ROW_H && yy < listBottom) {
                 Component label = fit(font, r.label(), labelMax, labelColor);
                 dannypx.foe.screens.element.hud.PanelElement.drawLine(g, font, label, left + 1, yy);
-                g.drawString(font, r.caught(), caughtRight - font.width(r.caught()), yy, 0xFFFFFFFF, true);
-                if (!r.dry().isEmpty()) g.drawString(font, r.dry(), dryRight - font.width(r.dry()), yy, 0xFFFF5555, true);
+                g.text(font, r.caught(), caughtRight - font.width(r.caught()), yy, 0xFFFFFFFF, true);
+                if (!r.dry().isEmpty()) g.text(font, r.dry(), dryRight - font.width(r.dry()), yy, 0xFFFF5555, true);
             }
             yy += ROW_H;
         }
@@ -298,7 +298,7 @@ public final class InventoryStatsTab {
         if (open() && editRect != null && in(mx, my, editRect)) {
             var mc = net.minecraft.client.Minecraft.getInstance();
             mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
-            mc.setScreen(new dannypx.foe.screens.EditStatsScreen(mc.screen));
+            mc.gui.setScreen(new dannypx.foe.screens.EditStatsScreen(mc.gui.screen()));
             return true;
         }
         if (!in(mx, my, tab(invRight, invTop))) return false;

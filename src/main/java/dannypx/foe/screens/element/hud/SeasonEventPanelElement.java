@@ -99,7 +99,7 @@ public class SeasonEventPanelElement extends PanelElement {
 
     /// The tier bar, drawn on its blank line the box's width (the FOE+ bar, or the game's thin line in its style).
     @Override
-    protected void beforeLine(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font, Component line, int x, int y) {
+    protected void beforeLine(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, Component line, int x, int y) {
         if (!line.getString().equals(BAR)) return;
         int w = lineRightEdge > x ? Math.max(font.width(line), lineRightEdge - x) : font.width(line);
         int gold = 0xFFFFAA00;

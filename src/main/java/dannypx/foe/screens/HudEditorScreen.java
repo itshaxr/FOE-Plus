@@ -8,7 +8,7 @@ import dannypx.foe.screens.element.hud.*;
 import dannypx.foe.type.Alignment;
 import dannypx.foe.type.TextAlign;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -150,8 +150,8 @@ public class HudEditorScreen extends StudioScreen {
     private void move(String id, boolean popups) {
         if (parent instanceof MoveElementScreen m) {
             m.at(id, popups);
-            minecraft.setScreen(m);
-        } else minecraft.setScreen(MoveElementScreen.on(this, id, popups));
+            minecraft.gui.setScreen(m);
+        } else minecraft.gui.setScreen(MoveElementScreen.on(this, id, popups));
     }
 
     private void show(Part p) {
@@ -270,7 +270,7 @@ public class HudEditorScreen extends StudioScreen {
 
     /// Draws a HUD on its own at (x, y), `k` times its size.
     private void drawAt(PanelElement p, float x, float y, float k) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         p.showAlone = true;
         p.alignment = Alignment.TOP_LEFT;
         p.xPos = 0;
@@ -350,7 +350,7 @@ public class HudEditorScreen extends StudioScreen {
 
     /// A HUD in a card, its letters on whole pixels: of one that's bigger than the card, as much as fits, fading out.
     private void thumb(int index, int x, int y, int w, int h, boolean on) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.enableScissor(x, y, x + w, y + h);
         boolean tall = false, before = false, after = false;
         if (index >= panels.size()) {
@@ -390,7 +390,7 @@ public class HudEditorScreen extends StudioScreen {
     private int y;
 
     @Override
-    void draw(GuiGraphics g, int mouseX, int mouseY, float delta) {
+    void draw(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
         long now = net.minecraft.util.Util.getMillis();
         float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
@@ -467,7 +467,7 @@ public class HudEditorScreen extends StudioScreen {
 
     /// The lake, with the HUD over it as big as it reads well; its parts light up under the mouse, and can be clicked.
     private void water() {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         g.enableScissor(lx, stageY, lx + lw, stageY + stageH);
         stage(g, false, lx, stageY, lw, stageH, 0.36f);
         String say = null;
@@ -501,7 +501,7 @@ public class HudEditorScreen extends StudioScreen {
 
     /// The parts of the HUD on the lake; what a click on the one under the mouse does, or null.
     private String parts(PanelElement p, float x0, float y0, float k) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         String id = p.lookId(), say = null;
         float in = p.frameInset() * k;
         int bx = Math.round(x0 + in) - 1, by = Math.round(y0 + in) - 1, bw = Math.round(p.width * k - 2 * in) + 2, bh = Math.round(p.height * k - 2 * in) + 2;
@@ -523,26 +523,26 @@ public class HudEditorScreen extends StudioScreen {
         for (PanelElement.Section s : List.copyOf(p.sections)) {
             int sx = Math.round(x0 + s.x() * k), sy = Math.round(y0 + s.y() * k), sw = Math.round(s.w() * k), sh = Math.round(s.h() * k);
             if (ink.hot(sx, sy, sw, sh, null, () -> { knowsHow = true; pick(s.id()); show(Part.TITLE); })) {
-                g.renderOutline(sx, sy, sw, sh, HudInk.LIGHT);
+                g.outline(sx, sy, sw, sh, HudInk.LIGHT);
                 say = "Change its title";
                 finer = true;
             }
         }
-        if (say != null && !finer) g.renderOutline(bx, by, bw, bh, HudInk.LIGHT);
+        if (say != null && !finer) g.outline(bx, by, bw, bh, HudInk.LIGHT);
         // the one picked is inside it: its part of the box
         if (!id.equals(panel().lookId())) for (int i = 0; i < p.sections.size(); i++) {
             PanelElement.Section s = p.sections.get(i);
             if (!s.id().equals(panel().lookId())) continue;
             int top = Math.round(y0 + s.y() * k) - 1, end = i + 1 < p.sections.size() ? Math.round(y0 + p.sections.get(i + 1).y() * k) - 2 : by + bh - 3;
             int sx = Math.round(x0 + s.x() * k) - 3, sw = Math.round(s.w() * k) + 6;
-            g.renderOutline(sx, top, sw, end - top, ACCENT);
+            g.outline(sx, top, sw, end - top, ACCENT);
         }
         return say;
     }
 
     /// Under the lake: which HUD it is, its switch, and the ones before and after; to move it, and back to its own look.
     private void under() {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int ty = stageY + stageH + 7, bottom = wy + wh - PAD;
         var show = switchOf(selected);
         ink.arrow(lx, ty, 17, "before", false, true, "The one before", () -> step(-1));
@@ -552,7 +552,7 @@ public class HudEditorScreen extends StudioScreen {
         if (in == null && !popup()) in = HudCombine.besideHost(panel().lookId());
         String box = in;
         if (panels.stream().noneMatch(p -> p.lookId().equals(box))) in = null;   // (its box isn't part of this HUD Style)
-        g.drawString(font, bold(fit(n, room - Math.min(n.length(), room / 7))), lx + 42, in == null ? ty + 5 : ty, HudInk.WHITE, true);
+        g.text(font, bold(fit(n, room - Math.min(n.length(), room / 7))), lx + 42, in == null ? ty + 5 : ty, HudInk.WHITE, true);
         if (in != null) ink.text(fit("in " + nameOf(panels.get(indexOf(in))), room), lx + 42, ty + 11, DIM);
         if (show != null) ink.toggle(lx + lw - 24, ty + 2, isOn(selected), "editor:under" + selected, isOn(selected) ? "Turn it off" : "Turn it on", () -> turn(selected));
         String id = popup() ? null : panel().lookId();
@@ -681,7 +681,7 @@ public class HudEditorScreen extends StudioScreen {
 
     /// A little HUD in these colours. `kind`: 0 FOE+'s border, 2 FOE-R's bars, 3 no border.
     private void little(int x, int y, int w, int h, int border, int box, int title, int kind) {
-        GuiGraphics g = ink.g;
+        GuiGraphicsExtractor g = ink.g;
         int edge = Swatch.solid(border), fill = 0xE0000000 | box, words = Swatch.solid(title);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
         int tw = w / 3, tx = x + (w - tw) / 2;
@@ -737,7 +737,7 @@ public class HudEditorScreen extends StudioScreen {
             boolean on = id.equals(l.picture == null ? "" : l.picture);
             ink.card(sx, sy, cell, 30, null, on, item == Items.AIR ? "No picture" : new ItemStack(item).getHoverName().getString(), () -> { l.picture = id; changed(); });
             if (item == Items.AIR) ink.centre("None", sx + cell / 2 + 1, sy + 11, on ? HudInk.WHITE : SOFT);
-            else ink.g.renderItem(new ItemStack(item), sx + cell / 2 - 8, sy + 7);
+            else ink.g.item(new ItemStack(item), sx + cell / 2 - 8, sy + 7);
         }
         y += (PICTURES.length + n - 1) / n * 34 - 4;
     }
@@ -820,7 +820,7 @@ public class HudEditorScreen extends StudioScreen {
         ink.btn(x + bw + 5, y, bw, 20, "Open the folder", false, false, true, "Where FOE+ keeps the pictures you've added", () -> {
             try {
                 java.nio.file.Files.createDirectories(HudImages.folder());
-                net.minecraft.util.Util.getPlatform().openPath(HudImages.folder());
+                com.mojang.blaze3d.Blaze3D.openPath(HudImages.folder());
             } catch (Exception ignored) {
             }
         });
@@ -1076,10 +1076,8 @@ public class HudEditorScreen extends StudioScreen {
         String panelId = panel().lookId();
         Thread t = new Thread(() -> {
             String picked;
-            try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
-                org.lwjgl.PointerBuffer filters = stack.mallocPointer(4);
-                filters.put(stack.UTF8("*.png")).put(stack.UTF8("*.gif")).put(stack.UTF8("*.PNG")).put(stack.UTF8("*.GIF")).flip();
-                picked = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog("Choose a picture or GIF for the HUD", null, filters, "Pictures (PNG, GIF)", false);
+            try {
+                picked = dannypx.foe.compat.FileDialog.file("Pictures (PNG, GIF)", "png;gif;PNG;GIF");
             } catch (Throwable e) {
                 picked = null;
             }
@@ -1125,7 +1123,7 @@ public class HudEditorScreen extends StudioScreen {
         int own = row == 0 ? 0x000000 : 0xFFFFFF;
         int cur = rowValue(l, row);
         String what = nameOf(panel()) + ": " + (row == 0 ? "Box color" : row == 1 ? "Border color" : "Title color");
-        minecraft.setScreen(new ColorPickerScreen(this, what, cur < 0 || (row == 1 && cur == 0xFFFFFF) ? "" : String.format(java.util.Locale.ROOT, "#%06X", cur & 0xFFFFFF), own,
+        minecraft.gui.setScreen(new ColorPickerScreen(this, what, cur < 0 || (row == 1 && cur == 0xFFFFFF) ? "" : String.format(java.util.Locale.ROOT, "#%06X", cur & 0xFFFFFF), own,
                 hex -> {
                     int c = dannypx.foe.screens.element.hud.GameXpBar.parse(hex);
                     if (row == 0) l.boxColor = c < 0 ? 0x000000 : c;
@@ -1140,7 +1138,7 @@ public class HudEditorScreen extends StudioScreen {
         if (name.visible && name.isMouseOver(e.x(), e.y())) return super.mouseClicked(e, twice);
         name.setFocused(false);
         setFocused(null);
-        if (e.button() != 0) return false;
+        if (e.button() != 1) return false;
         if (contentH > bodyH && over(e.x(), e.y(), rx + rw - 6, bodyY, 8, bodyH)) {
             barDrag = true;
             drag(e.y());

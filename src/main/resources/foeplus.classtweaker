@@ -1,0 +1,4 @@
+classTweaker	v1	official
+# a font picture's sheet (GlyphDump)
+accessible	class	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder
+accessible	field	net/minecraft/client/gui/font/providers/BitmapProvider$ImageDataHolder	image	Lcom/mojang/blaze3d/platform/NativeImage;

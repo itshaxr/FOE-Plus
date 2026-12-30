@@ -5,7 +5,7 @@ import dannypx.foe.handler.renderer.CatchRing;
 import dannypx.foe.screens.element.Element;
 import dannypx.foe.type.Alignment;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -37,7 +37,7 @@ public class CatchRingElement extends Element {
     }
 
     @Override
-    public void render(GuiGraphics g) {
+    public void render(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
         float w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         int side = 2 * CatchRing.reach(Configs.hudConfig.catchRingScale.get());

@@ -22,7 +22,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
@@ -155,7 +155,7 @@ public class HudRenderHandler extends Handler {
 
         // no crosshair in the middle of the HUD being edited
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (guiGraphics, deltaTracker) -> {
-            if (!editing() && !(net.minecraft.client.Minecraft.getInstance().screen instanceof dannypx.foe.screens.HudPresetsScreen)) vanilla.render(guiGraphics, deltaTracker);
+            if (!editing() && !(net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof dannypx.foe.screens.HudPresetsScreen)) vanilla.extractRenderState(guiGraphics, deltaTracker);
         });
 
         // the FOE-R HUD Style's bottom bar, in place of the game's hotbar
@@ -170,8 +170,8 @@ public class HudRenderHandler extends Handler {
             if (ours) dannypx.foe.helper.Safe.draw("hud foe-r bottom bar", guiGraphics, () -> dannypx.foe.screens.element.hud.FoeRHotbar.render(guiGraphics));
             // the foe+ style: the game's hotbar, moved and sized when you've done that
             else if (Configs.mainConfig.enableMod.get() && dannypx.foe.screens.element.hud.GameHotbar.changed())
-                dannypx.foe.screens.element.hud.GameHotbar.around(guiGraphics, () -> vanilla.render(guiGraphics, deltaTracker));
-            else vanilla.render(guiGraphics, deltaTracker);
+                dannypx.foe.screens.element.hud.GameHotbar.around(guiGraphics, () -> vanilla.extractRenderState(guiGraphics, deltaTracker));
+            else vanilla.extractRenderState(guiGraphics, deltaTracker);
         });
 
         LoggerHandler.info("Register Priority Elements");
@@ -183,15 +183,15 @@ public class HudRenderHandler extends Handler {
     }
 
     private static boolean editing() {
-        Screen open = net.minecraft.client.Minecraft.getInstance().screen;
+        Screen open = net.minecraft.client.Minecraft.getInstance().gui.screen();
         return open instanceof dannypx.foe.screens.MoveElementScreen || open instanceof dannypx.foe.screens.HudEditorScreen;
     }
 
-    private void render(GuiGraphics guiGraphics) {
+    private void render(GuiGraphicsExtractor guiGraphics) {
         customHudElements.forEach(element -> dannypx.foe.helper.Safe.draw("custom hud " + element.value1(), guiGraphics, () -> element.value2().render(guiGraphics)));
     }
 
-    private void renderAfterSubtitles(GuiGraphics guiGraphics) {
+    private void renderAfterSubtitles(GuiGraphicsExtractor guiGraphics) {
         this.renderTooltip(guiGraphics);
 
         if((!LoadingHandler.instance().isLoadingDone()
@@ -224,7 +224,7 @@ public class HudRenderHandler extends Handler {
 //        }
     }
 
-    private void renderLoading(GuiGraphics guiGraphics) {
+    private void renderLoading(GuiGraphicsExtractor guiGraphics) {
         long time = System.currentTimeMillis();
         int dotCount = (int)((time / 1000) % 4);
 
@@ -237,7 +237,7 @@ public class HudRenderHandler extends Handler {
         );
     }
 
-    private void renderTooltip(GuiGraphics guiGraphics) {
+    private void renderTooltip(GuiGraphicsExtractor guiGraphics) {
         if (Configs.mainConfig.enableMod.get()
                 && LoadingHandler.instance().isLoadingDone()
                 && HitResultHandler.instance().getItemFrameItem() != ItemStack.EMPTY) {
@@ -257,7 +257,7 @@ public class HudRenderHandler extends Handler {
                                 clientTooltipComponents.add(clientTooltipComponents.isEmpty() ? 0 : 1, ClientTooltipComponent.create(tooltipComponent))
                         );
 
-                guiGraphics.renderTooltip(minecraft.font, clientTooltipComponents, itemX, itemY, DefaultTooltipPositioner.INSTANCE, itemStack.get(DataComponents.TOOLTIP_STYLE));
+                guiGraphics.tooltip(minecraft.font, clientTooltipComponents, itemX, itemY, DefaultTooltipPositioner.INSTANCE, itemStack.get(DataComponents.TOOLTIP_STYLE), true);
             }
         }
     }

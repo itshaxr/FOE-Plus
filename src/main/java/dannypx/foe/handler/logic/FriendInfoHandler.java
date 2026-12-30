@@ -77,7 +77,7 @@ public final class FriendInfoHandler {
         if (crewNext == null || System.currentTimeMillis() < crewAt) return;
         if (!SilentMenuHandler.instance().isQuietForChatCommand(BETWEEN_MS)) return;
         // (its menu would take the place of one you have open or have just clicked)
-        if (YourClicks.justNow() || Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return;
+        if (YourClicks.justNow() || Minecraft.getInstance().gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return;
         String n = crewNext;
         crewNext = null;
         send(n, "crew");

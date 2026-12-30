@@ -3,7 +3,7 @@ package dannypx.foe.handler.renderer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -80,7 +80,7 @@ final class ValuePanel {
         return h + 1;
     }
 
-    static void draw(GuiGraphics g, int x, int top, Component title, List<Section> sections) {
+    static void draw(GuiGraphicsExtractor g, int x, int top, Component title, List<Section> sections) {
         if (sections.isEmpty()) return;
         Font font = Minecraft.getInstance().font;
         int w = width(sections, title), h = height(sections);
@@ -89,7 +89,7 @@ final class ValuePanel {
         g.fill(x + 1, top + 1, x + w - 1, top + HEAD, BAND);
         g.fill(x + 1, top + HEAD, x + w - 1, top + HEAD + 1, EDGE);
         Component head = title.copy().withStyle(ChatFormatting.BOLD);
-        g.drawString(font, head, x + (w - font.width(head)) / 2, top + 3, TITLE, false);
+        g.text(font, head, x + (w - font.width(head)) / 2, top + 3, TITLE, false);
 
         int y = top + HEAD + 1;
         double all = 0, allHigh = 0;
@@ -103,14 +103,14 @@ final class ValuePanel {
                 int mark = (r.color() & 0xFFFFFF) == 0xFFFFFF ? 0xFFEEF0F2 : 0xFF000000 | r.color();
                 g.fill(x + PAD, y + 1, x + PAD + MARK, y + ROW - 2, mark);
                 int tx = x + PAD + MARK + 4;
-                g.drawString(font, r.name(), tx, y + 1, 0xFFFFFFFF, false);
+                g.text(font, r.name(), tx, y + 1, 0xFFFFFFFF, false);
                 small(g, font, r.count(), tx + font.width(r.name()) + 3, y + 3, COUNT_C);
-                g.drawString(font, r.money(), x + w - PAD - font.width(r.money()), y + 1, MONEY, false);
+                g.text(font, r.money(), x + w - PAD - font.width(r.money()), y + 1, MONEY, false);
                 y += ROW;
             }
-            g.drawString(font, totalLabel(s), x + PAD, y + 3, TOTAL_C, false);
+            g.text(font, totalLabel(s), x + PAD, y + 3, TOTAL_C, false);
             String t = money(s.total(), s.high());
-            g.drawString(font, t, x + w - PAD - font.width(t), y + 3, GREEN, false);
+            g.text(font, t, x + w - PAD - font.width(t), y + 3, GREEN, false);
             y += TOTAL;
             // a line under each section
             g.fill(x + 1, y, x + w - 1, y + 1, i == sections.size() - 1 && sections.size() > 1 ? EDGE : RULE);
@@ -119,17 +119,17 @@ final class ValuePanel {
         if (sections.size() > 1) {
             // the sections added up
             g.fill(x + 1, y, x + w - 1, top + h - 1, ALL_BAND);
-            g.drawString(font, Component.literal("ALL").withStyle(ChatFormatting.BOLD), x + PAD, y + 3, TITLE, false);
+            g.text(font, Component.literal("ALL").withStyle(ChatFormatting.BOLD), x + PAD, y + 3, TITLE, false);
             String t = money(all, allHigh);
-            g.drawString(font, Component.literal(t).withStyle(ChatFormatting.BOLD), x + w - PAD - font.width(Component.literal(t).withStyle(ChatFormatting.BOLD)), y + 3, GREEN, false);
+            g.text(font, Component.literal(t).withStyle(ChatFormatting.BOLD), x + w - PAD - font.width(Component.literal(t).withStyle(ChatFormatting.BOLD)), y + 3, GREEN, false);
         }
     }
 
-    private static void small(GuiGraphics g, Font font, Component text, int x, int y, int color) {
+    private static void small(GuiGraphicsExtractor g, Font font, Component text, int x, int y, int color) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(SMALL, SMALL);
-        g.drawString(font, text, 0, 0, color, false);
+        g.text(font, text, 0, 0, color, false);
         g.pose().popMatrix();
     }
 

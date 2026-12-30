@@ -3,7 +3,7 @@ package dannypx.foe.handler.logic;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -39,7 +39,7 @@ public final class InstanceJoinHandler {
         wanted = number;
         until = System.currentTimeMillis() + 6_000L;
         triedOn = null;
-        mc.setScreen(null);
+        mc.gui.setScreen(null);
         mc.getConnection().sendCommand("instances");
     }
 
@@ -61,7 +61,7 @@ public final class InstanceJoinHandler {
     public void tick(Minecraft mc) {
         if (wanted < 0) return;
         if (System.currentTimeMillis() > until || mc.player == null) { wanted = -1; return; }
-        if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs) || cs == triedOn) return;
+        if (!(mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> cs) || cs == triedOn) return;
         var menu = cs.getMenu();
         java.util.List<List<String>> texts = new java.util.ArrayList<>();
         java.util.List<Slot> slots = new java.util.ArrayList<>();
@@ -87,7 +87,7 @@ public final class InstanceJoinHandler {
                     .append(dannypx.foe.helper.FoeChat.text("Couldn't find Instance " + n + " here, pick it yourself")));
             return;
         }
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, menu.slots.indexOf(slots.get(i)), 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(menu.containerId, menu.slots.indexOf(slots.get(i)), 0, ContainerInput.PICKUP, mc.player);
     }
 
     private static String plain(String s) {

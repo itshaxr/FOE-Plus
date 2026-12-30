@@ -13,7 +13,7 @@ import dannypx.foe.type.StringStyle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -50,7 +50,7 @@ public class ProfileElement extends Element {
     static final int GOLD = 0xE8B54A, BAR_W = 56;
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         var cfg = Configs.hudConfig;
         if (!FoeRBoxes.shows(cfg.showProfileElement.get(), isCopy)) return;
         float scale = FoeRBoxes.scale(cfg.profileElementScale.get());
@@ -81,7 +81,7 @@ public class ProfileElement extends Element {
     static final int HEIGHT = 42;
 
     /// Draws the box at `x` (its left edge, or its right edge when `right`), `y`; returns how wide it came out.
-    private int draw(GuiGraphics g, Font font, int x, int y, boolean right) {
+    private int draw(GuiGraphicsExtractor g, Font font, int x, int y, boolean right) {
         Minecraft mc = Minecraft.getInstance();
         Component name = TabOverlayHandler.instance().getPlayerName();
         if (name.getString().isBlank()) name = Component.literal(mc.player != null ? mc.player.getGameProfile().name() : "Player");
@@ -117,7 +117,7 @@ public class ProfileElement extends Element {
         int bx = lx + font.width(level) + 4;
         FoeRBoxes.levelBar(g, bx, y + 21, BAR_W, progress, 0xFFFFD866, 0xFFD9901A,
                 GameXpBar.colour(dannypx.foe.config.Configs.hudConfig.profileElementXpBarColor::get));
-        g.drawString(font, percent, bx + BAR_W + 4, y + 18, 0xFFFFFFFF, true);
+        g.text(font, percent, bx + BAR_W + 4, y + 18, 0xFFFFFFFF, true);
         FoeRBoxes.text(g, font, money, moneyX, y + 33, right);
 
         return Math.max(FoeRBoxes.BOX + Math.max(rail1, rail2), 6 + rail3);
@@ -140,7 +140,7 @@ public class ProfileElement extends Element {
     }
 
     /// Your face (with its hat layer), 24 pixels, its top left at (x, y).
-    private void renderHead(GuiGraphics g, int x, int y) {
+    private void renderHead(GuiGraphicsExtractor g, int x, int y) {
         if (Minecraft.getInstance().player == null) return;
         Identifier skin = Minecraft.getInstance().player.getSkin().body().texturePath();
         g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8, 8, 24, 24, 8, 8, 64, 64);

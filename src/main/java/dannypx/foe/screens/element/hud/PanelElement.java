@@ -10,7 +10,7 @@ import dannypx.foe.type.PanelTheme;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -190,7 +190,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// The bait lock's red padlock in a box's bottom-right corner, inside it.
-    static void drawLock(GuiGraphics g, int x, int y, int size) {
+    static void drawLock(GuiGraphicsExtractor g, int x, int y, int size) {
         int px = Math.max(1, size / 14);
         int w = (dannypx.foe.helper.LockIcon.SIZE + 2) * px;
         dannypx.foe.helper.LockIcon.draw(g, x + size - w, y + size - w, px);
@@ -252,7 +252,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// Draws the pictures in a piece of a line drawn at (x, y).
-    private void drawInline(GuiGraphics g, Font font, Component part, int x, int y) {
+    private void drawInline(GuiGraphicsExtractor g, Font font, Component part, int x, int y) {
         int[] at = {x};
         int letterH = tiny ? 5 : 8;
         part.visit((style, str) -> {
@@ -263,7 +263,7 @@ public abstract class PanelElement extends Element {
                 var info = conn == null ? null : conn.getPlayerInfo(ins.substring(INLINE_HEAD.length()));
                 if (info != null) {
                     int size = Math.min(w, letterH);
-                    net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), at[0] + (w - size) / 2, y + (letterH - size) / 2, size);
+                    net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, info.getSkin(), at[0] + (w - size) / 2, y + (letterH - size) / 2, size);
                 }
             } else if (ins != null && ins.startsWith(INLINE_TEX)) {
                 net.minecraft.resources.Identifier tex = net.minecraft.resources.Identifier.tryParse(ins.substring(INLINE_TEX.length()));
@@ -279,7 +279,7 @@ public abstract class PanelElement extends Element {
                     g.pose().pushMatrix();
                     g.pose().translate(at[0] + p[0], y + p[1]);
                     g.pose().scale(p[2] / 16f, p[2] / 16f);
-                    g.renderItem(stack, 0, 0);
+                    g.item(stack, 0, 0);
                     g.pose().popMatrix();
                 }
             }
@@ -296,14 +296,14 @@ public abstract class PanelElement extends Element {
     }
 
     /// A line of a panel, its badges a pixel higher (see {@link #isBadge}); every other piece where it was.
-    static void drawText(GuiGraphics g, Font font, net.minecraft.util.FormattedCharSequence seq, int x, int y) {
+    static void drawText(GuiGraphicsExtractor g, Font font, net.minecraft.util.FormattedCharSequence seq, int x, int y) {
         boolean[] any = {false};
         seq.accept((i, style, cp) -> {
             if (isBadge(cp) && !TAGS.equals(style.getFont())) { any[0] = true; return false; }
             return true;
         });
         if (!any[0]) {
-            g.drawString(font, seq, x, y, 0xFFFFFFFF, true);
+            g.text(font, seq, x, y, 0xFFFFFFFF, true);
             return;
         }
         // split into runs of badges and runs of the rest, drawn one after another
@@ -319,7 +319,7 @@ public abstract class PanelElement extends Element {
                 for (int j = from; j < to; j++) if (!sink.accept(j - from, styles.get(j), cps.get(j))) return false;
                 return true;
             };
-            g.drawString(font, part, cx, raised.test(from) ? y - 1 : y, 0xFFFFFFFF, true);
+            g.text(font, part, cx, raised.test(from) ? y - 1 : y, 0xFFFFFFFF, true);
             cx += font.width(part);
             start = k;
         }
@@ -333,13 +333,13 @@ public abstract class PanelElement extends Element {
     /// a panel pixel, never less than one screen pixel.
     /// An item as big as fits in `size` panel units at (x, y), centred there, each of its pixels a whole number of
     /// screen pixels and placed on the screen's own pixels.
-    static void crispItem(GuiGraphics g, net.minecraft.world.item.ItemStack stack, int x, int y, int size) {
+    static void crispItem(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, int x, int y, int size) {
         crispItem(g, stack, x, y, size, false);
     }
 
     /// `exact`: the picture is drawn at just the size asked for, when whole screen pixels per texture pixel would
     /// make it much smaller (a size picked with a slider shows every step).
-    static void crispItem(GuiGraphics g, net.minecraft.world.item.ItemStack stack, int x, int y, int size, boolean exact) {
+    static void crispItem(GuiGraphicsExtractor g, net.minecraft.world.item.ItemStack stack, int x, int y, int size, boolean exact) {
         var pose = g.pose();
         org.joml.Vector2f a = pose.transformPosition(x, y, new org.joml.Vector2f());
         org.joml.Vector2f b = pose.transformPosition(x + size, y + size, new org.joml.Vector2f());
@@ -356,16 +356,16 @@ public abstract class PanelElement extends Element {
         pose.scale((float) (1.0 / gui), (float) (1.0 / gui));
         pose.translate(sx, sy);
         pose.scale(texel, texel);
-        g.renderItem(stack, 0, 0);
+        g.item(stack, 0, 0);
         pose.popMatrix();
     }
 
-    static void crispOutline(GuiGraphics g, int x, int y, int w, int h, int color) {
+    static void crispOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         crispOutline(g, x, y, w, h, color, 2);
     }
 
     /// The same, `thickness` half panel pixels thick (whole screen pixels, at least one).
-    static void crispOutline(GuiGraphics g, int x, int y, int w, int h, int color, int thickness) {
+    static void crispOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color, int thickness) {
         var pose = g.pose();
         org.joml.Vector2f a = pose.transformPosition(x, y, new org.joml.Vector2f());
         org.joml.Vector2f b = pose.transformPosition(x + w, y + h, new org.joml.Vector2f());
@@ -385,7 +385,7 @@ public abstract class PanelElement extends Element {
         pose.popMatrix();
     }
 
-    protected void beforeLine(GuiGraphics guiGraphics, Font font, Component line, int x, int y) {
+    protected void beforeLine(GuiGraphicsExtractor guiGraphics, Font font, Component line, int x, int y) {
     }
 
     /// The scale the panel is being drawn at (for where its hover lines are on screen).
@@ -700,7 +700,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// A background from `y0` to `y1`: `color`, with `bands` in theirs. Never one over another (twice as dark).
-    private static void background(GuiGraphics g, int l, int r, int y0, int y1, int color, List<int[]> bands) {
+    private static void background(GuiGraphicsExtractor g, int l, int r, int y0, int y1, int color, List<int[]> bands) {
         int y = y0;
         for (int[] b : bands) {
             int a = Math.max(y, Math.min(y1, b[0])), z = Math.max(a, Math.min(y1, b[1]));
@@ -824,7 +824,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// A line drawn as a panel draws it (the rarity badges raised a pixel), for FOE+'s other boxes.
-    public static void drawLine(GuiGraphics g, Font font, Component line, int x, int y) {
+    public static void drawLine(GuiGraphicsExtractor g, Font font, Component line, int x, int y) {
         drawText(g, font, line.getVisualOrderText(), x, y);
     }
 
@@ -1029,13 +1029,13 @@ public abstract class PanelElement extends Element {
     }
 
     /// Draws `part`'s caption and picture boxes centred between `left` and `right`, from `y` down.
-    private static void drawIconRow(GuiGraphics g, Font font, PanelElement part, int left, int right, int y) {
+    private static void drawIconRow(GuiGraphicsExtractor g, Font font, PanelElement part, int left, int right, int y) {
         List<PanelIcon> icons = part.icons();
         int size = part.iconSize(), gap = part.iconGap();
         Component caption = part.iconCaption();
         int boxesW = icons.size() * size + (icons.size() - 1) * gap;
         if (caption != null) {
-            g.drawString(font, caption, left + (right - left - font.width(caption)) / 2, y, 0xFFFFFFFF, true);
+            g.text(font, caption, left + (right - left - font.width(caption)) / 2, y, 0xFFFFFFFF, true);
             y += font.lineHeight + 2;
         }
         int x = left + (right - left - boxesW) / 2;
@@ -1046,7 +1046,7 @@ public abstract class PanelElement extends Element {
             crispOutline(g, x, y, size, size, icon.borderColor(), bt);
             if (icon.stack() == null || icon.stack().isEmpty()) {
                 g.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0x55000000);
-                g.drawString(font, "-", x + (size - font.width("-")) / 2, y + (size - font.lineHeight) / 2 + 1, 0xFF777777, false);
+                g.text(font, "-", x + (size - font.width("-")) / 2, y + (size - font.lineHeight) / 2 + 1, 0xFF777777, false);
             } else {
                 int pic = part.iconPicture(n, size);
                 crispItem(g, icon.stack(), x + (size - pic) / 2, y + (size - pic) / 2, pic, part.iconPictureExact());
@@ -1112,7 +1112,7 @@ public abstract class PanelElement extends Element {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics) {
+    public void render(GuiGraphicsExtractor guiGraphics) {
         // (the HUD Editor shows one that's off too)
         if (!enabled() && !showAlone) return;
         // inside another HUD (that's showing): it shows there, not in its own place (but in the HUD Editor's preview)
@@ -1335,7 +1335,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// The HUDs beside this one, each in its place in this one's box (drawn already), with a thin line between.
-    private void drawColumns(GuiGraphics g, Font font, List<Column> columns, int[][] places, int outerY, int ownInner,
+    private void drawColumns(GuiGraphicsExtractor g, Font font, List<Column> columns, int[][] places, int outerY, int ownInner,
                              boolean right, float scale) {
         int innerTop = outerY + PADDING * 2;
         for (int i = 0; i < columns.size(); i++) {
@@ -1413,7 +1413,7 @@ public abstract class PanelElement extends Element {
         return !by.isEmpty();
     }
 
-    private void drawPanel(GuiGraphics guiGraphics, Font font, List<Component> lines, int outerX, int outerY, int outerWidth, boolean right) {
+    private void drawPanel(GuiGraphicsExtractor guiGraphics, Font font, List<Component> lines, int outerX, int outerY, int outerWidth, boolean right) {
         int lineHeight = lineHeight(font);
         dannypx.foe.handler.store.HudLooks.Look look = look();
         int pad = pad();
@@ -1548,10 +1548,10 @@ public abstract class PanelElement extends Element {
                 guiGraphics.pose().pushMatrix();
                 guiGraphics.pose().translate(titleX, top - font.lineHeight / 2f - 1.5f);
                 guiGraphics.pose().scale(0.625f, 0.625f);
-                guiGraphics.renderItem(pic, 0, 0);
+                guiGraphics.item(pic, 0, 0);
                 guiGraphics.pose().popMatrix();
             }
-            guiGraphics.drawString(font, title, titleX + picW, top - font.lineHeight / 2 - 1, 0xFFFFFFFF, false);
+            guiGraphics.text(font, title, titleX + picW, top - font.lineHeight / 2 - 1, 0xFFFFFFFF, false);
             }
         }
 
@@ -1573,7 +1573,7 @@ public abstract class PanelElement extends Element {
             if (caption != null) iconBoxY = Math.max(iconBoxY, top + PADDING + 1 + captionH);
             int x = right ? contentRight - iconsWidth : contentLeft;
             if (caption != null) {
-                guiGraphics.drawString(font, caption, x + (iconsWidth - font.width(caption)) / 2, iconBoxY - captionH, 0xFFFFFFFF, true);
+                guiGraphics.text(font, caption, x + (iconsWidth - font.width(caption)) / 2, iconBoxY - captionH, 0xFFFFFFFF, true);
             }
             // the boxes centred under a wider caption
             x += (iconsWidth - (icons.size() * ICON_SIZE + (icons.size() - 1) * ICON_GAP)) / 2;
@@ -1586,7 +1586,7 @@ public abstract class PanelElement extends Element {
                 if (icon.stack() == null || icon.stack().isEmpty()) {
                     // Empty state: darker inside and a dash.
                     guiGraphics.fill(x + 1, iconBoxY + 1, x + ICON_SIZE - 1, iconBoxY + ICON_SIZE - 1, 0x55000000);
-                    guiGraphics.drawString(font, "-", x + (ICON_SIZE - font.width("-")) / 2, iconBoxY + (ICON_SIZE - font.lineHeight) / 2 + 1, 0xFF777777, false);
+                    guiGraphics.text(font, "-", x + (ICON_SIZE - font.width("-")) / 2, iconBoxY + (ICON_SIZE - font.lineHeight) / 2 + 1, 0xFF777777, false);
                 } else {
                     // inside the frame with a pixel clear all round, every pixel of the item a whole number
                     // of screen pixels (at an in-between size it came out uneven and blurry)
@@ -1649,11 +1649,11 @@ public abstract class PanelElement extends Element {
                         guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_middle"), tx, ry - 7, tw, 16, white);
                         guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite(theme, "text_right"), tx + tw, ry - 7, 16, 16, white);
                         // the same 3 pixels below the plate's top as the HUD's own title (4 sat it low in its plate)
-                        guiGraphics.drawString(font, t, tx, ry - font.lineHeight / 2, 0xFFFFFFFF, false);
+                        guiGraphics.text(font, t, tx, ry - font.lineHeight / 2, 0xFFFFFFFF, false);
                     } else {
                         guiGraphics.fill(textLeft, ry, tx - 4, ry + 1, 0x66FFFFFF);
                         guiGraphics.fill(tx + tw + 4, ry, textRightEdge, ry + 1, 0x66FFFFFF);
-                        guiGraphics.drawString(font, t, tx, ry + 1 - font.lineHeight / 2, 0xFFAAAAAA, true);
+                        guiGraphics.text(font, t, tx, ry + 1 - font.lineHeight / 2, 0xFFAAAAAA, true);
                     }
                 }
                 first = false;
@@ -1676,7 +1676,7 @@ public abstract class PanelElement extends Element {
                     guiGraphics.pose().pushMatrix();
                     guiGraphics.pose().translate(hx, y - 1.5f);
                     guiGraphics.pose().scale(0.625f, 0.625f);
-                    guiGraphics.renderItem(pic, 0, 0);
+                    guiGraphics.item(pic, 0, 0);
                     guiGraphics.pose().popMatrix();
                 }
                 dannypx.foe.helper.GuiGraphicsHelper.drawString(guiGraphics, font, line, hx + picW, y,
@@ -1795,7 +1795,7 @@ public abstract class PanelElement extends Element {
     }
 
     /// Your own picture in the box (HUD Editor → Image), kept inside the box.
-    private static void drawImage(GuiGraphics g, dannypx.foe.handler.store.HudLooks.Look look, int x, int y, int w, int h) {
+    private static void drawImage(GuiGraphicsExtractor g, dannypx.foe.handler.store.HudLooks.Look look, int x, int y, int w, int h) {
         if (look.image == null || look.image.isEmpty()) return;
         dannypx.foe.handler.store.HudImages.Loaded img = dannypx.foe.handler.store.HudImages.get(look.image);
         if (img == null) return;
@@ -1830,7 +1830,7 @@ public abstract class PanelElement extends Element {
     /// `border`: the HUD Editor's border colour (white, the start: FOE-R's own brown bars).
     /// The box from `l` to `r` (panel units), `inner` high inside: its background (with `fill`), its picture, its
     /// frame and its corner decorations. Drawn once per part of a box with HUDs beside it (each kept to its part).
-    private void boxShape(GuiGraphics g, dannypx.foe.handler.store.HudLooks.Look look, boolean foeR, boolean border, boolean sprites, PanelTheme theme,
+    private void boxShape(GuiGraphicsExtractor g, dannypx.foe.handler.store.HudLooks.Look look, boolean foeR, boolean border, boolean sprites, PanelTheme theme,
                           int white, float f, int l0, int r0, int top, int inner, int bgAlpha, boolean fill) {
         int h = inner + PADDING * 3;
         if (foeR && border) drawFoeRBox(g, l0, top, r0 - l0, h, fill ? bgAlpha : 0, look.borderColor);
@@ -1865,7 +1865,7 @@ public abstract class PanelElement extends Element {
         }
     }
 
-    private static void drawFoeRBox(GuiGraphics g, int x, int y, int w, int h, int bgAlpha, int border) {
+    private static void drawFoeRBox(GuiGraphicsExtractor g, int x, int y, int w, int h, int bgAlpha, int border) {
         final int TW = 17, TH = 11, CORNER = 8, BAR_W = 1, BAR_H = 5, NIB = 3, PAD = 5;
         g.fill(x + PAD, y + 1, x + w - PAD, y + h - 3, bgAlpha);
         boolean own = (border & 0xFFFFFF) == 0xFFFFFF;

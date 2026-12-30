@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.scores.Objective;
@@ -41,8 +41,8 @@ public abstract class PlayerTabOverlayMixin {
     @Unique
     private int indexPlayerEntry;
 
-    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V"))
-    private void redirectRender(GuiGraphics guiGraphics, int x1, int y1, int x2, int y2, int color) {
+    @Redirect(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
+    private void redirectRender(GuiGraphicsExtractor guiGraphics, int x1, int y1, int x2, int y2, int color) {
         try {
             if(ConnectionHandler.instance().isOnServer()
                     && Configs.mainConfig.enableMod.get()
@@ -59,8 +59,8 @@ public abstract class PlayerTabOverlayMixin {
         }
     }
 
-    @Inject(method = "render", at = @At(value = "INVOKE", target = "Ljava/util/List;get(I)Ljava/lang/Object;"))
-    private void injectRender(GuiGraphics guiGraphics, int scaledWindowWidth, Scoreboard scoreboard, Objective objective, CallbackInfo ci, @Local(ordinal = 13) int w) {
+    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/util/List;get(I)Ljava/lang/Object;"))
+    private void injectRender(GuiGraphicsExtractor guiGraphics, int scaledWindowWidth, Scoreboard scoreboard, Objective objective, CallbackInfo ci, @Local(name = "i") int w) {
         try {
             if(ConnectionHandler.instance().isOnServer()
                     && Configs.mainConfig.enableMod.get()

@@ -2,7 +2,7 @@ package dannypx.foe.screens;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -637,7 +637,7 @@ public final class FoeLoadingScreen {
     /// Draws it all. {@code t}: seconds into the animation (a clock that doesn't jump, see LoadingOverlayMixin);
     /// {@code progress}: 0-1; {@code done}: seconds since loading finished (-1 before); {@code night}: which scene;
     /// {@code screen}: how much the scene shows; {@code content}: how much the text and bar show (they fade first).
-    public static void render(GuiGraphics g, float t, float progress, float done, boolean night, float screen, float content) {
+    public static void render(GuiGraphicsExtractor g, float t, float progress, float done, boolean night, float screen, float content) {
         if (broken) return;
         try {
             Minecraft mc = Minecraft.getInstance();
@@ -679,13 +679,13 @@ public final class FoeLoadingScreen {
         }
     }
 
-    private static void blit(GuiGraphics g, Pic p, float x, float y, float alpha) {
+    private static void blit(GuiGraphicsExtractor g, Pic p, float x, float y, float alpha) {
         if (p == null || alpha <= 0.004f) return;
         g.blit(RenderPipelines.GUI_TEXTURED, p.id(), Math.round(x), Math.round(y), 0f, 0f, p.w(), p.h(), p.w(), p.h(), p.w(), p.h(), white(alpha));
     }
 
     /// The title, the loading bar and its message.
-    private static void overlay(GuiGraphics g, int W, int H, float t, float progress, float done, float a) {
+    private static void overlay(GuiGraphicsExtractor g, int W, int H, float t, float progress, float done, float a) {
         if (a <= 0.004f) return;
         // the text's pixel size: an 8th of the font size, kept whole so the letters stay sharp
         int unit = Math.max(4, Math.round(H / 720f * 8f));

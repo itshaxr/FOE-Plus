@@ -169,17 +169,17 @@ public abstract class ClientPacketListenerMixin {
     private void foe$fishTrail(net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket packet, CallbackInfo ci) {
         try {
             if (!Minecraft.getInstance().isSameThread()) return;
-            var type = packet.getParticle().getType();
+            var type = packet.particle().getType();
             if (type == net.minecraft.core.particles.ParticleTypes.FISHING) {
-                if (dannypx.foe.handler.logic.FishApproach.onSplash(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
+                if (dannypx.foe.handler.logic.FishApproach.onSplash(packet.x(), packet.y(), packet.z())) ci.cancel();
             } else if (type == net.minecraft.core.particles.ParticleTypes.BUBBLE) {
-                if (dannypx.foe.handler.logic.FishApproach.onBubble(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
+                if (dannypx.foe.handler.logic.FishApproach.onBubble(packet.x(), packet.y(), packet.z())) ci.cancel();
             } else if (type == net.minecraft.core.particles.ParticleTypes.SPLASH || type == net.minecraft.core.particles.ParticleTypes.BUBBLE_POP) {
-                if (dannypx.foe.handler.logic.FishApproach.atOtherBobber(packet.getX(), packet.getY(), packet.getZ())) ci.cancel();
+                if (dannypx.foe.handler.logic.FishApproach.atOtherBobber(packet.x(), packet.y(), packet.z())) ci.cancel();
             } else {
                 net.minecraft.world.phys.Vec3 foe$to = dannypx.foe.handler.renderer.Pet3D.trail(packet);
                 if (foe$to != null) {
-                    var foe$at = (dannypx.foe.mixin.accessor.LevelParticlesPacketAccessor) packet;
+                    var foe$at = (dannypx.foe.mixin.accessor.LevelParticlesPacketAccessor) (Object) packet;
                     foe$at.foeplus$setX(foe$to.x);
                     foe$at.foeplus$setY(foe$to.y);
                     foe$at.foeplus$setZ(foe$to.z);

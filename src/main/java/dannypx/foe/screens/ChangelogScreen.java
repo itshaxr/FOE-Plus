@@ -2,7 +2,7 @@ package dannypx.foe.screens;
 
 import dannypx.foe.handler.io.ChangelogFetcherHandler;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -75,7 +75,7 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
     }
 
     @Override
@@ -169,26 +169,26 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
     // endregion
 
     // region Drawing
-    private static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
+    private static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int edge, int fill) {
         g.fill(x, y, x + w, y + h, edge);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.renderBackground(g, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractBackground(g, mouseX, mouseY, delta);
         g.fill(0, 0, width, height, 0x60000000);
         for (int i = 1; i <= 6; i++) box(g, wx - 2 - i, wy - 2 - i, ww + 4 + 2 * i, wh + 4 + 2 * i, ((int) (0x30 * (1 - i / 7f))) << 24, 0);
         box(g, wx - 2, wy - 2, ww + 4, wh + 4, EDGE, RIM);
         box(g, wx - 1, wy - 1, ww + 2, wh + 2, RIM, WIN);
-        g.drawString(font, Component.literal("FOE+ Changelog").withStyle(st -> st.withBold(true)), wx + P, wy + 9, 0xFFFFFFFF, true);
-        g.drawString(font, "What's new in each version", wx + P, wy + 22, DIM, false);
+        g.text(font, Component.literal("FOE+ Changelog").withStyle(st -> st.withBold(true)), wx + P, wy + 9, 0xFFFFFFFF, true);
+        g.text(font, "What's new in each version", wx + P, wy + 22, DIM, false);
         g.fill(wx + P, wy + HEAD - 2, wx + ww - P, wy + HEAD - 1, EDGE);
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(g, mouseX, mouseY, delta);
         List<ChangelogFetcherHandler.ChangelogEntry> all = entries();
         int top = top(), bottom = bottom();
 
@@ -203,9 +203,9 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
             if (on) { g.fill(lx + 1, ry, lx + LIST_W - 1, ry + ROW_H - 2, SEL); g.fill(lx + 1, ry, lx + 3, ry + ROW_H - 2, ACCENT); }
             else if (hot) g.fill(lx + 1, ry, lx + LIST_W - 1, ry + ROW_H - 2, 0xFF13263A);
             ChangelogFetcherHandler.ChangelogEntry e = all.get(i);
-            g.drawString(font, Component.literal(version(e)).withStyle(st -> st.withBold(true)), lx + 8, ry + 3, on ? GOLD : 0xFFDCE1EB, false);
-            g.drawString(font, e.datePublished(), lx + 8, ry + 13, 0xFF8296AA, false);
-            if (i == 0) g.drawString(font, "latest", lx + LIST_W - 6 - font.width("latest"), ry + 3, 0xFF6BE37A, false);
+            g.text(font, Component.literal(version(e)).withStyle(st -> st.withBold(true)), lx + 8, ry + 3, on ? GOLD : 0xFFDCE1EB, false);
+            g.text(font, e.datePublished(), lx + 8, ry + 13, 0xFF8296AA, false);
+            if (i == 0) g.text(font, "latest", lx + LIST_W - 6 - font.width("latest"), ry + 3, 0xFF6BE37A, false);
         }
         g.disableScissor();
 
@@ -214,7 +214,7 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
         String error = ChangelogFetcherHandler.instance().getError();
         if (all.isEmpty()) {
             String msg = error != null ? "Couldn't load the changelog: " + error : "Loading the changelog...";
-            g.drawString(font, msg, cx, top + 4, error != null ? WARN : DIM, false);
+            g.text(font, msg, cx, top + 4, error != null ? WARN : DIM, false);
             return;
         }
         ChangelogFetcherHandler.ChangelogEntry e = all.get(Math.min(selected, all.size() - 1));
@@ -223,8 +223,8 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
         scroll = Math.max(0, Math.min(scroll, max));
         g.enableScissor(cx, top, cx + cw, bottom - 4);
         int oy = top - (int) scroll;
-        g.drawString(font, Component.literal("FOE+ " + version(e)).withStyle(st -> st.withBold(true)), cx, oy + 4, GOLD, true);
-        g.drawString(font, e.datePublished(), cx + font.width(Component.literal("FOE+ " + version(e)).withStyle(net.minecraft.ChatFormatting.BOLD)) + 8, oy + 4, DIM, false);
+        g.text(font, Component.literal("FOE+ " + version(e)).withStyle(st -> st.withBold(true)), cx, oy + 4, GOLD, true);
+        g.text(font, e.datePublished(), cx + font.width(Component.literal("FOE+ " + version(e)).withStyle(net.minecraft.ChatFormatting.BOLD)) + 8, oy + 4, DIM, false);
         int bar = 0;
         for (Line l : lines) {
             int y = oy + l.y();
@@ -235,10 +235,10 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
                     int fill = 0xFF000000 | (((c >> 16 & 255) * 22 / 100) << 16) | (((c >> 8 & 255) * 22 / 100) << 8) | ((c & 255) * 22 / 100);
                     g.fill(cx, y - 4, cx + cw - 4, y + 12, fill);
                     g.fill(cx, y - 4, cx + 2, y + 12, c);
-                    g.drawString(font, l.text(), cx + 8, y, c, false);
+                    g.text(font, l.text(), cx + 8, y, c, false);
                 }
                 case DOT -> g.fill(cx + l.indent(), y, cx + l.indent() + 4, y + 4, l.color());
-                default -> g.drawString(font, l.text(), cx + l.indent(), y, l.color(), false);
+                default -> g.text(font, l.text(), cx + l.indent(), y, l.color(), false);
             }
         }
         g.disableScissor();
@@ -250,7 +250,7 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
             int ty = top + (int) ((view - th) * (scroll / max));
             g.fill(sx, ty, sx + 3, ty + th, EDGE);
         }
-        g.drawString(font, "Scroll for more · pick a version on the left", wx + P, wy + wh - FOOT + 11, 0xFF8296AA, false);
+        g.text(font, "Scroll for more · pick a version on the left", wx + P, wy + wh - FOOT + 11, 0xFF8296AA, false);
     }
     // endregion
 
@@ -268,7 +268,7 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         int lx = wx + P, top = top();
-        if (event.button() == 0 && mx >= lx && mx < lx + LIST_W && my >= top && my < bottom() - 4) {
+        if (event.button() == 1 && mx >= lx && mx < lx + LIST_W && my >= top && my < bottom() - 4) {
             int i = (int) ((my - top - 2 + listScroll) / ROW_H);
             if (i >= 0 && i < entries().size() && i != selected) {
                 selected = i;
@@ -277,7 +277,7 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
             return true;
         }
         int sx = wx + ww - P - 4;
-        if (event.button() == 0 && mx >= sx - 2 && mx <= sx + 5 && my >= top && my < bottom()) {
+        if (event.button() == 1 && mx >= sx - 2 && mx <= sx + 5 && my >= top && my < bottom()) {
             dragging = true;
             dragTo(my);
             return true;
@@ -312,12 +312,12 @@ public class ChangelogScreen extends Screen implements ChangelogFetcherHandler.L
         }
 
         @Override
-        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
             int fill = isHoveredOrFocused() ? 0xFF3B78BE : 0xFF2962A0;
             g.fill(getX(), getY(), getX() + width, getY() + height, 0xFF1C4673);
             g.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, fill);
             var font = Minecraft.getInstance().font;
-            g.drawString(font, getMessage(), getX() + (width - font.width(getMessage())) / 2, getY() + (height - 8) / 2, 0xFFFFFFFF, false);
+            g.text(font, getMessage(), getX() + (width - font.width(getMessage())) / 2, getY() + (height - 8) / 2, 0xFFFFFFFF, false);
         }
     }
 }

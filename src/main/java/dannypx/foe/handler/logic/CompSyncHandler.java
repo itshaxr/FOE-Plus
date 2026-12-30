@@ -8,7 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -213,8 +213,8 @@ public final class CompSyncHandler {
 
     /// No server menu open, not fishing for a while, nothing typed just now, no other background read on its way.
     private boolean canStart(Minecraft mc, long now) {
-        if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
-        if (mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen) return false;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen) return false;
         if (mc.player.fishing != null) return false;
         SilentMenuHandler silent = SilentMenuHandler.instance();
         if (silent.sinceFishing() < QUIET_AFTER_FISHING_MS) return false;
@@ -237,8 +237,8 @@ public final class CompSyncHandler {
 
     /// You're doing something the open /comp would get in the way of.
     private static boolean userBusy(Minecraft mc) {
-        if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return true;
-        if (mc.screen == null && (mc.options.keyUse.isDown() || mc.options.keyAttack.isDown())) return true;
+        if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return true;
+        if (mc.gui.screen() == null && (mc.options.keyUse.isDown() || mc.options.keyAttack.isDown())) return true;
         return mc.player != null && mc.player.fishing != null;
     }
 
@@ -542,7 +542,7 @@ public final class CompSyncHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() == null || containerId == -1 || slot < 0) { pause("nothing to click"); return; }
         mc.getConnection().send(new ServerboundContainerClickPacket(containerId, stateId, (short) slot, (byte) 0,
-                ClickType.PICKUP, new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
+                ContainerInput.PICKUP, new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), HashedStack.EMPTY));
         clickedAt = System.currentTimeMillis();
         ownActionAt = clickedAt;
         ownNumber = YourClicks.next();

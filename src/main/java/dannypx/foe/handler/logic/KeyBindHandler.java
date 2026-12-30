@@ -75,33 +75,33 @@ public class KeyBindHandler extends Handler {
 
     //region Methods
     public void tick() {
-        if(minecraft.screen == null
+        if(minecraft.gui.screen() == null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openMainKeybind)
         ) {
-            minecraft.setScreen(new dannypx.foe.screens.FoeMainScreen(minecraft.screen));
+            minecraft.gui.setScreen(new dannypx.foe.screens.FoeMainScreen(minecraft.gui.screen()));
         }
 
-        if(minecraft.screen == null
+        if(minecraft.gui.screen() == null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openAutotipKeybind)
         ) {
-            minecraft.setScreen(dannypx.foe.screens.FoeMainScreen.atTips(minecraft.screen));
+            minecraft.gui.setScreen(dannypx.foe.screens.FoeMainScreen.atTips(minecraft.gui.screen()));
         }
 
-        if(minecraft.screen == null
+        if(minecraft.gui.screen() == null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openPetPricesKeybind)
         ) {
-            minecraft.setScreen(dannypx.foe.screens.FoeMainScreen.atPets(minecraft.screen));
+            minecraft.gui.setScreen(dannypx.foe.screens.FoeMainScreen.atPets(minecraft.gui.screen()));
         }
 
-        if(minecraft.screen == null
+        if(minecraft.gui.screen() == null
                 && minecraft.player != null
                 && KeyBindHelper.isPressed(Configs.keyBindConfig.openSessionSummaryKeybind)
         ) {
-            minecraft.setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, false));
+            minecraft.gui.setScreen(dannypx.foe.screens.FoeMainScreen.atSession(null, false));
         }
 
         // the O menu's own screens, each on its own key (none set until you pick one)
-        if (minecraft.screen == null) {
+        if (minecraft.gui.screen() == null) {
             var k = Configs.keyBindConfig;
             java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> open = null;
             if (KeyBindHelper.isPressed(k.openBaitAbuseKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atBaits(null);
@@ -114,16 +114,16 @@ public class KeyBindHandler extends Handler {
             else if (KeyBindHelper.isPressed(k.openHudEditorKeybind)) open = () -> new dannypx.foe.screens.HudEditorScreen(null);
             else if (KeyBindHelper.isPressed(k.openShareSetupKeybind)) open = () -> new dannypx.foe.screens.ShareSetupScreen(null);
             else if (KeyBindHelper.isPressed(k.openWikiKeybind)) open = () -> new dannypx.foe.screens.WikiScreen(null);
-            if (open != null) minecraft.setScreen(open.get());
+            if (open != null) minecraft.gui.setScreen(open.get());
         }
 
         // The next HUD preset: once per press
-        boolean hudPresetDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.nextHudPresetKeybind);
+        boolean hudPresetDown = minecraft.gui.screen() == null && KeyBindHelper.isPressed(Configs.keyBindConfig.nextHudPresetKeybind);
         if (hudPresetDown && !wasHudPresetKeyDown) dannypx.foe.helper.Safe.run("next HUD preset", dannypx.foe.handler.store.HudPresets::next);
         wasHudPresetKeyDown = hudPresetDown;
 
         // The presets menu: once per press (the menu takes a moment to arrive), only when nothing is open.
-        boolean presetsDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.openPresetsKeybind);
+        boolean presetsDown = minecraft.gui.screen() == null && KeyBindHelper.isPressed(Configs.keyBindConfig.openPresetsKeybind);
         if (presetsDown && !wasPresetsKeyDown && minecraft.getConnection() != null
                 && dannypx.foe.handler.fetch.TabOverlayHandler.instance().isInInstance()) {
             minecraft.getConnection().sendCommand("presets");
@@ -131,7 +131,7 @@ public class KeyBindHandler extends Handler {
         wasPresetsKeyDown = presetsDown;
 
         // The quests menu, the same way.
-        boolean questsDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.openQuestsKeybind);
+        boolean questsDown = minecraft.gui.screen() == null && KeyBindHelper.isPressed(Configs.keyBindConfig.openQuestsKeybind);
         if (questsDown && !wasQuestsKeyDown && minecraft.getConnection() != null
                 && dannypx.foe.handler.fetch.TabOverlayHandler.instance().isInInstance()) {
             minecraft.getConnection().sendCommand("quests");
@@ -139,7 +139,7 @@ public class KeyBindHandler extends Handler {
         wasQuestsKeyDown = questsDown;
 
         // Hide/show the warning box until you move to another location.
-        boolean dismissDown = minecraft.screen == null && KeyBindHelper.isPressed(Configs.keyBindConfig.dismissWarningKeybind);
+        boolean dismissDown = minecraft.gui.screen() == null && KeyBindHelper.isPressed(Configs.keyBindConfig.dismissWarningKeybind);
         if (dismissDown && !wasDismissKeyDown) WarningDismissHandler.instance().toggle();
         wasDismissKeyDown = dismissDown;
 

@@ -16,7 +16,7 @@ import net.minecraft.client.renderer.entity.FishingHookRenderer;
 import net.minecraft.client.renderer.entity.state.FishingHookRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
@@ -61,7 +61,7 @@ public abstract class FishingHookRendererMixin {
     }
 
     /// Whose bobber is being drawn (your line in your colour: LineColour).
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V", at = @At("HEAD"))
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
     private void foe$lineOwner(FishingHookRenderState state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
         try {
             dannypx.foe.helper.LineColour.drawingOwn = ConnectionHandler.instance().isOnServer() && ((IFishingHookRenderState) state).foe$isOwn();
@@ -72,7 +72,7 @@ public abstract class FishingHookRendererMixin {
     }
 
     /// The line (the second thing the bobber draws): in your colour, when it's yours.
-    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "submit(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "submit(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitCustomGeometry(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/SubmitNodeCollector$CustomGeometryRenderer;)V", ordinal = 1),
             index = 2, require = 0)
     private SubmitNodeCollector.CustomGeometryRenderer foe$lineColour(SubmitNodeCollector.CustomGeometryRenderer line) {
@@ -102,7 +102,7 @@ public abstract class FishingHookRendererMixin {
         }
     }
 
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V", at = @At("RETURN"))
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("RETURN"))
     private void injectRender(FishingHookRenderState fishingHookRenderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState, CallbackInfo ci) {
         try {
             if(ConnectionHandler.instance().isOnServer()
@@ -150,11 +150,11 @@ public abstract class FishingHookRendererMixin {
                 // one with a face looks at its caster
                 if (foe$look != null && foe$look.front()) dannypx.foe.handler.renderer.BobberModels.turn(poseStack, hookState.foe$turn());
                 if (round || (foe$look != null && foe$look.ball() && this.foe$roundModel != null)) {
-                    submitNodeCollector.submitModel(this.foe$roundModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
+                    submitNodeCollector.submitModel(this.foe$roundModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor);
                     dannypx.foe.handler.renderer.BobberModels.faces(poseStack, submitNodeCollector, foe$rt, fishingHookRenderState.lightCoords,
                             foe$look != null ? foe$look.onRound() : FishingHookEntityModel.ROUND_BODY);
                 } else {
-                    submitNodeCollector.submitModel(this.fishingHookModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor, null);
+                    submitNodeCollector.submitModel(this.fishingHookModel, fishingHookRenderState, poseStack, foe$rt, fishingHookRenderState.lightCoords, OverlayTexture.NO_OVERLAY, fishingHookRenderState.outlineColor);
                     if (foe$look != null) dannypx.foe.handler.renderer.BobberModels.faces(poseStack, submitNodeCollector, foe$rt, fishingHookRenderState.lightCoords, foe$look.onBlock());
                 }
                 }
@@ -175,7 +175,7 @@ public abstract class FishingHookRendererMixin {
                     poseStack.pushPose();
                     poseStack.translate(0, -0.4, 0);
 
-                    poseStack.mulPose(Axis.YP.rotationDegrees(-minecraft.getEntityRenderDispatcher().camera.yRot()));
+                    poseStack.rotate(Axis.YP.rotationDegrees(-minecraft.getEntityRenderDispatcher().camera.yRot()));
 
                     ItemModelResolver itemModelManager = minecraft.getItemModelResolver();
                     TrackingItemStackRenderState itemRenderState = new TrackingItemStackRenderState();

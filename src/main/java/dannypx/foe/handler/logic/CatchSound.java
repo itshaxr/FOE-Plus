@@ -325,7 +325,7 @@ public final class CatchSound {
             // not fishing (no line out lately) or in a menu (claiming a quest, the bubble of a menu click): no fish is
             // coming, so it plays now, as the server meant (held, it played a second and a half late)
             Minecraft mcNow = Minecraft.getInstance();
-            if (!fishing(now) || mcNow.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
+            if (!fishing(now) || mcNow.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return false;
             // else held a moment: a fish landing in the next second and a half makes it the catch's; none, and it
             // plays after all (a private message's ding, a roll, while you were reeling)
             if (!burst(id, now)) {

@@ -19,8 +19,8 @@ public final class ChatCompletionsHandler {
     public static void tick(Minecraft mc) {
         if (mc.getConnection() == null || ++ticks % 40 != 0) return;
         var provider = mc.getConnection().getSuggestionsProvider();
-        if (provider.getCustomTabSugggestions().containsAll(TAGS)) return;
-        List<String> missing = TAGS.stream().filter(t -> !provider.getCustomTabSugggestions().contains(t)).toList();
+        if (provider.getCustomTabSuggestions().containsAll(TAGS)) return;
+        List<String> missing = TAGS.stream().filter(t -> !provider.getCustomTabSuggestions().contains(t)).toList();
         provider.modifyCustomCompletions(ClientboundCustomChatCompletionsPacket.Action.ADD, missing);
     }
 }
