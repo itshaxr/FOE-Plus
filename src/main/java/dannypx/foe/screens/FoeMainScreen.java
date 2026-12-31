@@ -38,16 +38,16 @@ import java.util.function.Supplier;
 
 /**
  * The FOE+ menu (opened with O). Down the left: the logo, a search over everything in it, and the sections, each with its
- * own colour. On the right the open section: its scene and name on top, its tools as cards (click one to open it, its star
+ * own colour. On the right the open section: its banner and name on top, its tools as cards (click one to open it, its star
  * to keep it on Home), and beside them the switches and numbers that go with it. Home holds the cards you starred.
  * A narrow window has no room for the panel beside the cards: the switches are cards there. The section last open is the
  * one that opens next time.
  */
 public class FoeMainScreen extends Screen implements MenuScale.Fits {
     private static final Identifier LOGO = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/menu_logo.png");
-    /// The sections' scenes, one under the other (572 by 64 each, in the sections' order).
-    private static final Identifier SCENES = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/menu_scenes.png");
-    private static final int SCENE_W = 572, SCENE_H = 64, SCENE_ROWS = 8;
+    /// The banner on top of every section and settings page: a plain blue fade, made in Canva.
+    private static final Identifier BANNER = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/menu_banner.png");
+    private static final int BANNER_W = 1144, BANNER_H = 128;
     /// FOE+'s own pictures for the sections, tools and switches: 24 by 24 each, eight to a row, in this order.
     private static final Identifier PICTURES = Identifier.fromNamespaceAndPath(FishOnMCExtras.MOD_ID, "textures/gui/menu_icons.png");
     private static final int PIC = 24, PICS_A_ROW = 8;
@@ -776,8 +776,8 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     /// A scene's picture: its right end and lower part, `w` by `h` of it.
-    static void scenery(GuiGraphicsExtractor g, int row, int x, int y, int w, int h) {
-        g.blit(RenderPipelines.GUI_TEXTURED, SCENES, x, y, SCENE_W - w, row * SCENE_H + SCENE_H - h, w, h, SCENE_W, SCENE_H * SCENE_ROWS);
+    static void banner(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        g.blit(RenderPipelines.GUI_TEXTURED, BANNER, x, y, 0, 0, w, h, BANNER_W, BANNER_H, BANNER_W, BANNER_H);
     }
 
     static void logo(GuiGraphicsExtractor g, int x, int y, int w, int h) {
@@ -799,19 +799,10 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         g.fill(x + 5, y + 5, x + 6, y + 6, c); g.fill(x + 6, y + 6, x + 7, y + 7, c);
     }
 
-    /// The section's scene with its name and what's in it. A narrower window shows the scene's right end, a lower one its
-    /// lower part.
+    /// The banner with the section's name and what's in it.
     private void scene(GuiGraphicsExtractor g, Section s, String title, String blurb) {
         int y = wy + PAD;
-        int over = Math.max(0, cw - SCENE_W);
-        // (wider than the picture: its left end carried on, mirrored)
-        for (int i = 0; i < over; i++) g.blit(RenderPipelines.GUI_TEXTURED, SCENES, cx + over - 1 - i, y, i % SCENE_W, s.ordinal() * SCENE_H + SCENE_H - sceneH, 1, sceneH, SCENE_W, SCENE_H * SCENE_ROWS);
-        scenery(g, s.ordinal(), cx + over, y, cw - over, sceneH);
-        // darker behind the words
-        // (more of it on a narrow window, where they're over the picture)
-        boolean narrow = cw < 420;
-        int shade = narrow ? cw * 9 / 10 : 300, dark = narrow ? 0xE0 : 0x90;
-        for (int i = 0; i < shade; i += 4) g.fill(cx + i, y, cx + Math.min(shade, i + 4), y + sceneH, (int) (dark * (1 - i / (float) shade)) << 24);
+        banner(g, cx, y, cw, sceneH);
         g.fill(cx, y + sceneH - 2, cx + cw, y + sceneH, s.colour);
 
         int ty = y + (sceneH - 32) / 2;
