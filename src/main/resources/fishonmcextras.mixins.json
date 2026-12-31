@@ -71,7 +71,6 @@
     "inject.LevelRendererBrightnessGetterMixin",
     "inject.LivingEntityRendererMixin",
     "inject.LivingEntityRenderStateMixin",
-    "inject.LoadingOverlayMixin",
     "inject.ParticleEngineMixin",
     "inject.LocatorBarMixin",
     "inject.PlayerModelMixin",

@@ -1,5 +1,5 @@
 # Where every setting sits in FOE+'s settings screen, and what it's called there.
-#   T name|icon|scene|colour|dark colour|what's in it              a topic, down the left
+#   T name|icon|colour|dark colour|what's in it                    a topic, down the left
 #   H heading                                                      a heading between a topic's cards
 #   P id|name|icon|its switch or -|its config groups or -|other words it's found by|what it is      a page (a card)
 #   S heading|columns (1, 2, 3), or =Head,Head,... for a row of controls under headings             a section of a page
@@ -11,7 +11,7 @@
 X showHotbarElement,showHotbarArmor,showHotbarParts,showHotbarBait,hotbarElementXPosition,hotbarElementYPosition,hotbarElementAlignment,hotbarElementScale,alertSound,alertSoundType
 X bobberCustomBody,bobberCustomStripe,bobberRecolours,foePlusColor,bobberStyle,bobberModel,ignoredPlayers
 
-T HUDs|huds|0|5B95FF|1D3A7D|Turn panels on, and pick what they show.
+T HUDs|huds|5B95FF|1D3A7D|Turn panels on, and pick what they show.
 P look|Every HUD|hudstyle|-|-|theme style layout border xp bar badge|The look all of them share, and the screens to move and edit them.
 S Style|1
 hudStyle|HUD style|FOE+'s panels and top bar, or FOE-R's see-through boxes.
@@ -233,7 +233,7 @@ S Above it|2
 foeRHotbarParts|Rod parts|.
 foeRHotbarArmor|Armor|.
 
-T Catches|catch|1|35C9B4|0F4F52|When a fish bites, and when you land it.
+T Catches|catch|35C9B4|0F4F52|When a fish bites, and when you land it.
 P fishpopup|Fish popup|catch|showCatchPopup|catchPopupGroup|weight length size bonus units icon|The words that float up when you catch a fish.
 S What it says|3
 catchPopupShowIcon|Catch picture|
@@ -323,7 +323,7 @@ waterRingsOpacity|Strength|.
 waterRingsSize|Size|.
 waterRingsWidth|Thickness|.
 
-T Chat|tellchat|2|6FD97A|1C5437|What FOE+ writes in chat, and what it hides.
+T Chat|tellchat|6FD97A|1C5437|What FOE+ writes in chat, and what it hides.
 P chatcatch|Your catches|chatcatch|-|chatLinesGroup|pb personal best record snapped lost pet variant gigantic shard capsule bottle amulet pull dry streak cryptid hide|Lines for good pulls, with your dry streak.
 S Write a line for|2
 showPetCatchChat|Pets|
@@ -371,7 +371,7 @@ tackleShopUnvisitedWarning|Only if I haven't been|5 minutes before it restocks, 
 announceTips|What Auto Tip pays|A line after each tip.
 updateCheck|A new version of FOE+|When you join, or when it comes out.
 
-T Items|itemicons|3|F07AD0|5A2460|Marks on your items, and extras in menus.
+T Items|itemicons|F07AD0|5A2460|Marks on your items, and extras in menus.
 H On your items
 P marks|Rarity marks|itemicons|-|itemMarkerGroup|dot corner circle square rod part max calibration icon|A mark in each item's rarity color.
 S Rarity|1
@@ -460,7 +460,7 @@ S Your crew island|1
 travelMapCrew|Show it on the map|Click it for /crew home.
 travelMapCrewStar|Star for your own home|Takes you on to /crew phome.
 
-T World|world|4|3FA9F5|12406A|Your rod, pets and other players.
+T World|world|3FA9F5|12406A|Your rod, pets and other players.
 H Your rod
 P bobber|Your bobber|bobber|showNewFishingHook|entityModelGroup|3d model shape size timer style color|The 3D bobber on your line.
 S Which one|1
@@ -529,7 +529,7 @@ S Look|1
 cleanTabListTags|Tidy rank tags|Small lettered squares.
 showOnlineCrewMembers|Crew at the top|Everyone in your crew who's on, first in the list.
 
-T Money|money|5|F5B82E|5C3F0C|What you tip, and what things are worth.
+T Money|money|F5B82E|5C3F0C|What you tip, and what things are worth.
 P autotip|Auto Tip|tip|enabled|config:autotip|pay chummer reaction never limit|Pays reaction winners and chummers for you.
 S Who, and how much|=Tip them,Amount
 tipReactions+reactionAmount|Reaction winners|.
@@ -554,7 +554,7 @@ S Other prices|1
 L baitprices|A price for one bait, shards and items|Bait & Item Prices|.
 L petprices|Pets|Pet Prices|By rating and rarity.
 
-T Keys|keybinds|6|FF9446|6B2F14|Every key FOE+ listens to. Click one, then press the key you want.
+T Keys|keybinds|FF9446|6B2F14|Every key FOE+ listens to. Click one, then press the key you want.
 P keys|Keys|keybinds|-|config:keys|bind controls button hotkey|Click one, then press the key you want. Right-click clears it.
 S Most used|2
 openMainKeybind|FOE+ menu|.
@@ -582,11 +582,10 @@ openSocialKeybind|Friends|
 openSoundsKeybind|Sounds|
 openShareSetupKeybind|Share Setup|
 
-T Game|settings|7|A9C2DA|34495F|Starting up, resource packs and the odd ones out.
+T Game|settings|A9C2DA|34495F|Starting up, resource packs and the odd ones out.
 P start|Starting up|start|-|-|title screen loading main menu|The first things you see.
 S Screens|1
 useCustomTitleScreen|FOE+ title screen|With a button straight to FishOnMC and who's on.
-foeLoadingScreen|FOE+ loading screen|A lake at dusk in place of Mojang's red.
 P packs|Resource packs|packs|-|-|font force texture|Your own packs and the server's.
 S Order|1
 forceOwnResourcePacks|Put mine on top|Rejoin or press F3+T after. A pack that changes the font can hide the server's icons.

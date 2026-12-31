@@ -352,8 +352,6 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
     private static final int GAP = FoeMainScreen.GAP, PAD = FoeMainScreen.PAD, SIDE_W = FoeMainScreen.SIDE_W, FOOT = FoeMainScreen.FOOT, HEADER = 44;
 
     /// The topics' banners, one under the other (drawn for this height): HUDs, catches, chat, items, world, money, keys, game.
-    private static final net.minecraft.resources.Identifier SCENES = net.minecraft.resources.Identifier.fromNamespaceAndPath(dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/settings_scenes.png");
-    private static final int SCENE_W = 572, SCENE_ROWS = 8;
 
     static void box(GuiGraphics g, int x, int y, int w, int h, int edge, int fill) {
         FoeMainScreen.box(g, x, y, w, h, edge, fill);
@@ -1093,8 +1091,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
         int y = wy + PAD;
         SettingsMap.Topic t = searching() ? null : topic;
         int colour = t == null ? ACCENT : t.colour;
-        // (its right end, on a narrower window)
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SCENES, cx, y, SCENE_W - cw, (t == null ? SCENE_ROWS - 1 : t.scene) * HEADER, cw, HEADER, SCENE_W, SCENE_ROWS * HEADER);
+        FoeMainScreen.banner(g, cx, y, cw, HEADER);
         g.fill(cx, y + HEADER - 2, cx + cw, y + HEADER, colour);
 
         int tx = cx + 10, right = cx + cw - 10;
@@ -1111,16 +1108,8 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             right = r[0] - 8;
         }
         int room = right - tx;
-        // the words keep left of the picture (its first 250 are left empty for them), on two lines when they need it
-        int clear = Math.min(room, Math.max(190, cx + cw - SCENE_W + 250 - tx));
-        List<FormattedCharSequence> says = font.split(Component.literal(blurb), clear);
-        if (says.size() > 2) says = font.split(Component.literal(blurb), room);
-        int wide = 0;
-        for (FormattedCharSequence line : says) wide = Math.max(wide, font.width(line));
-        // dark behind them, fading out after them
-        int words = tx - cx + Math.min(room, Math.max(wide, font.width(bold(title)) * 2)) + 6;
-        g.fill(cx, y, cx + words, y + HEADER - 2, 0xB0050D18);
-        for (int i = 0; i < 80 && words + i < cw; i += 4) g.fill(cx + words + i, y, cx + Math.min(cw, words + i + 4), y + HEADER - 2, (int) (0xB0 * (1 - i / 80f)) << 24 | 0x050D18);
+        // (on two lines when they need it)
+        List<FormattedCharSequence> says = font.split(Component.literal(blurb), room);
         if (page != null && !searching()) FoeMainScreen.picture(g, page.icon, tx - 36, y + 7, 28);
         if (back()) {
             boolean hot = over(mouseX, mouseY, cx, y, 24, HEADER - 2);

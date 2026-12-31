@@ -318,7 +318,7 @@ The server's Presets menu on one screen, without paging.
 
 <p align="center"><img src="docs/images/foe-plus-variant-tracker.png" alt="FOE+ Variant Tracker" width="640"></p>
 
-- **Festive title screen:** from December 1 to January 6 the title screen is a fireplace scene with snow falling past the window and a Christmas FOE+ logo with twinkling lights.
+- **Title screen:** slow views across the server's locations, one fading into the next (**F5** goes to the next one), with the FOE+ logo, a **Join FishOnMC** button, how many are online and your ping. Can be turned off in Settings (**FOE+ title screen**).
 - **Quests:** right-click a finished quest to claim it and start the next one, or an empty quest slot to start a quest of the same kind as the last one you started there ("Hard Epic"): FOE+ picks the difficulty and kind in the server's menus for you. Its tooltip says what it starts.
 - **Quest Restart panel:** beside the Quests menu, pick the difficulty and rarity a right-click starts at each location (Default keeps your last quest there), with a tab to show or hide it.
 
@@ -352,7 +352,6 @@ The server's Presets menu on one screen, without paging.
 
 <p align="center"><img src="docs/images/foe-plus-short-badges.png" alt="FOE+ short rarity badges" width="520"></p>
 
-- **FOE+ loading screen:** in place of the red Mojang one (when the game starts, on F3+T and while FishOnMC's pack loads): a bobber is cast onto the line, F, O and E rise out of the water and the "+" pops in with a glow; the line is the loading bar, with the bobber at its end. Sharp at any size. Can be turned off in Settings (**FOE+ loading screen**).
 - **Wiki (O → Fishing):** the FishOnMC wiki in its own panel, in game: every page and picture is a copy inside FOE+ (brought up to date with each release), so it works without going online, and FOE+ lays them out itself (headings, text, colors, lists, tables, pictures), so nothing opens in your web browser. Links go to their page (or their part of it), ← and → (or the mouse's side buttons, or Backspace) go back and forward, ⌂ goes to the start page, and the search box searches the whole wiki. Click a picture to see it big. A link that leaves the wiki is copied for you instead.
 
 <p align="center"><img src="docs/images/foe-plus-wiki.png" alt="The FishOnMC wiki in FOE+" width="640"><br><img src="docs/images/foe-plus-wiki-pets.png" alt="A wiki page with its table in FOE+" width="640"></p>

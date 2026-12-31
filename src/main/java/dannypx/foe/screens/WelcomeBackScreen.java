@@ -85,12 +85,7 @@ public class WelcomeBackScreen extends Screen implements MenuScale.Fits {
         g.fill(wx, wy, wx + ww, wy + wh, 0xFF0B1725);
         HudInk.window(g, wx, wy, ww, wh);
         ink.begin(g, mouseX, mouseY);
-        FoeMainScreen.scenery(g, 0, wx + 1, wy + 1, ww - 2, SCENE);
-
-        for (int i = 0; i < 280; i += 4) {
-            g.fill(wx + 1 + i, wy + 1, wx + 1 + Math.min(280, i + 4), wy + 1 + SCENE, (int)(160.0F * (1.0F - i / 280.0F)) << 24);
-        }
-
+        FoeMainScreen.banner(g, wx + 1, wy + 1, ww - 2, SCENE);
         g.fill(wx + 1, wy + SCENE - 1, wx + ww - 1, wy + SCENE + 1, LINE);
         g.pose().pushMatrix();
         g.pose().translate(wx + 14, wy + 14);

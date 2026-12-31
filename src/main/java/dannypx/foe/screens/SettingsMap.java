@@ -26,7 +26,7 @@ final class SettingsMap {
     /// A topic, down the left: its cards, with the headings between them.
     static final class Topic {
         String name, icon, blurb;
-        int scene, colour, dark;
+        int colour, dark;
         /// Pages, and headings (Strings) before them.
         final List<Object> cards = new ArrayList<>();
 
@@ -145,10 +145,9 @@ final class SettingsMap {
                         topic = new Topic();
                         topic.name = a[0];
                         topic.icon = a[1];
-                        topic.scene = Integer.parseInt(a[2]);
-                        topic.colour = 0xFF000000 | Integer.parseInt(a[3], 16);
-                        topic.dark = 0xFF000000 | Integer.parseInt(a[4], 16);
-                        topic.blurb = a[5];
+                        topic.colour = 0xFF000000 | Integer.parseInt(a[2], 16);
+                        topic.dark = 0xFF000000 | Integer.parseInt(a[3], 16);
+                        topic.blurb = a[4];
                         topics.add(topic);
                         foeR = false;
                     }
