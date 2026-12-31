@@ -14,27 +14,30 @@ import java.util.function.Consumer;
 /**
  * Rain showers, thunderstorms and supercells, for the Events panel.
  *
- * <p>They start from chat ("STORM » A thunderstorm has formed!", "RAIN » A rain shower has
- * begun!") or, if that was missed (you joined in the middle of one), from the icon on the location
- * bar (⚡ for a storm, ☂ for rain). They end when another line from the same source says so, or
- * when the icon has been gone from the bar for a few seconds. The weather is the same at every
- * location, so there's only ever one storm (or one rain shower), wherever you are.
+ * <p>Chat is what counts ("STORM » A thunderstorm has formed!", "RAIN » A rain shower has begun!", "STORM » The
+ * Thunderstorm has dissipated!"), and /events, which lists a storm for as long as it's on. The location bar's icon (⚡ for
+ * a storm, ☂ for rain) is only a hint: the server leaves it there after a storm is over, and shows the sun in the middle
+ * of one. So one chat told us about stays until chat or /events says it's over, whatever the bar shows; the bar's icon
+ * alone (you joined in the middle of one) is a guess, and whenever the two don't agree /events is asked quietly
+ * ({@link #unsureFor}). The weather is the same at every location, so there's only ever one storm (or one rain shower),
+ * wherever you are.
  *
  * <p>How long each kind lasts is learned from ones seen from start to end, and saved; with that
  * the panel counts down ("4:12 left"), until then it counts up ("up 3:12").
  */
 public final class WeatherEventHandler {
     public enum Kind {
-        // how long each lasts, from the wiki (wiki.fishonmc.net, Fishing Events)
+        // how long each lasts: rain from the wiki (wiki.fishonmc.net, Fishing Events). Storms go on for longer than it says
+        // (5 to 11 minutes): 7 thunderstorms seen from start to end took 12:38 to 22:04, a supercell 15:24
         RAIN("Rain Shower", "☂", 0x63B6EC, "+50 Bite Speed", "☂", "RAIN »", "rain shower has begun", 450, 600),
-        THUNDERSTORM("Thunderstorm", "⚡", 0xFFFF55, "+100 Bite Speed", "⚡", "STORM »", "thunderstorm has formed", 300, 680),
-        SUPERCELL("Supercell", "⚡", 0xFCE211, "+150 Bite Speed", "⚡", "STORM »", "supercell has formed", 250, 540);
+        THUNDERSTORM("Thunderstorm", "⚡", 0xFFFF55, "+100 Bite Speed", "⚡", "STORM »", "thunderstorm has formed", 300, 1_330),
+        SUPERCELL("Supercell", "⚡", 0xFCE211, "+150 Bite Speed", "⚡", "STORM »", "supercell has formed", 250, 1_330);
 
         public final String displayName, icon, description;
         public final int color;
         /// The icon on the location bar while it's on; the chat line's prefix and how a start reads.
         final String barIcon, chatPrefix, startWords;
-        /// The shortest and longest it lasts (wiki), in ms.
+        /// The shortest and longest it lasts, in ms.
         public final long minMs, maxMs;
 
         Kind(String displayName, String icon, int color, String description, String barIcon, String chatPrefix, String startWords,
@@ -71,6 +74,8 @@ public final class WeatherEventHandler {
 
     /// Gone from the bar this long means it's over (a teleport's blink is shorter).
     static final long GONE_MS = 5_000L;
+    /// This long past the longest one lasts, it's over.
+    static final long LATE_MS = 60_000L;
     /// Lengths outside this are a misread, not learned.
     static final long MIN_LEARN_MS = 30_000L, MAX_LEARN_MS = 3 * 60 * 60_000L;
 
@@ -104,20 +109,66 @@ public final class WeatherEventHandler {
         return out;
     }
 
-    /// Time left at most (it lasts no longer than the wiki's longest), when its start was seen; otherwise -1.
+    /// Time left at most (it lasts no longer than the longest), when its start was seen; otherwise -1.
     public synchronized long msLeft(Active a, long now) {
         if (!a.exactStart) return -1L;
         return Math.max(0L, a.startedAt + a.kind.maxMs - now);
     }
     //endregion
 
-    /// The storm or rain is over (chat said so, or a rainbow came), but its icon hasn't left the server's bar yet: the
+    /// A storm, or rain, is over (chat, /events or a rainbow said so), but its icon hasn't left the server's bar yet: the
     /// server leaves it there, all through a rainbow at least. Until it's gone, or a new one starts, it means nothing.
-    private boolean leftOver = false;
+    private boolean stormOver = false, rainOver = false;
+    /// Since when the bar and what chat said haven't agreed about a storm (0: they do).
+    private long unsureSince = 0L;
 
-    /// Those icons without a storm's or rain's that's over.
+    private boolean told(boolean storm) {
+        for (Active a : active) if (a.fromChat && (a.kind != Kind.RAIN) == storm) return true;
+        return false;
+    }
+
+    /// The storm or rain that's on but that these icons don't show; null when they do (or there's no weather on them at
+    /// all: the hub).
+    public synchronized Kind missing(String icons) {
+        if (icons == null || icons.isBlank()) return null;
+        for (Active a : active) if (a.fromChat && a.kind != Kind.RAIN) return icons.contains(a.kind.barIcon) ? null : a.kind;
+        boolean any = icons.contains(Kind.RAIN.barIcon) || icons.contains(Kind.THUNDERSTORM.barIcon) && !stormOver;
+        return !any && told(false) ? Kind.RAIN : null;
+    }
+
+    /// Those icons without the one of a storm or rain that's over, and without the sun (or the rain) when it's really
+    /// storming: what's left to show beside `missing`.
     public synchronized String withoutOver(String icons) {
-        return !leftOver || icons == null ? icons : icons.replace(Kind.THUNDERSTORM.barIcon, "").replace(Kind.RAIN.barIcon, "").trim();
+        if (icons == null) return null;
+        String out = icons;
+        if (stormOver) out = out.replace(Kind.THUNDERSTORM.barIcon, "");
+        if (rainOver) out = out.replace(Kind.RAIN.barIcon, "");
+        Kind missing = missing(icons);
+        if (missing != null) {
+            out = out.replace("\u2600", "");
+            if (missing != Kind.RAIN && !told(false)) out = out.replace(Kind.RAIN.barIcon, "");
+        }
+        return out.equals(icons) ? icons : out.trim();
+    }
+
+    /// The icons as they should be.
+    public synchronized String icons(String bar) {
+        Kind missing = missing(bar);
+        return missing == null ? withoutOver(bar) : withoutOver(bar) + missing.barIcon;
+    }
+
+    /// How long the bar and chat haven't agreed about a storm, in ms (0: they do): /events knows.
+    public synchronized long unsureFor(long now) {
+        return unsureSince == 0L ? 0L : Math.max(1L, now - unsureSince);
+    }
+
+    /// A whole /events answer that came at `at`: it lists a storm as long as one is on, so without one in it any storm
+    /// from before that is over.
+    public synchronized void answered(boolean listsStorm, long at, long now) {
+        if (listsStorm) return;
+        load();
+        for (Active a : new ArrayList<>(active)) if (a.kind != Kind.RAIN && a.startedAt < at) end(a, now, false, false);
+        if (active.stream().allMatch(a -> a.kind == Kind.RAIN)) stormOver = true;
     }
 
     //region Chat
@@ -153,7 +204,10 @@ public final class WeatherEventHandler {
             if (!match && storm && !a.fromChat && a.kind != Kind.RAIN) match = true;
             if (match) end(a, now, true);
         }
-        if (active.isEmpty()) leftOver = true;
+        boolean storming = active.stream().anyMatch(a -> a.kind != Kind.RAIN), raining = active.stream().anyMatch(a -> a.kind == Kind.RAIN);
+        // (a storm can show the rain's icon too)
+        if (storm && !storming) { stormOver = true; if (!raining) rainOver = true; }
+        if (rain && !raining) { rainOver = true; if (!storming) stormOver = true; }
     }
 
     static final java.util.regex.Pattern STARTED = java.util.regex.Pattern.compile("\\b(formed|begun|began|started|arrived|rolled in|appeared)\\b");
@@ -163,17 +217,24 @@ public final class WeatherEventHandler {
     /// Returns whether it's a new one (not one already seen).
     private boolean start(Kind kind, long now, boolean exact) {
         load();
-        leftOver = false;
+        if (kind == Kind.RAIN) rainOver = false;
+        else stormOver = false;
         Active same = null;
         for (Active a : active) if (a.kind == kind) same = a;
         if (same != null && (!exact || same.exactStart && now - same.startedAt < 5_000L)) {
+            // (only the bar's guess until now)
             same.goneAt = 0L;
+            same.fromChat = true;
             return false;
         }
         active.removeIf(a -> a.kind == kind);
         // the bar's guess (it can't tell a thunderstorm from a supercell) gives way to what chat names
-        if (kind != Kind.RAIN) active.removeIf(a -> a.kind != Kind.RAIN && !a.fromChat);
-        Active a = new Active(kind, now, exact);
+        long since = now;
+        if (kind != Kind.RAIN) {
+            if (!exact) for (Active a : active) if (a.kind != Kind.RAIN && !a.fromChat) since = Math.min(since, a.startedAt);
+            active.removeIf(a -> a.kind != Kind.RAIN && !a.fromChat);
+        }
+        Active a = new Active(kind, since, exact);
         a.fromChat = true;
         active.add(a);
         return true;
@@ -185,7 +246,7 @@ public final class WeatherEventHandler {
     public synchronized void rainbowCame(long now) {
         load();
         for (Active a : new ArrayList<>(active)) end(a, now, true);
-        leftOver = true;
+        stormOver = rainOver = true;
     }
 
     //region Every tick
@@ -195,38 +256,48 @@ public final class WeatherEventHandler {
         load();
         if (place == null || place.isEmpty()) return;
         String bar = icons == null ? "" : icons;
-        boolean stormIcon = bar.contains(Kind.THUNDERSTORM.barIcon), rainIcon = bar.contains(Kind.RAIN.barIcon);
+        boolean shows = !bar.isBlank(), stormOnBar = bar.contains(Kind.THUNDERSTORM.barIcon), rainOnBar = bar.contains(Kind.RAIN.barIcon);
         // (gone from a bar that does show the weather)
-        if (!stormIcon && !rainIcon && !bar.isBlank()) leftOver = false;
-        // under a rainbow the rain or storm is over, whatever the bar still shows
+        if (shows && !stormOnBar) stormOver = false;
+        if (shows && !rainOnBar) rainOver = false;
+        // under a rainbow the rain or storm is over, whatever the bar still shows (unless chat says a new one came)
         boolean rainbow = AlertHandler.instance().isRainbowUp();
-        if (rainbow && (stormIcon || rainIcon)) leftOver = true;
-        if (leftOver) stormIcon = rainIcon = false;
-        boolean anyIcon = stormIcon || rainIcon;
+        if (rainbow) {
+            if (stormOnBar && !told(true)) stormOver = true;
+            if (rainOnBar && !told(false)) rainOver = true;
+            for (Active a : new ArrayList<>(active)) if (!a.fromChat) end(a, now, false);
+        }
+        // the bar and chat don't agree about a storm (its icon stays when it's over, and it can show the sun in the
+        // middle of one): /events is asked
+        if (shows && stormOnBar != told(true)) { if (unsureSince == 0L) unsureSince = now; }
+        else if (shows) unsureSince = 0L;
+
+        boolean stormIcon = stormOnBar && !stormOver, rainIcon = rainOnBar && !rainOver;
         // seen on the bar without its start (joined in the middle), and nothing from chat: counted from now. Chat
         // names the kind; the bar's icon is only a guess (a storm can show the rain's icon too), so it never adds
         // rain next to a storm chat told us about.
         boolean stormKnown = active.stream().anyMatch(a -> a.kind != Kind.RAIN);
-        if (rainbow) for (Active a : new ArrayList<>(active)) end(a, now, false);
         if (stormIcon && !stormKnown && !rainbow) active.add(new Active(Kind.THUNDERSTORM, now, false));
         if (rainIcon && !stormIcon && !stormKnown && !rainbow && active.stream().noneMatch(a -> a.kind == Kind.RAIN))
             active.add(new Active(Kind.RAIN, now, false));
         for (Active a : new ArrayList<>(active)) {
-            // one named by chat lasts while any weather icon shows (chat says when it ends); a guess, while its own does
-            boolean showing = a.fromChat ? anyIcon : a.kind == Kind.RAIN ? rainIcon : stormIcon;
-            if (showing) {
-                a.goneAt = 0L;
-                a.barPlace = place;
-            } else if (bar.isBlank() || !a.barPlace.isEmpty() && !a.barPlace.equalsIgnoreCase(place)) {
-                // a bar with no weather on it (the hub), or another place than where it was seen: not a sign it's
-                // over; chat says when it ends
-                a.goneAt = 0L;
-            } else if (a.goneAt == 0L) a.goneAt = now;
-            else if (now - a.goneAt >= GONE_MS) { end(a, a.goneAt, true); continue; }
-            // never runs on past its longest (wiki), whatever the bar says (one already going when you came: from then)
-            if (now - a.startedAt > a.kind.maxMs + 15_000L) {
+            // (one named by chat is on until chat or /events says it's over)
+            if (!a.fromChat) {
+                if (a.kind == Kind.RAIN ? rainIcon : stormIcon) {
+                    a.goneAt = 0L;
+                    a.barPlace = place;
+                } else if (!shows || !a.barPlace.isEmpty() && !a.barPlace.equalsIgnoreCase(place)) {
+                    // a bar with no weather on it (the hub), or another place than where it was seen: not a sign it's
+                    // over
+                    a.goneAt = 0L;
+                } else if (a.goneAt == 0L) a.goneAt = now;
+                else if (now - a.goneAt >= GONE_MS) { end(a, a.goneAt, true); continue; }
+            }
+            // its end never came (you were away): never on past the longest one lasts
+            if (now - a.startedAt > a.kind.maxMs + LATE_MS) {
                 end(a, now, false, false);
-                leftOver = true;
+                if (a.kind == Kind.RAIN) rainOver = true;
+                else stormOver = true;
             }
         }
     }
@@ -292,6 +363,8 @@ public final class WeatherEventHandler {
     synchronized void reset() {
         active.clear();
         learned.clear();
+        stormOver = rainOver = false;
+        unsureSince = 0L;
         loaded = true;
     }
     //endregion

@@ -135,7 +135,7 @@ public class EventTimesHandler {
     /// The /events answer being read (ours or one you typed): when its header came (0 = none),
     /// whether it was the whole list ("(1/1)") and whether it listed a Fabled event.
     private long answerAt = 0L;
-    private boolean answerWhole = false, answerListsFabled = false, answerListsOasis = false, answerListsGoldRush = false;
+    private boolean answerWhole = false, answerListsFabled = false, answerListsOasis = false, answerListsGoldRush = false, answerListsStorm = false;
 
     /// From chat: true when the line is part of our own quiet /events answer (hidden).
     public boolean onGameMessage(net.minecraft.network.chat.Component message) {
@@ -343,6 +343,8 @@ public class EventTimesHandler {
         return any ? ms : -1;
     }
 
+    private static final Pattern STORM_LINE = Pattern.compile("^[^A-Za-z0-9]*STORM\\s*[»>]");
+
     /// Package-private for tests: follows an /events answer, whoever ran it.
     void noteAnswer(String text, long now) {
         if (HEADER.matcher(text).matches()) {
@@ -351,10 +353,12 @@ public class EventTimesHandler {
             answerListsFabled = false;
             answerListsOasis = false;
             answerListsGoldRush = false;
+            answerListsStorm = false;
         } else if (answerAt > 0L && now - answerAt <= ANSWER_MS) {
             if (FABLED_LINE.matcher(text).find()) answerListsFabled = true;
             if (OASIS.matcher(text).matches()) answerListsOasis = true;
             if (GOLD_RUSH.matcher(text).matches()) answerListsGoldRush = true;
+            if (STORM_LINE.matcher(text).find()) answerListsStorm = true;
         }
     }
 
@@ -368,6 +372,8 @@ public class EventTimesHandler {
         // no time given, was only a guess and could run on past its end)
         if (answerWhole && !answerListsOasis && !oasis.onBossBar) oasis.ended();
         if (answerWhole && !answerListsGoldRush && !goldRush.onBossBar) goldRush.ended();
+        // (and a storm: the server's bar can't be relied on for it)
+        if (answerWhole) WeatherEventHandler.instance().answered(answerListsStorm, answerAt, now);
         answerAt = 0L;
         return none;
     }
@@ -400,7 +406,10 @@ public class EventTimesHandler {
         // while an oasis or gold rush is only guessed at (no time from the server), checked more often, so it goes
         // when it ends
         long every = guessing(now) ? GUESS_CHECK_MS : REFRESH_MS;
-        boolean due = lastCheckAt == 0L ? now - joinedAt >= FIRST_CHECK_MS : now - lastCheckAt >= every;
+        long unsure = WeatherEventHandler.instance().unsureFor(now), since = now - lastCheckAt;
+        boolean due = lastCheckAt == 0L ? now - joinedAt >= FIRST_CHECK_MS : since >= every
+                // the bar and chat don't agree about a storm: asked when that begins, then now and then
+                || unsure >= UNSURE_MS && since >= (unsure < since ? UNSURE_AGAIN_MS : UNSURE_EVERY_MS);
         if (!due || !SilentMenuHandler.instance().isQuietForBackgroundCommand()) return;
         lastCheckAt = now;
         hideUntil = now + HIDE_WINDOW_MS;
@@ -409,6 +418,8 @@ public class EventTimesHandler {
     }
 
     static final long GUESS_CHECK_MS = 3L * 60_000L;
+    /// How long they have to disagree before /events is asked; how soon after the last answer; how often while they still do.
+    static final long UNSURE_MS = 5_000L, UNSURE_AGAIN_MS = 60_000L, UNSURE_EVERY_MS = 5L * 60_000L;
 
     private boolean guessing(long now) {
         return (oasis.active(now) && !oasis.exact && !oasis.onBossBar) || (goldRush.active(now) && !goldRush.exact && !goldRush.onBossBar);

@@ -42,10 +42,17 @@ public class BossEventHandler extends Handler {
         return location;
     }
 
-    /// The weather as it is: without a storm's or rain's icon the server leaves on its bar after it's over (all through
-    /// the rainbow that follows it); then the sun or the moon, by the time.
+    /// The weather as it is, which the server's bar doesn't always show: a storm's or rain's icon stays on it after it's
+    /// over (all through the rainbow that follows it), and in the middle of a storm it can show the sun. Without the
+    /// first (then the sun or the moon, by the time), and with the storm's own icon for the second.
     public MutableComponent getWeather() {
-        String icons = weather.getString(), now = dannypx.foe.handler.logic.WeatherEventHandler.instance().withoutOver(icons);
+        var events = dannypx.foe.handler.logic.WeatherEventHandler.instance();
+        String icons = weather.getString(), now = events.withoutOver(icons);
+        var missing = events.missing(icons);
+        if (missing != null) {
+            MutableComponent on = Component.literal(missing.icon).withColor(missing.color);
+            return now.isEmpty() ? on : Component.literal(now).withStyle(weather.getStyle()).append(on);
+        }
         if (now.equals(icons)) return weather;
         if (!now.isEmpty()) return Component.literal(now).withStyle(weather.getStyle());
         int minute = dannypx.foe.handler.logic.AlertHandler.instance().gameMinute();
@@ -316,10 +323,10 @@ public class BossEventHandler extends Handler {
 
     private static final java.util.regex.Pattern ICONS_BEFORE_TIME = java.util.regex.Pattern.compile("([^\\s\\d:]{1,4})\\s*\\d{1,2}:\\d{2}");
 
-    /// Every weather icon showing: the parsed weather plus whatever sits right before the time
+    /// Every weather icon that should show: the parsed weather plus whatever sits right before the time
     /// (for spotting a thunderstorm, an oasis or a gold rush while the moon is up too).
     public String weatherIcons() {
-        return dannypx.foe.handler.logic.WeatherEventHandler.instance().withoutOver(barIcons());
+        return dannypx.foe.handler.logic.WeatherEventHandler.instance().icons(barIcons());
     }
 
     /// The same as the server's bar has them, one left over from a storm that's over too.
