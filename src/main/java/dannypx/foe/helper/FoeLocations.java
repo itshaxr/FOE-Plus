@@ -116,6 +116,7 @@ public final class FoeLocations {
     private static Location findName(String displayName) {
         String name = displayName.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
         if (name.isEmpty()) return null;
+        if (name.equals("biwa")) return Location.LAKE_BIWA;
         if (name.equals("medsea")) return Location.MEDITERRANEAN_SEA;     // the panels' short name
         for (Location location : Location.values()) {
             if (name.startsWith(location.key) || location.key.startsWith(name)) return location;
@@ -207,15 +208,19 @@ public final class FoeLocations {
     }
 
     /// FOE's rarity colours, by rarity ID.
-    /// The game's own rarity colours (the server's tooltips colour "MYTHICAL" #C93832, and so on).
+    /// The colour of the server's own badge for a rarity ({@link BadgeColors}), or what it was when it can't be looked at.
     /// Everything in FOE+ that colours a rarity uses these, so they always match the game.
     public static int rarityColor(String rarity) {
-        return switch (rarity == null ? "" : rarity.toLowerCase(Locale.ROOT)) {
+        String r = rarity == null ? "" : rarity.toLowerCase(Locale.ROOT);
+        if (r.equals("mythic")) r = "mythical";
+        int badge = BadgeColors.of(r);
+        if (badge >= 0) return badge;
+        return switch (r) {
             case "common" -> 0xE8EEF5;  // off-white: pure white doesn't show as Common on light marks and bars
             case "rare" -> 0x2B85C4;
             case "epic" -> 0x1CD832;
             case "legendary" -> 0xD98103;
-            case "mythical", "mythic" -> 0xC93832;
+            case "mythical" -> 0xE60B00;
             case "special" -> 0xDD7ACF;
             default -> -1;
         };

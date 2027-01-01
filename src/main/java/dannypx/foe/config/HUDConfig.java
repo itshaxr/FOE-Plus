@@ -1508,10 +1508,6 @@ public class HUDConfig extends Config {
     @Desc("§7The spot you're at within the place (Big Bear Lake, Spawn...)")
     public ValidatedBoolean topBarShowSpot = new ValidatedBoolean(true);
 
-    @Name("Show catch range")
-    @Desc("§7The place's level range, like (1/50)")
-    public ValidatedBoolean topBarShowRange = new ValidatedBoolean(true);
-
     @Name("Show climate")
     public ValidatedBoolean topBarShowClimate = new ValidatedBoolean(true);
 
@@ -1554,6 +1550,10 @@ public class HUDConfig extends Config {
     @Name("24-hour real time")
     @Desc("§7The real time as 13:30 instead of 1:30 PM")
     public ValidatedBoolean topBarClock24 = new ValidatedBoolean(false);
+
+    @Name("Snap on the Top Bar page")
+    @Desc("§7On: what you drag lines up beside the others, in the very middle or halfway between two. Off: it stays just where you let go. Shift does the other one while you drag")
+    public ValidatedBoolean topBarSnap = new ValidatedBoolean(true);
 
     @Name("Order of the top bar")
     @Desc("§7Where each piece of the top bar sits. Changed by dragging them on the Top Bar page")

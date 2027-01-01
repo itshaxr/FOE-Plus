@@ -158,7 +158,7 @@ public class EventsPanelElement extends PanelElement {
             {"Toledo Bend Reservoir", "Toledo"}, {"Toledo Bend", "Toledo"}, {"Great Lakes", "GL"}, {"Key West", "KW"},
             {"Mediterranean Sea", "Med"}, {"Lofoten Islands", "Lofoten"}, {"Danube River", "Danube"},
             {"Amazon River", "Amazon"}, {"Murray River", "Murray"}, {"Kenai River", "Kenai"}, {"Nile River", "Nile"},
-            {"Cypress Lake", "Cypress"}, {"Lake Biwa", "Biwa"}};
+            {"Cypress Lake", "Cypress"}};
 
     /// Package-private for tests: a place's short name ("Great Lakes" → "GL"), or the name as it is.
     static String shortPlace(String location) {

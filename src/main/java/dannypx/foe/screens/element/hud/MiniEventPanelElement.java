@@ -102,7 +102,7 @@ public class MiniEventPanelElement extends PanelElement {
     private static final String[][] SHORT = {
             {"Toledo Bend Reservoir", "Toledo Bend"}, {"Mediterranean Sea", "Med Sea"}, {"Lofoten Islands", "Lofoten"},
             {"Danube River", "Danube"}, {"Amazon River", "Amazon"}, {"Murray River", "Murray"}, {"Kenai River", "Kenai"},
-            {"Nile River", "Nile"}, {"Cypress Lake", "Cypress"}, {"Lake Biwa", "Biwa"}};
+            {"Nile River", "Nile"}, {"Cypress Lake", "Cypress"}};
 
     /// Package-private for tests: "Mediterranean Sea Tunas" → "Med Sea Tunas".
     static String shortPlaces(String text) {

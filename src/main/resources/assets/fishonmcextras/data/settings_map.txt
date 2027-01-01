@@ -28,13 +28,13 @@ H While you fish
 P topbar|Top Bar|topbar|showTopBar|topBarGroup|name level location weather time balance credits tps ping fps instance clock order arrange|The bar across the top of the screen.
 S Where they are|1
 L topbar|Move things around|Arrange|Drag them where you want on the bar.
+topBarSnap|Snap while dragging|Lines them up. Shift does the opposite while you drag.
 S On the bar|3
 topBarShowName|Your name|.
 topBarShowLevel|Level|.
 topBarShowLevelBar|Level progress|.
 topBarShowLocation|Place|
 topBarShowSpot|Spot|
-topBarShowRange|Level range|
 topBarShowClimate|Climate|.
 topBarShowWeather|Weather|.
 topBarShowTime|Time|.
