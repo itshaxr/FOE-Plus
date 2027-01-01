@@ -47,6 +47,14 @@ public abstract class TextDisplayRendererMixin {
         }
     }
 
+    /// Names that show through walls: drawn after the water, which would go over them (see LateNames).
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "submitInner(Lnet/minecraft/client/renderer/entity/state/TextDisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IF)V",
+            at = @At("HEAD"), argsOnly = true, require = 0)
+    private net.minecraft.client.renderer.SubmitNodeCollector foe$later(net.minecraft.client.renderer.SubmitNodeCollector usual, TextDisplayEntityRenderState state) {
+        return state.textRenderState != null && (state.textRenderState.flags() & Display.TextDisplay.FLAG_SEE_THROUGH) != 0
+                ? dannypx.foe.handler.renderer.LateNames.instead(usual) : usual;
+    }
+
     /// Hides the background box behind floating text when asked to (AUTO: only with a shader pack
     /// on, since some packs such as Photon draw it as a solid black box). Clears the "default
     /// background" flag too, as that one ignores the colour.

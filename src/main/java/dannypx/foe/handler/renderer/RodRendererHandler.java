@@ -28,6 +28,7 @@ public class RodRendererHandler extends Handler {
     //region Methods
     public RodSettings get(UUID uuid) {
         if (isSelf(uuid)) return getSelf();
+        if (dannypx.foe.handler.store.CosmeticsOff.has(uuid)) return RodSettings.DEFAULT;
         return OTHER_PLAYER_SETTINGS.getOrDefault(uuid, RodSettings.DEFAULT);
     }
 

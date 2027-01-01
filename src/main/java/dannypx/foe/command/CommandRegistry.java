@@ -137,6 +137,23 @@ public class CommandRegistry {
                                         .executes(Command.Friend::remove)))
                                 .then(command("list").executes(Command.Friend::list))
                         )
+                        // one player's hat and rod the server's way, whatever they set in FOE+
+                        .then(command("cosmetics").executes(ctx -> dannypx.foe.handler.store.CosmeticsOff.list())
+                                .then(command("list").executes(ctx -> dannypx.foe.handler.store.CosmeticsOff.list()))
+                                .then(command("off").then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                        .suggests((context, builder) -> {
+                                            if (Minecraft.getInstance().getConnection() != null) {
+                                                Minecraft.getInstance().getConnection().getOnlinePlayers().forEach(p -> builder.suggest(p.getProfile().name()));
+                                            }
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> dannypx.foe.handler.store.CosmeticsOff.off(StringArgumentType.getString(ctx, "name")))))
+                                .then(command("on").then(ClientCommandManager.argument("name", StringArgumentType.word())
+                                        .suggests((context, builder) -> {
+                                            dannypx.foe.handler.store.CosmeticsOff.all().values().forEach(builder::suggest);
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(ctx -> dannypx.foe.handler.store.CosmeticsOff.on(StringArgumentType.getString(ctx, "name"))))))
                         .then(command("item").executes(Command.Foe::copyHeldItem))
                         // an event's [Teleport] button: /travel, then to your favourite spot at that place
                         .then(command("travel").then(ClientCommandManager.argument("place", StringArgumentType.word())

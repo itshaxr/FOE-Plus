@@ -69,6 +69,7 @@
     "inject.ItemInHandRendererMixin",
     "inject.JumpableVehicleBarMixin",
     "inject.LevelRendererBrightnessGetterMixin",
+    "inject.LevelRendererMixin",
     "inject.LivingEntityRendererMixin",
     "inject.LivingEntityRenderStateMixin",
     "inject.ParticleEngineMixin",
