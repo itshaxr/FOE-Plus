@@ -482,7 +482,7 @@ S Light at the hook|1
 showLightFishingHook|Glow|The hook gives off light.
 lightRadiusFishingHook|How far|.
 maxLightLevelFishingHook|How bright|.
-P rod|Rods in hand|rod|showFishingRodPositions|rodGroup|scale position x y z|Where rods sit in players' hands.
+P rod|Rods in hand|rod|showFishingRodPositions|rodGroup|scale position x y z|Where rods sit. Undo one player's: /foe cosmetics off NAME
 S Set it by eye|1
 L rodeditor|Move it on yourself|Rod Editor|Easier than the numbers below.
 S Rod|2
@@ -518,7 +518,7 @@ showFoePlusIcon|FOE+ icon over their head|.
 showFoePlusTabMarker|+ in the tab list|.
 S Yours|1
 L plus|Your + color|+ Color|What everyone with FOE+ sees after your name.
-P hats|Hats|hat|showHatPositions|hatGroup|height scale|How hats sit on players' heads.
+P hats|Hats|hat|showHatPositions|hatGroup|height scale|Where hats sit. Undo one player's: /foe cosmetics off NAME
 S Set it by eye|1
 L hateditor|Move it on yourself|Hat Editor|Easier than the numbers below.
 S Numbers|2

@@ -37,11 +37,13 @@ public class PlayerHatRenderHandler extends Handler {
 
     public float getHeight(UUID uuid) {
         if (isSelf(uuid)) return Configs.rendererConfig.hatHeight.get();
+        if (dannypx.foe.handler.store.CosmeticsOff.has(uuid)) return DEFAULT_HEIGHT;
         return HEIGHTS.getOrDefault(uuid, DEFAULT_HEIGHT);
     }
 
     public float getScale(UUID uuid) {
         if (isSelf(uuid)) return Configs.rendererConfig.hatScale.get();
+        if (dannypx.foe.handler.store.CosmeticsOff.has(uuid)) return DEFAULT_SCALE;
         return SCALES.getOrDefault(uuid, DEFAULT_SCALE);
     }
 
