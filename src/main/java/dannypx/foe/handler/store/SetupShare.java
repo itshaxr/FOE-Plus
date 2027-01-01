@@ -230,6 +230,13 @@ public final class SetupShare {
         return encode2(export(pick));
     }
 
+    /// The same whenever nothing's changed (a code says when it was made, so two made later aren't alike).
+    public static String sameness(Pick pick) {
+        JsonObject o = export(pick);
+        o.remove("made");
+        return o.toString();
+    }
+
     public static JsonObject export(Pick pick) {
         return switch (pick) {
             case ALL -> export(EnumSet.allOf(Part.class), false);
@@ -584,7 +591,7 @@ public final class SetupShare {
         int at2 = text.indexOf(V2), at1 = text.indexOf(V1);
         if (at2 < 0 && at1 < 0) {
             if (text.contains("FOE+") && text.matches("(?s).*FOE\\+[3-9]:.*")) return new Read(null, "That code is from a newer FOE+: update FOE+ to use it");
-            return new Read(null, "That isn't a FOE+ setup code (it starts with FOE+2:)");
+            return new Read(null, "That isn't a FOE+ setup code (it looks like FOE+K7M4QX)");
         }
         boolean v2 = at2 >= 0;
         int at = v2 ? at2 : at1;

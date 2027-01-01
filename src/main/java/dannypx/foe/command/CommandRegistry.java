@@ -115,7 +115,12 @@ public class CommandRegistry {
                         .then(command("setup").executes(context -> {
                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(new dannypx.foe.screens.ShareSetupScreen(null)));
                             return 1;
-                        }))
+                        // (with someone's code: opened with it, and nothing changes until you press Use)
+                        }).then(ClientCommands.argument("code", StringArgumentType.greedyString()).executes(context -> {
+                            String code = StringArgumentType.getString(context, "code");
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.ShareSetupScreen.with(code)));
+                            return 1;
+                        })))
                         .then(command("trades").executes(context -> {
                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().gui.setScreen(dannypx.foe.screens.FoeMainScreen.atTrades(null)));
                             return 1;
