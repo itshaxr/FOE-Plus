@@ -54,8 +54,9 @@ public class CommunityEventHandler {
     private long lastTotal = -1L;
     /// After the goal resets, check /communityevent this soon for your exact new contribution.
     private static final long AFTER_RESET_CHECK_MS = 5_000L;
-    /// How long a drop in the total must hold before it counts as the goal resetting.
-    static final long RESET_CONFIRM_MS = 20_000L;
+    /// How long the boss bar has to keep showing a drop in the total before it counts as the goal resetting with no
+    /// /communityevent answer to say so (one comes seconds after the drop, unless those checks are off).
+    static final long RESET_ALONE_MS = 3L * 60_000L;
     /// When the current drop was first seen (0: none).
     private long resetSeenAt = 0L;
 
@@ -95,7 +96,7 @@ public class CommunityEventHandler {
             goal = normalize(m.group(3));
             lastReadAt = System.currentTimeMillis();
             totalReadAt = lastReadAt;
-            noteTotal(parse(total), lastReadAt);
+            noteTotal(parse(total), lastReadAt, true);
             fromLastSession = false;
             saveLast();
             return ours;
@@ -103,6 +104,9 @@ public class CommunityEventHandler {
         m = YOURS.matcher(text);
         if (m.matches()) {
             long value = parse(m.group(2));
+            // (a jump is noted: whether FOE+'s count was off, or the server's number changed)
+            if (value >= 0 && contribution >= 0 && Math.abs(value - contribution) > Math.max(5L, value / 50L))
+                LoggerHandler.info("Community: your contribution was " + contribution + ", the server says " + value + " (total " + total + ")");
             if (value >= 0) contribution = value;
             lastReadAt = System.currentTimeMillis();
             saveLast();
@@ -192,7 +196,7 @@ public class CommunityEventHandler {
         String boss = BossEventHandler.instance().getCommunityGoalCurrent().getString().trim();
         // only while the boss bar is showing it (else it's an old number, and /communityevent is asked more often)
         long bossValue = BossEventHandler.instance().communityFresh() ? parse(boss) : -1;
-        if (bossValue >= 0) noteTotal(bossValue, now);
+        if (bossValue >= 0) noteTotal(bossValue, now, false);
         // Checked for the top bar's readout or the Community panel, whichever is on.
         boolean wanted = Configs.hudConfig.topBarShowCommunity.get() || communityInTimers();
         if (!wanted || !Configs.hudConfig.communityAutoRefresh.get()) return;
@@ -215,20 +219,28 @@ public class CommunityEventHandler {
     /// means the goal was hit and a new one began: your contribution starts again from 0 (it
     /// counts up with your catches), and /communityevent is checked shortly for the exact number.
     ///
-    /// A drop has to hold for a while first: one odd reading (the boss bar mid-update, another bar
-    /// read by mistake) never wipes what you've helped with. Package-private for tests.
-    void noteTotal(long value, long now) {
+    /// /communityevent's own answer says so for certain. The boss bar doesn't (it can be mid-update, or another bar
+    /// read by mistake): it only asks for that answer, and what you've helped with stays until it comes, or until the
+    /// bar has kept showing the drop for minutes. Package-private for tests.
+    void noteTotal(long value, long now, boolean answer) {
         if (value < 0) return;
         noteLatest(value);
+        // what's shown is from last time, and the goal was hit while you were away: it isn't yours to the new one
+        if (savedTotal >= 0) {
+            if (isReset(savedTotal, value)) contribution = -1;
+            savedTotal = -1L;
+        }
         if (lastTotal >= 0 && isReset(lastTotal, value)) {
             if (resetSeenAt == 0L) {
                 resetSeenAt = now;
                 // check /communityevent soon: its answer has your exact contribution either way
                 if (lastCheckAt != 0L) lastCheckAt = Math.min(lastCheckAt, now - REFRESH_MS + AFTER_RESET_CHECK_MS);
             }
-            if (now - resetSeenAt < RESET_CONFIRM_MS) return; // not sure yet: keep the old total to compare with
-            if (contribution >= 0 && lastReadAt < resetSeenAt) contribution = 0; // no fresher answer came
-            total = String.valueOf(value);
+            if (!answer && now - resetSeenAt < RESET_ALONE_MS) return; // not sure yet: keep the old total to compare with
+            LoggerHandler.info("Community: a new goal (" + lastTotal + " to " + value + (answer ? ")" : ", by the boss bar alone)"));
+            // (an answer's own line with yours comes right after)
+            if (contribution >= 0) contribution = 0;
+            if (!answer) total = String.valueOf(value);
             resetSeenAt = 0L;
             lastTotal = value;
             return;
@@ -264,6 +276,8 @@ public class CommunityEventHandler {
     /// True while what's shown is the saved reading from last time (no fresh answer yet).
     private boolean fromLastSession = false;
     public boolean fromLastSession() { return fromLastSession; }
+    /// The total it had then, until this session's first (-1: none).
+    private long savedTotal = -1L;
 
     private static final class Last { String kind, total, goal; long contribution = -1, savedAt; }
     private static final com.google.gson.Gson GSON = new com.google.gson.Gson();
@@ -294,7 +308,10 @@ public class CommunityEventHandler {
             kind = l.kind == null ? "" : l.kind;
             total = l.total;
             goal = l.goal == null ? "" : l.goal;
-            contribution = l.contribution;
+            // yours only when /communityevent is about to be checked: else a number from before a new goal would stay,
+            // with your catches going on top of it
+            if (Configs.hudConfig.communityAutoRefresh.get()) contribution = l.contribution;
+            savedTotal = parse(l.total);
             fromLastSession = true;
             // not lastTotal: a goal hit while you were away mustn't look like one hit just now
         } catch (Throwable ignored) {
