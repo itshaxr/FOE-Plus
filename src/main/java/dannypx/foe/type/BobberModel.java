@@ -6,13 +6,13 @@ import net.minecraft.resources.Identifier;
 /// A figure in place of your 3D bobber (O → My look → Bobber Model). Off: your bobber, in your shape and colours.
 public enum BobberModel implements me.fzzyhmstrs.fzzy_config.util.EnumTranslatable {
     OFF("Off", 0),
-    TRALALERO("Tralalero", 1, "@cceddie"),
-    TUNG("Tung", 2, "@cceddie"),
-    PENGUIN("Penguin", 3, "@cceddie"),
-    SLEEPY("Sleepy Tov", 4, "@cceddie"),
-    ROCK_BUDDY("Rock Flower Buddy", 5, "@keywester"),
-    CAN_BLUE("Blue Can", 6, "@cceddie"),
-    CAN_GREEN("Green Can", 7, "@cceddie");
+    TRALALERO("Tralalero", 1, "Free model from Sketchfab"),
+    TUNG("Tung", 2, "Free model from Sketchfab"),
+    PENGUIN("Penguin", 3, "Free model from Sketchfab"),
+    SLEEPY("Sleepy Tov", 4, "Made by @cceddie"),
+    ROCK_BUDDY("Rock Flower Buddy", 5, "Made by @keywester"),
+    CAN_BLUE("Blue Can", 6, "Made by @cceddie"),
+    CAN_GREEN("Green Can", 7, "Made by @cceddie");
 
     /// Added to a model's id where a bobber's shape is sent or shared, so FOE+ versions before models read a shape
     /// they don't know and show the bobber.
@@ -21,7 +21,7 @@ public enum BobberModel implements me.fzzyhmstrs.fzzy_config.util.EnumTranslatab
     private final String displayName;
     /// Sent to other FOE+ users: never change one, only add.
     private final int id;
-    /// Who made it (shown under it in the Bobber screen), or null.
+    /// Who made it or where it's from, in words (shown under it in the Bobber screen), or null.
     private final String maker;
 
     BobberModel(String displayName, int id) {

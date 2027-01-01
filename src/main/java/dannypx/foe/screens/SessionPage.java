@@ -293,7 +293,7 @@ final class SessionPage implements MenuPage {
     /// When and what, side by side or one under the other. Returns the height they take, with the gap under them.
     private int tabs() {
         SessionSummary.Snapshot last = SessionSummary.last();
-        String[] tips = {"This session, counted as you play", last == null ? "None yet: it's kept when you log out" : "The session you last logged out of",
+        String[] tips = {"This session, counted as you play", last == null ? "None yet: it's kept when you close the game" : "The session before this one",
                 "Everything from the last 24 hours. It moves along as time does", "Every pet, event and contest, kept for good"};
         int from = period == ALL ? 1 : 0, n = 4 - from;
         int[] counts = {-1, petsInAll, events.size(), contests.size()};

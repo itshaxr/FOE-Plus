@@ -73,7 +73,7 @@ Press **O** in game to open the FOE+ menu.
 - **Wiki (*O → Fishing → Wiki*):** the FishOnMC wiki in its own panel in game, with links, back/forward, search and pictures; nothing opens in your browser.
 - **Bait Abuse (*O → Fishing → Bait Abuse*):** the best baits at each place for each goal, best first, with conditions and ties; every line editable in game.
 - **3D Pets (*O → My look → 3D Pets*):** the pets that follow players in 3D: a 3D head, or the whole animal hopping, flying or swimming along.
-- Bobbers: 79 looks for the 3D bobber with previews, in the Classic or Round shape (*O → My look → Bobber*), and figures made by cceddie and keywester (*Bobber Model*); other FOE+ users see yours.
+- Bobbers: 79 looks for the 3D bobber with previews, in the Classic or Round shape (*O → My look → Bobber*), and figures by cceddie, keywester and from Sketchfab (*Bobber Model*); other FOE+ users see yours.
 - Inspect always-on toggle, rating letter and max luck/scale markers on pets.
 - `+` (or the FOE+ icon) after the names of nearby FOE+ users, and in the tab list, in any color you pick.
 - Friends (`/foe friend` or O → Friends): add friends, see their balance and crew, join their instance.
@@ -100,7 +100,8 @@ The mod jar is written to `build/libs/`.
 - **landofif (dofi)** (Minecraft: merryfish): the bait sorter (`BaitSorterHandler`, `SortPlanner`), written for FOECollab ([#10](https://github.com/Kimberlyow/FOECollab/pull/10), [#11](https://github.com/Kimberlyow/FOECollab/pull/11)) and ported to FOE+.
 - **FishOnAutotip** by Kimberlyow (GPL-3.0): Auto Tip.
 - **tacklebox** by **landofif (dofi)** ([landofif/tacklebox](https://github.com/landofif/tacklebox), MIT, used with permission): the big catch moment (the glow at the edges of your screen and the big catch sounds), the water rings at your bobber, the see-through fishing line color, and the dry streak lines in chat. See [CREDITS-tacklebox.md](CREDITS-tacklebox.md).
-- **cceddie**: the Tralalero, Tung, Penguin, Sleepy Tov, Blue Can and Green Can bobber models.
+- **cceddie**: the Sleepy Tov, Blue Can and Green Can bobber models.
+- The Tralalero, Tung and Penguin bobber models are free models from [Sketchfab](https://sketchfab.com).
 - **keywester**: the Rock Flower Buddy bobber model.
 
 ## License

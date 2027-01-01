@@ -21,8 +21,8 @@ import java.util.Locale;
 
 /**
  * The Session Summary (O → Fishing, or its key): this session at a glance, as a card (SessionPage, in the FOE+ menu) and as a few
- * chat lines. When you log out it's kept as your last session (config/fishonmcextras/last_session.json): its chat lines
- * come up when you're next in game, with a button for its card.
+ * chat lines. When you close the game it's kept as your last session (config/fishonmcextras/last_session.json): its chat
+ * lines come up when you're next in game, with a button for its card.
  */
 public final class SessionSummary {
     private SessionSummary() {}
@@ -209,22 +209,54 @@ public final class SessionSummary {
     }
 
     private static void saveLast() {
-        if (last == null) return;
-        String json = GSON.toJson(last);
+        if (last != null) write(last, false);
+    }
+
+    /// `now`: before going on (the game's closing), else when there's time.
+    private static void write(Snapshot s, boolean now) {
+        String json = GSON.toJson(s);
         Path f = file();
-        net.minecraft.util.Util.ioPool().execute(() -> {
+        Runnable save = () -> {
             try {
-                Files.createDirectories(f.getParent());
-                dannypx.foe.helper.WholeFile.write(f, json);
+                synchronized (GSON) {
+                    Files.createDirectories(f.getParent());
+                    dannypx.foe.helper.WholeFile.write(f, json);
+                }
             } catch (Throwable ignored) {
                 // kept in memory for this game
             }
-        });
+        };
+        if (now) save.run();
+        else net.minecraft.util.Util.ioPool().execute(save);
     }
 
-    /// Logging out (before the session's counts are cleared): this session becomes your last one, if anything
-    /// happened in it.
-    public static void onLeave() {
+    /// You disconnected. The session goes on until the game's closed, so it's only written down (for the next time you
+    /// play, should the game close any other way); your last one is still the one before it. With "Keep it when I
+    /// disconnect" off it ends here. True: it ended.
+    public static boolean onLeave() {
+        if (!SessionStatsHandler.kept()) {
+            end();
+            return true;
+        }
+        keep(false);
+        return false;
+    }
+
+    /// The game's closing.
+    public static void onClose() {
+        keep(true);
+    }
+
+    private static void keep(boolean closing) {
+        last();   // (read first: this takes its file's place)
+        Snapshot now = current();
+        if (now.empty()) return;
+        now.announce = true;
+        write(now, closing);
+    }
+
+    /// This session becomes your last one, if anything happened in it (before its counts are cleared).
+    static void end() {
         Snapshot now = current();
         if (now.empty()) return;
         now.announce = true;

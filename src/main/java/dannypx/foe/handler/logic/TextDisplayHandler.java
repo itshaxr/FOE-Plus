@@ -172,15 +172,20 @@ public class TextDisplayHandler extends Handler {
     public void addFoePlusUser(UUID uuid, String name) {
         this.SEEN.put(uuid, name);
         this.SEEN_PLUS.put(uuid, true);
-        if (name.equals(this.FOE_PLUS_USERS.put(uuid, name))) return;
+        long now = System.currentTimeMillis();
+        Long met = this.FOE_PLUS_MET.put(uuid, now);
+        // (written down again when it's someone new, or a day since they were last met)
+        if (name.equals(this.FOE_PLUS_USERS.put(uuid, name)) && met != null && now - met < 86_400_000L) return;
         this.rebuild();
         saveKnown();
     }
 
     /// Someone remembered as a FOE+ user was near you and their FOE+ didn't answer: they don't use it now.
     public void forgetFoePlusUser(UUID uuid) {
+        this.SEEN_PLUS.computeIfPresent(uuid, (k, v) -> false);
         if (this.FOE_PLUS_USERS.remove(uuid) == null) return;
         this.FOE_PLUS_COLORS.remove(uuid);
+        this.FOE_PLUS_MET.remove(uuid);
         this.rebuild();
         saveKnown();
     }
@@ -194,7 +199,13 @@ public class TextDisplayHandler extends Handler {
     static final class Known {
         Map<String, String> names = new java.util.LinkedHashMap<>();
         Map<String, Integer> colors = new java.util.LinkedHashMap<>();
+        /// When their FOE+ was last heard from.
+        Map<String, Long> met = new java.util.LinkedHashMap<>();
     }
+
+    private final Map<UUID, Long> FOE_PLUS_MET = new ConcurrentHashMap<>();
+    /// Not heard from in this long: not remembered any more (the next hello brings their + back).
+    static final long KEEP_KNOWN_MS = 30L * 86_400_000L;
 
     private void loadKnown() {
         try {
@@ -202,9 +213,14 @@ public class TextDisplayHandler extends Handler {
             if (f == null || !java.nio.file.Files.exists(f)) return;
             Known k = new com.google.gson.Gson().fromJson(java.nio.file.Files.readString(f), Known.class);
             if (k == null || k.names == null) return;
+            long now = System.currentTimeMillis();
             k.names.forEach((id, name) -> {
                 try {
+                    // (kept from before the time was: counted from now)
+                    Long met = k.met == null ? null : k.met.get(id);
+                    if (met != null && now - met > KEEP_KNOWN_MS) return;
                     this.FOE_PLUS_USERS.put(UUID.fromString(id), name);
+                    this.FOE_PLUS_MET.put(UUID.fromString(id), met == null ? now : met);
                 } catch (IllegalArgumentException ignored) {
                     // a broken line
                 }
@@ -226,6 +242,7 @@ public class TextDisplayHandler extends Handler {
             Known k = new Known();
             this.FOE_PLUS_USERS.forEach((id, name) -> k.names.put(id.toString(), name));
             this.FOE_PLUS_COLORS.forEach((id, c) -> { if (this.FOE_PLUS_USERS.containsKey(id)) k.colors.put(id.toString(), c); });
+            this.FOE_PLUS_USERS.forEach((id, name) -> k.met.put(id.toString(), this.FOE_PLUS_MET.getOrDefault(id, System.currentTimeMillis())));
             java.nio.file.Path f = KNOWN_FILE.get();
             java.nio.file.Files.createDirectories(f.getParent());
             dannypx.foe.helper.WholeFile.write(f, new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(k));

@@ -53,8 +53,8 @@ public class PowerHandler {
         requestedAt = 0L;
     }
 
-    /// Leaving the server for real (disconnecting): "this session" starts over next time.
-    public void onLeave() {
+    /// "This session" starts over.
+    public void newSession() {
         sessionStart = -1;
         lastGain = 0;
         lastGainAt = 0L;
