@@ -144,6 +144,30 @@ public final class ReportSender {
         return out;
     }
 
+    /// Whether it's a picture that can be sent: by what's in it, not by its name.
+    public static boolean isPicture(Path file) {
+        if (!java.nio.file.Files.isRegularFile(file)) return false;
+        try (var in = ImageIO.createImageInputStream(file.toFile())) {
+            return in != null && ImageIO.getImageReaders(in).hasNext();
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /// Any of those as the game wants a picture (it only reads PNG by itself).
+    public static com.mojang.blaze3d.platform.NativeImage read(Path file) throws IOException {
+        if (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) try (var in = java.nio.file.Files.newInputStream(file)) {
+            return com.mojang.blaze3d.platform.NativeImage.read(in);
+        } catch (IOException | RuntimeException notReally) {
+            // (something else with a PNG's name)
+        }
+        BufferedImage in = ImageIO.read(file.toFile());
+        if (in == null) throw new IOException("not a picture");
+        var out = new com.mojang.blaze3d.platform.NativeImage(in.getWidth(), in.getHeight(), false);
+        for (int y = 0; y < in.getHeight(); y++) for (int x = 0; x < in.getWidth(); x++) out.setPixel(x, y, 0xFF000000 | in.getRGB(x, y));
+        return out;
+    }
+
     private static BufferedImage smaller(BufferedImage in, int w, int h) {
         BufferedImage from = in;
         // (by halves first, so small words stay as readable as they can)

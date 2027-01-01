@@ -7,32 +7,45 @@ import org.lwjgl.sdl.SDL_DialogFileFilter;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /** Your computer's own window for picking a file or a folder. Call these from a thread of their own: they wait for your pick. */
 public final class FileDialog {
     /// Whoever's waiting for the open window's answer.
-    private static volatile CompletableFuture<String> waiting;
+    private static volatile CompletableFuture<List<String>> waiting;
     /// Windows answers from a thread of its own and is still inside this when the pick arrives, so it's made once and never let go of.
     private static final SDL_DialogFileCallback ANSWER = SDL_DialogFileCallback.create((user, files, which) -> {
-        long first = files == 0L ? 0L : MemoryUtil.memGetAddress(files);
-        CompletableFuture<String> to = waiting;
-        if (to != null) to.complete(first == 0L ? null : MemoryUtil.memUTF8(first));
+        // (their addresses one after the other, and a zero)
+        List<String> all = new ArrayList<>();
+        for (long at = files, one; files != 0L && (one = MemoryUtil.memGetAddress(at)) != 0L; at += org.lwjgl.system.Pointer.POINTER_SIZE) all.add(MemoryUtil.memUTF8(one));
+        CompletableFuture<List<String>> to = waiting;
+        if (to != null) to.complete(all);
     });
 
     private FileDialog() {}
 
     /// The file you picked, or null. {@code types} is the file endings, as "png;gif".
     public static String file(String name, String types) {
-        return pick(false, name, types);
+        return first(pick(false, name, types, false));
     }
 
     public static String folder(String startAt) {
-        return pick(true, startAt, null);
+        return first(pick(true, startAt, null, false));
     }
 
-    private static synchronized String pick(boolean folder, String text, String types) {
-        CompletableFuture<String> picked = new CompletableFuture<>();
+    /// The same as `file` for more than one: none when you picked nothing.
+    public static List<String> files(String name, String types) {
+        return pick(false, name, types, true);
+    }
+
+    private static String first(List<String> all) {
+        return all.isEmpty() ? null : all.getFirst();
+    }
+
+    private static synchronized List<String> pick(boolean folder, String text, String types, boolean many) {
+        CompletableFuture<List<String>> picked = new CompletableFuture<>();
         // SDL reads the filter while the window is open, so its memory is only let go of afterwards
         ByteBuffer name = folder ? null : MemoryUtil.memUTF8(text), pattern = folder ? null : MemoryUtil.memUTF8(types);
         SDL_DialogFileFilter.Buffer filter = folder ? null : SDL_DialogFileFilter.calloc(1);
@@ -44,7 +57,7 @@ public final class FileDialog {
                 try {
                     long window = mc.getWindow().handle();
                     if (folder) SDLDialog.SDL_ShowOpenFolderDialog(ANSWER, 0L, window, text, false);
-                    else SDLDialog.SDL_ShowOpenFileDialog(ANSWER, 0L, window, filter, (CharSequence) null, false);
+                    else SDLDialog.SDL_ShowOpenFileDialog(ANSWER, 0L, window, filter, (CharSequence) null, many);
                 } catch (Throwable t) {
                     picked.completeExceptionally(t);
                 }
@@ -52,7 +65,7 @@ public final class FileDialog {
             return picked.join();
         } catch (RuntimeException e) {
             dannypx.foe.handler.logic.LoggerHandler.error(e);
-            return null;
+            return List.of();
         } finally {
             if (filter != null) filter.free();
             MemoryUtil.memFree(name);

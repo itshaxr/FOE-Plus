@@ -261,12 +261,13 @@ final class ReportPage implements MenuPage {
         int under = (bug ? 24 + 9 + 13 + 20 + 4 + 24 : 24) + 9 + 13 + (bug ? 20 : 10) + 4;
         int cols = Math.max(1, (in + 2) / (PW + 2)), rows = Math.max(1, Math.min(4, (bottom - cy - under + 5) / (PH + 5)));
         int gap = cols == 1 ? 0 : Math.min(8, (in - cols * PW) / (cols - 1)), each = cols * rows;
+        List<Path> files = pictures();
         at = Math.max(0, Math.min(at, files.isEmpty() ? 0 : (files.size() - 1) / each * each)) / each * each;
         for (int i = 0; i < each && at + i < files.size(); i++) {
             Path f = files.get(at + i);
             int sx = l + i % cols * (PW + gap), sy = cy + i / cols * (PH + 5);
             boolean on = d.pictures.contains(f), full = !on && d.pictures.size() >= PICTURES;
-            boolean o = ink.hot(sx, sy, PW, PH, full ? "Four at most: take one off first" : TIME.format(new Date(when.getOrDefault(f, 0L))) + (on ? ", click to take it off" : ", click to add it"), () -> {
+            boolean o = ink.hot(sx, sy, PW, PH, full ? "Four at most: take one off first" : (OWN.contains(f) ? f.getFileName().toString() : TIME.format(new Date(when.getOrDefault(f, 0L)))) + (on ? ", click to take it off" : ", click to add it"), () -> {
                 d.why = null;
                 if (!d.pictures.remove(f) && d.pictures.size() < PICTURES) d.pictures.add(f);
             });
@@ -287,15 +288,19 @@ final class ReportPage implements MenuPage {
             box(g, l, cy, in, rows * (PH + 5) - 5, WELL_EDGE, WELL);
             int my = cy + (rows * (PH + 5) - 5) / 2 - 9;
             ink.centre(looked ? "No screenshots yet" : "Looking...", l + in / 2, my, TEXT);
-            if (looked) ink.centre("F2 takes one in the game", l + in / 2, my + 12, DIM);
+            if (looked) ink.centre("F2 takes one, or pick any picture", l + in / 2, my + 12, DIM);
         }
         cy += rows * (PH + 5) + 1;
         int pages = (files.size() + each - 1) / each, page = at / each + 1;
         ink.arrow(l, cy, 16, "left", false, at > 0, "Newer ones", () -> at -= each);
         ink.arrow(l + 19, cy, 16, "right", false, page < pages, "Older ones", () -> at += each);
-        ink.text(pages <= 1 || page == 1 ? "Your newest" : page + " of " + pages, l + 42, cy + 4, SAY);
+        boolean full = d.pictures.size() >= PICTURES;
+        int fw = font.width("Add a file") + 16, fx = r - 86 - 4 - fw;
+        String where = pages <= 1 || page == 1 ? "Your newest" : page + " of " + pages;
+        if (l + 42 + font.width(where) < fx - 4) ink.text(where, l + 42, cy + 4, SAY);
+        ink.btn(fx, cy, fw, 16, "Add a file", false, false, !full && !choosing, full ? "Four at most: take one off first" : "Any picture on your PC. You can also drop one on this window", this::choose);
         boolean world = Minecraft.getInstance().level != null;
-        ink.btn(r - 86, cy, 86, 16, "Take one now", false, false, world && d.pictures.size() < PICTURES, !world ? "Join a world first" : d.pictures.size() >= PICTURES ? "Four at most: take one off first"
+        ink.btn(r - 86, cy, 86, 16, "Take one now", false, false, world && !full, !world ? "Join a world first" : full ? "Four at most: take one off first"
                 : "The menu closes, takes one and comes back", this::shoot);
         cy += 24;
         g.fill(l, cy, r, cy + 1, LINE);
@@ -501,6 +506,67 @@ final class ReportPage implements MenuPage {
     private static volatile Map<Path, Long> when = Map.of();
     private static volatile boolean looked = false;
     private int at = 0;
+    /// Pictures of your own from anywhere else, the last one added first. They're first on the page too.
+    private static final List<Path> OWN = new ArrayList<>();
+    private static boolean choosing = false;
+
+    private static List<Path> pictures() {
+        if (OWN.isEmpty()) return files;
+        List<Path> all = new ArrayList<>(OWN);
+        for (Path p : files) if (!OWN.contains(p)) all.add(p);
+        return all;
+    }
+
+    /// Your computer's own window, to pick one or more.
+    private void choose() {
+        choosing = true;
+        Thread t = new Thread(() -> {
+            List<Path> got = new ArrayList<>();
+            try {
+                for (String s : picked()) if (!s.isBlank()) got.add(Path.of(s));
+            } catch (Throwable e) {
+                LoggerHandler.info("Report: couldn't pick a picture: " + e);
+            }
+            Minecraft.getInstance().execute(() -> {
+                choosing = false;
+                add(got);
+            });
+        }, "FOE+ picture chooser");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static List<String> picked() {
+        return dannypx.foe.compat.FileDialog.files("Pictures (PNG, JPG, GIF, BMP)", "png;jpg;jpeg;gif;bmp;PNG;JPG;JPEG");
+    }
+
+    /// Pictures picked in that window, or dropped on the game's: added to the page, and to the report while there's room.
+    void add(List<Path> some) {
+        if (some.isEmpty() || d.sent || d.sending) return;
+        List<Path> asked = some.stream().limit(20).map(p -> p.toAbsolutePath().normalize()).distinct().toList();
+        Util.ioPool().execute(() -> {
+            List<Path> good = asked.stream().filter(ReportSender::isPicture).toList();
+            Minecraft.getInstance().execute(() -> {
+                boolean left = false;
+                for (Path p : good.reversed()) {
+                    // (one of Minecraft's own: that one)
+                    Path one = files.stream().filter(f -> f.toAbsolutePath().normalize().equals(p)).findFirst().orElse(p);
+                    OWN.remove(one);
+                    OWN.addFirst(one);
+                }
+                for (Path p : good) {
+                    Path one = files.stream().filter(f -> f.toAbsolutePath().normalize().equals(p)).findFirst().orElse(p);
+                    if (d.pictures.contains(one)) continue;
+                    if (d.pictures.size() < PICTURES) d.pictures.add(one);
+                    else left = true;
+                }
+                while (OWN.size() > 30) OWN.removeLast();
+                at = 0;
+                second = true;
+                d.why = good.size() < asked.size() ? "Only PNG, JPG, GIF and BMP pictures can be added" : left ? "Four pictures at most: not all of them fit" : null;
+            });
+        });
+    }
 
     private static Path folder() { return Minecraft.getInstance().gameDirectory.toPath().resolve(Screenshot.SCREENSHOT_DIR); }
 
@@ -522,7 +588,7 @@ final class ReportPage implements MenuPage {
             crashed = ReportLog.crashed();
             // (picked, and deleted since)
             List<Path> gone = picked.stream().filter(p -> !Files.exists(p)).toList();
-            if (!gone.isEmpty()) Minecraft.getInstance().execute(() -> { gone.forEach(BUG.pictures::remove); gone.forEach(IDEA.pictures::remove); });
+            if (!gone.isEmpty()) Minecraft.getInstance().execute(() -> { gone.forEach(BUG.pictures::remove); gone.forEach(IDEA.pictures::remove); OWN.removeAll(gone); });
             when = found;
             files = sorted;
             looked = true;
@@ -577,7 +643,7 @@ final class ReportPage implements MenuPage {
         int th = Math.round(tw * PH / (float) PW);
         MAKER.execute(() -> {
             NativeImage made = null;
-            try (var in = Files.newInputStream(f); NativeImage full = NativeImage.read(in)) {
+            try (NativeImage full = ReportSender.read(f)) {
                 // the middle of it, as wide as the page shows them
                 int fw = full.getWidth(), fh = full.getHeight(), cw = Math.min(fw, Math.round(fh * tw / (float) th)), ch = Math.min(fh, Math.round(cw * th / (float) tw));
                 made = shrink(full, (fw - cw) / 2, (fh - ch) / 2, cw, ch, tw, th);

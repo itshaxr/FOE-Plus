@@ -5,4 +5,4 @@ What the O menu's **Report a bug** and **Suggest a feature** send to. It's a [Cl
 - `foe-plus-reports.js`: all of its code. What it needs is at the top of the file; the keys are secrets in the Worker's settings, never in here.
 - `test.mjs`: tries it against a made-up Discord. `npm i miniflare@4`, then `node test.mjs`.
 
-It counts who sent how many (5 an hour and 15 a day each, 150 a day for everyone) by a scrambled form of the internet address, kept for a day at most.
+It counts who sent how many (20 an hour and 60 a day each, 300 a day for everyone) by a scrambled form of the internet address, kept for a day at most.
