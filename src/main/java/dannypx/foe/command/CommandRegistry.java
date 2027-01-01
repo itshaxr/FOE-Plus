@@ -137,6 +137,14 @@ public class CommandRegistry {
                                         .executes(Command.Friend::remove)))
                                 .then(command("list").executes(Command.Friend::list))
                         )
+                        .then(command("report").executes(ctx -> {
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atReport(null, true)));
+                            return 1;
+                        }))
+                        .then(command("suggest").executes(ctx -> {
+                            Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atReport(null, false)));
+                            return 1;
+                        }))
                         // one player's hat and rod the server's way, whatever they set in FOE+
                         .then(command("cosmetics").executes(ctx -> dannypx.foe.handler.store.CosmeticsOff.list())
                                 .then(command("list").executes(ctx -> dannypx.foe.handler.store.CosmeticsOff.list()))
