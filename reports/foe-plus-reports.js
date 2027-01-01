@@ -14,6 +14,9 @@ const KINDS = {
   bug: { forum: "BUGS_FORUM", name: "bugs", color: 0xff6b6b, tags: ["New", "Fixing", "Fixed", "Can't reproduce", ...TOPICS, "Crash", "Other"] },
   idea: { forum: "IDEAS_FORUM", name: "suggestions", color: 0x3fa9f5, tags: ["New", "Planned", "Done", "Not doing", ...TOPICS, "Looks", "Other"] },
 };
+// A forum's tags can't have colors, so the ones that say how far it is have a colored dot.
+const DOTS = { "New": "🔵", "Fixing": "🟡", "Fixed": "🟢", "Can't reproduce": "⚪", "Planned": "🟣", "Done": "🟢", "Not doing": "🔴" };
+const HOME = "https://github.com/itshaxr/FOE-Plus";
 // What the bot is allowed to do: see the channels, post with files, and set up the forums' tags.
 const ALLOWED = (1n << 10n) | (1n << 11n) | (1n << 14n) | (1n << 15n) | (1n << 16n) | (1n << 38n) | (1n << 4n);
 
@@ -63,13 +66,16 @@ async function forum(env, kind) {
   if (!r.ok) return { error: `Discord answered ${r.status} for the ${k.name} forum.` };
   let c = await r.json();
   if (c.type !== 15) return { error: `${k.forum} isn't a forum channel.` };
-  const has = (c.available_tags || []).map((t) => t.name.toLowerCase()), missing = k.tags.filter((t) => !has.includes(t.toLowerCase()));
+  const now = c.available_tags || [], has = now.map((t) => t.name.toLowerCase()), missing = k.tags.filter((t) => !has.includes(t.toLowerCase()));
+  // (one you gave a picture of your own keeps it)
+  const dotless = now.filter((t) => DOTS[t.name] && !t.emoji_id && !t.emoji_name);
   let note = null;
-  if (missing.length) {
-    const room = 20 - has.length;
-    const p = await discord(env, "PATCH", "/channels/" + id, { available_tags: [...c.available_tags, ...missing.slice(0, room).map((name) => ({ name, moderated: false }))] });
+  if (missing.length || dotless.length) {
+    const all = now.map((t) => (dotless.includes(t) ? { ...t, emoji_name: DOTS[t.name] } : t));
+    for (const name of missing.slice(0, 20 - now.length)) all.push({ name, moderated: false, emoji_name: DOTS[name] || null });
+    const p = await discord(env, "PATCH", "/channels/" + id, { available_tags: all });
     if (p.ok) c = await p.json();
-    else note = `It couldn't make the tags (Discord said ${p.status}): give the bot Manage Channels, or make them yourself.`;
+    else if (missing.length) note = `It couldn't make the tags (Discord said ${p.status}): give the bot Manage Channels, or make them yourself.`;
   }
   const out = { id, name: c.name, guild: c.guild_id, needsTag: (c.flags & 16) !== 0, tags: Object.fromEntries((c.available_tags || []).map((t) => [t.name.toLowerCase(), t.id])), note, at: Date.now() };
   if (!note) known.set(kind, out);
@@ -113,10 +119,12 @@ async function report(request, env) {
   return Response.json({ ok: true });
 }
 
+/// The post: what the player wrote, a box with who and what with the pictures in it, and under that the files.
 async function post(env, r, files) {
   const k = KINDS[r.kind], f = await forum(env, r.kind);
   if (f.error) return f;
-  const tags = ["new", String(r.about || "").toLowerCase()].filter((t, i) => i === 0 || k.tags.slice(4).some((x) => x.toLowerCase() === t)).map((t) => f.tags[t]).filter(Boolean);
+  const about = k.tags.slice(4).find((t) => t.toLowerCase() === String(r.about || "").toLowerCase());
+  const tags = [about, "New"].map((t) => t && f.tags[t.toLowerCase()]).filter(Boolean);
   const fields = [];
   const add = (name, value, most = 60) => { const v = line(value, most); if (v) fields.push({ name, value: v, inline: true }); };
   add("Player", r.player, 16);
@@ -125,17 +133,42 @@ async function post(env, r, files) {
   add("Minecraft", r.mc, 20);
   add("HUD style", r.style, 20);
   add("GUI scale", r.scale, 10);
-  const body = {
+  if (r.kind === "idea") add("About", about);
+  const shots = files.filter(([, name]) => name.startsWith("screenshot-")), rest = files.filter((x) => !shots.includes(x));
+  // (boxes with the same link are shown as one, with all their pictures in it)
+  const embeds = [{ url: HOME, color: k.color, fields }];
+  shots.forEach(([, name], i) => { (embeds[i] ||= { url: HOME, color: k.color }).image = { url: "attachment://" + name }; });
+  const res = await discord(env, "POST", `/channels/${f.id}/threads`, packed({
     name: title100(r.title), applied_tags: tags,
-    message: { content: text2000(r.text), embeds: fields.length ? [{ color: k.color, fields }] : [], allowed_mentions: { parse: [] }, attachments: files.map(([, name], id) => ({ id, filename: name })) },
-  };
+    message: { content: text2000(r.text), embeds: embeds.filter((e) => e.image || e.fields?.length), allowed_mentions: { parse: [] }, attachments: shots.map(([, name], id) => ({ id, filename: name })) },
+  }, shots));
+  if (!res.ok) {
+    known.delete(r.kind);   // (a tag was deleted, say: looked up again next time)
+    return { error: `Discord answered ${res.status} to the post: ${(await res.text()).slice(0, 300)}` };
+  }
+  const thread = (await res.json()).id;
+  if (rest.length) await attach(env, thread, rest);
+  return { ok: true, guild: f.guild, thread };
+}
+
+/// The log and the mod list, as small boxes to download. A normal message would unfold them.
+async function attach(env, thread, files) {
+  const attachments = files.map(([, name], id) => ({ id, filename: name }));
+  const to = `/channels/${thread}/messages`, none = { parse: [] };
+  let res = await discord(env, "POST", to, packed({ flags: 1 << 15, allowed_mentions: none, attachments, components: files.map(([, name]) => ({ type: 13, file: { url: "attachment://" + name } })) }, files));
+  if (!res.ok) {
+    console.error(`Discord answered ${res.status} to the files: ${(await res.text()).slice(0, 300)}`);
+    res = await discord(env, "POST", to, packed({ allowed_mentions: none, attachments }, files));
+  }
+  if (!res.ok) console.error(`Discord answered ${res.status} to the files again`);
+}
+
+/// What Discord takes a message with files as.
+function packed(body, files) {
   const form = new FormData();
   form.append("payload_json", JSON.stringify(body));
   files.forEach(([file, name], i) => form.append(`files[${i}]`, file, name));
-  const res = await discord(env, "POST", `/channels/${f.id}/threads`, form);
-  if (res.ok) return { ok: true, guild: f.guild, thread: (await res.json()).id };
-  known.delete(r.kind);   // (a tag was deleted, say: looked up again next time)
-  return { error: `Discord answered ${res.status} to the post: ${(await res.text()).slice(0, 300)}` };
+  return form;
 }
 const title100 = (s) => s.slice(0, 100), text2000 = (s) => s.slice(0, 2000);
 
@@ -202,7 +235,7 @@ async function test(request, env) {
   const full = await tooMany(request, env);
   if (full) return say(429, full);
   for (const kind of ["bug", "idea"]) {
-    const a = await post(env, { kind, title: "Test post, you can delete this", text: "If you can read this, FOE+ can post here.", about: "Other", player: "Test", foe: "test", mc: "test" }, []);
+    const a = await post(env, { kind, title: "Test post, you can delete this", text: "If you can read this, FOE+ can post here.", about: "Other", player: "Test", foe: "test", mc: "test" }, kind === "bug" ? [[new File(["This is where a log goes."], "l"), "latest.log"], [new File(["This is where the mod list goes."], "m"), "mods.txt"]] : []);
     if (a.error) return say(502, `${KINDS[kind].name}: ${a.error}`);
   }
   return say(200, "Sent. Look in both forums.");
