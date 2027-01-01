@@ -1,12 +1,13 @@
 // FOE+ reports: takes the bug reports and suggestions players send from the O menu, and posts each one in your Discord forums.
-// It also keeps when the last Blooming Oasis, Gold Rush and Fish Frenzy were, from what everyone on FOE+ sees.
+// It also keeps when the last Blooming Oasis, Gold Rush and Fish Frenzy were, from what everyone on FOE+ sees,
+// and the setups players share (Share Setup), each under a short code like FOE+K7M4QX.
 //
 // It needs (in this Worker's settings, never in this file):
 //   BOT_TOKEN    Secret   your Discord bot's token
 //   BUGS_FORUM   Secret   the link to your bugs forum
 //   IDEAS_FORUM  Secret   the link to your suggestions forum
 //   LIMITS       KV namespace binding (counts who sent how many, so nobody can flood you)
-//   EVENTS       D1 database binding (the last events; it can start empty, and reports work without it)
+//   EVENTS       D1 database binding (the last events and the shared setups; it can start empty, and reports work without it)
 // Open the Worker's address in a browser to see whether all of it works.
 
 const PER_HOUR = 20, PER_DAY = 60, EVERYONE_PER_DAY = 300;   // reports: from one person, and from everybody together
@@ -30,6 +31,8 @@ export default {
       if (request.method === "GET" && path === "/test") return await test(request, env);
       if (request.method === "POST" && path === "/report") return await report(request, env);
       if (path === "/events" && (request.method === "GET" || request.method === "POST")) return await events(request, env);
+      if (request.method === "POST" && path === "/setup") return await giveSetup(request, env);
+      if (request.method === "GET" && path.startsWith("/setup/")) return await getSetup(request, env, path.slice(7));
       return say(404, "There's nothing here.");
     } catch (e) {
       console.error(e && e.stack || e);
@@ -221,6 +224,9 @@ async function tables(db) {
     "CREATE TABLE IF NOT EXISTS last (kind TEXT PRIMARY KEY, start INTEGER, level INTEGER, place TEXT, n INTEGER)",
     "CREATE TABLE IF NOT EXISTS watch (slot INTEGER, who TEXT, PRIMARY KEY (slot, who))",
     "CREATE TABLE IF NOT EXISTS slots (slot INTEGER PRIMARY KEY)",
+    "CREATE TABLE IF NOT EXISTS setups (code TEXT PRIMARY KEY, hash TEXT UNIQUE, data TEXT, at INTEGER)",
+    "CREATE TABLE IF NOT EXISTS gave (at INTEGER, who TEXT)",
+    "CREATE INDEX IF NOT EXISTS gave_at ON gave (at)",
   ].map((q) => db.prepare(q)));
   made = true;
 }
@@ -260,6 +266,7 @@ async function events(request, env) {
 const tidy = (db, now) => db.batch([
   db.prepare("DELETE FROM seen WHERE start < ?").bind(now - 20 * 60 * MIN),
   db.prepare("DELETE FROM watch WHERE slot < ?").bind(Math.floor(now / SLOT) - 12),
+  db.prepare("DELETE FROM gave WHERE at < ?").bind(now - 20 * 60 * MIN),
   db.prepare("DELETE FROM slots WHERE slot < ?").bind(Math.floor(now / SLOT) - 6 * 24 * 14),
 ]);
 
@@ -342,17 +349,86 @@ async function answer(db, now) {
   return { ok: true, events: out };
 }
 
+// ---- Shared setups ----
+// A setup is kept as the long code it always was, and given a short one to send. They're kept for good: a code someone posted
+// somewhere still works later.
+
+/// Nothing that reads as something else (0 and O, 1 and I and L), and no vowels, so no words come out.
+const LETTERS = "BCDFGHJKMNPQRSTVWXYZ23456789", LONG = 6;
+const MOST_SETUP = 30_000, SETUPS_PER_HOUR = 20, SETUPS_PER_DAY = 1000;   // characters; from one person; from everybody
+
+function shortCode() {
+  let out = "";
+  while (out.length < LONG) for (const b of crypto.getRandomValues(new Uint8Array(12))) if (b < 252 && out.length < LONG) out += LETTERS[b % 28];
+  return out;
+}
+
+/// Whether it's really a setup of FOE+'s: unpacked, and with what one always has.
+async function isSetup(text) {
+  if (!/^FOE\+2:[A-Za-z0-9_-]{20,}$/.test(text)) return false;
+  try {
+    const packed = Uint8Array.from(atob(text.slice(6).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), parts = [];
+    for (let size = 0; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if ((size += value.length) > 300_000) { await reader.cancel(); return false; }
+      parts.push(value);
+    }
+    const o = JSON.parse(await new Blob(parts).text());
+    return !!o && ["b", "m", "p", "c"].every((k) => typeof o[k] === "string") && /^[LHSO]{1,4}$/.test(o.p) && /^\w{1,16}$/.test(o.b);
+  } catch { return false; }
+}
+
+async function giveSetup(request, env) {
+  if (request.headers.get("X-FOE") !== "1") return say(400, "This is only for FOE+.");
+  const db = env.EVENTS;
+  if (!db) return say(503, "Short codes are switched off right now.");
+  const size = Number(request.headers.get("Content-Length"));
+  if (!size) return say(411, "That didn't come with its size.");
+  if (size > MOST_SETUP) return say(413, "That setup is too big for a short code.");
+  const text = (await request.text()).trim();
+  if (text.length > MOST_SETUP || !(await isSetup(text))) return say(400, "That isn't a FOE+ setup.");
+  await tables(db);
+  const now = Date.now(), who = await scrambled(request, env);
+  const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const was = await db.prepare("SELECT code FROM setups WHERE hash = ?").bind(hash).first();
+  if (was) return Response.json({ ok: true, code: was.code });
+  const n = await db.prepare("SELECT COUNT(*) AS n, SUM(who = ? AND at > ?) AS mine FROM gave WHERE at > ?").bind(who, now - 60 * MIN, now - 20 * 60 * MIN).first();
+  if ((n.mine || 0) >= SETUPS_PER_HOUR) return say(429, "You've made a lot of codes. Please wait an hour.");
+  if (n.n >= SETUPS_PER_DAY) return say(429, "Too many codes today. Please try again tomorrow.");
+  for (let i = 0; i < 5; i++) {
+    const code = shortCode();
+    await db.batch([db.prepare("INSERT OR IGNORE INTO setups VALUES (?, ?, ?, ?)").bind(code, hash, text, now), db.prepare("INSERT INTO gave VALUES (?, ?)").bind(now, who)]);
+    // (taken already by another setup: another code; the same setup sent twice at once: the one that was first)
+    const is = await db.prepare("SELECT code FROM setups WHERE hash = ?").bind(hash).first();
+    if (is) return Response.json({ ok: true, code: is.code });
+  }
+  return say(500, "No code could be made. Please try again.");
+}
+
+async function getSetup(request, env, code) {
+  if (request.headers.get("X-FOE") !== "1") return say(400, "This is only for FOE+.");
+  const db = env.EVENTS;
+  if (!db) return say(503, "Short codes are switched off right now.");
+  code = code.toUpperCase();
+  if (code.length !== LONG || [...code].some((c) => !LETTERS.includes(c))) return say(404, "There's no setup with that code.");
+  await tables(db);
+  const is = await db.prepare("SELECT data FROM setups WHERE code = ?").bind(code).first();
+  return is ? Response.json({ ok: true, setup: is.data }) : say(404, "There's no setup with that code.");
+}
+
 /// The page at the Worker's own address: what works and what's still to do. It shows no keys and no links.
 async function status(env) {
   const rows = [];
   const row = (ok, name, text) => rows.push([ok, name, text]);
   row(!!env.LIMITS, "LIMITS", env.LIMITS ? "Connected." : "Missing. Add a KV namespace binding named LIMITS.");
-  if (!env.EVENTS) row(false, "EVENTS", "Missing. Add a D1 database binding named EVENTS: it keeps the last Blooming Oasis, Gold Rush and Fish Frenzy. Reports work without it.");
+  if (!env.EVENTS) row(false, "EVENTS", "Missing. Add a D1 database binding named EVENTS: it keeps the last Blooming Oasis, Gold Rush and Fish Frenzy, and the setups people share. Reports work without it.");
   else try {
     await tables(env.EVENTS);
     const now = Date.now(), e = (await answer(env.EVENTS, now)).events, on = (await env.EVENTS.prepare("SELECT COUNT(DISTINCT who) AS n FROM watch WHERE slot >= ?").bind(Math.floor((now - 5 * MIN) / SLOT)).first()).n;
     const ago = (x) => (x ? `${Math.floor(x.ago / 3_600_000)}h ${Math.floor(x.ago / MIN) % 60}m ago` : "not seen yet");
-    row(true, "EVENTS", `Works. On FOE+ just now: ${on}. Blooming Oasis ${ago(e.oasis)}, Gold Rush ${ago(e.gold)}, Fish Frenzy ${ago(e.frenzy)}.`);
+    row(true, "EVENTS", `Works. On FOE+ just now: ${on}. Blooming Oasis ${ago(e.oasis)}, Gold Rush ${ago(e.gold)}, Fish Frenzy ${ago(e.frenzy)}. Setups shared: ${(await env.EVENTS.prepare("SELECT MAX(rowid) AS n FROM setups").first()).n || 0}.`);
   } catch (x) { row(false, "EVENTS", "It's there, but it doesn't work: " + String(x && x.message || x).slice(0, 200)); }
   let invite = null;
   if (!env.BOT_TOKEN) row(false, "BOT_TOKEN", "Missing. Add it as a secret.");

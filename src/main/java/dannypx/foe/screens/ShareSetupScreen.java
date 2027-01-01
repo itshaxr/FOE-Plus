@@ -22,7 +22,8 @@ import java.util.Set;
  * Share Setup (O → Settings): your setup as a code to send anyone, or someone else's put in from theirs.
  *
  * <p>"Share mine": pick what to share (everything; your FOE+ HUDs; your FOE-R HUDs; your sounds), see what they'll
- * get, and copy the code or save it as a file (for one too long for a Discord message). "Use a code": paste one (the
+ * get, and copy its short code ("FOE+K7M4QX": FOE+'s service keeps the setup under it), or the whole setup as one long
+ * code or a file, which need no service and work in older versions too. "Use a code": paste one (the
  * button, Ctrl+V, or drop its file on the window) and see it before anything changes: whose it is, their screen with
  * their HUDs where they sit in their colours (combined HUDs as the one box they make), and every setting it would
  * change, from what to what, with each part on or off. "Use this setup" keeps your own first, so Undo puts it back.
@@ -39,6 +40,10 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     private SetupShare.Pick pick = SetupShare.Pick.ALL;
     private String code = "";
     private int codeSettings = 0;
+    /// The short codes made since the game started: the setup each is for, and its code.
+    private static final java.util.Map<String, String> MADE = new java.util.HashMap<>();
+    private String same = "";
+    private boolean making = false;
     private SetupShare.Read mineRead = new SetupShare.Read(null, "");
     private List<SetupShare.Box> mineBoxes = List.of();
 
@@ -51,10 +56,23 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     private dannypx.foe.type.HudStyle previewStyle = dannypx.foe.type.HudStyle.FOE_PLUS;
     private int listScroll = 0;
     private String done = "";
+    /// (`done` says what went wrong)
+    private boolean failed = false;
+    /// The short code being looked up (null: none).
+    private String looking = null;
+    private String first = null;
 
     public ShareSetupScreen(Screen parent) {
         super(Component.literal("Share Setup"));
         this.parent = parent;
+    }
+
+    /// Opened with someone's code (/foe setup CODE).
+    public static ShareSetupScreen with(String code) {
+        ShareSetupScreen s = new ShareSetupScreen(null);
+        s.tab = 1;
+        s.first = code;
+        return s;
     }
 
     //region Layout
@@ -103,6 +121,12 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
                 tab == 0 ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { tab = 0; rebuildWidgets(); }));
         addRenderableWidget(new SoundsScreen.Flat(px + 14 + t1, py + 40, t2, 16, Component.literal("Use a code"),
                 tab == 1 ? SoundsScreen.Look.MAIN : SoundsScreen.Look.NORMAL, b -> { tab = 1; rebuildWidgets(); }));
+        if (first != null) {
+            String code = first;
+            first = null;
+            take(code);   // (which makes the buttons again)
+            return;
+        }
         if (tab == 0) initMine();
         else initUse();
     }
@@ -119,18 +143,63 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
             y += 21;
         }
         int rx = px + 10 + 214;
-        int cw = SoundsScreen.fit("Copy code"), sw = SoundsScreen.fit("Save as file");
-        addRenderableWidget(new SoundsScreen.Flat(rx + 8, py + TOP + 66, cw, 16, Component.literal("Copy code"), true, b -> {
-            minecraft.keyboardHandler.setClipboard(code);
-            FoeChat.info("Setup code copied (" + String.format(Locale.ROOT, "%,d", code.length()) + " characters)", FoeChat.GREEN);
-        }));
-        addRenderableWidget(new SoundsScreen.Flat(rx + 12 + cw, py + TOP + 66, sw, 16, Component.literal("Save as file"), false, b -> saveFile(),
-                "For a code too long for one Discord message: send the file instead"));
+        int cw = SoundsScreen.fit("Copy code"), lw = SoundsScreen.fit("Copy long code"), sw = SoundsScreen.fit("Save as file");
+        var copy = new SoundsScreen.Flat(rx + 8, py + TOP + 66, cw, 16, Component.literal("Copy code"), true, b -> copyShort());
+        copy.active = !making;
+        addRenderableWidget(copy);
+        addRenderableWidget(new SoundsScreen.Flat(rx + 12 + cw, py + TOP + 66, lw, 16, Component.literal("Copy long code"), false, b -> copyLong(),
+                "Your whole setup in the code itself (" + String.format(Locale.ROOT, "%,d", code.length()) + " characters). For someone on an older FOE+, or to keep somewhere of your own"));
+        addRenderableWidget(new SoundsScreen.Flat(rx + 16 + cw + lw, py + TOP + 66, sw, 16, Component.literal("Save as file"), false, b -> saveFile(),
+                "The long code as a file, as it can be too long for one Discord message"));
         undoButton();
+    }
+
+    private void copyLong() {
+        minecraft.keyboardHandler.setClipboard(code);
+        failed = false;
+        done = "Long code copied (" + String.format(Locale.ROOT, "%,d", code.length()) + " characters)";
+        FoeChat.info("Long setup code copied (" + String.format(Locale.ROOT, "%,d", code.length()) + " characters)", FoeChat.GREEN);
+    }
+
+    /// Your short code, made the first time it's asked for.
+    private void copyShort() {
+        String have = MADE.get(same);
+        if (have != null) {
+            copied(have);
+            return;
+        }
+        making = true;
+        failed = false;
+        done = "";
+        String what = same, setup = code;
+        dannypx.foe.handler.io.SetupCodes.give(setup, (got, why) -> {
+            making = false;
+            if (got != null) MADE.put(what, got);
+            // (closed since, or something else picked: nothing's put on your clipboard behind your back)
+            if (minecraft.screen != this) return;
+            if (what.equals(same)) {
+                if (got != null) copied(got);
+                else {
+                    done = why;
+                    failed = true;
+                }
+            }
+            rebuildWidgets();
+        });
+        rebuildWidgets();
+    }
+
+    private void copied(String got) {
+        String shown = dannypx.foe.handler.io.SetupCodes.shown(got);
+        minecraft.keyboardHandler.setClipboard(shown);
+        failed = false;
+        done = "Copied";
+        FoeChat.info("Setup code " + shown + " copied", FoeChat.GREEN);
     }
 
     private void refreshCode() {
         code = SetupShare.code(pick);
+        same = SetupShare.sameness(pick);
         mineRead = SetupShare.decode(code);
         int n = 0;
         if (mineRead.ok()) {
@@ -221,6 +290,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         addRenderableWidget(new SoundsScreen.Flat(px + 10, py + ph - 24, w, 16, Component.literal(label), SoundsScreen.Look.DANGER, b ->
                 minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes -> {
                     if (yes && SetupShare.undo()) {
+                        failed = false;
                         done = "Your setup is back as it was";
                         FoeChat.info("Your setup is back as it was before the code", FoeChat.GREEN);
                         recount();
@@ -239,7 +309,25 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
 
     /// A code from the clipboard, a dropped file or Ctrl+V.
     private void take(String text) {
+        looking = null;
+        failed = false;
         read = SetupShare.decode(text == null ? "" : text);
+        String small = read.ok() || text == null || text.contains("FOE+2:") || text.contains("FOE+1:") ? null : dannypx.foe.handler.io.SetupCodes.find(text);
+        if (small != null) {
+            // a short one: its setup is fetched, then read just like a long one
+            looking = small;
+            read = new SetupShare.Read(null, "");
+            dannypx.foe.handler.io.SetupCodes.get(small, (setup, why) -> {
+                // (another one put in since, or closed)
+                if (!small.equals(looking) || minecraft.screen != this) return;
+                looking = null;
+                if (setup != null) take(setup);
+                else {
+                    read = new SetupShare.Read(null, why);
+                    rebuildWidgets();
+                }
+            });
+        }
         done = "";
         chosen.clear();
         if (read.ok()) {
@@ -308,7 +396,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         super.render(g, mouseX, mouseY, delta);
         if (tab == 1) tip = renderUse(g, mouseX, mouseY);
         if (!done.isEmpty())
-            g.drawString(font, done, px + pw - 10 - font.width(done) - (tab == 1 && read.ok() ? SoundsScreen.fit("Use this setup") + 8 : 0), py + ph - 20, SoundsScreen.GREEN, false);
+            g.drawString(font, done, px + pw - 10 - font.width(done) - (tab == 1 && read.ok() ? SoundsScreen.fit("Use this setup") + 8 : 0), py + ph - 20, failed ? RED : SoundsScreen.GREEN, false);
         if (tip != null) {
             List<FormattedCharSequence> lines = new ArrayList<>();
             for (Component c : tip) lines.add(c.getVisualOrderText());
@@ -329,15 +417,11 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
         g.drawString(font, "YOUR CODE", x + 8, y + 6, SoundsScreen.FAINT, false);
         SoundsScreen.card(g, x + 8, y + 18, w - 16, 16, 0xFF0F151D);
         SoundsScreen.outline(g, x + 8, y + 18, w - 16, 16, SoundsScreen.LINE);
-        g.drawString(font, font.plainSubstrByWidth(code, w - 32) + "…", x + 13, y + 22, SoundsScreen.DIM, false);
-        boolean tooLong = code.length() > 1900;
-        String size = String.format(Locale.ROOT, "%,d characters  ·  %d changed setting%s", code.length(), codeSettings, codeSettings == 1 ? "" : "s");
-        g.drawString(font, size, x + 8, y + 40, tooLong ? SoundsScreen.GOLD : SoundsScreen.DIM, false);
-        if (tooLong) {
-            String say = "Too long for one Discord message: send the file";
-            for (String shorter : new String[]{"Too long for Discord: send the file", "Too long: send the file"}) if (font.width(say) > w - 16) say = shorter;
-            g.drawString(font, say, x + 8, y + 51, SoundsScreen.GOLD, false);
-        }
+        String have = MADE.get(same);
+        if (have != null) g.drawString(font, Component.literal(dannypx.foe.handler.io.SetupCodes.shown(have)).withStyle(ChatFormatting.BOLD), x + 13, y + 22, SoundsScreen.TXT, false);
+        else g.drawString(font, making ? "Making your code..." : "Press Copy code to get a short one", x + 13, y + 22, SoundsScreen.DIM, false);
+        g.drawString(font, codeSettings + " changed setting" + (codeSettings == 1 ? "" : "s"), x + 8, y + 40, SoundsScreen.DIM, false);
+        g.drawString(font, "Anyone with the code can use it. FOE+ keeps it online, so it works later too.", x + 8, y + 51, SoundsScreen.DIM, false);
 
         int[] pv = minePreview();
         g.drawString(font, pick == SetupShare.Pick.SOUNDS ? "SOUNDS ONLY: NO HUDS IN THIS CODE" : "WHAT THEY'LL SEE", pv[0], pv[1] - 11, SoundsScreen.FAINT, false);
@@ -347,7 +431,7 @@ public class ShareSetupScreen extends Screen implements MenuScale.Fits {
     private List<Component> renderUse(GuiGraphics g, int mouseX, int mouseY) {
         int x = px + 10;
         if (!read.ok()) {
-            String msg = read.error() == null || read.error().isEmpty()
+            String msg = looking != null ? "Getting " + dannypx.foe.handler.io.SetupCodes.shown(looking) + "..." : read.error() == null || read.error().isEmpty()
                     ? "Copy someone's code, then press Paste code (or Ctrl+V). A .txt file with a code can be dropped here too."
                     : read.error();
             int y = py + TOP + 30;
