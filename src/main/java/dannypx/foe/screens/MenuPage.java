@@ -23,6 +23,9 @@ interface MenuPage {
     /// Gives it its room in the menu (and the row along its foot), and returns its text boxes to add to the screen.
     List<EditBox> place(Font font, int x, int y, int w, int h, int footY);
 
+    /// Its other widgets, after `place`.
+    default List<net.minecraft.client.gui.components.AbstractWidget> more() { return List.of(); }
+
     /// Everything but the text boxes themselves (widgets, drawn after this).
     void draw(GuiGraphicsExtractor g, int mouseX, int mouseY);
 

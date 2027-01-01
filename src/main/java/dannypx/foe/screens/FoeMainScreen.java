@@ -261,6 +261,10 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 for (Section s : Section.values()) if (s != Section.HOME) for (Switch w : switches(s))
                     if (found(w.name(), w.desc() + " " + w.words(), q, pass) && seen.add(w.name())) out.add(asCard(s, w));
             }
+            for (boolean bug : new boolean[]{true, false}) {
+                Entry e = new Entry(Section.HOME, bug ? "Report a bug" : "Suggest a feature", bug ? "reportbug" : "suggest", bug ? "Tell the FOE+ team what went wrong." : "Tell the FOE+ team what you'd like.", bug ? "issue problem broken crash feedback help screenshot log" : "idea feedback wish request", null, () -> open(new ReportPage(bug), Section.HOME), false);
+                if (found(e.name(), e.desc() + " " + e.words(), q, 1)) out.add(e);
+            }
             out.add(new Entry(Section.SETTINGS, "Look in every setting", "search", "Search all of FOE+'s options for \"" + query.trim() + "\".", "", null,
                     () -> to(FoeSettingsScreen.searching(this, query.trim())), false));
             return out;
@@ -391,8 +395,10 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         if (page() != null) {
             maxScroll = 0;
             for (EditBox b : page().place(font, cx, bodyY, cw, bodyH, wy + wh - 6 - FOOT)) shown.add(addRenderableWidget(b));
+            for (net.minecraft.client.gui.components.AbstractWidget more : page().more()) shown.add(addRenderableWidget(more));
             return;
         }
+        tellUs();
         if (showsFriends()) {
             maxScroll = 0;
             shown.add(addRenderableWidget(friends.place(font, cx, bodyY, cw, bodyH)));
@@ -434,6 +440,19 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         if (section == Section.HOME && bodyY + bodyH - 20 >= top)
             shown.add(addRenderableWidget(new Link(sx + 9, bodyY + bodyH - 18, SIDE_W - 18, 12, "What's new in " + version(), () -> to(new ChangelogScreen(this)))));
         if (section == Section.FISHING) variants = variantTotals();
+    }
+
+    /// How wide the buttons beside Done are together (0: a page has the foot to itself).
+    private int tellW = 0;
+
+    /// Report a bug and Suggest a feature, beside Done on every section. Shorter words in a narrow window.
+    private void tellUs() {
+        String bug = "Report a bug", idea = "Suggest a feature";
+        if (cw < 440) { bug = "Bug"; idea = "Idea"; }
+        int iw = font.width(idea) + 31, bw = font.width(bug) + 31, x = cx + cw - 64 - 6 - iw, y = wy + wh - 6 - FOOT;
+        shown.add(addRenderableWidget(new TellUs(x, y, iw, idea, "suggest", () -> open(new ReportPage(false), Section.HOME))));
+        shown.add(addRenderableWidget(new TellUs(x - 6 - bw, y, bw, bug, "reportbug", () -> open(new ReportPage(true), Section.HOME))));
+        tellW = iw + bw + 18;
     }
 
     static String version() {
@@ -535,6 +554,17 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     public static FoeMainScreen atPets3D(Screen parent) {
         FoeMainScreen s = new FoeMainScreen(parent);
         return s.at(s.pets3d, Section.LOOK);
+    }
+
+    /// Report a bug, or Suggest a feature.
+    public static FoeMainScreen atReport(Screen parent, boolean bug) {
+        FoeMainScreen s = new FoeMainScreen(parent);
+        return s.at(new ReportPage(bug), Section.HOME);
+    }
+
+    /// Whether that's what's shown now.
+    boolean showsReport(boolean bug) {
+        return page() instanceof ReportPage r && r.isBug() == bug;
     }
 
     private FoeMainScreen at(MenuPage p, Section in) {
@@ -872,7 +902,9 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
                 : section == Section.HOME ? "Click a star to take a card off Home" : "Click a star to put a card on Home";
         Component says = p != null ? p.hint() : showsFriends() ? friends.hint() : Component.literal(hint).withColor(DIM);
         int color = says.getStyle().getColor() == null ? DIM : 0xFF000000 | says.getStyle().getColor().getValue();
-        g.text(font, font.plainSubstrByWidth(says.getString(), p != null ? p.footRoom() : cw - 72), cx, wy + wh - 6 - FOOT + 6, color, false);
+        int footRoom = p != null ? p.footRoom() : cw - 72 - tellW;
+        // (beside the two buttons only when all of it fits)
+        if (p != null || font.width(says) <= footRoom) g.text(font, font.plainSubstrByWidth(says.getString(), footRoom), cx, wy + wh - 6 - FOOT + 6, color, false);
         super.extractRenderState(g, mouseX, mouseY, delta);
     }
 
@@ -1213,6 +1245,24 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             boolean hot = isHoveredOrFocused();
             g.text(font, getMessage(), getX(), getY() + 2, hot ? 0xFFFFFFFF : ACCENT, false);
             if (hot) g.fill(getX(), getY() + 11, getX() + font.width(getMessage()), getY() + 12, 0xFFFEFEFE);
+        }
+    }
+
+    /// A way to tell the FOE+ team something: its picture and its words.
+    private static final class TellUs extends Button {
+        private final String icon;
+
+        TellUs(int x, int y, int w, String text, String icon, Runnable open) {
+            super(x, y, w, FOOT, Component.literal(text), b -> open.run(), DEFAULT_NARRATION);
+            this.icon = icon;
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+            boolean hot = isHoveredOrFocused();
+            box(g, getX(), getY(), width, height, hot ? ACCENT : 0xFF2D4C6A, hot ? 0xFF1B3450 : 0xFF14283F);
+            picture(g, icon, getX() + 4, getY() + 2, 16);
+            g.text(Minecraft.getInstance().font, getMessage(), getX() + 24, getY() + 7, hot ? 0xFFFEFEFE : TITLE, false);
         }
     }
 

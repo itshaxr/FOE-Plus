@@ -77,6 +77,8 @@ final class MenuItems {
         put("world", Items.GRASS_BLOCK);
         put("keybinds", Items.TRIAL_KEY);
         put("sounds", Items.MUSIC_DISC_CAT);
+        put("reportbug", Items.SPIDER_SPAWN_EGG);
+        put("suggest", Items.WRITABLE_BOOK);
         put("share", Items.WRITTEN_BOOK);
         put("triggers", Items.TRIPWIRE_HOOK);
         put("changelog", Items.PAPER);
