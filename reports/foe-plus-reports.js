@@ -1,10 +1,12 @@
 // FOE+ reports: takes the bug reports and suggestions players send from the O menu, and posts each one in your Discord forums.
+// It also keeps when the last Blooming Oasis, Gold Rush and Fish Frenzy were, from what everyone on FOE+ sees.
 //
 // It needs (in this Worker's settings, never in this file):
 //   BOT_TOKEN    Secret   your Discord bot's token
 //   BUGS_FORUM   Secret   the link to your bugs forum
 //   IDEAS_FORUM  Secret   the link to your suggestions forum
 //   LIMITS       KV namespace binding (counts who sent how many, so nobody can flood you)
+//   EVENTS       D1 database binding (the last events; it can start empty, and reports work without it)
 // Open the Worker's address in a browser to see whether all of it works.
 
 const PER_HOUR = 20, PER_DAY = 60, EVERYONE_PER_DAY = 300;   // reports: from one person, and from everybody together
@@ -27,6 +29,7 @@ export default {
       if (request.method === "GET" && path === "/") return await status(env);
       if (request.method === "GET" && path === "/test") return await test(request, env);
       if (request.method === "POST" && path === "/report") return await report(request, env);
+      if (path === "/events" && (request.method === "GET" || request.method === "POST")) return await events(request, env);
       return say(404, "There's nothing here.");
     } catch (e) {
       console.error(e && e.stack || e);
@@ -198,11 +201,159 @@ async function tooMany(request, env) {
   return null;
 }
 
+// ---- The last events ----
+// Everybody's FOE+ says when one started as it saw it, and asks every few minutes. An event counts once enough of those who
+// are on have said the same (two at the very least), so nobody can make one up by themselves.
+
+const MIN = 60_000;
+/// How long each lasts at most: another can't start before that.
+const LASTS = { oasis: 16 * MIN, gold: 16 * MIN, frenzy: 60 * MIN };
+const SLOT = 10 * MIN, ASKS = 12, SHARE = 0.25;
+/// How sure a start is: 2 seen starting (or its time left told), 1 worked out from its end, 0 only that it was on then.
+const SAME = 2 * MIN;
+
+let made = false;
+async function tables(db) {
+  if (made) return;
+  await db.batch([
+    "CREATE TABLE IF NOT EXISTS seen (kind TEXT, who TEXT, start INTEGER, level INTEGER, place TEXT, PRIMARY KEY (kind, who, start))",
+    "CREATE INDEX IF NOT EXISTS seen_start ON seen (kind, start)",
+    "CREATE TABLE IF NOT EXISTS last (kind TEXT PRIMARY KEY, start INTEGER, level INTEGER, place TEXT, n INTEGER)",
+    "CREATE TABLE IF NOT EXISTS watch (slot INTEGER, who TEXT, PRIMARY KEY (slot, who))",
+    "CREATE TABLE IF NOT EXISTS slots (slot INTEGER PRIMARY KEY)",
+  ].map((q) => db.prepare(q)));
+  made = true;
+}
+
+/// Who's asking, scrambled: it's only ever compared, and gone in a day.
+async function scrambled(request, env) {
+  let ip = request.headers.get("CF-Connecting-IP") || "?";
+  if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");   // (one home has many of the long ones)
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("events" + (env.BOT_TOKEN || "") + ip)));
+  return [...hash.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function events(request, env) {
+  if (request.headers.get("X-FOE") !== "1") return say(400, "This is only for FOE+.");
+  const db = env.EVENTS;
+  if (!db) return say(503, "Event times are switched off right now.");
+  await tables(db);
+  const now = Date.now(), who = await scrambled(request, env);
+  if (request.method === "POST") {
+    if (Number(request.headers.get("Content-Length") || 0) > 500) return say(413, "That's too big.");
+    let e;
+    try { e = JSON.parse((await request.text()).slice(0, 500)); } catch { e = null; }
+    const last = e && typeof e.kind === "string" && Object.hasOwn(LASTS, e.kind) ? LASTS[e.kind] : 0;
+    // (how long ago, not when: no two computers' clocks agree)
+    if (!last || !Number.isFinite(e.ago) || e.ago < 0 || e.ago > last + 5 * MIN || ![0, 1, 2].includes(e.level)) return say(400, "That couldn't be read.");
+    const place = e.kind === "frenzy" && /^[A-Za-z' ]{3,30}$/.test(e.place || "") ? e.place : "";
+    const error = await see(db, who, e.kind, Math.round(now - e.ago), e.level, place, now);
+    if (error) return say(429, error);
+  }
+  // who's on: so it's known how many could have seen an event, and when nobody could (one only asking doesn't count)
+  const slot = Math.floor(now / SLOT);
+  if (!new URL(request.url).searchParams.has("look")) await db.batch([db.prepare("INSERT OR IGNORE INTO watch VALUES (?, ?)").bind(slot, who), db.prepare("INSERT OR IGNORE INTO slots VALUES (?)").bind(slot)]);
+  if (Math.random() < 0.02) await tidy(db, now);
+  return Response.json(await answer(db, now), { headers: { "Cache-Control": "no-store" } });
+}
+
+const tidy = (db, now) => db.batch([
+  db.prepare("DELETE FROM seen WHERE start < ?").bind(now - 20 * 60 * MIN),
+  db.prepare("DELETE FROM watch WHERE slot < ?").bind(Math.floor(now / SLOT) - 12),
+  db.prepare("DELETE FROM slots WHERE slot < ?").bind(Math.floor(now / SLOT) - 6 * 24 * 14),
+]);
+
+/// Two at different places aren't the same one.
+const here = (a, b) => !a || !b || a === b;
+
+/// One player's word for when an event started. One each: a surer one takes the place of their first.
+async function see(db, who, kind, start, level, place, now) {
+  const near = LASTS[kind] - 3 * MIN;
+  const mine = (await db.prepare("SELECT start, level, place FROM seen WHERE kind = ? AND who = ? AND start > ?").bind(kind, who, now - 24 * 60 * MIN).all()).results;
+  const same = mine.find((m) => Math.abs(m.start - start) < near && here(m.place, place));
+  if (same) {
+    if (same.level >= level) return null;
+    await db.prepare("DELETE FROM seen WHERE kind = ? AND who = ? AND start = ?").bind(kind, who, same.start).run();
+  } else if (mine.filter((m) => m.start > now - 6 * 60 * MIN).length >= ASKS) return "That's a lot of events.";
+  await db.prepare("INSERT OR REPLACE INTO seen VALUES (?, ?, ?, ?, ?)").bind(kind, who, start, level, place).run();
+  await settle(db, kind, now);
+  return null;
+}
+
+const middle = (a) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)];
+const most = (a) => { const n = {}; let best = ""; for (const x of a) if (x) { n[x] = (n[x] || 0) + 1; if (!best || n[x] > n[best]) best = x; } return best; };
+
+/// Looks at what everyone's said lately, and keeps the newest event they agree on (and a newer one they don't yet, apart).
+async function settle(db, kind, now) {
+  const last = LASTS[kind], near = last - 3 * MIN;
+  const rows = (await db.prepare("SELECT who, start, level, place FROM seen WHERE kind = ? AND start > ? ORDER BY start").bind(kind, now - 2 * last).all()).results;
+  const groups = [];
+  for (const r of rows) if (r.level > 0) {
+    const g = groups.at(-1);
+    if (g && r.start - g[0].start <= SAME) g.push(r); else groups.push([r]);
+  }
+  const found = groups.map((g) => {
+    const level = Math.max(...g.map((r) => r.level)), start = middle(g.filter((r) => r.level === level).map((r) => r.start));
+    // (those who only saw that it was on then are for it too)
+    const on = rows.filter((r) => r.level === 0 && r.start >= start - MIN && r.start <= start + last + MIN);
+    return { start, level, place: most(g.concat(on).map((r) => r.place)), n: new Set(g.concat(on).map((r) => r.who)).size };
+  });
+  const loose = rows.filter((r) => r.level === 0 && !found.some((f) => r.start >= f.start - MIN && r.start <= f.start + last + MIN));
+  if (loose.length) {
+    const from = loose[0].start, g = loose.filter((r) => r.start < from + last);
+    found.push({ start: from, level: 0, place: most(g.map((r) => r.place)), n: new Set(g.map((r) => r.who)).size });
+  }
+  if (!found.length) return;
+  found.sort((a, b) => b.start - a.start);
+  const slots = [Math.floor((now - 5 * MIN) / SLOT), Math.floor(now / SLOT)];
+  const on = (await db.prepare("SELECT COUNT(DISTINCT who) AS n FROM watch WHERE slot IN (?, ?)").bind(...slots).first()).n;
+  const need = Math.max(2, Math.ceil(on * SHARE));
+  const keep = (key, e) => db.prepare("INSERT OR REPLACE INTO last VALUES (?, ?, ?, ?, ?)").bind(key, e.start, e.level, e.place, e.n);
+  let was = await db.prepare("SELECT start, level, place, n FROM last WHERE kind = ?").bind(kind).first();
+  const sure = found.find((e) => e.n >= need);
+  if (sure) {
+    const same = was && Math.abs(was.start - sure.start) < near && here(was.place, sure.place);
+    if (!was || (same ? sure.level > was.level || (sure.level === was.level && sure.n >= was.n) : sure.start > was.start)) {
+      await keep(kind, sure).run();
+      was = sure;
+    }
+  }
+  const maybe = found.filter((e) => e !== sure && (!was || e.start > was.start + (here(was.place, e.place) ? near : 0))).sort((a, b) => b.n - a.n)[0];
+  if (maybe) await keep(kind + "?", maybe).run();
+  else await db.prepare("DELETE FROM last WHERE kind = ?").bind(kind + "?").run();
+}
+
+/// What FOE+ is told: how long ago each was, and whether one since then could have gone by with nobody on.
+async function answer(db, now) {
+  const all = (await db.prepare("SELECT kind, start, level, place, n FROM last").all()).results, out = {};
+  const from = Math.min(now, ...all.filter((e) => LASTS[e.kind]).map((e) => e.start));
+  const first = Math.max(Math.floor(from / SLOT), Math.floor(now / SLOT) - 6 * 24);
+  const slots = all.length ? new Set((await db.prepare("SELECT slot FROM slots WHERE slot >= ?").bind(first).all()).results.map((r) => r.slot)) : new Set();
+  for (const e of all) {
+    const kind = e.kind.replace("?", ""), ago = Math.max(0, now - e.start);
+    if (e.kind !== kind && now - e.start > 24 * 60 * MIN) continue;   // (nobody else ever said so)
+    out[e.kind] = { ago, level: e.level, n: e.n };
+    if (e.place) out[e.kind].place = e.place;
+    if (e.kind !== kind) continue;
+    let run = 0, longest = 0;
+    for (let s = Math.max(first, Math.ceil((e.start + LASTS[kind]) / SLOT)); s < Math.floor(now / SLOT); s++) { run = slots.has(s) ? 0 : run + 1; longest = Math.max(longest, run); }
+    if (longest * SLOT >= LASTS[kind] || ago > 24 * 60 * MIN) out[e.kind].missed = true;
+  }
+  return { ok: true, events: out };
+}
+
 /// The page at the Worker's own address: what works and what's still to do. It shows no keys and no links.
 async function status(env) {
   const rows = [];
   const row = (ok, name, text) => rows.push([ok, name, text]);
   row(!!env.LIMITS, "LIMITS", env.LIMITS ? "Connected." : "Missing. Add a KV namespace binding named LIMITS.");
+  if (!env.EVENTS) row(false, "EVENTS", "Missing. Add a D1 database binding named EVENTS: it keeps the last Blooming Oasis, Gold Rush and Fish Frenzy. Reports work without it.");
+  else try {
+    await tables(env.EVENTS);
+    const now = Date.now(), e = (await answer(env.EVENTS, now)).events, on = (await env.EVENTS.prepare("SELECT COUNT(DISTINCT who) AS n FROM watch WHERE slot >= ?").bind(Math.floor((now - 5 * MIN) / SLOT)).first()).n;
+    const ago = (x) => (x ? `${Math.floor(x.ago / 3_600_000)}h ${Math.floor(x.ago / MIN) % 60}m ago` : "not seen yet");
+    row(true, "EVENTS", `Works. On FOE+ just now: ${on}. Blooming Oasis ${ago(e.oasis)}, Gold Rush ${ago(e.gold)}, Fish Frenzy ${ago(e.frenzy)}.`);
+  } catch (x) { row(false, "EVENTS", "It's there, but it doesn't work: " + String(x && x.message || x).slice(0, 200)); }
   let invite = null;
   if (!env.BOT_TOKEN) row(false, "BOT_TOKEN", "Missing. Add it as a secret.");
   else {

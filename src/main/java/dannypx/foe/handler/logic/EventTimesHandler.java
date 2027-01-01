@@ -172,13 +172,21 @@ public class EventTimesHandler {
         }
         m = OASIS.matcher(text);
         if (m.matches()) {
-            if (ENDED.matcher(text).find()) oasis.ended();
-            else oasis.started(m.group(1) == null ? -1 : parseDuration(m.group(1)), now);
+            if (ENDED.matcher(text).find()) {
+                oasis.ended();
+                LastEvents.ended(LastEvents.Kind.OASIS, "", now);
+            } else {
+                long left = m.group(1) == null ? -1 : parseDuration(m.group(1));
+                oasis.started(left, now);
+                LastEvents.on(LastEvents.Kind.OASIS, announcement(text), left, "", now);
+            }
             return ours && inOurAnswer && !announcement(text);
         }
         m = GOLD_RUSH.matcher(text);
         if (m.matches()) {
             onGoldRush(m.group(1), now);
+            if (ENDED.matcher(text).find()) LastEvents.ended(LastEvents.Kind.GOLD, "", now);
+            else LastEvents.on(LastEvents.Kind.GOLD, announcement(text), -1, "", now);
             return ours && inOurAnswer && !announcement(text);
         }
         // Inside our own answer: blank lines, and other event lines ("FABLED » ..."), which are
@@ -224,6 +232,7 @@ public class EventTimesHandler {
         if (ENDED.matcher(body).find()) {
             // only the frenzy we know of (or any, when the line names no place)
             if (place == null || name.equalsIgnoreCase(frenzyLocation) || frenzyLocation.isEmpty()) {
+                LastEvents.ended(LastEvents.Kind.FRENZY, place == null ? frenzyLocation : name, now);
                 frenzyEndsAt = 0L;
                 frenzyLocation = "";
                 // the server said it's over: its stats line now, not after the wait for an event blinking off
@@ -235,7 +244,10 @@ public class EventTimesHandler {
         Matcher time = BRACKETS.matcher(body);
         String left = null;
         while (time.find()) if (parseDuration(time.group(1)) > 0) left = time.group(1);
-        onFrenzy(place == null ? (frenzyLocation.isEmpty() ? "Unknown" : frenzyLocation) : name, left, now);
+        String at = place == null ? (frenzyLocation.isEmpty() ? "Unknown" : frenzyLocation) : name;
+        onFrenzy(at, left, now);
+        // ("is active at ..." with no time says nothing about when it began)
+        LastEvents.on(LastEvents.Kind.FRENZY, announcement(body), left == null ? -1 : parseDuration(left), at, now);
     }
 
     /// A frenzy at {@code location}: with "23m 44s" left as /events says, or the full hour when

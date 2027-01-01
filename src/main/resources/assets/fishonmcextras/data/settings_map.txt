@@ -175,7 +175,10 @@ S In chat|1
 alertChat|Chat lines|Off: none of them write in chat.
 alertChatTeleport|Teleport button on them|.
 L sounds|Alert sounds|Sounds|Every alert has its own sound there.
-P timers|Timers|timer|showTimersPanel|timersPanelGroup|moon tackle shop cosmetic store vote|Moon, shops and votes. Pick which ones in Items, under Inventory.
+P timers|Timers|timer|showTimersPanel|timersPanelGroup|moon tackle shop cosmetic store vote last blooming oasis gold rush fish frenzy|Moon, shops and votes. Pick which ones in Items, under Inventory.
+S Last events|1
+timersLastEvents|Last Oasis, Gold Rush and Frenzy|How long ago each one started, from what everyone on FOE+ sees. /foe last says it in chat.
+eventsShareTimes|Help keep these times|Tells FOE+ when one starts and where. No names, no chat.
 P christmas|Christmas Event|christmas|showSeasonEventPanel|seasonEventPanelGroup|season event candy cane tier missions|Your points, rewards and missions from /event.
 S What it shows|1
 seasonEventCandy|Your Candy Canes|Unique and total, kept up as you catch.

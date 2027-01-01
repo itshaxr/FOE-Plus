@@ -1043,6 +1043,14 @@ public class HUDConfig extends Config {
     /// Old: whether the Timers showed the community catches (now its own HUD, inside the Timers to start with).
     public ValidatedBoolean timersShowCommunity = new ValidatedBoolean(true);
 
+    @Name("Timers: Last Blooming Oasis, Gold Rush and Fish Frenzy")
+    @Desc("§7How long ago each one last started, from what everyone on FOE+ sees. /foe last says it in chat")
+    public ValidatedBoolean timersLastEvents = new ValidatedBoolean(false);
+
+    @Name("Share when events start")
+    @Desc("§7Tells FOE+'s service when a Blooming Oasis, Gold Rush or Fish Frenzy starts: which one, when, and where the frenzy is. No names and no chat")
+    public ValidatedBoolean eventsShareTimes = new ValidatedBoolean(true);
+
     @Name("X Position in %")
     public ValidatedInt timersPanelXPosition = new ValidatedInt(1, 100, 0, ValidatedNumber.WidgetType.SLIDER);
 

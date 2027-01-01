@@ -56,7 +56,15 @@ public class TimersPanelElement extends PanelElement {
         // the timers, then the community catches under a line; your crew and friends have their own panel
         CrewPanelElement.splitOnce();
         // the community catches are their own HUD now (inside this one to start with: see HudCombine)
-        return TimersCrewBox.timers();
+        return withLast(TimersCrewBox.timers(), false);
+    }
+
+    /// The timers, then how long ago the last Blooming Oasis, Gold Rush and Fish Frenzy were (off unless turned on).
+    private static List<Component> withLast(List<Component> timers, boolean example) {
+        if (!Configs.hudConfig.timersLastEvents.get()) return timers;
+        List<Component> out = new ArrayList<>(timers);
+        out.addAll(example ? dannypx.foe.handler.logic.LastEvents.example() : dannypx.foe.handler.logic.LastEvents.hud());
+        return out;
     }
 
     /// Package-private for tests: the timers, a line, then the community catches (no line when either is missing).
@@ -71,6 +79,6 @@ public class TimersPanelElement extends PanelElement {
 
     @Override
     protected List<Component> previewLines() {
-        return TimersCrewBox.timers();
+        return withLast(TimersCrewBox.timers(), true);
     }
 }

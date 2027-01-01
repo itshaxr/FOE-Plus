@@ -141,6 +141,8 @@ public class CommandRegistry {
                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atReport(null, true)));
                             return 1;
                         }))
+                        // how long ago the last Blooming Oasis, Gold Rush and Fish Frenzy started
+                        .then(command("last").executes(ctx -> dannypx.foe.handler.logic.LastEvents.command()))
                         .then(command("suggest").executes(ctx -> {
                             Minecraft.getInstance().schedule(() -> Minecraft.getInstance().setScreen(dannypx.foe.screens.FoeMainScreen.atReport(null, false)));
                             return 1;

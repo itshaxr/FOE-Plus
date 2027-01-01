@@ -69,7 +69,7 @@ public final class SetupShare {
     public record Opt(String key, ValidatedField<?> field, String name, String group, Part part) {}
 
     private static final Set<String> NEVER = Set.of("enableMod", "wikiUrl", "petPriceSheetUrl", "catchRingAccuracyLog",
-            "updateCheck", "catchRingDefaults2");
+            "updateCheck", "catchRingDefaults2", "eventsShareTimes");
 
     private static List<Opt> options;
 

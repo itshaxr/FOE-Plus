@@ -295,6 +295,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         if (Configs.mainConfig.updateCheck.get()) dannypx.foe.handler.io.UpdateCheckHandler.instance().fetch();
         // whether FishOnMC has bobbers or 3D pets of its own by now (FOE+'s are off, then)
         dannypx.foe.handler.logic.ServerLooks.init();
+        dannypx.foe.handler.logic.LastEvents.init();
 
         NearbyDispatcher.init();
     }
@@ -420,6 +421,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
                 dannypx.foe.helper.Safe.run("tick AlertHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.AlertHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick AlertHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick CommunityEventHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.CommunityEventHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick CommunityEventHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick EventTimesHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.EventTimesHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick EventTimesHandler", _p); });
+                dannypx.foe.helper.Safe.run("tick LastEvents", dannypx.foe.handler.logic.LastEvents::tick);
                 dannypx.foe.helper.Safe.run("tick WeatherEventHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.WeatherEventHandler.instance().tick(dannypx.foe.handler.fetch.BossEventHandler.instance().barIcons(), dannypx.foe.handler.logic.WeatherEventHandler.here(), System.currentTimeMillis()); dannypx.foe.handler.logic.FoeProfiler.end("tick WeatherEventHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick FindHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.FindHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick FindHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick FriendInfoHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); dannypx.foe.handler.logic.FriendInfoHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick FriendInfoHandler", _p); });
