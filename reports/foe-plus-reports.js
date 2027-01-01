@@ -7,7 +7,7 @@
 //   LIMITS       KV namespace binding (counts who sent how many, so nobody can flood you)
 // Open the Worker's address in a browser to see whether all of it works.
 
-const PER_HOUR = 5, PER_DAY = 15, EVERYONE_PER_DAY = 150;   // reports: from one person, and from everybody together
+const PER_HOUR = 20, PER_DAY = 60, EVERYONE_PER_DAY = 300;   // reports: from one person, and from everybody together
 const MOST_BYTES = 9_500_000;
 const TOPICS = ["HUDs", "Menus", "Chat", "Fishing", "Pets", "Prices"];
 const KINDS = {

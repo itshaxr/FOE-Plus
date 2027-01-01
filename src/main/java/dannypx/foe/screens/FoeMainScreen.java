@@ -1014,6 +1014,11 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     @Override
+    public void onFilesDrop(List<Path> files) {
+        if (page() instanceof ReportPage r) r.add(files);
+    }
+
+    @Override
     public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
         return page() != null && page().drag(e.x(), e.y()) || super.mouseDragged(e, dx, dy);
     }
