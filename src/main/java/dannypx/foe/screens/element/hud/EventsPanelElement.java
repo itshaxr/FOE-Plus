@@ -104,6 +104,23 @@ public class EventsPanelElement extends PanelElement {
     }
 
     /// One of FOE+'s own pictures that has its own colors, so it's drawn white.
+    /// The picture and color of the three events everybody has at once, as they are here (also for the Timers' last times).
+    public static Component icon(dannypx.foe.handler.logic.LastEvents.Kind kind) {
+        return switch (kind) {
+            case OASIS -> pic("\uE020");
+            case GOLD -> pic("\uE021");
+            case FRENZY -> Component.literal("\uE01C").withStyle(st -> st.withFont(STAT_ICONS).withColor(FRENZY_COLOR));
+        };
+    }
+
+    public static int color(dannypx.foe.handler.logic.LastEvents.Kind kind) {
+        return switch (kind) {
+            case OASIS -> OASIS_COLOR;
+            case GOLD -> GOLD_RUSH_COLOR;
+            case FRENZY -> FRENZY_COLOR;
+        };
+    }
+
     private static Component pic(String glyph) {
         return Component.literal(glyph).withStyle(st -> st.withFont(STAT_ICONS).withColor(0xFFFFFF));
     }
@@ -168,7 +185,7 @@ public class EventsPanelElement extends PanelElement {
     }
 
     /// The place in its own colours (as in /tt), short when Short place names is on.
-    private static Component place(String location) {
+    public static Component place(String location) {
         if (!Configs.hudConfig.eventsShortPlaces.get()) return FoeLocations.styledName(location);
         String s = shortPlace(location);
         // a name cut at its end ("Toledo") keeps the colours letter by letter; letters ("GL") take the place's colour
