@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * FOE's always-on top bar: name, level and level progress on the left; location, catch range,
+ * FOE's always-on top bar: name, level and level progress on the left; location,
  * climate, weather and time in the middle; balance, credits and catches on the right. Every piece can go
  * anywhere else on it (the Top Bar page, O → HUDs → Top Bar).
  * Ported from FOECollab's BarHud / BarHudHandler (AGPL-3.0); the data comes from FOE-R's
@@ -39,7 +39,7 @@ public class TopBarElement extends Element {
     /// which the Top Bar page changes. `family`: pieces of the same one stand close together.
     public enum Piece {
         NAME("Your name", 0), LEVEL("Level", 0), LEVEL_BAR("Level progress", 0),
-        PLACE("Place", 1), SPOT("Spot", 1), RANGE("Level range", 1), CLIMATE("Climate", 1), WEATHER("Weather", 1), TIME("Game time", 1),
+        PLACE("Place", 1), SPOT("Spot", 1), CLIMATE("Climate", 1), WEATHER("Weather", 1), TIME("Game time", 1),
         BALANCE("Balance", 2), CREDITS("Credits", 2), CATCHES("Catches", 3), TPS("TPS & ping", 4), FPS("FPS", 4),
         INSTANCE("Instance", 5), CLOCK("Real time", 6);
 
@@ -59,7 +59,6 @@ public class TopBarElement extends Element {
                 case LEVEL_BAR -> c.topBarShowLevelBar;
                 case PLACE -> c.topBarShowLocation;
                 case SPOT -> c.topBarShowSpot;
-                case RANGE -> c.topBarShowRange;
                 case CLIMATE -> c.topBarShowClimate;
                 case WEATHER -> c.topBarShowWeather;
                 case TIME -> c.topBarShowTime;
@@ -86,14 +85,20 @@ public class TopBarElement extends Element {
     /// Left, middle and right as FOE+ has them.
     private static final List<List<Piece>> START = List.of(
             List.of(Piece.NAME, Piece.LEVEL, Piece.LEVEL_BAR, Piece.INSTANCE),
-            List.of(Piece.PLACE, Piece.SPOT, Piece.RANGE, Piece.CLIMATE, Piece.WEATHER, Piece.TIME),
+            List.of(Piece.PLACE, Piece.SPOT, Piece.CLIMATE, Piece.WEATHER, Piece.TIME),
             List.of(Piece.BALANCE, Piece.CREDITS, Piece.CATCHES, Piece.TPS, Piece.FPS, Piece.CLOCK));
 
-    private static String orderOf = null;
-    private static List<List<Piece>> order = START;
+    /// Pieces that stand together: the left's, the middle's and the right's (always the first three of an order), or some
+    /// you've put in the free room between those, their middle `at` percent of the way across.
+    public record Group(float at, List<Piece> pieces) {}
 
-    /// The pieces on the left, in the middle and on the right, in order: yours, or FOE+'s.
-    public static List<List<Piece>> order() {
+    private static final List<Group> START_ORDER = List.of(new Group(0, START.get(0)), new Group(50, START.get(1)), new Group(100, START.get(2)));
+
+    private static String orderOf = null;
+    private static List<Group> order = START_ORDER;
+
+    /// Where the pieces are: on the left, in the middle, on the right and anywhere between, yours or FOE+'s.
+    public static List<Group> order() {
         String now = Configs.hudConfig.topBarOrder.get();
         if (!now.equals(orderOf)) {
             order = read(now);
@@ -102,39 +107,68 @@ public class TopBarElement extends Element {
         return order;
     }
 
-    /// Package-private for tests: "NAME,LEVEL|PLACE|CLOCK" as three lists. Every piece is in there once: one that's not
-    /// written (new since, say) goes where FOE+ has it.
-    static List<List<Piece>> read(String text) {
-        if (text.isBlank()) return START;
-        List<List<Piece>> out = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+    /// Package-private for tests: "NAME,LEVEL|PLACE|CLOCK|30.5:WEATHER,TIME" as its groups. Every piece is in there once:
+    /// one that's not written (new since, say) goes where FOE+ has it.
+    static List<Group> read(String text) {
+        if (text.isBlank()) return START_ORDER;
+        List<Group> out = new ArrayList<>(List.of(new Group(0, new ArrayList<>()), new Group(50, new ArrayList<>()), new Group(100, new ArrayList<>())));
         EnumSet<Piece> seen = EnumSet.noneOf(Piece.class);
-        String[] sides = text.split("\\|", -1);
-        for (int i = 0; i < 3 && i < sides.length; i++) for (String n : sides[i].split(",")) for (Piece p : Piece.values())
-            if (p.name().equals(n.trim().toUpperCase(Locale.ROOT)) && seen.add(p)) out.get(i).add(p);
-        for (int i = 0; i < 3; i++) for (Piece p : START.get(i)) if (seen.add(p)) out.get(i).add(p);
+        String[] groups = text.split("\\|", -1);
+        for (int i = 0; i < groups.length; i++) {
+            List<Piece> into = i < 3 ? out.get(i).pieces : new ArrayList<>();
+            String names = groups[i];
+            float at = 0;
+            if (i >= 3) {
+                int c = names.indexOf(':');
+                try {
+                    at = Float.parseFloat(names.substring(0, Math.max(0, c)).trim());
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                if (!(at >= 0 && at <= 100)) continue;
+                names = names.substring(c + 1);
+            }
+            for (String n : names.split(",")) for (Piece p : Piece.values())
+                if (p.name().equals(n.trim().toUpperCase(Locale.ROOT)) && seen.add(p)) into.add(p);
+            if (i >= 3 && !into.isEmpty()) out.add(new Group(at, into));
+        }
+        for (int i = 0; i < 3; i++) for (Piece p : START.get(i)) if (seen.add(p)) out.get(i).pieces.add(p);
         return out;
     }
 
     /// Keeps another order (FOE+'s own: kept as nothing).
-    public static void order(List<List<Piece>> to) {
-        String text = to.equals(START) ? "" : String.join("|", to.stream().map(side -> String.join(",", side.stream().map(Piece::name).toList())).toList());
-        Configs.hudConfig.topBarOrder.accept(text);
+    public static void order(List<Group> to) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < to.size(); i++) {
+            Group g = to.get(i);
+            if (i >= 3 && g.pieces.isEmpty()) continue;
+            if (i > 0) b.append('|');
+            if (i >= 3) b.append(String.format(Locale.ROOT, "%.1f:", g.at));
+            b.append(String.join(",", g.pieces.stream().map(Piece::name).toList()));
+        }
+        Configs.hudConfig.topBarOrder.accept(to.equals(START_ORDER) ? "" : b.toString());
         Configs.hudConfig.save();
     }
 
+    /// The pieces in FOE+'s own order, as the page lists them.
     public static List<List<Piece>> start() {
         return START;
     }
 
+    /// Back to FOE+'s own order.
+    public static void startOver() {
+        order(START_ORDER);
+    }
+
     public static boolean moved() {
-        return !order().equals(START);
+        return !order().equals(START_ORDER);
     }
 
     /// What gives way on a narrow screen, a few at a time, the least missed first (null: the words before the numbers).
     private static final List<EnumSet<Piece>> GIVE = new ArrayList<>();
     static {
         GIVE.add(EnumSet.noneOf(Piece.class));
-        GIVE.add(EnumSet.of(Piece.RANGE, Piece.CLIMATE));
+        GIVE.add(EnumSet.of(Piece.CLIMATE));
         GIVE.add(EnumSet.of(Piece.WEATHER, Piece.TIME));
         GIVE.add(EnumSet.of(Piece.LEVEL_BAR));
         GIVE.add(EnumSet.of(Piece.TPS, Piece.FPS));
@@ -144,7 +178,7 @@ public class TopBarElement extends Element {
         GIVE.add(EnumSet.of(Piece.SPOT));
     }
 
-    /// One side of the bar with what's left at a step down (see GIVE). `sample`: a piece with nothing to show now shows
+    /// One group of the bar with what's left at a step down (see GIVE). `sample`: a piece with nothing to show now shows
     /// what it looks like.
     static Component side(List<Piece> pieces, int step, boolean sample) {
         return side(pieces, step, sample, null);
@@ -214,10 +248,6 @@ public class TopBarElement extends Element {
                 return place.isEmpty() ? some(location) : dannypx.foe.helper.FoeLocations.styledName(place);
             }
             case SPOT -> { return spot(); }
-            case RANGE -> {
-                String min = scoreboard.getLocationMin().getString().trim(), max = scoreboard.getLocationMax().getString().trim();
-                return min.isEmpty() || max.isEmpty() || Objects.equals(min, max) || !rangeMakesSense(min, max) ? null : range(min, max);
-            }
             case CLIMATE -> {
                 // the spot takes the climate's place, keeping the bar short
                 Component spot = cfg.topBarShowSpot.get() ? spot() : null;
@@ -280,14 +310,6 @@ public class TopBarElement extends Element {
                 .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
     }
 
-    private static Component range(String min, String max) {
-        return Component.empty().append(Component.literal("(").withStyle(ChatFormatting.DARK_GRAY))
-                .append(Component.literal(min).withStyle(ChatFormatting.GOLD))
-                .append(Component.literal("/").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(max).withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
-    }
-
     private static Component boxed(Climate climate) {
         return Component.empty().append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(climate.tag())
                 .append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY));
@@ -335,7 +357,6 @@ public class TopBarElement extends Element {
             case LEVEL -> level(Component.literal("100"));
             case PLACE -> dannypx.foe.helper.FoeLocations.styledName("Cypress Lake");
             case SPOT -> Component.literal("Big Bear Dock").withStyle(ChatFormatting.GRAY);
-            case RANGE -> range("1", "50");
             case WEATHER -> Component.literal("☀").withColor(0xFFB400);
             case TIME -> Component.literal("1:04PM").withStyle(ChatFormatting.GRAY);
             case INSTANCE -> instance("5", true);
@@ -348,6 +369,7 @@ public class TopBarElement extends Element {
     static Component cut(Font font, Component text, int width) {
         if (font.width(text) <= width) return text;
         int dots = font.width("…");
+        if (width < dots) return Component.empty();
         net.minecraft.network.chat.FormattedText kept = font.substrByWidth(text, Math.max(0, width - dots));
         MutableComponent out = Component.empty();
         kept.visit((style, str) -> { out.append(Component.literal(str).withStyle(style)); return java.util.Optional.empty(); },
@@ -406,8 +428,7 @@ public class TopBarElement extends Element {
 
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().scale(scale, scale);
-        drawBar(guiGraphics, font, screenWidth, alpha, step -> side(order().get(0), step, false),
-                step -> side(order().get(1), step, false), step -> side(order().get(2), step, false), communityText());
+        drawBar(guiGraphics, font, screenWidth, alpha, false, communityText());
         guiGraphics.pose().popMatrix();
     }
 
@@ -420,108 +441,174 @@ public class TopBarElement extends Element {
         g.pose().pushMatrix();
         g.pose().scale(scale / factor, scale / factor);
         g.fill(0, 0, width, PADDING * 2 + mc.font.lineHeight, 0xFF1B2A3A);
-        drawBar(g, mc.font, width, Math.round(Configs.hudConfig.topBarOpacity.get() / 100f * 255f) << 24, step -> side(order().get(0), step, true),
-                step -> side(order().get(1), step, true), step -> side(order().get(2), step, true), communityText());
+        List<Spot> drawn = drawBar(g, mc.font, width, Math.round(Configs.hudConfig.topBarOpacity.get() / 100f * 255f) << 24, true, communityText());
         g.pose().popMatrix();
-        List<Spot> out = new ArrayList<>();
         float k = scale / factor;
-        for (int s = 0; s < 3; s++) {
-            int n = s;
-            side(order().get(s), stepNow, true, (p, in) -> {
-                float from = (startNow[n] + mc.font.width(in[0])) * k, to = from + mc.font.width(in[1]) * k;
-                // (a side that had to be cut: what's left of it)
-                float end = endNow[n] * k;
-                if (from < end - 2) out.add(new Spot(p, n, from, Math.min(to, end)));
-            });
-        }
-        return out;
+        return drawn.stream().map(s -> new Spot(s.piece, s.group, s.from * k, s.to * k)).toList();
     }
 
     /// Where a piece is on the bar as it was drawn there, from and to, in the menu's own pixels.
-    public record Spot(Piece piece, int side, float from, float to) {}
-
-    /// The step down the bar was last drawn at, and where its left, middle and right start and end.
-    private static int stepNow = 0;
-    private static int[] endNow = {0, 0, 0};
-    private static int[] startNow = {0, 0, 0};
+    public record Spot(Piece piece, int group, float from, float to) {}
 
     /// How high that is, in the menu's own pixels.
     public static int previewHeight(float factor) {
         return (int) Math.ceil((PADDING * 2 + Minecraft.getInstance().font.lineHeight) * dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.topBarScale.get()) / factor);
     }
 
-    /// Lays the bar out across `screenWidth` and draws it. Each side is built for a step down (see [#GIVE]); the shorter
-    /// ones are only built when the fuller ones don't fit.
-    public static void drawBar(GuiGraphics guiGraphics, Font font, int screenWidth, int alpha,
-                               java.util.function.IntFunction<Component> lefts,
-                               java.util.function.IntFunction<Component> middles,
-                               java.util.function.IntFunction<Component> rights, Component community0) {
+    /// The least room between two groups: what you've put somewhere yourself can stand close to the others.
+    public static final int FREE_GAP = 4;
+
+    private static int gap(int a, int b) {
+        return a >= 3 || b >= 3 ? FREE_GAP : SIDE_GAP;
+    }
+
+    /// How much bigger a pixel of the bar is than one of a menu `factor` times the game's GUI scale.
+    public static float previewScale(float factor) {
+        return dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.topBarScale.get()) / factor;
+    }
+
+    /// Lays the bar out across `screenWidth` and draws it. `sample`: for the page, which is told where each piece is.
+    private static List<Spot> drawBar(GuiGraphics guiGraphics, Font font, int screenWidth, int alpha, boolean sample, Component community0) {
         // On a narrow screen (a laptop, a big GUI scale) things give way one at a time, the least
-        // missed first, until the middle fits between the sides. If even that doesn't fit, it's cut
+        // missed first, until what's between the sides fits there. If even that doesn't fit, it's cut
         // short with "…". Nothing ever draws over anything else.
-        Component left = null, right = null, middle = null;
-        int leftEnd = 0, rightStart = 0;
-        int step = 0;
-        for (; step < GIVE.size(); step++) {
-            left = lefts.apply(step);
-            right = rights.apply(step);
-            leftEnd = PADDING + font.width(left);
-            rightStart = screenWidth - PADDING - font.width(right);
-            Component m = middles.apply(step);
-            if (font.width(m) <= rightStart - leftEnd - SIDE_GAP * 2) { middle = m; break; }
-        }
-        stepNow = Math.min(step, GIVE.size() - 1);
-        noRoom = gone(stepNow);
-        if (middle == null) {
-            // (the sides don't even fit by themselves: the longer one is cut)
-            int over = leftEnd + SIDE_GAP - rightStart;
-            if (over > 0) {
-                int lw = font.width(left), rw = font.width(right);
-                if (lw >= rw) left = cut(font, left, Math.max(0, lw - over));
-                else right = cut(font, right, Math.max(0, rw - over));
-                leftEnd = PADDING + font.width(left);
-                rightStart = screenWidth - PADDING - font.width(right);
+        List<Group> groups = order();
+        int n = groups.size(), step = 0;
+        Component[] text = new Component[n];
+        int[] x = new int[n], w = new int[n];
+        int leftEnd, rightStart;
+        // what's between the left and the right, as it comes along the bar
+        List<Integer> inner = new ArrayList<>();
+        boolean fits;
+        for (; ; step++) {
+            for (int i = 0; i < n; i++) {
+                text[i] = side(groups.get(i).pieces, step, sample);
+                w[i] = font.width(text[i]);
+                x[i] = i == 1 ? screenWidth / 2 - w[i] / 2 : Math.round(groups.get(i).at / 100f * screenWidth) - w[i] / 2;
             }
-            middle = cut(font, middles.apply(GIVE.size() - 1), Math.max(0, rightStart - leftEnd - SIDE_GAP * 2));
+            leftEnd = PADDING + w[0];
+            rightStart = screenWidth - PADDING - w[2];
+            inner.clear();
+            int room = rightStart - leftEnd;
+            for (int i = 1; i < n; i++) if (i != 2 && w[i] > 0) {
+                inner.add(i);
+                room -= w[i];
+            }
+            inner.sort(java.util.Comparator.comparingInt(i -> 2 * x[i] + w[i]));
+            if (inner.isEmpty()) room -= SIDE_GAP * 2;
+            else for (int k = 0; k <= inner.size(); k++) room -= gap(k == 0 ? 0 : inner.get(k - 1), k == inner.size() ? 2 : inner.get(k));
+            fits = room >= 0;
+            if (fits || step == GIVE.size() - 1) break;
         }
-        int middleW = font.width(middle);
-        int middleX = screenWidth / 2 - middleW / 2;
-        middleX = Math.max(middleX, leftEnd + SIDE_GAP);
-        middleX = Math.min(middleX, rightStart - SIDE_GAP - middleW);
-        startNow = new int[]{PADDING, middleX, rightStart};
-        endNow = new int[]{leftEnd, middleX + middleW, screenWidth - PADDING};
+        noRoom = gone(step);
+        x[0] = PADDING;
+        List<Spot> spots = new ArrayList<>();
+        int[] end = new int[n];
+        if (fits) {
+            // each where it's been put, moved over only as far as it has to be to stay clear of the others
+            int from = leftEnd, last = 0;
+            for (int i : inner) {
+                x[i] = Math.max(x[i], from + gap(last, i));
+                from = x[i] + w[i];
+                last = i;
+            }
+            int to = rightStart;
+            last = 2;
+            for (int k = inner.size() - 1; k >= 0; k--) {
+                int i = inner.get(k);
+                x[i] = Math.min(x[i], to - gap(i, last) - w[i]);
+                to = x[i];
+                last = i;
+            }
+            for (int i : inner) end[i] = x[i] + w[i];
+        } else {
+            // (the sides don't even fit by themselves: they're cut)
+            int both = Math.max(0, screenWidth - PADDING * 2 - SIDE_GAP);
+            if (w[0] + w[2] > both) {
+                // (half each, and what the shorter one doesn't need goes to the longer one)
+                int half = both / 2, l = w[2] <= half ? both - w[2] : w[0] <= half ? w[0] : half;
+                text[0] = cut(font, text[0], Math.min(w[0], l));
+                text[2] = cut(font, text[2], Math.min(w[2], both - l));
+                w[0] = font.width(text[0]);
+                w[2] = font.width(text[2]);
+                leftEnd = PADDING + w[0];
+                rightStart = screenWidth - PADDING - w[2];
+            }
+            // and what's between them is one piece, cut to the room there is
+            MutableComponent all = Component.empty();
+            int[] in = new int[n];
+            for (int i : inner) {
+                if (font.width(all) > 0) all.append(Component.literal("   "));
+                in[i] = font.width(all);
+                all.append(text[i]);
+            }
+            Component one = cut(font, all, Math.max(0, rightStart - leftEnd - SIDE_GAP * 2));
+            int oneW = font.width(one), oneX = Math.min(Math.max(screenWidth / 2 - oneW / 2, leftEnd + SIDE_GAP), rightStart - SIDE_GAP - oneW);
+            for (int i : inner) {
+                x[i] = oneX + in[i];
+                end[i] = oneX + oneW;
+                text[i] = Component.empty();
+            }
+            if (!inner.isEmpty()) {
+                int first = inner.getFirst();
+                text[first] = one;
+                w[first] = oneW;
+                if (!sample) inner.subList(1, inner.size()).clear();
+            }
+        }
+        x[2] = rightStart;
+        end[0] = leftEnd;
+        end[2] = screenWidth - PADDING;
+        if (sample) for (int i = 0; i < n; i++) {
+            int g = i;
+            side(groups.get(i).pieces, step, true, (p, before) -> {
+                float from = x[g] + font.width(before[0]), to = from + font.width(before[1]);
+                // (a group that had to be cut: what's left of it)
+                if (from < end[g] - 2) spots.add(new Spot(p, g, from, Math.min(to, end[g])));
+            });
+        }
+        // the free room between the groups, from and to
+        List<int[]> gaps = new ArrayList<>();
+        int clear = leftEnd;
+        for (int i : inner) {
+            if (x[i] > clear) gaps.add(new int[]{clear, x[i]});
+            clear = Math.max(clear, end[i] > 0 ? end[i] : x[i] + w[i]);
+        }
+        gaps.add(new int[]{clear, rightStart});
         // The chummer you're in the range of goes between your name and the location (when it fits there).
         dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo chummer = Configs.hudConfig.showChummerPanel.get() && Configs.hudConfig.chummerInTopBar.get()
                 ? dannypx.foe.handler.fetch.ChummerHandler.instance().inRange() : null;
         // (in Move HUDs, what one looks like: it's where the chummer goes, so it has no box there)
         if (chummer == null && Configs.hudConfig.showChummerPanel.get() && Configs.hudConfig.chummerInTopBar.get()
                 && Minecraft.getInstance().screen instanceof dannypx.foe.screens.MoveElementScreen) chummer = dannypx.foe.handler.fetch.ChummerHandler.instance().sample();
-        chummerRoom = middleX - leftEnd >= chummerWidth(font, dannypx.foe.handler.fetch.ChummerHandler.instance().sample()) + PADDING * 2;
+        // (with something of yours in the free room: in the first gap that's big enough)
+        int tries = n > 3 ? gaps.size() : 1, sampleW = chummerWidth(font, dannypx.foe.handler.fetch.ChummerHandler.instance().sample());
+        chummerRoom = gaps.subList(0, tries).stream().anyMatch(g -> g[1] - g[0] >= sampleW + PADDING * 2);
         int chummerX = -1, chummerW = chummer == null ? 0 : chummerWidth(font, chummer);
-        if (chummer != null && middleX - leftEnd >= chummerW + PADDING * 2) chummerX = leftEnd + (middleX - leftEnd - chummerW) / 2;
+        if (chummer != null) for (int i = 0; i < tries && chummerX < 0; i++) {
+            int[] g = gaps.get(i);
+            if (g[1] - g[0] < chummerW + PADDING * 2) continue;
+            chummerX = g[0] + (g[1] - g[0] - chummerW) / 2;
+            gaps.remove(i);
+        }
         chummerInBar = chummerX >= 0;
-        // The community event goes in the bigger gap: after the level bar or before the balance (only the right one
-        // when the chummer's in the left). If neither gap fits it, it's left out, so it never runs into the location
-        // in the middle.
-        Component community = community0;
+        // The community event goes in the biggest gap that's left. If that doesn't fit it, it's left out, so it never
+        // runs into anything.
         int communityX = -1;
-        if (community != null) {
-            int gap = PADDING;
-            int w = font.width(community);
-            int middleLeft = middleX;
-            int middleRight = middleX + middleW;
-            int leftRoom = chummerInBar ? -1 : middleLeft - leftEnd;
-            int rightRoom = rightStart - middleRight;
-            if (leftRoom >= rightRoom && leftRoom >= w + gap * 2) communityX = leftEnd + (leftRoom - w) / 2;
-            else if (rightRoom >= w + gap * 2) communityX = middleRight + (rightRoom - w) / 2;
+        if (community0 != null) {
+            int cw = font.width(community0);
+            int[] most = null;
+            for (int[] g : gaps) if (most == null || g[1] - g[0] > most[1] - most[0]) most = g;
+            if (most != null && most[1] - most[0] >= cw + PADDING * 2) communityX = most[0] + (most[1] - most[0] - cw) / 2;
         }
 
         guiGraphics.fill(0, 0, screenWidth, PADDING * 2 + font.lineHeight, alpha);
-        guiGraphics.drawString(font, left, PADDING, PADDING, 0xFFFFFFFF, true);
-        guiGraphics.drawString(font, middle, middleX, PADDING, 0xFFFFFFFF, true);
-        guiGraphics.drawString(font, right, screenWidth - font.width(right) - PADDING, PADDING, 0xFFFFFFFF, true);
-        if (communityX >= 0) guiGraphics.drawString(font, community, communityX, PADDING, 0xFFFFFFFF, true);
+        guiGraphics.drawString(font, text[0], x[0], PADDING, 0xFFFFFFFF, true);
+        for (int i : inner) guiGraphics.drawString(font, text[i], x[i], PADDING, 0xFFFFFFFF, true);
+        guiGraphics.drawString(font, text[2], x[2], PADDING, 0xFFFFFFFF, true);
+        if (communityX >= 0) guiGraphics.drawString(font, community0, communityX, PADDING, 0xFFFFFFFF, true);
         if (chummerX >= 0) drawChummer(guiGraphics, font, chummer, chummerX);
+        return spots;
     }
 
     /// The chummer was drawn in the bar this frame (so its own panel stays hidden).
@@ -622,16 +709,6 @@ public class TopBarElement extends Element {
                 PanelElement.drawText(g, font, rarity.getVisualOrderText(), cx + (col - font.width(rarity)) / 2, 3);
                 g.drawString(font, time, cx + (col - timeW) / 2, PADDING + 5, 0xFFFFFFFF, true);
             }
-        }
-    }
-
-    /// Package-private for tests: whether "(min/max)" reads as a level range: both numbers, the first no higher
-    /// (the scoreboard's line can hold something else, like "29/28").
-    static boolean rangeMakesSense(String min, String max) {
-        try {
-            return Integer.parseInt(min.replaceAll("[^0-9]", "")) <= Integer.parseInt(max.replaceAll("[^0-9]", ""));
-        } catch (NumberFormatException e) {
-            return false;
         }
     }
 

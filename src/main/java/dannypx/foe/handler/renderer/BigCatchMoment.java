@@ -20,7 +20,7 @@ public final class BigCatchMoment {
 
     /// The kinds that count, in their order when a fish fits several, with the server's colour of each.
     public enum Kind {
-        FABLED(0x82171E), CANDY_CANE(0xE8202A), TROPHY(0xD5BF3B), MYTHICAL(0xC93832), GIGANTIC(0xAF3333),
+        FABLED(0x82171E), CANDY_CANE(0xE8202A), TROPHY(0xD5BF3B), MYTHICAL(0xE60B00), GIGANTIC(0xAF3333),
         LEGENDARY(0xFFAA00), ALBINO(0xF2F2F2), MELANISTIC(0x7B3FC4);
 
         public final int rgb;

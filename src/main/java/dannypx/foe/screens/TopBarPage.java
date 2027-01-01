@@ -25,8 +25,16 @@ final class TopBarPage implements MenuPage {
             SAYS = {"Your computer's time", "Eastern time, which FishOnMC's events go by", "Yours, then the server's (Eastern time)"};
     private static final int HEAD = 20, UNDER = 54, GAP = 6;
 
-    /// Where a piece goes: which side of the bar, before which of those showing there, and where on the bar that is.
-    private record Goal(int side, int before, float mark) {}
+    /// Where a piece goes: into which group, before which of those showing there (group -1: on its own, its middle at
+    /// `mark`), and where on the bar that is.
+    private record Goal(int group, int before, float mark, boolean snapped) {
+        Goal(int group, int before, float mark) {
+            this(group, before, mark, false);
+        }
+    }
+    /// Snapping: this close to what's on the bar it joins it, and this close to the middle of the bar, or of the room
+    /// between two, it goes right there.
+    private static final int JOIN = 12, LINE_UP = 7;
 
     private final HudInk ink = new HudInk();
     private Font font;
@@ -36,6 +44,7 @@ final class TopBarPage implements MenuPage {
     /// The piece being dragged (null: none), where the mouse is, and how far it's been.
     private Piece held = null;
     private double atX, atY, went;
+    private float heldW;
 
     @Override public String title() { return "Top Bar"; }
 
@@ -97,7 +106,12 @@ final class TopBarPage implements MenuPage {
         if (held == null || went < 3) return;
         Goal to = goal();
         int at = Math.round(to.mark);
-        g.fill(at - 1, 0, at + 1, high, 0xFFFEFEFE);
+        // between two: a line there; by itself: how much room it takes
+        if (to.group >= 0) g.fill(at - 1, 0, at + 1, high, 0xFFFEFEFE);
+        else {
+            box(g, Math.round(to.mark - heldW / 2) - 2, 3, Math.round(heldW) + 4, high - 6, 0xFFFEFEFE, 0x50FFFFFF);
+            if (to.snapped) g.fill(at, 0, at + 1, high, LIT);
+        }
         int tw = font.width(held.label) + 12, tx = Math.max(2, Math.min(MenuScale.width() - tw - 2, (int) atX - tw / 2));
         box(g, tx, high + 2, tw, 15, LIT, 0xFF1E4468);
         ink.text(held.label, tx + 6, high + 6, 0xFFFEFEFE);
@@ -149,35 +163,70 @@ final class TopBarPage implements MenuPage {
             c.showTopBar.accept(!shows);
             c.save();
         });
+        boolean snap = c.topBarSnap.get();
+        int sx = x + 9 + font.width("Show the top bar") + 10 + 24 + 16;
+        ink.text("Snap", sx, top + 38, TITLE);
+        ink.toggle(sx + font.width("Snap") + 8, top + 36, snap, "topbar:snap", snap ? "On: things line up as you drag them (hold Shift not to)" : "Off: things stay just where you let go (hold Shift to line them up)", () -> {
+            c.topBarSnap.accept(!snap);
+            c.save();
+        });
         String more = "More options", back = "FOE+'s order";
         int mw = font.width(more) + 14, bw = font.width(back) + 14;
         ink.btn(x + w - 9 - mw, top + 34, mw, 16, more, false, false, true, "Its size, background and XP bar color", () -> openConfig("hud_config.topBarGroup"));
-        ink.btn(x + w - 9 - mw - 4 - bw, top + 34, bw, 16, back, false, false, TopBarElement.moved(), "Put everything back where FOE+ has it", () -> TopBarElement.order(TopBarElement.start()));
+        ink.btn(x + w - 9 - mw - 4 - bw, top + 34, bw, 16, back, false, false, TopBarElement.moved(), "Put everything back where FOE+ has it", TopBarElement::startOver);
     }
 
-    /// The pieces showing on a side of the bar, in order.
-    private static List<Piece> in(int side) {
-        return TopBarElement.order().get(side).stream().filter(Piece::on).toList();
+    /// The pieces of a group that show, in order.
+    private static List<Piece> in(int group) {
+        return TopBarElement.order().get(group).pieces().stream().filter(Piece::on).toList();
     }
 
-    /// Where the held piece goes if it's let go now: the nearest gap between two pieces on the bar (an empty side's: where
-    /// it starts).
+    /// Where the held piece goes if it's let go now: between two others when it's on them (or right beside them), else
+    /// where the mouse is.
     private Goal goal() {
         float wide = MenuScale.width();
-        Goal best = null;
-        for (int side = 0; side < 3; side++) {
-            List<Piece> all = in(side);
-            boolean any = false;
-            for (TopBarElement.Spot s : spots) {
-                if (s.side() != side) continue;
-                any = true;
-                int i = all.indexOf(s.piece());
-                best = nearer(best, new Goal(side, i, s.from() - 4));
-                best = nearer(best, new Goal(side, i + 1, s.to() + 4));
-            }
-            if (!any) best = nearer(best, new Goal(side, all.size(), side == 0 ? 6 : side == 1 ? wide / 2 : wide - 6));
+        int n = TopBarElement.order().size();
+        float[] from = new float[n], to = new float[n];
+        java.util.Arrays.fill(from, Float.MAX_VALUE);
+        for (TopBarElement.Spot s : spots) if (s.piece() != held) {
+            from[s.group()] = Math.min(from[s.group()], s.from());
+            to[s.group()] = Math.max(to[s.group()], s.to());
         }
-        return best;
+        boolean snap = snaps();
+        // (without snapping: only right on top of them, as they can't be on one another)
+        float half = heldW / 2, near = snap ? JOIN : 0;
+        Goal best = null;
+        for (TopBarElement.Spot s : spots) {
+            int g = s.group();
+            if (s.piece() == held || atX < from[g] - near || atX > to[g] + near) continue;
+            int i = in(g).indexOf(s.piece());
+            best = nearer(best, new Goal(g, i, s.from() - 4));
+            best = nearer(best, new Goal(g, i + 1, s.to() + 4));
+        }
+        if (best != null) return best;
+        // an empty side
+        if (snap && to[0] == 0 && atX - half < JOIN) return new Goal(0, 0, 6);
+        if (snap && to[2] == 0 && atX + half > wide - JOIN) return new Goal(2, 0, wide - 6);
+        // by itself, clear of what's on either side of it
+        float gap = TopBarElement.FREE_GAP * TopBarElement.previewScale(MenuScale.factor()), low = gap, high = wide - gap;
+        for (int g = 0; g < n; g++) if (to[g] > 0) {
+            if (to[g] < atX) low = Math.max(low, to[g] + gap);
+            else if (from[g] > atX) high = Math.min(high, from[g] - gap);
+        }
+        float mid = Math.max(low + half, Math.min(high - half, (float) atX));
+        if (snap) {
+            float line = Math.abs(atX - wide / 2) < LINE_UP ? wide / 2 : Math.abs(atX - (low + high) / 2) < LINE_UP ? (low + high) / 2 : -1;
+            if (line >= 0 && line - half >= low && line + half <= high) {
+                // (the very middle, with nothing else in the middle: that's where FOE+ has its own)
+                return line == wide / 2 && to[1] == 0 ? new Goal(1, 0, line) : new Goal(-1, 0, line, true);
+            }
+        }
+        return new Goal(-1, 0, mid);
+    }
+
+    /// Whether what's dragged lines up: as the switch says, or the other way while Shift's held.
+    private static boolean snaps() {
+        return Configs.hudConfig.topBarSnap.get() != Minecraft.getInstance().hasShiftDown();
     }
 
     private Goal nearer(Goal a, Goal b) {
@@ -186,7 +235,7 @@ final class TopBarPage implements MenuPage {
 
     @Override
     public Component hint() {
-        return Component.literal(held != null ? "Let go to put it there" : ink.hint != null ? ink.hint : "Drag things along the bar at the top of your screen");
+        return Component.literal(held != null ? "Let go to put it there. Hold Shift " + (Configs.hudConfig.topBarSnap.get() ? "to place it freely" : "to line it up") : ink.hint != null ? ink.hint : "Drag things along the bar at the top of your screen");
     }
 
     @Override public int footRoom() { return w - 72; }
@@ -195,6 +244,7 @@ final class TopBarPage implements MenuPage {
     public boolean click(double mx, double my) {
         if (my < barH()) for (TopBarElement.Spot s : spots) if (mx >= s.from() - 2 && mx < s.to() + 2) {
             held = s.piece();
+            heldW = s.to() - s.from();
             atX = mx;
             atY = my;
             went = 0;
@@ -221,18 +271,22 @@ final class TopBarPage implements MenuPage {
         held = null;
         // (a click, not a drag)
         if (went < 3) return true;
-        List<Piece> shown = in(to.side);
-        // before the first one from there on that isn't the piece itself
-        Piece next = null;
-        for (int i = to.before; i < shown.size() && next == null; i++) if (shown.get(i) != p) next = shown.get(i);
-        List<List<Piece>> now = new ArrayList<>();
-        for (List<Piece> side : TopBarElement.order()) now.add(new ArrayList<>(side));
-        for (List<Piece> side : now) side.remove(p);
-        List<Piece> side = now.get(to.side);
-        // (or after the last one that shows)
-        int at = next != null ? side.indexOf(next) : 0;
-        if (next == null) for (int i = 0; i < side.size(); i++) if (side.get(i).on()) at = i + 1;
-        side.add(at, p);
+        List<TopBarElement.Group> now = new ArrayList<>();
+        for (TopBarElement.Group g : TopBarElement.order()) now.add(new TopBarElement.Group(g.at(), new ArrayList<>(g.pieces())));
+        List<Piece> shown = to.group < 0 ? List.of() : in(to.group);
+        for (TopBarElement.Group g : now) g.pieces().remove(p);
+        if (to.group < 0) now.add(new TopBarElement.Group(Math.round(to.mark / MenuScale.width() * 1000) / 10f, new ArrayList<>(List.of(p))));
+        else {
+            // before the first one from there on that isn't the piece itself
+            Piece next = null;
+            for (int i = to.before; i < shown.size() && next == null; i++) if (shown.get(i) != p) next = shown.get(i);
+            List<Piece> into = now.get(to.group).pieces();
+            // (or after the last one that shows)
+            int at = next != null ? into.indexOf(next) : 0;
+            if (next == null) for (int i = 0; i < into.size(); i++) if (into.get(i).on()) at = i + 1;
+            into.add(at, p);
+        }
+        for (int i = now.size() - 1; i >= 3; i--) if (now.get(i).pieces().isEmpty()) now.remove(i);
         if (!now.equals(TopBarElement.order())) TopBarElement.order(now);
         return true;
     }

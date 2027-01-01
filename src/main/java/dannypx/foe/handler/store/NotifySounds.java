@@ -80,7 +80,7 @@ public final class NotifySounds {
             new Kind("fabled", "Fabled catch", Group.CATCHES, 0xFC3E35, true),
             new Kind("candycane", "Candy Cane catch", Group.CATCHES, 0xE8202A, true),
             new Kind("trophy", "Trophy", Group.CATCHES, 0xFFC93C, true),
-            new Kind("mythical", "Mythical fish", Group.CATCHES, 0xC93832, true),
+            new Kind("mythical", "Mythical fish", Group.CATCHES, 0xE60B00, true),
             new Kind("gigantic", "Gigantic fish", Group.CATCHES, 0xFF5555, true),
             new Kind("albino", "Albino", Group.CATCHES, 0xF2F2F2, true),
             new Kind("melanistic", "Melanistic", Group.CATCHES, 0x8A8AA0, true),
