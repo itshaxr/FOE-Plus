@@ -161,7 +161,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         out.add(tool(s, "Custom HUDs", "customhuds", "Make your own HUD text and icons.", "creator maker", () -> to(new CustomHudMakerScreen(this))));
         // (FOE-R has boxes of its own in the top bar's place)
         if (dannypx.foe.screens.element.hud.FoeRBoxes.on()) out.add(tool(s, "Top Boxes", "topbar", "FOE-R's boxes at the top: you, your pet and where you are.", "top bar profile level balance", () -> openConfig("hud_config.profileElementGroup")));
-        else out.add(tool(s, "Top Bar", "topbar", "Pick which parts of it show: level, spot, weather, balance...", "tps ping time credits", () -> openConfig("hud_config.topBarGroup")));
+        else out.add(tool(s, "Top Bar", "topbar", "What's on it, and where: level, spot, weather, balance...", "tps ping time credits fps instance clock real order arrange move", () -> open(topBar, Section.HUDS)));
         out.add(tool(s, "All HUD Settings", "hudsettings", "Which panels show, and what's on them.", "options config", () -> openConfig("hud_config")));
 
         s = Section.LOOK;
@@ -488,6 +488,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     private final PricePage prices = new PricePage();
     private final TradePage trades = new TradePage();
     private final Pet3DPage pets3d = new Pet3DPage();
+    private final TopBarPage topBar = new TopBarPage();
     private final TrackerPage tracker = new TrackerPage();
     private final SessionPage session = new SessionPage();
     private final ProfilePage profiles = new ProfilePage();
@@ -554,6 +555,11 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     public static FoeMainScreen atPets3D(Screen parent) {
         FoeMainScreen s = new FoeMainScreen(parent);
         return s.at(s.pets3d, Section.LOOK);
+    }
+
+    public static FoeMainScreen atTopBar(Screen parent) {
+        FoeMainScreen s = new FoeMainScreen(parent);
+        return s.at(s.topBar, Section.HUDS);
     }
 
     /// Report a bug, or Suggest a feature.
@@ -690,7 +696,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     }
 
     /// One part of the settings, opened straight to it (all of them if that can't be done).
-    private static void openConfig(String part) {
+    static void openConfig(String part) {
         Minecraft mc = Minecraft.getInstance();
         Object config = switch (part.contains(".") ? part.substring(0, part.indexOf('.')) : part) {
             case "hud_config" -> Configs.hudConfig;

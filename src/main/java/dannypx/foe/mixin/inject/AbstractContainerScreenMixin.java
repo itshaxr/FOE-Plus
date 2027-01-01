@@ -134,4 +134,16 @@ public abstract class AbstractContainerScreenMixin {
             dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.injectKeyPressed", foe$t);
         }
     }
+
+    /// Closing a chest while it's being sorted waits until what's out of it is back in (a second at most).
+    @Inject(method = "onClose", at = @At("HEAD"), cancellable = true)
+    private void foe$closeAfterSort(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        try {
+            AbstractContainerScreen<?> me = (AbstractContainerScreen<?>) (Object) this;
+            if (dannypx.foe.handler.logic.BaitSorterHandler.instance().waits(me.getMenu().containerId, true, me::onClose)) ci.cancel();
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.closeAfterSort", foe$t);
+        }
+    }
 }

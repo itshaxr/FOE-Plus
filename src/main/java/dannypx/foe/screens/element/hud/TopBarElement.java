@@ -7,6 +7,7 @@ import dannypx.foe.handler.fetch.TabOverlayHandler;
 import dannypx.foe.handler.logic.LoadingHandler;
 import dannypx.foe.screens.element.Element;
 import dannypx.foe.type.Alignment;
+import dannypx.foe.type.TopBarClock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -14,13 +15,17 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 /**
  * FOE's always-on top bar: name, level and level progress on the left; location, catch range,
- * climate, weather and time in the middle; balance, credits and catches on the right.
+ * climate, weather and time in the middle; balance, credits and catches on the right. Every piece can go
+ * anywhere else on it (the Top Bar page, O → HUDs → Top Bar).
  * Ported from FOECollab's BarHud / BarHudHandler (AGPL-3.0); the data comes from FOE-R's
  * scoreboard, tab and boss bar readers.
  */
@@ -28,10 +33,316 @@ public class TopBarElement extends Element {
     private static final int PADDING = 8;
     /// The least space kept between the middle and either side.
     private static final int SIDE_GAP = 12;
-    /// What's shown at each step down: level bar (1/0), right side level (0 all, 1 no TPS/ping,
-    /// 2 no labels either), middle level (see [#middleText]).
-    private static final int[][] STEPS = {
-            {1, 0, 0}, {1, 0, 1}, {1, 0, 2}, {0, 0, 2}, {0, 1, 2}, {0, 2, 2}, {0, 2, 3}};
+
+    //region Its pieces
+    /// What can be on the bar. Each has its switch in the settings and its place (left, middle or right, and after what),
+    /// which the Top Bar page changes. `family`: pieces of the same one stand close together.
+    public enum Piece {
+        NAME("Your name", 0), LEVEL("Level", 0), LEVEL_BAR("Level progress", 0),
+        PLACE("Place", 1), SPOT("Spot", 1), RANGE("Level range", 1), CLIMATE("Climate", 1), WEATHER("Weather", 1), TIME("Game time", 1),
+        BALANCE("Balance", 2), CREDITS("Credits", 2), CATCHES("Catches", 3), TPS("TPS & ping", 4), FPS("FPS", 4),
+        INSTANCE("Instance", 5), CLOCK("Real time", 6);
+
+        public final String label;
+        final int family;
+
+        Piece(String label, int family) {
+            this.label = label;
+            this.family = family;
+        }
+
+        private me.fzzyhmstrs.fzzy_config.validation.misc.ValidatedBoolean setting() {
+            var c = Configs.hudConfig;
+            return switch (this) {
+                case NAME -> c.topBarShowName;
+                case LEVEL -> c.topBarShowLevel;
+                case LEVEL_BAR -> c.topBarShowLevelBar;
+                case PLACE -> c.topBarShowLocation;
+                case SPOT -> c.topBarShowSpot;
+                case RANGE -> c.topBarShowRange;
+                case CLIMATE -> c.topBarShowClimate;
+                case WEATHER -> c.topBarShowWeather;
+                case TIME -> c.topBarShowTime;
+                case BALANCE -> c.topBarShowBalance;
+                case CREDITS -> c.topBarShowCredits;
+                case CATCHES -> c.topBarShowCatches;
+                case TPS -> c.topBarShowTpsPing;
+                case FPS -> c.topBarShowFps;
+                case INSTANCE -> c.topBarShowInstance;
+                case CLOCK -> c.topBarShowClock;
+            };
+        }
+
+        public boolean on() {
+            return setting().get();
+        }
+
+        /// (Saved by who calls it.)
+        public void on(boolean now) {
+            setting().accept(now);
+        }
+    }
+
+    /// Left, middle and right as FOE+ has them.
+    private static final List<List<Piece>> START = List.of(
+            List.of(Piece.NAME, Piece.LEVEL, Piece.LEVEL_BAR, Piece.INSTANCE),
+            List.of(Piece.PLACE, Piece.SPOT, Piece.RANGE, Piece.CLIMATE, Piece.WEATHER, Piece.TIME),
+            List.of(Piece.BALANCE, Piece.CREDITS, Piece.CATCHES, Piece.TPS, Piece.FPS, Piece.CLOCK));
+
+    private static String orderOf = null;
+    private static List<List<Piece>> order = START;
+
+    /// The pieces on the left, in the middle and on the right, in order: yours, or FOE+'s.
+    public static List<List<Piece>> order() {
+        String now = Configs.hudConfig.topBarOrder.get();
+        if (!now.equals(orderOf)) {
+            order = read(now);
+            orderOf = now;
+        }
+        return order;
+    }
+
+    /// Package-private for tests: "NAME,LEVEL|PLACE|CLOCK" as three lists. Every piece is in there once: one that's not
+    /// written (new since, say) goes where FOE+ has it.
+    static List<List<Piece>> read(String text) {
+        if (text.isBlank()) return START;
+        List<List<Piece>> out = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        EnumSet<Piece> seen = EnumSet.noneOf(Piece.class);
+        String[] sides = text.split("\\|", -1);
+        for (int i = 0; i < 3 && i < sides.length; i++) for (String n : sides[i].split(",")) for (Piece p : Piece.values())
+            if (p.name().equals(n.trim().toUpperCase(Locale.ROOT)) && seen.add(p)) out.get(i).add(p);
+        for (int i = 0; i < 3; i++) for (Piece p : START.get(i)) if (seen.add(p)) out.get(i).add(p);
+        return out;
+    }
+
+    /// Keeps another order (FOE+'s own: kept as nothing).
+    public static void order(List<List<Piece>> to) {
+        String text = to.equals(START) ? "" : String.join("|", to.stream().map(side -> String.join(",", side.stream().map(Piece::name).toList())).toList());
+        Configs.hudConfig.topBarOrder.accept(text);
+        Configs.hudConfig.save();
+    }
+
+    public static List<List<Piece>> start() {
+        return START;
+    }
+
+    public static boolean moved() {
+        return !order().equals(START);
+    }
+
+    /// What gives way on a narrow screen, a few at a time, the least missed first (null: the words before the numbers).
+    private static final List<EnumSet<Piece>> GIVE = new ArrayList<>();
+    static {
+        GIVE.add(EnumSet.noneOf(Piece.class));
+        GIVE.add(EnumSet.of(Piece.RANGE, Piece.CLIMATE));
+        GIVE.add(EnumSet.of(Piece.WEATHER, Piece.TIME));
+        GIVE.add(EnumSet.of(Piece.LEVEL_BAR));
+        GIVE.add(EnumSet.of(Piece.TPS, Piece.FPS));
+        GIVE.add(null);
+        GIVE.add(EnumSet.of(Piece.CLOCK));
+        GIVE.add(EnumSet.of(Piece.INSTANCE));
+        GIVE.add(EnumSet.of(Piece.SPOT));
+    }
+
+    /// One side of the bar with what's left at a step down (see GIVE). `sample`: a piece with nothing to show now shows
+    /// what it looks like.
+    static Component side(List<Piece> pieces, int step, boolean sample) {
+        return side(pieces, step, sample, null);
+    }
+
+    /// `at`: told each piece that's in it, with what's in front of it.
+    private static Component side(List<Piece> pieces, int step, boolean sample, java.util.function.BiConsumer<Piece, Component[]> at) {
+        boolean labels = true;
+        for (int i = 0; i <= step; i++) if (GIVE.get(i) == null) labels = false;
+        EnumSet<Piece> gone = gone(step);
+        MutableComponent out = Component.empty().withStyle(ChatFormatting.WHITE);
+        Piece last = null;
+        for (Piece p : pieces) {
+            if (!p.on() || gone.contains(p)) continue;
+            Component c = piece(p, last, labels);
+            if (c == null && sample) c = sample(p);
+            if (c == null) continue;
+            if (last != null) out.append(between(last, p, labels));
+            if (at != null) at.accept(p, new Component[]{out.copy(), c});
+            out.append(c);
+            last = p;
+        }
+        return out;
+    }
+
+    private static EnumSet<Piece> gone(int step) {
+        EnumSet<Piece> gone = EnumSet.noneOf(Piece.class);
+        for (int i = 0; i <= step; i++) if (GIVE.get(i) != null) gone.addAll(GIVE.get(i));
+        return gone;
+    }
+
+    /// The pieces there was no room for when the bar was last drawn.
+    private static EnumSet<Piece> noRoom = EnumSet.noneOf(Piece.class);
+
+    /// Whether a piece that's on isn't on the bar, for want of room.
+    public static boolean noRoom(Piece p) {
+        return noRoom.contains(p) && p.on();
+    }
+
+    private static Component between(Piece a, Piece b, boolean labels) {
+        if (a == Piece.PLACE && b == Piece.SPOT || a == Piece.SPOT && b == Piece.PLACE) return Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY);
+        if (a.family == 4 && b.family == 4) return Component.literal("  ");
+        return Component.literal(a.family == b.family ? " " : labels ? "    " : "   ");
+    }
+
+    /// One piece as it is now, or null when there's nothing to show. `before`: the piece it stands after.
+    private static Component piece(Piece p, Piece before, boolean labels) {
+        var cfg = Configs.hudConfig;
+        Minecraft mc = Minecraft.getInstance();
+        BossEventHandler boss = BossEventHandler.instance();
+        ScoreboardHandler scoreboard = ScoreboardHandler.instance();
+        switch (p) {
+            case NAME -> { return some(TabOverlayHandler.instance().getPlayerName()); }
+            case LEVEL -> {
+                // in the colours your level has in chat (a gradient at high levels), once one of your
+                // messages has been seen; until then the old purple
+                String lv = scoreboard.getLevel().getString().trim();
+                if (lv.isEmpty()) return null;
+                Component chatColours = dannypx.foe.handler.logic.LevelStyleHandler.instance().level(lv);
+                return chatColours != null ? chatColours : level(scoreboard.getLevel());
+            }
+            case LEVEL_BAR -> { return levelBar(mc.player != null ? mc.player.experienceProgress : 0f); }
+            case PLACE -> {
+                // in the place's own colour, as the travel map shows it
+                Component location = boss.getLocation();
+                String place = location.getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
+                return place.isEmpty() ? some(location) : dannypx.foe.helper.FoeLocations.styledName(place);
+            }
+            case SPOT -> { return spot(); }
+            case RANGE -> {
+                String min = scoreboard.getLocationMin().getString().trim(), max = scoreboard.getLocationMax().getString().trim();
+                return min.isEmpty() || max.isEmpty() || Objects.equals(min, max) || !rangeMakesSense(min, max) ? null : range(min, max);
+            }
+            case CLIMATE -> {
+                // the spot takes the climate's place, keeping the bar short
+                Component spot = cfg.topBarShowSpot.get() ? spot() : null;
+                if (spot != null && !"Spawn".equals(spot.getString())) return null;
+                Climate climate = CLIMATES.get(boss.getLocation().getString().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""));
+                return climate == null ? null : boxed(climate);
+            }
+            case WEATHER -> { return boss.getTime().getString().isBlank() ? null : some(boss.getWeather()); }
+            case TIME -> { return boss.getTime().getString().isBlank() ? null : dannypx.foe.helper.SmoothClock.topBar(boss.getTime()); }
+            case BALANCE -> {
+                // The scoreboard's wallet already starts with its own "$"; keep only ours.
+                return balance(scoreboard.getWallet().getString().trim().replaceFirst("^\\$\\s*", ""), labels);
+            }
+            case CREDITS -> {
+                MutableComponent out = Component.empty();
+                if (labels && !cfg.topBarShowBalance.get()) out.append(Component.literal("ʙᴀʟᴀɴᴄᴇ: ").withStyle(ChatFormatting.GRAY));
+                // the server's coin icon, in its own font: it's on the credits line but not always
+                // in the number's part of it
+                // part of it, and in its own font, which plain text would lose
+                Component inValue = dannypx.foe.handler.fetch.ScoreboardHandler.glyphs(scoreboard.getCredits());
+                out.append(inValue.getString().isEmpty() ? scoreboard.getCreditsIcon() : inValue);
+                String value = scoreboard.getCredits().getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
+                return out.append(Component.literal(value).withStyle(ChatFormatting.YELLOW));
+            }
+            case CATCHES -> { return catches(scoreboard.getCatches().getString().trim(), scoreboard.getCatchRate().getString().trim(), labels); }
+            case TPS -> { return mc.player == null ? null : TpsPing.now(); }
+            case FPS -> {
+                int fps = mc.getFps();
+                return Component.empty().append(Component.literal("ꜰᴘѕ ").withStyle(ChatFormatting.GRAY))
+                        .append(Component.literal(String.valueOf(fps)).withColor(fps >= 60 ? 0x55FF55 : fps >= 30 ? 0xFFFF55 : 0xFF5555));
+            }
+            case INSTANCE -> {
+                TabOverlayHandler tab = TabOverlayHandler.instance();
+                String n = tab.isInInstance() ? InstancePanelElement.name(tab.getInstance()) : "";
+                return n.isEmpty() ? null : instance(n.replaceFirst("^Instance ", ""), labels);
+            }
+            case CLOCK -> { return clock(System.currentTimeMillis(), cfg.topBarClock.get(), cfg.topBarClock24.get(), java.time.ZoneId.systemDefault()); }
+        }
+        return null;
+    }
+
+    private static Component some(Component c) {
+        return c.getString().isEmpty() ? null : c;
+    }
+
+    private static Component level(Component level) {
+        return Component.empty().append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
+                .append(level.copy().withStyle(ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    private static Component levelBar(float progress) {
+        int filled = Math.round(progress * 20), barColour = GameXpBar.colour(Configs.hudConfig.topBarXpBarColor::get);
+        return Component.empty()
+                .append(GameXpBar.gameStyle() ? GameXpBar.bar(progress, 20, barColour) : Component.empty()
+                        .append(Component.literal(" ".repeat(filled)).withStyle(s -> s.withColor(barColour < 0 ? 0x55FF55 : barColour).withStrikethrough(true)))
+                        .append(Component.literal(" ".repeat(20 - filled)).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH)))
+                .append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal(Math.round(progress * 100) + "%").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    private static Component range(String min, String max) {
+        return Component.empty().append(Component.literal("(").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal(min).withStyle(ChatFormatting.GOLD))
+                .append(Component.literal("/").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(max).withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    private static Component boxed(Climate climate) {
+        return Component.empty().append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY)).append(climate.tag())
+                .append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    private static Component balance(String amount, boolean labels) {
+        MutableComponent out = Component.empty();
+        if (labels) out.append(Component.literal("ʙᴀʟᴀɴᴄᴇ: ").withStyle(ChatFormatting.GRAY));
+        return out.append(Component.literal("$").withStyle(ChatFormatting.DARK_GREEN))
+                .append(dannypx.foe.helper.NameTagMarker.GAP_WIDE)   // a two-pixel gap after the "$"
+                .append(Component.literal(amount).withStyle(ChatFormatting.GREEN));
+    }
+
+    private static Component catches(String caught, String rate, boolean labels) {
+        MutableComponent out = Component.empty();
+        if (labels) out.append(Component.literal("ᴄᴀᴛᴄʜᴇѕ: ").withStyle(ChatFormatting.GRAY));
+        return out.append(Component.literal(caught).withStyle(ChatFormatting.RED))
+                .append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
+                .append(Component.literal(rate).withStyle(ChatFormatting.GREEN))
+                .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
+    }
+
+    private static Component instance(String which, boolean labels) {
+        return Component.empty().append(Component.literal(labels ? "ɪɴѕᴛᴀɴᴄᴇ " : "ɪɴѕᴛ ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(which).withStyle(ChatFormatting.AQUA));
+    }
+
+    /// Package-private for tests: the real time, yours and the server's (Eastern time, which its events go by).
+    static Component clock(long now, TopBarClock which, boolean full, java.time.ZoneId here) {
+        var how = java.time.format.DateTimeFormatter.ofPattern(full ? "HH:mm" : "h:mm a", Locale.US);
+        var at = java.time.Instant.ofEpochMilli(now);
+        MutableComponent out = Component.empty();
+        if (which != TopBarClock.SERVER) out.append(Component.literal("ʏᴏᴜ ").withStyle(ChatFormatting.GRAY)).append(Component.literal(at.atZone(here).format(how)).withStyle(ChatFormatting.WHITE));
+        if (which == TopBarClock.BOTH) out.append(Component.literal("  "));
+        if (which != TopBarClock.MINE) out.append(Component.literal("ѕᴇʀᴠᴇʀ ").withStyle(ChatFormatting.GRAY)).append(Component.literal(at.atZone(SERVER_ZONE).format(how)).withStyle(ChatFormatting.WHITE));
+        return out;
+    }
+
+    private static final java.time.ZoneId SERVER_ZONE = java.time.ZoneId.of("America/New_York");
+
+    /// What a piece looks like, for when there's nothing to show right now.
+    private static Component sample(Piece p) {
+        return switch (p) {
+            case NAME -> Component.literal(Minecraft.getInstance().getUser().getName());
+            case LEVEL -> level(Component.literal("100"));
+            case PLACE -> dannypx.foe.helper.FoeLocations.styledName("Cypress Lake");
+            case SPOT -> Component.literal("Big Bear Dock").withStyle(ChatFormatting.GRAY);
+            case RANGE -> range("1", "50");
+            case WEATHER -> Component.literal("☀").withColor(0xFFB400);
+            case TIME -> Component.literal("1:04PM").withStyle(ChatFormatting.GRAY);
+            case INSTANCE -> instance("5", true);
+            default -> null;
+        };
+    }
+    //endregion
 
     /// `text` cut to `width`, ending in "…", keeping its colours.
     static Component cut(Font font, Component text, int width) {
@@ -95,36 +406,90 @@ public class TopBarElement extends Element {
 
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().scale(scale, scale);
-        drawBar(guiGraphics, font, screenWidth, alpha, TopBarElement::leftText, TopBarElement::middleText, TopBarElement::rightText, communityText());
+        drawBar(guiGraphics, font, screenWidth, alpha, step -> side(order().get(0), step, false),
+                step -> side(order().get(1), step, false), step -> side(order().get(2), step, false), communityText());
         guiGraphics.pose().popMatrix();
     }
 
-    /// Lays the bar out across `screenWidth` and draws it. The left comes with or without its level
-    /// bar, the right in levels 0-2 (see [#rightText]) and the middle in levels 0-3 (see
-    /// [#middleText]); the shorter ones are only built when the fuller ones don't fit.
+    /// The bar as it is with your pieces, at the top of the screen over a menu that's `factor` times the game's GUI scale,
+    /// for the Top Bar page. Pieces with nothing to show now show what they look like.
+    public static List<Spot> preview(GuiGraphicsExtractor g, float factor) {
+        Minecraft mc = Minecraft.getInstance();
+        float scale = dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.topBarScale.get());
+        int width = Math.round(mc.getWindow().getGuiScaledWidth() / scale);
+        g.pose().pushMatrix();
+        g.pose().scale(scale / factor, scale / factor);
+        g.fill(0, 0, width, PADDING * 2 + mc.font.lineHeight, 0xFF1B2A3A);
+        drawBar(g, mc.font, width, Math.round(Configs.hudConfig.topBarOpacity.get() / 100f * 255f) << 24, step -> side(order().get(0), step, true),
+                step -> side(order().get(1), step, true), step -> side(order().get(2), step, true), communityText());
+        g.pose().popMatrix();
+        List<Spot> out = new ArrayList<>();
+        float k = scale / factor;
+        for (int s = 0; s < 3; s++) {
+            int n = s;
+            side(order().get(s), stepNow, true, (p, in) -> {
+                float from = (startNow[n] + mc.font.width(in[0])) * k, to = from + mc.font.width(in[1]) * k;
+                // (a side that had to be cut: what's left of it)
+                float end = endNow[n] * k;
+                if (from < end - 2) out.add(new Spot(p, n, from, Math.min(to, end)));
+            });
+        }
+        return out;
+    }
+
+    /// Where a piece is on the bar as it was drawn there, from and to, in the menu's own pixels.
+    public record Spot(Piece piece, int side, float from, float to) {}
+
+    /// The step down the bar was last drawn at, and where its left, middle and right start and end.
+    private static int stepNow = 0;
+    private static int[] endNow = {0, 0, 0};
+    private static int[] startNow = {0, 0, 0};
+
+    /// How high that is, in the menu's own pixels.
+    public static int previewHeight(float factor) {
+        return (int) Math.ceil((PADDING * 2 + Minecraft.getInstance().font.lineHeight) * dannypx.foe.utils.HudScale.crisp(Configs.hudConfig.topBarScale.get()) / factor);
+    }
+
+    /// Lays the bar out across `screenWidth` and draws it. Each side is built for a step down (see [#GIVE]); the shorter
+    /// ones are only built when the fuller ones don't fit.
     public static void drawBar(GuiGraphicsExtractor guiGraphics, Font font, int screenWidth, int alpha,
-                               java.util.function.Function<Boolean, Component> lefts,
+                               java.util.function.IntFunction<Component> lefts,
                                java.util.function.IntFunction<Component> middles,
                                java.util.function.IntFunction<Component> rights, Component community0) {
         // On a narrow screen (a laptop, a big GUI scale) things give way one at a time, the least
-        // missed first, until the middle fits between the sides: the catch range, the weather and
-        // time, the level bar, the TPS/ping, the "Balance:"/"Catches:" words, then the spot. If even
-        // the place alone doesn't fit, it's cut short with "…". Nothing ever draws over anything else.
+        // missed first, until the middle fits between the sides. If even that doesn't fit, it's cut
+        // short with "…". Nothing ever draws over anything else.
         Component left = null, right = null, middle = null;
         int leftEnd = 0, rightStart = 0;
-        for (int[] step : STEPS) {
-            left = lefts.apply(step[0] == 1);
-            right = rights.apply(step[1]);
+        int step = 0;
+        for (; step < GIVE.size(); step++) {
+            left = lefts.apply(step);
+            right = rights.apply(step);
             leftEnd = PADDING + font.width(left);
             rightStart = screenWidth - PADDING - font.width(right);
-            Component m = middles.apply(step[2]);
+            Component m = middles.apply(step);
             if (font.width(m) <= rightStart - leftEnd - SIDE_GAP * 2) { middle = m; break; }
         }
-        if (middle == null) middle = cut(font, middles.apply(3), Math.max(0, rightStart - leftEnd - SIDE_GAP * 2));
+        stepNow = Math.min(step, GIVE.size() - 1);
+        noRoom = gone(stepNow);
+        if (middle == null) {
+            // (the sides don't even fit by themselves: the longer one is cut)
+            int over = leftEnd + SIDE_GAP - rightStart;
+            if (over > 0) {
+                int lw = font.width(left), rw = font.width(right);
+                if (lw >= rw) left = cut(font, left, Math.max(0, lw - over));
+                else right = cut(font, right, Math.max(0, rw - over));
+                leftEnd = PADDING + font.width(left);
+                rightStart = screenWidth - PADDING - font.width(right);
+            }
+            middle = cut(font, middles.apply(GIVE.size() - 1), Math.max(0, rightStart - leftEnd - SIDE_GAP * 2));
+        }
         int middleW = font.width(middle);
         int middleX = screenWidth / 2 - middleW / 2;
         middleX = Math.max(middleX, leftEnd + SIDE_GAP);
         middleX = Math.min(middleX, rightStart - SIDE_GAP - middleW);
+        startNow = new int[]{PADDING, middleX, rightStart};
+        endNow = new int[]{leftEnd, middleX + middleW, screenWidth - PADDING};
         // The chummer you're in the range of goes between your name and the location (when it fits there).
         dannypx.foe.handler.fetch.ChummerHandler.ChummerInfo chummer = Configs.hudConfig.showChummerPanel.get() && Configs.hudConfig.chummerInTopBar.get()
                 ? dannypx.foe.handler.fetch.ChummerHandler.instance().inRange() : null;
@@ -260,38 +625,6 @@ public class TopBarElement extends Element {
         }
     }
 
-    /// Name and level, and the level progress bar when `withBar`; each piece can be turned off.
-    private static Component leftText(boolean withBar) {
-        var cfg = Configs.hudConfig;
-        Minecraft mc = Minecraft.getInstance();
-        float progress = mc.player != null ? mc.player.experienceProgress : 0f;
-        int filled = Math.round(progress * 20);
-
-        MutableComponent out = Component.empty();
-        if (cfg.topBarShowName.get()) out.append(TabOverlayHandler.instance().getPlayerName());
-        if (cfg.topBarShowLevel.get()) {
-            if (!out.getSiblings().isEmpty()) out.append(Component.literal(" "));
-            // in the colours your level has in chat (a gradient at high levels), once one of your
-            // messages has been seen; until then the old purple
-            String lv = ScoreboardHandler.instance().getLevel().getString().trim();
-            Component chatColours = dannypx.foe.handler.logic.LevelStyleHandler.instance().level(lv);
-            if (chatColours != null) out.append(chatColours);
-            else out.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(ScoreboardHandler.instance().getLevel().copy().withStyle(ChatFormatting.LIGHT_PURPLE))
-                    .append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY));
-        }
-        if (!withBar || !cfg.topBarShowLevelBar.get()) return out;
-        int barColour = GameXpBar.colour(cfg.topBarXpBarColor::get);
-        if (!out.getSiblings().isEmpty()) out.append(Component.literal(" "));
-        return out
-                .append(GameXpBar.gameStyle() ? GameXpBar.bar(progress, 20, barColour) : Component.empty()
-                        .append(Component.literal(" ".repeat(filled)).withStyle(s -> s.withColor(barColour < 0 ? 0x55FF55 : barColour).withStrikethrough(true)))
-                        .append(Component.literal(" ".repeat(20 - filled)).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.STRIKETHROUGH)))
-                .append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
-                .append(Component.literal(Math.round(progress * 100) + "%").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
-    }
-
     /// Package-private for tests: whether "(min/max)" reads as a level range: both numbers, the first no higher
     /// (the scoreboard's line can hold something else, like "29/28").
     static boolean rangeMakesSense(String min, String max) {
@@ -300,70 +633,6 @@ public class TopBarElement extends Element {
         } catch (NumberFormatException e) {
             return false;
         }
-    }
-
-    /// The middle, from everything (`drop` 0) to the least (`drop` 3): 1 drops the catch range and
-    /// climate, 2 also the weather and time, 3 also the spot. Each piece can be turned off too.
-    private static Component middleText(int drop) {
-        var cfg = Configs.hudConfig;
-        BossEventHandler boss = BossEventHandler.instance();
-        Component location = boss.getLocation();
-        MutableComponent text = Component.empty().withStyle(ChatFormatting.WHITE);
-        // in the place's own colour, as the travel map shows it
-        if (cfg.topBarShowLocation.get()) {
-            String place = location.getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
-            text.append(place.isEmpty() ? location : dannypx.foe.helper.FoeLocations.styledName(place));
-        }
-        // The spot you're at within the location (Big Bear Dock, Thunderwood Marina...), from the
-        // server's second boss bar; "Spawn" in Cypress Lake's hub before the water.
-        String spot = boss.getSubLocation().getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
-        // the server no longer says on most places: the spot FOE+ learned you're at (see SpotHandler)
-        String learnedSpot = spot.isEmpty() ? dannypx.foe.handler.logic.SpotHandler.instance().current() : null;
-        Component spotText = null;
-        if (learnedSpot != null) spotText = Component.literal(learnedSpot).withStyle(ChatFormatting.GRAY);
-        else if (!spot.isEmpty()) spotText = Component.literal(spot).withStyle(boss.getSubLocation().getStyle().getColor() == null
-                ? net.minecraft.network.chat.Style.EMPTY.withColor(ChatFormatting.GRAY) : boss.getSubLocation().getStyle());
-        else if (dannypx.foe.handler.logic.PetLocationHandler.inCypressHub()) spotText = Component.literal("Spawn").withStyle(ChatFormatting.GRAY);
-        if (drop < 3 && spotText != null && cfg.topBarShowSpot.get()) {
-            if (!text.getSiblings().isEmpty()) text.append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY));
-            text.append(spotText);
-        }
-
-        String min = ScoreboardHandler.instance().getLocationMin().getString().trim();
-        String max = ScoreboardHandler.instance().getLocationMax().getString().trim();
-        if (drop < 1 && cfg.topBarShowRange.get() && !min.isEmpty() && !max.isEmpty() && !Objects.equals(min, max) && rangeMakesSense(min, max)) {
-            if (!text.getSiblings().isEmpty()) text.append(Component.literal(" "));
-            text.append(Component.literal("(").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal(min).withStyle(ChatFormatting.GOLD))
-                    .append(Component.literal("/").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(max).withStyle(ChatFormatting.GOLD))
-                    .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
-        }
-
-        // the spot takes the climate's place, keeping the bar short
-        boolean atSpot = spotText != null && cfg.topBarShowSpot.get() && !"Spawn".equals(spotText.getString());
-        if (drop < 1 && cfg.topBarShowClimate.get() && !atSpot) {
-            Climate climate = CLIMATES.get(location.getString().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""));
-            if (climate != null) {
-                if (!text.getSiblings().isEmpty()) text.append(Component.literal(" "));
-                text.append(Component.literal("[").withStyle(ChatFormatting.DARK_GRAY))
-                        .append(climate.tag())
-                        .append(Component.literal("]").withStyle(ChatFormatting.DARK_GRAY));
-            }
-        }
-
-        String time = boss.getTime().getString().trim();
-        if (drop < 2 && !time.isEmpty()) {
-            if (cfg.topBarShowWeather.get()) {
-                if (!text.getSiblings().isEmpty()) text.append(Component.literal(" "));
-                text.append(boss.getWeather());
-            }
-            if (cfg.topBarShowTime.get()) {
-                if (!text.getSiblings().isEmpty()) text.append(Component.literal(" "));
-                text.append(dannypx.foe.helper.SmoothClock.topBar(boss.getTime()));
-            }
-        }
-        return text;
     }
 
     /// The spot you're at within the location (Big Bear Dock...), as the middle shows it, or null: for the FOE-R
@@ -404,54 +673,6 @@ public class TopBarElement extends Element {
                     .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
         }
         return text;
-    }
-
-    /// Balance, credits, catches and TPS/ping, each one can be turned off; `level` 1 leaves off the
-    /// TPS/ping, 2 also the labels.
-    private static Component rightText(int level) {
-        var cfg = Configs.hudConfig;
-        ScoreboardHandler scoreboard = ScoreboardHandler.instance();
-        boolean labels = level < 2;
-        String gap = labels ? "    " : "   ";
-        MutableComponent out = Component.empty();
-        boolean balance = cfg.topBarShowBalance.get(), credits = cfg.topBarShowCredits.get();
-        if (balance || credits) {
-            if (labels) out.append(Component.literal("ʙᴀʟᴀɴᴄᴇ: ").withStyle(ChatFormatting.GRAY));
-            if (balance) out.append(Component.literal("$").withStyle(ChatFormatting.DARK_GREEN))
-                    .append(dannypx.foe.helper.NameTagMarker.GAP_WIDE)   // a two-pixel gap after the "$"
-                    // The scoreboard's wallet already starts with its own "$"; keep only ours.
-                    .append(Component.literal(scoreboard.getWallet().getString().trim().replaceFirst("^\\$\\s*", "")).withStyle(ChatFormatting.GREEN));
-            if (balance && credits) out.append(Component.literal(" "));
-            if (credits) {
-                // the server's coin icon, in its own font: it's on the credits line but not always
-                // in the number's part of it
-                // part of it, and in its own font, which plain text would lose
-                Component inValue = dannypx.foe.handler.fetch.ScoreboardHandler.glyphs(scoreboard.getCredits());
-                out.append(inValue.getString().isEmpty() ? scoreboard.getCreditsIcon() : inValue);
-                String value = scoreboard.getCredits().getString().replaceAll("[\\uE000-\\uF8FF]", "").trim();
-                out.append(Component.literal(value).withStyle(ChatFormatting.YELLOW));
-            }
-        }
-        if (cfg.topBarShowCatches.get()) {
-            if (!out.getSiblings().isEmpty()) out.append(Component.literal(gap));
-            if (labels) out.append(Component.literal("ᴄᴀᴛᴄʜᴇѕ: ").withStyle(ChatFormatting.GRAY));
-            out.append(Component.literal(scoreboard.getCatches().getString().trim()).withStyle(ChatFormatting.RED))
-                    .append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
-                    .append(Component.literal(scoreboard.getCatchRate().getString().trim()).withStyle(ChatFormatting.GREEN))
-                    .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
-        }
-        if (level == 0 && cfg.topBarShowTpsPing.get() && Minecraft.getInstance().player != null) {
-            // the same space as between the others (no divider)
-            if (!out.getSiblings().isEmpty()) out.append(Component.literal(gap));
-            out.append(dannypx.foe.screens.element.hud.TpsPing.now());
-        }
-        if (level == 0 && cfg.topBarShowFps.get()) {
-            if (!out.getSiblings().isEmpty()) out.append(Component.literal(cfg.topBarShowTpsPing.get() ? "  " : gap));
-            int fps = Minecraft.getInstance().getFps();
-            out.append(Component.literal("ꜰᴘѕ ").withStyle(ChatFormatting.GRAY))
-                    .append(Component.literal(String.valueOf(fps)).withColor(fps >= 60 ? 0x55FF55 : fps >= 30 ? 0xFFFF55 : 0xFF5555));
-        }
-        return out;
     }
 
     enum Climate {

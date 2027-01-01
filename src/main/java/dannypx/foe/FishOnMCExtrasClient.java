@@ -77,6 +77,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.MiniWeekend.tick()));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.ChristmasEvent.tick()));
         ClientTickEvents.END_CLIENT_TICK.register(safeTick(mc -> dannypx.foe.handler.logic.Last24h.tick()));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.helper.Safe.run("session kept", dannypx.foe.handler.logic.SessionSummary::onClose));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.Last24h.flush());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.MiniWeekend.flush());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> dannypx.foe.handler.logic.ChristmasEvent.flush());
@@ -302,9 +303,12 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
         dannypx.foe.handler.io.DataFileHandler.instance().flush(true);   // nothing left unwritten
         ConnectionHandler.instance().onLeave();
         LoadingHandler.instance().onLeave();
-        dannypx.foe.helper.Safe.run("last session", dannypx.foe.handler.logic.SessionSummary::onLeave); // kept before it's cleared
-        dannypx.foe.handler.logic.SessionStatsHandler.instance().reset(); // a session ends at logout
-        dannypx.foe.handler.logic.PowerHandler.instance().onLeave();
+        // a session goes on until the game's closed (or ends here, when you've set it so)
+        dannypx.foe.helper.Safe.run("last session", () -> {
+            if (!dannypx.foe.handler.logic.SessionSummary.onLeave()) return;
+            dannypx.foe.handler.logic.SessionStatsHandler.instance().reset();
+            dannypx.foe.handler.logic.PowerHandler.instance().newSession();
+        });
         dannypx.foe.handler.logic.TradeLog.onLeave();
 
         InventoryHandler.instance().onLeave();
@@ -323,6 +327,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
     private void onJoin(ClientPacketListener clientPacketListener, PacketSender packetSender, Minecraft minecraft) {
         ConnectionHandler.instance().init();
         if(ConnectionHandler.instance().isOnServer()) {
+            dannypx.foe.helper.Safe.run("session join", () -> dannypx.foe.handler.logic.SessionStatsHandler.instance().onJoin(minecraft.getUser().getProfileId()));
             dannypx.foe.handler.logic.SessionSummary.onJoin();
             dannypx.foe.handler.logic.TradeLog.preload();
             ProfileDataHandler.instance().init();

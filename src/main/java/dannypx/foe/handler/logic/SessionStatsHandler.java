@@ -7,7 +7,8 @@ import java.util.Map;
 /**
  * This session's catches, for the Session Stats panel: the same things All-Time Stats counts,
  * from the same catch hooks (so imports, edits and the server's stats sync never count here),
- * kept in memory and cleared when you log out.
+ * kept in memory. A session lasts until you close the game (a time out or a relog doesn't end it), or until you
+ * disconnect when "Keep it when I disconnect" is off.
  */
 public final class SessionStatsHandler {
     private static SessionStatsHandler INSTANCE;
@@ -29,8 +30,11 @@ public final class SessionStatsHandler {
     /// those catches, like All-Time Stats.
     private final Map<String, Integer> eventFish = new HashMap<>();
     private final Map<String, Integer> eventFishAtLast = new HashMap<>();
-    /// FOE+'s fishing timer when the session began (-1 = not yet read).
-    private long activeAtStart = -1L;
+    /// How long you've fished this session. Counted step by step: FOE+'s own timer is read from its file again each time
+    /// you join, so the difference with what it was as the session began can't be trusted.
+    private long fishedMs = 0L;
+    /// Whose session it is (another account in the same game starts its own), null until you've joined.
+    private java.util.UUID owner = null;
 
     // for the Session Summary
     /// Pets pulled by rarity (common, rare, epic, legendary, mythical).
@@ -50,7 +54,7 @@ public final class SessionStatsHandler {
     /// Auto Tip's own totals when the session began (-1: not read yet): what's tipped this session is the rest.
     private long tipBase = -1L;
     private int tipCountBase = 0;
-    /// When the session began (the first tick after logging in), 0 until then.
+    /// When the session began (the first tick in game), 0 until then.
     private long startedAt = 0L;
 
     /// A catch for the Session Summary: its name ("Gigantic Bluegill"), rarity ("mythical"), worth and picture.
@@ -58,7 +62,29 @@ public final class SessionStatsHandler {
 
     private SessionStatsHandler() {}
 
-    /// Logged out: start over.
+    /// Whether a session goes on after you disconnect, until the game's closed.
+    public static boolean kept() {
+        return dannypx.foe.config.Configs.hudConfig.sessionKept.get();
+    }
+
+    /// You joined the server.
+    public void onJoin(java.util.UUID me) {
+        if (owner != null && !owner.equals(me)) {
+            SessionSummary.end();
+            reset();
+            PowerHandler.instance().newSession();
+        }
+        owner = me;
+        lastActive = -1L;
+    }
+
+    /// The fish timer was reset: this session's starts over too.
+    public void timerReset() {
+        fishedMs = 0L;
+        lastActive = -1L;
+    }
+
+    /// Start over.
     public void reset() {
         fish = pets = shards = quests = rewardPets = rewardShards = 0;
         rarities.clear();
@@ -68,7 +94,7 @@ public final class SessionStatsHandler {
         lastAt.clear();
         eventFish.clear();
         eventFishAtLast.clear();
-        activeAtStart = -1L;
+        fishedMs = 0L;
         java.util.Arrays.fill(petRarities, 0);
         petPulls.clear();
         ContestRewards.reset();
@@ -341,11 +367,9 @@ public final class SessionStatsHandler {
         return at == null ? fish : fish - at;
     }
 
-    /// How long you've fished this session (FOE+'s fishing timer since you logged in).
+    /// How long you've fished this session.
     public long fishTimeMs() {
-        long active = FishSessionHandler.instance().getActiveTimeMs();
-        if (activeAtStart < 0 || active < activeAtStart) activeAtStart = active; // start, or Reset Fish Timer
-        return Math.max(0L, active - activeAtStart);
+        return fishedMs;
     }
 
     public double fishPerHour() {
@@ -353,10 +377,9 @@ public final class SessionStatsHandler {
         return ms <= 0 ? 0.0 : fish / (ms / 3_600_000.0);
     }
 
-    /// Note FOE+'s fishing timer as the session's start (first tick after logging in).
+    /// Each tick in game: the time you've fished since the last one.
     public void tick() {
         long active = FishSessionHandler.instance().getActiveTimeMs();
-        if (activeAtStart < 0) activeAtStart = active;
         if (startedAt == 0L) startedAt = System.currentTimeMillis();
         if (tipBase < 0) {
             tipBase = AutotipHandler.instance().getSessionTotal();
@@ -367,6 +390,7 @@ public final class SessionStatsHandler {
         long step = lastActive < 0 ? 0 : active - lastActive;
         lastActive = active;
         if (step > 0 && step <= 5_000L) {
+            fishedMs += step;
             String place = placeName();
             if (place != null) places.merge(place, step, Long::sum);
         }

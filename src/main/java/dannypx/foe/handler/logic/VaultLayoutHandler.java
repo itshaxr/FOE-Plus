@@ -77,7 +77,7 @@ public final class VaultLayoutHandler {
         return itemId + "|" + (hoverName == null ? "" : hoverName.replaceAll("§.", "").trim());
     }
 
-    private static String key(ItemStack stack) {
+    static String key(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return key(data == null ? null : data.copyTag(),
                 net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),

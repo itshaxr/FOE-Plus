@@ -136,6 +136,7 @@ public class FishSessionHandler {
         stats.fishTimeXp = 0;
         pendingMs = 0L;
         pendingFish = 0;
+        SessionStatsHandler.instance().timerReset();
         StatsDataHandler.instance().markChanged();
     }
 }

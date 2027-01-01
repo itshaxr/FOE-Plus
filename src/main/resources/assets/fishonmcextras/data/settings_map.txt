@@ -25,7 +25,9 @@ L hudpresets|Saved layouts|HUD Presets|Keep a layout under a name and switch bet
 L customhuds|Your own HUDs|Custom HUDs|Make a panel with your own words and icons.
 
 H While you fish
-P topbar|Top Bar|topbar|showTopBar|topBarGroup|name level location weather time balance credits tps ping fps|The bar across the top of the screen.
+P topbar|Top Bar|topbar|showTopBar|topBarGroup|name level location weather time balance credits tps ping fps instance clock order arrange|The bar across the top of the screen.
+S Where they are|1
+L topbar|Move things around|Arrange|Drag them where you want on the bar.
 S On the bar|3
 topBarShowName|Your name|.
 topBarShowLevel|Level|.
@@ -41,7 +43,13 @@ topBarShowCredits|Credits|.
 topBarShowCatches|Catches|
 topBarShowTpsPing|TPS & ping|
 topBarShowFps|FPS|
+topBarShowInstance|Instance|.
+topBarShowClock|Real time|.
 topBarShowCommunity|Community event|
+S Real time|2
+topBarClock|Which|Yours, the server's (Eastern time), or both.
+topBarClock24|24-hour|.
+X topBarOrder
 S Keeping it current|1
 communityAutoRefresh|Check the community event for me|Every 10 minutes, never while a menu is open.
 P stats|All-Time Stats|stats|showStatsPanel|statsPanelGroup|catch rate dry streak percent rarities variants|Everything you've ever caught, with your dry streaks.
@@ -62,6 +70,8 @@ statsFromCollections|Take the server's counts|Opening /collections puts the serv
 S Text|1
 statsPanelTextAlign|Lined up|On the side the panel is on, or always one way.
 P session|Session Stats|session|showSessionStatsPanel|sessionStatsPanelGroup|this session|This session only. All-Time Stats picks what it shows.
+S When it starts over|1
+sessionKept|Keep it when I disconnect|Until you close the game. Off: a new session each time.
 P lastcaught|Last Caught|lastcaught|showLastCaughtPanel|lastCaughtPanelGroup|size weight nature group|The last fish you caught.
 S What it shows|2
 lastCaughtPanelShowTags|Rarity and variant|.

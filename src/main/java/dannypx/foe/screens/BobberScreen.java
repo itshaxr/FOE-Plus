@@ -578,7 +578,7 @@ public class BobberScreen extends StudioScreen {
         g.fill(lx + 2, y + 14, lx + 6, y + 18, trying ? 0xFFFFC23A : tab == Tab.RECOLOUR ? ACCENT : 0xFF4FD06A);
         g.text(font, state, lx + 10, y + 12, trying ? 0xFFFFD87A : tab == Tab.RECOLOUR ? SOFT : GREEN, false);
         // who made it
-        String maker = show instanceof BobberModel m && m.maker() != null ? "Made by " + m.maker() : null;
+        String maker = show instanceof BobberModel m && m.maker() != null ? m.maker() : null;
         boolean beside = maker != null && 10 + font.width(state) + 8 + font.width(maker) <= lw - 2;
         if (beside) g.text(font, maker, lx + lw - 2 - font.width(maker), y + 12, SOFT, false);
 

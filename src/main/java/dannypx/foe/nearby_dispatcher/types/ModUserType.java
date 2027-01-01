@@ -66,6 +66,10 @@ public class ModUserType {
     static final long RETRY_MS = 20_000L, OTHERS_RETRY_MS = 120_000L;
     static final int EXTRA_HELLOS = 2;
     private static long lastRetryAt = 0L;
+    /// Who said hello the way FOE-R does (FOE+ says its own hello right with it), and when. Nothing of FOE+'s this long
+    /// after: they're on FOE-R now.
+    private static final Map<UUID, Long> plainHello = new java.util.concurrent.ConcurrentHashMap<>();
+    static long FOE_R_AFTER_MS = 5_000L;
     /// Each other player's extra hellos so far {count, when (s)}.
     private static final Map<UUID, int[]> retries = new HashMap<>();
 
@@ -97,9 +101,16 @@ public class ModUserType {
             theirPos.clear();
             theirStill.clear();
             retries.clear();
+            plainHello.clear();
             return;
         }
         long now = System.currentTimeMillis();
+
+        for (var e : plainHello.entrySet()) {
+            if (now - e.getValue() < FOE_R_AFTER_MS) continue;
+            plainHello.remove(e.getKey());
+            notFoePlus(e.getKey());
+        }
 
         // how long each player near you has stood still where FOE+ can send from (standing up, not crouched,
         // not sitting in a boat or a seat): only then could their FOE+ answer you
@@ -128,7 +139,7 @@ public class ModUserType {
             if (theirStill.getOrDefault(id, 0) < CAN_ANSWER_TICKS) continue;
             if (unansweredTicks.merge(id, 1, Integer::sum) >= FORGET_AFTER_TICKS) {
                 unansweredTicks.remove(id);
-                TextDisplayHandler.instance().forgetFoePlusUser(id);
+                notFoePlus(id);
                 // and they're asked again next time (if they do use FOE+, the answer brings their + back)
                 announcedTo.remove(id);
             }
@@ -194,6 +205,21 @@ public class ModUserType {
         NearbyDispatcher.queue(SHAPE_TYPE, shapePayload());
         NearbyDispatcher.queue(CUSTOM_BOBBER_TYPE, customBobberPayload());
         NearbyDispatcher.queue(RECOLOUR_TYPE, recolourPayload());
+    }
+
+    /// They don't use FOE+ (any more): no + and no bobber of FOE+'s.
+    private static void notFoePlus(UUID id) {
+        confirmed.remove(id);
+        forgetBobber(id);
+        TextDisplayHandler.instance().forgetFoePlusUser(id);
+    }
+
+    private static void forgetBobber(UUID id) {
+        bobberStyles.remove(id);
+        bobberShapes.remove(id);
+        bobberModels.remove(id);
+        bobberCustoms.remove(id);
+        bobberRecolours.remove(id);
     }
 
     private static byte[] recolourPayload() {
@@ -339,6 +365,7 @@ public class ModUserType {
         if (player == null) return;
         String name = player.getName().getString();
         confirmed.add(sender);
+        plainHello.remove(sender);
         unansweredTicks.remove(sender);
         TextDisplayHandler.instance().addModUser(sender, name);
         TextDisplayHandler.instance().addFoePlusUser(sender, name);
@@ -362,6 +389,7 @@ public class ModUserType {
         if (player == null) return;
 
         TextDisplayHandler.instance().addModUser(sender, player.getName().getString());
+        plainHello.put(sender, System.currentTimeMillis());
     }
 
     public static void onPlayerLeave(UUID playerUuid) {
@@ -370,9 +398,11 @@ public class ModUserType {
             ticksInRange.remove(playerUuid);
             retries.remove(playerUuid);
             unansweredTicks.remove(playerUuid);
-            bobberStyles.remove(playerUuid);
-            bobberShapes.remove(playerUuid);
-            bobberModels.remove(playerUuid);
+            // (they may come back without FOE+: they're asked again)
+            confirmed.remove(playerUuid);
+            answeredAt.remove(playerUuid);
+            plainHello.remove(playerUuid);
+            forgetBobber(playerUuid);
             TextDisplayHandler.instance().removeModUser(playerUuid);
         });
     }

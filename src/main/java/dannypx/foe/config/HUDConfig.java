@@ -402,7 +402,7 @@ public class HUDConfig extends Config {
 
     @ConfigGroup.Pop
     @Name("Your last session in chat when you join")
-    @Desc("§7When you log back in: what you fished, pulled and earned last time, with a button to open its Session Summary card")
+    @Desc("§7The first time you join after starting the game: what you fished, pulled and earned last time, with a button to open its Session Summary card")
     public ValidatedBoolean lastSessionChat = new ValidatedBoolean(true);
 
     @Name("HUD style")
@@ -591,11 +591,15 @@ public class HUDConfig extends Config {
     public ValidatedFloat statsPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
     @Name("Session Stats Panel")
-    @Desc("§7Everything All-Time Stats shows, for this session only (cleared when you log out). Gigantic, capsules and bottles follow the All-Time Stats settings")
+    @Desc("§7Everything All-Time Stats shows, for this session only (until you close the game). Gigantic, capsules and bottles follow the All-Time Stats settings")
     public ConfigGroup sessionStatsPanelGroup = new ConfigGroup("sessionStatsPanel_group");
 
     @Name("Show Session Stats Panel")
     public ValidatedBoolean showSessionStatsPanel = new ValidatedBoolean(true);
+
+    @Name("Keep my session when I disconnect")
+    @Desc("§7On: a session lasts until you close the game, so a time out or a relog doesn't start it over. Off: a new one each time you disconnect")
+    public ValidatedBoolean sessionKept = new ValidatedBoolean(true);
 
     @Name("X Position in %")
     public ValidatedInt sessionStatsPanelXPosition = new ValidatedInt(26, 100, 0, ValidatedNumber.WidgetType.SLIDER);
@@ -1534,6 +1538,26 @@ public class HUDConfig extends Config {
     @Name("Show FPS")
     @Desc("§7Your frames per second, on the right of the bar")
     public ValidatedBoolean topBarShowFps = new ValidatedBoolean(false);
+
+    @Name("Show instance")
+    @Desc("§7The instance you're on, like the Instance panel")
+    public ValidatedBoolean topBarShowInstance = new ValidatedBoolean(false);
+
+    @Name("Show real time")
+    @Desc("§7The real time on the bar. The game's own time is Show time")
+    public ValidatedBoolean topBarShowClock = new ValidatedBoolean(false);
+
+    @Name("Which real time")
+    @Desc("§7Yours, the server's (Eastern time, as its events go by), or both")
+    public ValidatedEnum<dannypx.foe.type.TopBarClock> topBarClock = new ValidatedEnum<>(dannypx.foe.type.TopBarClock.MINE, ValidatedEnum.WidgetType.CYCLING);
+
+    @Name("24-hour real time")
+    @Desc("§7The real time as 13:30 instead of 1:30 PM")
+    public ValidatedBoolean topBarClock24 = new ValidatedBoolean(false);
+
+    @Name("Order of the top bar")
+    @Desc("§7Where each piece of the top bar sits. Changed by dragging them on the Top Bar page")
+    public ValidatedString topBarOrder = new ValidatedString("");
 
     @Name("Show community event")
     @Desc("§7The community event total and your contribution (only while the Timers panel doesn't show it)")

@@ -16,7 +16,7 @@ import static dannypx.foe.screens.element.hud.StatsPanelElement.*;
 /// The All-Time Stats panel for this session only: fish caught (and the share that were fish),
 /// fish/hour and fish time this session, quests, pets, shards, capsules and bottles, then each
 /// rarity, gigantic and each variant with their share and the fish since the last one this
-/// session. Counted from the catches themselves and cleared when you log out.
+/// session. Counted from the catches themselves and kept until you close the game.
 public class SessionStatsPanelElement extends PanelElement {
     @Override public boolean usesBadges() { return true; }
 
