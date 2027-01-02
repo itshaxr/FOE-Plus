@@ -33,6 +33,42 @@ public abstract class AbstractContainerScreenMixin {
         }
     }
 
+    /// The lock on a locked slot, over its item.
+    @Inject(method = "renderSlot", at = @At("TAIL"))
+    private void foe$drawLock(net.minecraft.client.gui.GuiGraphics guiGraphics, net.minecraft.world.inventory.Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
+        try {
+            dannypx.foe.handler.logic.SlotLocks.draw(guiGraphics, slot);
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.drawLock", foe$t);
+        }
+    }
+
+    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true)
+    private void foe$lockedTooltip(net.minecraft.world.item.ItemStack stack, CallbackInfoReturnable<java.util.List<net.minecraft.network.chat.Component>> cir) {
+        try {
+            if (dannypx.foe.handler.logic.SlotLocks.locked(hoveredSlot))
+                cir.setReturnValue(dannypx.foe.handler.logic.SlotLocks.tooltip(hoveredSlot, cir.getReturnValue()));
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.lockedTooltip", foe$t);
+        }
+    }
+
+    /// Dragging a stack over slots to share it out: a locked one isn't among them.
+    @Inject(method = "mouseDragged", at = @At("HEAD"), cancellable = true)
+    private void foe$dragOverLocked(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy, CallbackInfoReturnable<Boolean> cir) {
+        try {
+            if (dannypx.foe.handler.logic.SlotLocks.dragsOver(getHoveredSlot(event.x(), event.y()),
+                    ((AbstractContainerScreen<?>) (Object) this).getMenu().getCarried())) cir.setReturnValue(true);
+        } catch (Throwable foe$t) {
+            if (foe$t instanceof VirtualMachineError foe$e) throw foe$e;
+            dannypx.foe.helper.Safe.report("AbstractContainerScreenMixin.dragOverLocked", foe$t);
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Shadow private net.minecraft.world.inventory.Slot getHoveredSlot(double x, double y) { throw new AssertionError(); }
+
     /// FOE+'s travel map covers the Locations menu: the hidden items under it show no tooltip.
     @Inject(method = "renderTooltip", at = @At("HEAD"), cancellable = true)
     private void injectRenderTooltipUnderTravelMap(net.minecraft.client.gui.GuiGraphics guiGraphics, int mouseX, int mouseY, CallbackInfo ci) {
@@ -132,6 +168,8 @@ public abstract class AbstractContainerScreenMixin {
             ) {
                 var focused = ((net.minecraft.client.gui.screens.Screen) (Object) this).getFocused();
                 if (focused != null) focused.keyPressed(keyEvent);
+                cir.setReturnValue(true);
+            } else if (dannypx.foe.handler.logic.SlotLocks.keyPressed((AbstractContainerScreen<?>) (Object) this, hoveredSlot, keyEvent)) {
                 cir.setReturnValue(true);
             }
     

@@ -915,7 +915,8 @@ public final class PresetsPanelHandler {
                     // mouse loses it (the server sends it back to your inventory). So it's set down in an empty
                     // slot of yours first, the page is turned, and it's picked up and put in place.
                     boolean[] emptyAt = new boolean[chest.getMenu().slots.size()];
-                    for (int i = 54; i < emptyAt.length; i++) emptyAt[i] = chest.getMenu().getSlot(i).getItem().isEmpty();
+                    for (int i = 54; i < emptyAt.length; i++) emptyAt[i] = chest.getMenu().getSlot(i).getItem().isEmpty()
+                            && !dannypx.foe.handler.logic.SlotLocks.locked(chest.getMenu().getSlot(i));
                     int free = freeInventorySlot(emptyAt);
                     if (free >= 0) {
                         mc.gameMode.handleInventoryMouseClick(chest.getMenu().containerId, free, 0, ClickType.PICKUP, mc.player);

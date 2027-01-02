@@ -397,6 +397,7 @@ public class FishOnMCExtrasClient implements ClientModInitializer {
 
                 // Logic
                 dannypx.foe.helper.Safe.run("tick KeyBindHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); if(Configs.handlerConfig.keyBindHandler.get()) KeyBindHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick KeyBindHandler", _p); });
+                dannypx.foe.helper.Safe.run("tick SlotLocks", dannypx.foe.handler.logic.SlotLocks::tick);
                 dannypx.foe.helper.Safe.run("tick BaitSorterHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); BaitSorterHandler.instance().tick(minecraft); dannypx.foe.handler.logic.FoeProfiler.end("tick BaitSorterHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick ContestTrackerHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); ContestTrackerHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick ContestTrackerHandler", _p); });
                 dannypx.foe.helper.Safe.run("tick ContestBaitSheetHandler", () -> { long _p = dannypx.foe.handler.logic.FoeProfiler.mark(); ContestBaitSheetHandler.instance().tick(); dannypx.foe.handler.logic.FoeProfiler.end("tick ContestBaitSheetHandler", _p); });

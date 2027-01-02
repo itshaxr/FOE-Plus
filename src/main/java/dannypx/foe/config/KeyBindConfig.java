@@ -145,6 +145,21 @@ public class KeyBindConfig extends Config {
     @Name("Click speed (1 = safest, 8 = fastest)")
     public ValidatedInt baitSortClickSpeed = new ValidatedInt(1, 8, 1, ValidatedNumber.WidgetType.SLIDER);
 
+    @Name("Locked Slots")
+    public ConfigGroup slotLockGroup = new ConfigGroup("slot_lock_group");
+
+    @Name("Lock slots in your inventory")
+    @Desc("§7Press the key with the mouse on a slot of yours (armor too): nothing you click or press moves what's in it until you press it again")
+    public ValidatedBoolean lockSlots = new ValidatedBoolean(true);
+
+    @Name("Lock Slot Key")
+    public ValidatedKeybind lockSlotKeybind = new ValidatedKeybind(GLFW.GLFW_KEY_L, ContextInput.KEYBOARD, false, false, false);
+
+    @ConfigGroup.Pop
+    @Name("Locked outside the inventory too")
+    @Desc("§7Q and F do nothing while a locked slot is in your hand, and right-clicking armor doesn't swap a locked piece")
+    public ValidatedBoolean lockSlotsOutside = new ValidatedBoolean(true);
+
     @Override
     public @NotNull FileType fileType() {
         return FileType.JSON;

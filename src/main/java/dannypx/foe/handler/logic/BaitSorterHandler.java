@@ -61,6 +61,16 @@ public class BaitSorterHandler {
         return running;
     }
 
+    /// Whether this is a click of its own on a place it may use, locked or not.
+    boolean mayUse(int place) {
+        return clicking && !keep.contains(place);
+    }
+
+    /// Whether a sort is going on (no slot is locked or unlocked under it).
+    public boolean sorting() {
+        return running;
+    }
+
     private static boolean isSortableScreen(Minecraft mc) {
         return mc.screen instanceof AbstractContainerScreen<?>
                 && !(mc.screen instanceof CreativeModeInventoryScreen);
@@ -156,7 +166,7 @@ public class BaitSorterHandler {
             boolean mine = slot.container instanceof Inventory;
             if (!mine && slot.index >= buttonsFrom) continue;
             // Player side is container index 0-35 only: never armor or offhand. Chest side is everything else.
-            if (mine != playerSide || (mine && slot.getContainerSlot() >= 36)) {
+            if (mine != playerSide || (mine && (slot.getContainerSlot() >= 36 || keep.contains(slot.getContainerSlot())))) {
                 continue;
             }
             ItemStack stack = slot.getItem();
@@ -244,12 +254,17 @@ public class BaitSorterHandler {
     private final java.util.Map<Integer, String> yoursAt = new java.util.HashMap<>();
     private final java.util.Set<String> theirs = new java.util.HashSet<>();
 
+    /// Your locked slots with something in them as the sort began: it stays out of those (SlotLocks). One that was empty
+    /// it can use, as the server may put a bait there on its way.
+    private final java.util.Set<Integer> keep = new java.util.HashSet<>();
+
     private record Held(int slot, String key, int amount) {}
 
     private void begin(AbstractContainerMenu menu) {
         reset();
         running = true;
         containerId = menu.containerId;
+        for (Slot slot : menu.slots) if (SlotLocks.locked(slot) && !slot.getItem().isEmpty()) keep.add(slot.getContainerSlot());
         // a chest that looks empty: what's in it may still be on its way
         empty = menu instanceof ChestMenu && held(menu, false).isEmpty() ? 20 : 0;
         if (empty == 0) note(menu);
@@ -275,6 +290,7 @@ public class BaitSorterHandler {
         fixes = tidied = sinceClick = quiet = looks = watching = thenIn = empty = 0;
         credit = 0;
         lastPick = -1;
+        keep.clear();
         yours.clear();
         yoursAt.clear();
         theirs.clear();
@@ -286,11 +302,11 @@ public class BaitSorterHandler {
         return slot.index < chest.getRowCount() * 9 - (VaultLayoutHandler.page() != null ? 9 : 0);
     }
 
-    private static boolean yourSlot(Slot slot) {
-        return slot.container instanceof Inventory && slot.getContainerSlot() < 36;
+    private boolean yourSlot(Slot slot) {
+        return slot.container instanceof Inventory && slot.getContainerSlot() < 36 && !keep.contains(slot.getContainerSlot());
     }
 
-    private static List<Held> held(AbstractContainerMenu menu, boolean playerSide) {
+    private List<Held> held(AbstractContainerMenu menu, boolean playerSide) {
         List<Held> out = new ArrayList<>();
         for (Slot slot : menu.slots)
             if ((playerSide ? yourSlot(slot) : itemSlot(menu, slot)) && !slot.getItem().isEmpty())
@@ -511,7 +527,7 @@ public class BaitSorterHandler {
 
     /// Whether a slot is the server's own button on the page (an arrow, Return, Close).
     public static boolean button(AbstractContainerMenu menu, int slot) {
-        return slot >= 0 && slot < menu.slots.size() && !yourSlot(menu.slots.get(slot)) && !itemSlot(menu, menu.slots.get(slot))
+        return slot >= 0 && slot < menu.slots.size() && !itemSlot(menu, menu.slots.get(slot))
                 && !(menu.slots.get(slot).container instanceof Inventory);
     }
     //endregion
