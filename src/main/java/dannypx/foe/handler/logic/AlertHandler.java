@@ -467,6 +467,7 @@ public class AlertHandler {
         if (visit.matches() || active.matches()) {
             String location = (visit.matches() ? visit.group(1) : active.group(1)).trim();
             fabledNotedAt = now;
+            if (visit.matches() && !fabledActive) LastEvents.fabledStarts(location, now);
             if (!fabledActive) {
                 fabledActive = true;
                 // "Visit the X to ..." is the announcement itself; "is active at" is the reminder
