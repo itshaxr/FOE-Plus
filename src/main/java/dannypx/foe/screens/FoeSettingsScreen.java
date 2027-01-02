@@ -1581,7 +1581,7 @@ public class FoeSettingsScreen extends Screen implements MenuScale.Fits {
             case "petprices" -> FoeMainScreen.atPets(this);
             case "pets3d" -> FoeMainScreen.atPets3D(this);
             case "topbar" -> FoeMainScreen.atTopBar(this);
-            case "share" -> new ShareSetupScreen(this);
+            case "share" -> FoeMainScreen.atShare(this, null);
             default -> null;
         };
         if (s != null) minecraft.gui.setScreen(s);

@@ -1066,6 +1066,124 @@ public final class SetupShare {
 
     //endregion
 
+    //region Looking at a code
+    /// Your HUDs as they'd be with a code (or as they are), to draw without changing anything of yours: its settings are put
+    /// in place only while {@link #run} runs, quietly (no listeners, nothing saved), and yours are back right after.
+    public static final class View {
+        private static Field stored;
+        private static boolean looked = false;
+        /// (by which setting it is: two can be alike)
+        private final java.util.Map<ValidatedField<?>, Object> values = new java.util.IdentityHashMap<>();
+        private java.util.Map<String, HudLooks.Look> looks = null;
+        private Object[] joined = null;
+        private java.util.Map<String, Float> exact = null;
+        private boolean in = false;
+
+        private static Field stored() {
+            if (!looked) {
+                looked = true;
+                try {
+                    stored = ValidatedField.class.getDeclaredField("storedValue");
+                    stored.setAccessible(true);
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    LoggerHandler.info("Share Setup: no preview (" + e + ")");
+                }
+            }
+            return stored;
+        }
+
+        /// Whether another setup can be shown at all.
+        public static boolean works() {
+            return stored() != null;
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private void set(ValidatedField<?> f, Object v) {
+            if (v == null) return;
+            // (as putting it in would: a value that isn't allowed is brought into line, or left out)
+            try {
+                v = ((ValidatedField) f).correctEntry(v, me.fzzyhmstrs.fzzy_config.entry.EntryValidator.ValidationType.STRONG).get();
+            } catch (RuntimeException e) {
+                return;
+            }
+            if (v != null) values.put(f, v);
+        }
+
+        public void run(Runnable draw) {
+            if (in || stored() == null) {
+                draw.run();
+                return;
+            }
+            ValidatedField<?>[] fields = values.keySet().toArray(new ValidatedField<?>[0]);
+            Object[] was = new Object[fields.length];
+            java.util.Map<String, HudLooks.Look> wasLooks = looks == null ? null : HudLooks.swap(looks);
+            Object[] wasJoined = joined == null ? null : dannypx.foe.screens.element.hud.HudCombine.swap(joined);
+            java.util.Map<String, Float> wasExact = exact == null ? null : dannypx.foe.helper.HudFine.swap(exact);
+            int n = 0;
+            in = true;
+            try {
+                for (; n < was.length; n++) {
+                    was[n] = stored.get(fields[n]);
+                    stored.set(fields[n], values.get(fields[n]));
+                }
+                draw.run();
+            } catch (IllegalAccessException e) {
+                LoggerHandler.error(e);
+            } finally {
+                in = false;
+                for (int i = 0; i < n; i++) try {
+                    stored.set(fields[i], was[i]);
+                } catch (IllegalAccessException e) {
+                    LoggerHandler.error(e);
+                }
+                if (wasLooks != null) HudLooks.swap(wasLooks);
+                if (wasJoined != null) dannypx.foe.screens.element.hud.HudCombine.swap(wasJoined);
+                if (wasExact != null) dannypx.foe.helper.HudFine.swap(wasExact);
+            }
+        }
+    }
+
+    /// Your own HUDs, as they are.
+    public static View view() {
+        View v = new View();
+        quiet(v);
+        return v;
+    }
+
+    /// What only shows now and then (and would be over the rest with its made-up lines) isn't in the picture.
+    private static void quiet(View v) {
+        var c = Configs.hudConfig;
+        for (ValidatedField<?> f : List.of(c.showAlertPanel, c.showGearWarning, c.showInventoryWarningPanel, c.showChummerPanel, c.showNotifierElement)) v.set(f, false);
+    }
+
+    /// Your HUDs with the chosen parts of a code put in, in `style`.
+    public static View view(Read r, Set<Part> chosen, dannypx.foe.type.HudStyle style) {
+        View v = new View();
+        JsonObject cfg = r.obj("cfg"), layout = null;
+        boolean places = chosen.contains(Part.LAYOUT) && r.parts().contains(Part.LAYOUT), looks = chosen.contains(Part.HUDS) && r.parts().contains(Part.HUDS);
+        if (places && style != styleOf(r)) {
+            JsonObject styles = r.obj("styles");
+            if (styles != null && styles.has(style.name()) && styles.get(style.name()).isJsonObject()) layout = styles.getAsJsonObject(style.name());
+        } else if (!places && style != Configs.hudConfig.hudStyle.get()) layout = HudStyleLayouts.copyOf(style);
+        for (Opt o : options()) {
+            if (!o.key().startsWith("hud.")) continue;
+            if (chosen.contains(o.part()) && r.parts().contains(o.part())) v.set(o.field(), valueIn(o, cfg));
+            String f = o.key().substring(4);
+            if (layout != null && HudStyleLayouts.isPlace(f) && layout.has(f)) v.set(o.field(), read(o.field(), layout.get(f)));
+        }
+        v.set(Configs.hudConfig.hudStyle, style);
+        if (looks) {
+            v.looks = HudLooks.viewOf(r.obj("looks"));
+            v.joined = dannypx.foe.screens.element.hud.HudCombine.viewOf(r.root().get("combine"), r.root().get("beside"));
+        }
+        // (the exact places are the ones of the style it was made in)
+        if (places) v.exact = dannypx.foe.helper.HudFine.viewOf(layout == null ? r.root().get("places") : null);
+        else if (layout != null) v.exact = dannypx.foe.helper.HudFine.viewOf(null);
+        quiet(v);
+        return v;
+    }
+    //endregion
+
     //region Putting a code in
     private static Path backupFile() {
         return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()

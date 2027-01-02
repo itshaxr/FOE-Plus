@@ -123,6 +123,43 @@ public final class HudCombine {
         if (tidyBeside(beside())) saveBeside();
     }
 
+    /// What's joined as a code has it, to look at ({@link #swap}): nothing of yours changes.
+    public static Object[] viewOf(com.google.gson.JsonElement inside, com.google.gson.JsonElement next) {
+        Map<String, List<String>> g = new LinkedHashMap<>();
+        Map<String, String[]> b = new LinkedHashMap<>();
+        try {
+            Map<String, List<String>> read = inside == null || !inside.isJsonObject() ? null : GSON.fromJson(inside, new TypeToken<LinkedHashMap<String, List<String>>>() {}.getType());
+            if (read != null) read.forEach((host, members) -> {
+                if (!PARTS.containsKey(host) || members == null) return;
+                List<String> ok = new ArrayList<>();
+                for (String m : members) if (PARTS.containsKey(m) && !m.equals(host) && !ok.contains(m)) ok.add(m);
+                if (!ok.isEmpty()) g.put(host, ok);
+            });
+            Map<String, String[]> sides = next == null || !next.isJsonObject() ? null : GSON.fromJson(next, new TypeToken<LinkedHashMap<String, String[]>>() {}.getType());
+            if (sides != null) sides.forEach((m, v) -> {
+                if (v != null && (v.length == 2 || v.length == 3) && PARTS.containsKey(m) && PARTS.containsKey(v[0]) && !m.equals(v[0])) b.put(m, v);
+            });
+        } catch (RuntimeException ignored) {
+            // nothing joined then
+        }
+        Object[] was = swap(new Object[]{g, b});
+        try {
+            tidyBeside(b);
+        } finally {
+            swap(was);
+        }
+        return new Object[]{g, b};
+    }
+
+    /// Puts another set of what's joined in place (never saved) and returns the one that was there, to put back.
+    @SuppressWarnings("unchecked")
+    public static Object[] swap(Object[] to) {
+        Object[] was = {groups(), beside()};
+        groups = (Map<String, List<String>>) to[0];
+        beside = (Map<String, String[]>) to[1];
+        return was;
+    }
+
     private static void save() {
         dannypx.foe.handler.store.HudLooks.changed();
         try {

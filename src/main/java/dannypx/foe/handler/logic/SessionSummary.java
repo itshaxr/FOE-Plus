@@ -212,13 +212,19 @@ public final class SessionSummary {
         if (last != null) write(last, false);
     }
 
+    /// Which write is the newest asked for, and the newest done: one that was still waiting never goes over a later one.
+    private static long asked = 0L, done = 0L;
+
     /// `now`: before going on (the game's closing), else when there's time.
     private static void write(Snapshot s, boolean now) {
         String json = GSON.toJson(s);
         Path f = file();
+        long at = ++asked;
         Runnable save = () -> {
             try {
                 synchronized (GSON) {
+                    if (at < done) return;
+                    done = at;
                     Files.createDirectories(f.getParent());
                     dannypx.foe.helper.WholeFile.write(f, json);
                 }

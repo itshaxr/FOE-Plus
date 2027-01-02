@@ -128,7 +128,7 @@ public class HudRenderHandler extends Handler {
             // the HUD mover and editor show the HUDs themselves: not a second time under them
             boolean editing = editing();
             order.forEach(element -> {
-                if (!Configs.mainConfig.enableMod.get() || editing && !"top_bar".equals(element.value1())) return;
+                if (!Configs.mainConfig.enableMod.get() || editing && (!"top_bar".equals(element.value1()) || looking())) return;
                 long p = dannypx.foe.handler.logic.FoeProfiler.mark();
                 guiGraphics.nextStratum();
                 dannypx.foe.helper.Safe.draw("hud " + element.value1(), guiGraphics, () -> element.value2().render(guiGraphics));
@@ -182,9 +182,15 @@ public class HudRenderHandler extends Handler {
         });
     }
 
+    /// Someone's setup is being looked at over the game: it has a top bar of its own.
+    private static boolean looking() {
+        return net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof dannypx.foe.screens.SetupLookScreen;
+    }
+
     private static boolean editing() {
         Screen open = net.minecraft.client.Minecraft.getInstance().gui.screen();
-        return open instanceof dannypx.foe.screens.MoveElementScreen || open instanceof dannypx.foe.screens.HudEditorScreen;
+        return open instanceof dannypx.foe.screens.MoveElementScreen || open instanceof dannypx.foe.screens.HudEditorScreen
+                || open instanceof dannypx.foe.screens.SetupLookScreen;
     }
 
     private void render(GuiGraphicsExtractor guiGraphics) {

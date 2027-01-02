@@ -197,7 +197,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
         out.add(tool(s, "World & Players", "world", "Bobbers, lines, pets, name plates and hats.", "options config visuals renderer rods", () -> openConfig("renderer_config")));
         out.add(tool(s, "Keybinds", "keybinds", "Every key FOE+ listens to.", "keys controls", () -> openConfig("keybinding_config")));
         out.add(tool(s, "Sounds", "sounds", "Every FOE+ sound, and your own.", "alerts volume music", () -> to(new SoundsScreen(this))));
-        out.add(tool(s, "Share Setup", "share", "Copy your setup as a code, or use someone else's.", "export import code", () -> to(new ShareSetupScreen(this))));
+        out.add(tool(s, "Share Setup", "share", "Copy your setup as a code, or use someone else's.", "export import code", () -> open(share, Section.SETTINGS)));
         out.add(tool(s, "Other Profiles", "otherprofiles", "Your setup and stats from another profile.", "transfer copy move version import 1.21.11 26 instance fresh reset", () -> open(profiles, Section.SETTINGS)));
         out.add(tool(s, "Triggers", "triggers", "Chat triggers, timers, notifications, snippets.", "more tools tracker event", () -> to(new MainScreen(this))));
         out.add(tool(s, "Changelog", "changelog", "What's new in each version.", "update news", () -> to(new ChangelogScreen(this))));
@@ -489,6 +489,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     private final TradePage trades = new TradePage();
     private final Pet3DPage pets3d = new Pet3DPage();
     private final TopBarPage topBar = new TopBarPage();
+    private final SharePage share = new SharePage();
     private final TrackerPage tracker = new TrackerPage();
     private final SessionPage session = new SessionPage();
     private final ProfilePage profiles = new ProfilePage();
@@ -555,6 +556,14 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     public static FoeMainScreen atPets3D(Screen parent) {
         FoeMainScreen s = new FoeMainScreen(parent);
         return s.at(s.pets3d, Section.LOOK);
+    }
+
+    /// Share Setup; with someone's code (not null), open at it.
+    public static FoeMainScreen atShare(Screen parent, String code) {
+        FoeMainScreen s = new FoeMainScreen(parent);
+        s.at(s.share, Section.SETTINGS);
+        if (code != null) s.share.take(code);
+        return s;
     }
 
     public static FoeMainScreen atTopBar(Screen parent) {
@@ -1022,6 +1031,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
     @Override
     public void onFilesDrop(List<Path> files) {
         if (page() instanceof ReportPage r) r.add(files);
+        if (page() instanceof SharePage p) p.add(files);
     }
 
     @Override

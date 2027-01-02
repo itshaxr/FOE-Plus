@@ -1171,7 +1171,7 @@ public class MoveElementScreen extends Screen {
 
     /// The hotbar is drawn here, to drag: not by the game too.
     public static boolean showsHotbar() {
-        return Minecraft.getInstance().gui.screen() instanceof MoveElementScreen;
+        return Minecraft.getInstance().gui.screen() instanceof MoveElementScreen || Minecraft.getInstance().gui.screen() instanceof SetupLookScreen;
     }
 
     @Override
