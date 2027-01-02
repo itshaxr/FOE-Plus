@@ -150,7 +150,8 @@ public final class LastEvents {
             fabledToldAt = now;
             // (one that was on already keeps when it was first seen)
             Event was = mine.get(Kind.FABLED);
-            if (was == null || was.level == EXACT || !was.place.equals(m.group(1))) put(Kind.FABLED, new Event(now, ON, m.group(1), false));
+            boolean seenStarting = was != null && was.level == EXACT && now - was.start < 2 * 60 * MIN;
+            if (was == null || was.level == EXACT && !seenStarting || !was.place.equals(m.group(1))) put(Kind.FABLED, new Event(now, ON, m.group(1), false));
             return;
         }
         m = FABLED_AGO.matcher(text);
@@ -163,6 +164,12 @@ public final class LastEvents {
         long start = now - ago;
         String place = was == null ? "" : was.level == EXACT ? Math.abs(was.start - start) < 2 * MIN ? was.place : "" : was.start >= start - MIN ? was.place : "";
         if (was == null || was.level != EXACT || Math.abs(was.start - start) >= 2 * MIN) put(Kind.FABLED, new Event(start, EXACT, place, false));
+    }
+
+    /// Its announcement ("Visit the Kenai River to ..."), read by AlertHandler.
+    static void fabledStarts(String place, long now) {
+        fabledToldAt = now;
+        put(Kind.FABLED, new Event(now, EXACT, place, false));
     }
 
     private static void put(Kind kind, Event e) {
@@ -287,8 +294,8 @@ public final class LastEvents {
         String place = !e.place.isEmpty() ? e.place : e == m && s != null && same(kind, m, s) ? s.place : "";
         // you've been on ever since: nothing was missed. Otherwise the service knows, if it has answered lately
         boolean fresh = now - answeredAt < FRESH_MS;
-        // (the server says it with every /events, and FOE+ asks every 15 minutes)
-        if (kind == Kind.FABLED) return new Event(e.start, e.level, place, here(now) == 0L || now - fabledToldAt > 20 * MIN);
+        // (the server says it with every /events, and a new one is announced: told once since you came on is enough)
+        if (kind == Kind.FABLED) return new Event(e.start, e.level, place, here(now) == 0L || fabledToldAt < onSince - MIN);
         boolean missed = (here(now) == 0L || onSince > e.start + kind.most) && (!fresh || s == null || (same(kind, e, s) ? s.missed : true));
         return new Event(e.start, e.level, place, missed);
     }
@@ -306,13 +313,18 @@ public final class LastEvents {
         return Component.literal(text).withStyle(ChatFormatting.WHITE);
     }
 
-    /// "42m ago at Nile River", "on now", "2h 10m ago or less" (another could have come since with nobody on).
+    /// "42m ago at Nile River", "on now". When another could have come since, before you were on: "2h 21m to 8h 56m ago" (you've
+    /// been on for 2h 21m without one), on the HUD just "over 2h 21m ago", and "in the last 8h 56m" when you've only just come.
     private static MutableComponent words(Kind kind, Event e, long now, boolean chat) {
         long ms = now - e.start;
         MutableComponent out;
         if (!e.missed && ms < kind.most && ongoing(kind, ms)) out = Component.literal("on now").withStyle(ChatFormatting.GREEN);
-        else out = white((e.level == ON ? "about " : "") + ago(ms) + " ago" + (e.missed ? " or less" : ""));
-        if (kind.hasPlace() && !e.place.isEmpty()) out.append(Component.literal(" at ").withStyle(chat ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY))
+        else if (e.missed) {
+            long on = here(now) == 0L ? 0L : now - onSince;
+            out = white(on < MIN || on >= ms ? "in the last " + ago(ms) : chat ? ago(on) + " to " + ago(ms) + " ago" : "over " + ago(on) + " ago");
+        } else out = white((e.level == ON ? "about " : "") + ago(ms) + " ago");
+        // (another could have been somewhere else)
+        if (kind.hasPlace() && !e.place.isEmpty() && !e.missed) out.append(Component.literal(" at ").withStyle(chat ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY))
                 .append(chat ? FoeLocations.styledName(e.place) : EventsPanelElement.place(e.place));
         return out;
     }
@@ -387,7 +399,7 @@ public final class LastEvents {
                 out.append(Component.literal(" (maybe " + ago(now - m.start) + " ago: not enough players saw it)").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (!reached) out.append(Component.literal("\n Only what you saw yourself: the times everyone shares can't be reached right now.").withStyle(ChatFormatting.GRAY));
-        else if (missed) out.append(Component.literal("\n \"or less\": nobody with FOE+ was on for a while, so there could have been another.").withStyle(ChatFormatting.GRAY));
+        else if (missed) out.append(Component.literal("\n No exact time: nobody with FOE+ was on for part of it, and one could have come then.").withStyle(ChatFormatting.GRAY));
         FoeChat.send(out);
     }
     //endregion
