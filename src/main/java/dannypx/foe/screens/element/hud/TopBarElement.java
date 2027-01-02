@@ -255,7 +255,7 @@ public class TopBarElement extends Element {
                 Climate climate = CLIMATES.get(boss.getLocation().getString().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""));
                 return climate == null ? null : boxed(climate);
             }
-            case WEATHER -> { return boss.getTime().getString().isBlank() ? null : some(boss.getWeather()); }
+            case WEATHER -> { return boss.getTime().getString().isBlank() ? null : some(apart(boss.getWeather())); }
             case TIME -> { return boss.getTime().getString().isBlank() ? null : dannypx.foe.helper.SmoothClock.topBar(boss.getTime()); }
             case BALANCE -> {
                 // The scoreboard's wallet already starts with its own "$"; keep only ours.
@@ -287,6 +287,26 @@ public class TopBarElement extends Element {
             case CLOCK -> { return clock(System.currentTimeMillis(), cfg.topBarClock.get(), cfg.topBarClock24.get(), java.time.ZoneId.systemDefault()); }
         }
         return null;
+    }
+
+    /// The weather's icons with a space between each two: the server (and a storm of our own beside its icons) puts them
+    /// right against each other ("⚠☂"). Package-private for tests.
+    static Component apart(Component icons) {
+        MutableComponent out = Component.empty().withStyle(icons.getStyle());
+        int[] was = {' '};
+        icons.visit((style, text) -> {
+            StringBuilder b = new StringBuilder();
+            text.codePoints().forEach(cp -> {
+                // the "as a picture" mark belongs to the icon before it, and the server's own spacing stays as it is
+                boolean icon = !Character.isWhitespace(cp) && cp != 0xFE0F && !(cp >= 0xE000 && cp <= 0xF8FF);
+                if (icon && was[0] != ' ') b.append(' ');
+                b.appendCodePoint(cp);
+                if (cp != 0xFE0F) was[0] = icon ? cp : ' ';
+            });
+            out.append(Component.literal(b.toString()).withStyle(style));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out;
     }
 
     private static Component some(Component c) {
