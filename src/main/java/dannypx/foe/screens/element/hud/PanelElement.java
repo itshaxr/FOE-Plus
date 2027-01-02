@@ -48,6 +48,9 @@ public abstract class PanelElement extends Element {
     public static final java.util.Map<String, int[]> COPY_DRAWN = new java.util.concurrent.ConcurrentHashMap<>();
     public static final java.util.Map<String, Long> COPY_DRAWN_AT = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /// While a picture of a whole screen is drawn (Share Setup): a HUD with nothing to show has a few made-up lines, not all.
+    public static boolean few = false;
+
     /// Shown in its own place even when it's inside another HUD (the HUD Editor's preview of it).
     public boolean showAlone = false;
 

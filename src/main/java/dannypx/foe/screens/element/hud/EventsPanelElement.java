@@ -110,6 +110,7 @@ public class EventsPanelElement extends PanelElement {
             case OASIS -> pic("\uE020");
             case GOLD -> pic("\uE021");
             case FRENZY -> Component.literal("\uE01C").withStyle(st -> st.withFont(STAT_ICONS).withColor(FRENZY_COLOR));
+            default -> Component.empty();
         };
     }
 
@@ -118,6 +119,10 @@ public class EventsPanelElement extends PanelElement {
             case OASIS -> OASIS_COLOR;
             case GOLD -> GOLD_RUSH_COLOR;
             case FRENZY -> FRENZY_COLOR;
+            case FABLED -> FABLED_COLOR;
+            case STORM -> dannypx.foe.handler.logic.WeatherEventHandler.Kind.THUNDERSTORM.color;
+            case SUPERCELL -> dannypx.foe.handler.logic.WeatherEventHandler.Kind.SUPERCELL.color;
+            case RAINBOW -> 0x7FD8FF;
         };
     }
 
@@ -344,6 +349,7 @@ public class EventsPanelElement extends PanelElement {
 
     @Override
     protected List<Component> previewLines() {
+        if (few) return aligned(List.of(frenzy("Hawaii", 33 * 60_000L + 37_000L), oasis(14 * 60_000L + 30_000L, false), goldRush(11 * 60_000L + 12_000L, false)));
         return aligned(List.of(frenzy("Hawaii", 33 * 60_000L + 37_000L), oasis(14 * 60_000L + 30_000L, false),
                 goldRush(11 * 60_000L + 12_000L, false),
                 weather(dannypx.foe.handler.logic.WeatherEventHandler.Kind.THUNDERSTORM, 4 * 60_000L + 12_000L, 0L),

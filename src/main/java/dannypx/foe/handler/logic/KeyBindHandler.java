@@ -112,7 +112,7 @@ public class KeyBindHandler extends Handler {
             else if (KeyBindHelper.isPressed(k.openVariantTrackerKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atTracker(null);
             else if (KeyBindHelper.isPressed(k.openMoveHudKeybind)) open = () -> new dannypx.foe.screens.MoveElementScreen(null);
             else if (KeyBindHelper.isPressed(k.openHudEditorKeybind)) open = () -> new dannypx.foe.screens.HudEditorScreen(null);
-            else if (KeyBindHelper.isPressed(k.openShareSetupKeybind)) open = () -> new dannypx.foe.screens.ShareSetupScreen(null);
+            else if (KeyBindHelper.isPressed(k.openShareSetupKeybind)) open = () -> dannypx.foe.screens.FoeMainScreen.atShare(null, null);
             else if (KeyBindHelper.isPressed(k.openWikiKeybind)) open = () -> new dannypx.foe.screens.WikiScreen(null);
             if (open != null) minecraft.setScreen(open.get());
         }

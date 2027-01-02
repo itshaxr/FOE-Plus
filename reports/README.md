@@ -10,7 +10,7 @@ It counts who sent how many (20 an hour and 60 a day each, 300 a day for everyon
 
 ## The last events
 
-It also keeps when the last Blooming Oasis, Gold Rush and Fish Frenzy were, for `/foe last` and the Timers HUD. Each FOE+ says when it sees one start (`POST /events`: which one, how long ago, how sure, and a frenzy's place) and asks for the last times every nine minutes (`GET /events`). One counts once a quarter of those on, and two at the very least, say the same; until then it's only a "maybe". Who said it is a scrambled form of the internet address, kept for less than a day. It needs a D1 database bound as `EVENTS`; the tables are made by themselves, and without it only this part is off.
+It also keeps when the last Blooming Oasis, Gold Rush, Fish Frenzy, Thunderstorm, Supercell and Rainbow were, for `/foe last` and the Timers HUD. Each FOE+ says when it sees one start (`POST /events`: which one, how long ago, how sure, and a frenzy's place) and asks for the last times every nine minutes (`GET /events`). One counts once a quarter of those on, and two at the very least, say the same; until then it's only a "maybe". Who said it is a scrambled form of the internet address, kept for less than a day. It needs a D1 database bound as `EVENTS`; the tables are made by themselves, and without it only this part is off.
 
 ## Shared setups
 

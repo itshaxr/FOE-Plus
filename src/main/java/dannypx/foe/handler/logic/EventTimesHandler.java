@@ -143,6 +143,7 @@ public class EventTimesHandler {
         if (text == null) return false;
         long now = System.currentTimeMillis();
         noteAnswer(text, now);
+        LastEvents.onChat(text, now);
         boolean ours = now < hideUntil;
         // The server pads its answer with blank lines (before the header too): they're hidden, or an empty chat line
         // shows every 15 minutes; a few seconds past the window too, for when the server answers late.

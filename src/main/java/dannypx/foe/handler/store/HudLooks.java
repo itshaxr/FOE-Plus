@@ -249,6 +249,38 @@ public final class HudLooks {
     }
     //endregion
 
+    /// The looks as a code has them, to look at ({@link #swap}): your own pictures stay, as they would.
+    public static Map<String, Look> viewOf(com.google.gson.JsonObject in) {
+        Map<String, Look> out = new HashMap<>();
+        java.util.Set<String> keys = new java.util.HashSet<>(all().keySet());
+        if (in != null) keys.addAll(in.keySet());
+        for (String k : keys) {
+            Look l = new Look(), mine = all().get(k);
+            try {
+                Look read = in != null && in.has(k) ? GSON.fromJson(in.get(k), Look.class) : null;
+                if (read != null) {
+                    copyInto(read, l);
+                    if (l.hidden == null) l.hidden = new ArrayList<>();
+                }
+            } catch (RuntimeException ignored) {
+                // that one as it starts
+                l = new Look();
+            }
+            Look from = mine != null ? mine : new Look();
+            l.image = from.image; l.imageSize = from.imageSize; l.imageX = from.imageX; l.imageY = from.imageY;
+            l.imageOpacity = from.imageOpacity; l.imageInFront = from.imageInFront; l.imageFill = from.imageFill;
+            out.put(k, l);
+        }
+        return out;
+    }
+
+    /// Puts other looks in place (never saved) and returns the ones that were there, to put back.
+    public static Map<String, Look> swap(Map<String, Look> to) {
+        Map<String, Look> was = all();
+        looks = to;
+        return was;
+    }
+
     /// Writes the edited looks. Unedited ones are left out of the file but kept in memory: the HUD Editor holds on
     /// to the look it's changing, and dropping it here would leave its next changes (the name you're typing) going
     /// nowhere.

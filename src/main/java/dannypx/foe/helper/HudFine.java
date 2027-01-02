@@ -99,6 +99,25 @@ public final class HudFine {
         }
     }
 
+    /// The exact places as a code has them, to look at ({@link #swap}).
+    public static Map<String, Float> viewOf(com.google.gson.JsonElement in) {
+        Map<String, Float> out = new TreeMap<>();
+        try {
+            Map<String, Float> m = in == null || !in.isJsonObject() ? null : GSON.fromJson(in, new TypeToken<TreeMap<String, Float>>() {}.getType());
+            if (m != null) m.forEach((k, v) -> { if (k != null && v != null && v >= 0f && v <= 1f) out.put(k, v); });
+        } catch (RuntimeException ignored) {
+            // the whole percents then
+        }
+        return out;
+    }
+
+    /// Puts other exact places in place (never saved) and returns the ones that were there, to put back.
+    public static Map<String, Float> swap(Map<String, Float> to) {
+        Map<String, Float> was = saved();
+        saved = to;
+        return was;
+    }
+
     /// Puts a HUD at `fraction` (0-1 of the screen): the setting gets its whole percent, and the exact place is kept.
     public static void set(ValidatedInt setting, float fraction) {
         float f = Math.max(0f, Math.min(1f, fraction));

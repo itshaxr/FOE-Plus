@@ -27,11 +27,14 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * When the last Blooming Oasis, Gold Rush and Fish Frenzy were. They start for everyone at once, so everybody's FOE+ tells
+ * When the last Blooming Oasis, Gold Rush, Fish Frenzy, Fabled event, storms and rainbow were. They start for everyone at once, so everybody's FOE+ tells
  * a small service of FOE+'s own (its code is in reports/ in the repository) when it sees one: which event, how long ago, and
  * a frenzy's place, nothing else. The service counts one once enough players say the same, and everybody asks it now and
  * then. What others say is only ever a time to show: it never starts an event, an alert, a sound or a count here.
@@ -42,19 +45,36 @@ public final class LastEvents {
     private static final long MIN = 60_000L;
 
     public enum Kind {
-        OASIS("oasis", "Blooming Oasis", 16 * MIN, 15 * MIN + 30_000L), GOLD("gold", "Gold Rush", 16 * MIN, 15 * MIN + 30_000L), FRENZY("frenzy", "Fish Frenzy", 60 * MIN, 60 * MIN);
+        OASIS("oasis", "Blooming Oasis", 15 * MIN, 15 * MIN + 30_000L, 16 * MIN, 13 * MIN), GOLD("gold", "Gold Rush", 15 * MIN, 15 * MIN + 30_000L, 16 * MIN, 13 * MIN),
+        FRENZY("frenzy", "Fish Frenzy", 60 * MIN, 60 * MIN, 60 * MIN, 57 * MIN),
+        /// (until it's caught. The server says itself how long ago the last one was, so nobody has to tell anyone)
+        FABLED(null, "Fabled Event", 0, 0, 12 * 60 * MIN, 5 * MIN),
+        // (11 to 22 minutes in the logs, so its end doesn't say when it began)
+        STORM("storm", "Thunderstorm", 11 * MIN, 0, 25 * MIN, 10 * MIN), SUPERCELL("supercell", "Supercell", 11 * MIN, 0, 25 * MIN, 10 * MIN),
+        RAINBOW("rainbow", "Rainbow", 5 * MIN, 5 * MIN + 50_000L, 7 * MIN, 4 * MIN);
 
-        public final String id, title;
-        /// How long it lasts at most, and usually (900 to 960 seconds; a frenzy is an hour).
-        final long most, usual;
+        /// Its name for the service, or null: not asked and not told.
+        public final String id;
+        public final String title;
+        /// How long it lasts: at least, usually (0: too different to say) and at most; and how close two starts are the same.
+        final long least, usual, most, near;
 
-        Kind(String id, String title, long most, long usual) {
+        Kind(String id, String title, long least, long usual, long most, long near) {
             this.id = id;
             this.title = title;
-            this.most = most;
+            this.least = least;
             this.usual = usual;
+            this.most = most;
+            this.near = near;
+        }
+
+        boolean hasPlace() {
+            return this == FRENZY || this == FABLED;
         }
     }
+
+    /// The ones the Timers HUD shows.
+    private static final Kind[] ON_HUD = {Kind.OASIS, Kind.GOLD, Kind.FRENZY};
 
     /// How sure a start is: seen starting (or its time left told), worked out from its end, or only that it was on by then.
     static final int ON = 0, FROM_END = 1, EXACT = 2;
@@ -92,22 +112,77 @@ public final class LastEvents {
     }
 
     static void ended(Kind kind, String place, long now) {
-        see(kind, new Event(now - kind.usual, FROM_END, place, false), now);
+        // (how long it was isn't known: it was on by then, at least)
+        if (kind.usual == 0) see(kind, new Event(now - kind.least, ON, place, false), now);
+        else see(kind, new Event(now - kind.usual, FROM_END, place, false), now);
+    }
+
+    private static final Pattern STORM = Pattern.compile("^\\W*STORM\\s*[»>]\\s*(?:A|The) (Thunderstorm|Supercell) (?:has|is) (formed|ongoing|active|dissipated|passed|ended)\\b.*", Pattern.CASE_INSENSITIVE),
+            RAINBOW = Pattern.compile("^\\W*RAINBOW\\s*[»>]\\s*(?:A|The) Rainbow (?:has|is) (appeared|active|faded|ended)\\b.*", Pattern.CASE_INSENSITIVE),
+            FABLED_ON = Pattern.compile("^\\W*FABLED\\s*[»>]\\s*A Fabled Event is active at (.+?)\\.?$", Pattern.CASE_INSENSITIVE),
+            FABLED_AGO = Pattern.compile("^\\W*FABLED\\s*[»>]\\s*Last Fabled Event was (.+) ago\\.?$", Pattern.CASE_INSENSITIVE);
+    /// When the server last said how long ago the last Fabled event was, or that one's on.
+    private static long fabledToldAt = 0L;
+
+    /// A line of the server's own: storms, rainbows and Fabled events (the others come with their time left, from EventTimesHandler).
+    static void onChat(String text, long now) {
+        Matcher m = STORM.matcher(text);
+        if (m.matches()) {
+            Kind kind = m.group(1).equalsIgnoreCase("Supercell") ? Kind.SUPERCELL : Kind.STORM;
+            switch (m.group(2).toLowerCase(Locale.ROOT)) {
+                case "formed" -> on(kind, true, -1, "", now);
+                case "ongoing", "active" -> on(kind, false, -1, "", now);
+                default -> ended(kind, "", now);
+            }
+            return;
+        }
+        m = RAINBOW.matcher(text);
+        if (m.matches()) {
+            switch (m.group(1).toLowerCase(Locale.ROOT)) {
+                case "appeared" -> on(Kind.RAINBOW, true, -1, "", now);
+                case "active" -> on(Kind.RAINBOW, false, -1, "", now);
+                default -> ended(Kind.RAINBOW, "", now);
+            }
+            return;
+        }
+        m = FABLED_ON.matcher(text);
+        if (m.matches()) {
+            fabledToldAt = now;
+            // (one that was on already keeps when it was first seen)
+            Event was = mine.get(Kind.FABLED);
+            if (was == null || was.level == EXACT || !was.place.equals(m.group(1))) put(Kind.FABLED, new Event(now, ON, m.group(1), false));
+            return;
+        }
+        m = FABLED_AGO.matcher(text);
+        if (!m.matches()) return;
+        long ago = EventTimesHandler.parseDuration(m.group(1));
+        if (ago < 0) return;
+        fabledToldAt = now;
+        // (the server counts from its start: the one seen on since is that one, so its place is known)
+        Event was = mine.get(Kind.FABLED);
+        long start = now - ago;
+        String place = was == null ? "" : was.level == EXACT ? Math.abs(was.start - start) < 2 * MIN ? was.place : "" : was.start >= start - MIN ? was.place : "";
+        if (was == null || was.level != EXACT || Math.abs(was.start - start) >= 2 * MIN) put(Kind.FABLED, new Event(start, EXACT, place, false));
+    }
+
+    private static void put(Kind kind, Event e) {
+        mine.put(kind, new Event(e.start, e.level, FoeLocations.fromName(e.place) != null ? e.place : "", false));
+        save();
     }
 
     private static boolean same(Kind kind, Event a, Event b) {
         if (!a.place.isEmpty() && !b.place.isEmpty() && !a.place.equals(b.place)) return false;
-        return Math.abs(a.start - b.start) < (a.level == ON || b.level == ON ? kind.most + MIN : kind.most - 3 * MIN);
+        return Math.abs(a.start - b.start) < (a.level == ON || b.level == ON ? kind.most + MIN : kind.near);
     }
 
     private static void see(Kind kind, Event e, long now) {
         Event was = mine.get(kind);
         if (was != null && was.start <= now + MIN && (same(kind, was, e) ? was.level >= e.level : was.start > e.start)) return;
-        String place = kind == Kind.FRENZY && FoeLocations.fromName(e.place) != null ? e.place : "";
+        String place = kind.hasPlace() && FoeLocations.fromName(e.place) != null ? e.place : "";
         e = new Event(e.start, e.level, place, false);
         mine.put(kind, e);
         save();
-        if (!ConnectionHandler.instance().isOnServer() || !Configs.hudConfig.eventsShareTimes.get()) return;
+        if (kind.id == null || !ConnectionHandler.instance().isOnServer() || !Configs.hudConfig.eventsShareTimes.get()) return;
         toSend.removeIf(w -> w.kind == kind);
         // (not everybody in the same second)
         toSend.add(new Waiting(kind, e, now + ThreadLocalRandom.current().nextLong(10_000L)));
@@ -179,6 +254,7 @@ public final class LastEvents {
             JsonObject events = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("events");
             if (events == null) return false;
             for (Kind k : Kind.values()) for (boolean only : new boolean[]{false, true}) {
+                if (k.id == null) continue;
                 JsonElement at = events.get(k.id + (only ? "?" : ""));
                 if (at == null) continue;
                 JsonObject o = at.getAsJsonObject();
@@ -211,6 +287,8 @@ public final class LastEvents {
         String place = !e.place.isEmpty() ? e.place : e == m && s != null && same(kind, m, s) ? s.place : "";
         // you've been on ever since: nothing was missed. Otherwise the service knows, if it has answered lately
         boolean fresh = now - answeredAt < FRESH_MS;
+        // (the server says it with every /events, and FOE+ asks every 15 minutes)
+        if (kind == Kind.FABLED) return new Event(e.start, e.level, place, here(now) == 0L || now - fabledToldAt > 20 * MIN);
         boolean missed = (here(now) == 0L || onSince > e.start + kind.most) && (!fresh || s == null || (same(kind, e, s) ? s.missed : true));
         return new Event(e.start, e.level, place, missed);
     }
@@ -232,29 +310,37 @@ public final class LastEvents {
     private static MutableComponent words(Kind kind, Event e, long now, boolean chat) {
         long ms = now - e.start;
         MutableComponent out;
-        if (!e.missed && ms < (e.level == EXACT ? kind.usual : kind.most) && ongoing(kind)) out = Component.literal("on now").withStyle(ChatFormatting.GREEN);
+        if (!e.missed && ms < kind.most && ongoing(kind, ms)) out = Component.literal("on now").withStyle(ChatFormatting.GREEN);
         else out = white((e.level == ON ? "about " : "") + ago(ms) + " ago" + (e.missed ? " or less" : ""));
-        if (kind == Kind.FRENZY && !e.place.isEmpty()) out.append(Component.literal(" at ").withStyle(chat ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY))
+        if (kind.hasPlace() && !e.place.isEmpty()) out.append(Component.literal(" at ").withStyle(chat ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY))
                 .append(chat ? FoeLocations.styledName(e.place) : EventsPanelElement.place(e.place));
         return out;
     }
 
     /// Still on, as far as this game knows (one that ended early isn't "on now").
-    private static boolean ongoing(Kind kind) {
+    private static boolean ongoing(Kind kind, long ms) {
         EventTimesHandler h = EventTimesHandler.instance();
-        if (here(System.currentTimeMillis()) == 0L) return true;
+        if (here(System.currentTimeMillis()) == 0L) return ms < kind.least;
         return switch (kind) {
             case OASIS -> h.oasisActive();
             case GOLD -> h.goldRushActive();
             case FRENZY -> h.frenzyActive();
+            case FABLED -> AlertHandler.instance().isFabledActive();
+            case STORM -> weather(WeatherEventHandler.Kind.THUNDERSTORM);
+            case SUPERCELL -> weather(WeatherEventHandler.Kind.SUPERCELL);
+            case RAINBOW -> AlertHandler.instance().isRainbowUp();
         };
+    }
+
+    private static boolean weather(WeatherEventHandler.Kind kind) {
+        return WeatherEventHandler.instance().active().stream().anyMatch(a -> a.kind == kind);
     }
 
     /// The Timers HUD's lines.
     public static List<Component> hud() {
         long now = System.currentTimeMillis();
         List<Component> out = new ArrayList<>();
-        for (Kind k : Kind.values()) {
+        for (Kind k : ON_HUD) {
             Event e = last(k, now);
             out.add(line(k, e == null ? Component.literal("not seen yet").withStyle(ChatFormatting.GRAY) : words(k, e, now, false)));
         }
@@ -311,13 +397,17 @@ public final class LastEvents {
         return FabricLoader.getInstance().getConfigDir().resolve(FishOnMCExtras.MOD_ID).resolve("last_events.json");
     }
 
+    private static String key(Kind k) {
+        return k.name().toLowerCase(Locale.ROOT);
+    }
+
     public static void init() {
         Safe.run("LastEvents.init", () -> {
             if (!Files.exists(file())) return;
             try {
                 JsonObject all = JsonParser.parseString(Files.readString(file())).getAsJsonObject();
-                for (Kind k : Kind.values()) if (all.has(k.id)) {
-                    JsonObject o = all.getAsJsonObject(k.id);
+                for (Kind k : Kind.values()) if (all.has(key(k))) {
+                    JsonObject o = all.getAsJsonObject(key(k));
                     mine.put(k, new Event(o.get("start").getAsLong(), o.get("level").getAsInt(), o.get("place").getAsString(), false));
                 }
             } catch (java.io.IOException | RuntimeException e) {
@@ -333,7 +423,7 @@ public final class LastEvents {
             o.addProperty("start", e.start);
             o.addProperty("level", e.level);
             o.addProperty("place", e.place);
-            all.add(k.id, o);
+            all.add(key(k), o);
         });
         Safe.run("LastEvents.save", () -> {
             try {

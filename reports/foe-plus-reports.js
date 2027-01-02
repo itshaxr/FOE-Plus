@@ -1,5 +1,5 @@
 // FOE+ reports: takes the bug reports and suggestions players send from the O menu, and posts each one in your Discord forums.
-// It also keeps when the last Blooming Oasis, Gold Rush and Fish Frenzy were, from what everyone on FOE+ sees,
+// It also keeps when the last Blooming Oasis, Gold Rush, Fish Frenzy, storm and rainbow were, from what everyone on FOE+ sees,
 // and the setups players share (Share Setup), each under a short code like FOE+K7M4QX.
 //
 // It needs (in this Worker's settings, never in this file):
@@ -209,9 +209,11 @@ async function tooMany(request, env) {
 // are on have said the same (two at the very least), so nobody can make one up by themselves.
 
 const MIN = 60_000;
-/// How long each lasts at most: another can't start before that.
-const LASTS = { oasis: 16 * MIN, gold: 16 * MIN, frenzy: 60 * MIN };
-const SLOT = 10 * MIN, ASKS = 12, SHARE = 0.25;
+/// How long each lasts at most (from real ones, and a little over).
+const LASTS = { oasis: 16 * MIN, gold: 16 * MIN, frenzy: 60 * MIN, storm: 25 * MIN, supercell: 25 * MIN, rainbow: 7 * MIN };
+/// Two starts less than this apart are the same one: a little under the least each lasts.
+const NEAR = { oasis: 13 * MIN, gold: 13 * MIN, frenzy: 57 * MIN, storm: 10 * MIN, supercell: 10 * MIN, rainbow: 4 * MIN };
+const SLOT = 10 * MIN, ASKS = 24, SHARE = 0.25;
 /// How sure a start is: 2 seen starting (or its time left told), 1 worked out from its end, 0 only that it was on then.
 const SAME = 2 * MIN;
 
@@ -275,7 +277,7 @@ const here = (a, b) => !a || !b || a === b;
 
 /// One player's word for when an event started. One each: a surer one takes the place of their first.
 async function see(db, who, kind, start, level, place, now) {
-  const near = LASTS[kind] - 3 * MIN;
+  const near = NEAR[kind];
   const mine = (await db.prepare("SELECT start, level, place FROM seen WHERE kind = ? AND who = ? AND start > ?").bind(kind, who, now - 24 * 60 * MIN).all()).results;
   const same = mine.find((m) => Math.abs(m.start - start) < near && here(m.place, place));
   if (same) {
@@ -292,7 +294,7 @@ const most = (a) => { const n = {}; let best = ""; for (const x of a) if (x) { n
 
 /// Looks at what everyone's said lately, and keeps the newest event they agree on (and a newer one they don't yet, apart).
 async function settle(db, kind, now) {
-  const last = LASTS[kind], near = last - 3 * MIN;
+  const last = LASTS[kind], near = NEAR[kind];
   const rows = (await db.prepare("SELECT who, start, level, place FROM seen WHERE kind = ? AND start > ? ORDER BY start").bind(kind, now - 2 * last).all()).results;
   const groups = [];
   for (const r of rows) if (r.level > 0) {
@@ -428,7 +430,7 @@ async function status(env) {
     await tables(env.EVENTS);
     const now = Date.now(), e = (await answer(env.EVENTS, now)).events, on = (await env.EVENTS.prepare("SELECT COUNT(DISTINCT who) AS n FROM watch WHERE slot >= ?").bind(Math.floor((now - 5 * MIN) / SLOT)).first()).n;
     const ago = (x) => (x ? `${Math.floor(x.ago / 3_600_000)}h ${Math.floor(x.ago / MIN) % 60}m ago` : "not seen yet");
-    row(true, "EVENTS", `Works. On FOE+ just now: ${on}. Blooming Oasis ${ago(e.oasis)}, Gold Rush ${ago(e.gold)}, Fish Frenzy ${ago(e.frenzy)}. Setups shared: ${(await env.EVENTS.prepare("SELECT MAX(rowid) AS n FROM setups").first()).n || 0}.`);
+    row(true, "EVENTS", `Works. On FOE+ just now: ${on}. Blooming Oasis ${ago(e.oasis)}, Gold Rush ${ago(e.gold)}, Fish Frenzy ${ago(e.frenzy)}, Thunderstorm ${ago(e.storm)}, Supercell ${ago(e.supercell)}, Rainbow ${ago(e.rainbow)}. Setups shared: ${(await env.EVENTS.prepare("SELECT MAX(rowid) AS n FROM setups").first()).n || 0}.`);
   } catch (x) { row(false, "EVENTS", "It's there, but it doesn't work: " + String(x && x.message || x).slice(0, 200)); }
   let invite = null;
   if (!env.BOT_TOKEN) row(false, "BOT_TOKEN", "Missing. Add it as a secret.");
