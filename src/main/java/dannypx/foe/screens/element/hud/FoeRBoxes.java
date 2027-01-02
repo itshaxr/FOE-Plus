@@ -80,7 +80,7 @@ public final class FoeRBoxes {
     static final net.minecraft.resources.Identifier WEATHER_ICONS = net.minecraft.resources.Identifier.fromNamespaceAndPath(
             dannypx.foe.FishOnMCExtras.MOD_ID, "textures/gui/weather_icons.png");
     static final String WEATHER_SYMBOLS = "\u2600\u25CB\u2602\u26A1\u2663\u26A0\u2B50";
-    static final int WEATHER_ICON = 12;
+    static final int WEATHER_ICON = 12, WEATHER_GAP = 3;
 
     /// Which picture a weather symbol has (-1: none, it's drawn as the server's symbol). Package-private for tests.
     static int weatherIcon(int codePoint) {
@@ -96,7 +96,7 @@ public final class FoeRBoxes {
     static int weatherWidth(Font font, String weather) {
         int w = 0;
         for (int cp : weatherSymbols(weather)) {
-            if (w > 0) w += 1;
+            if (w > 0) w += WEATHER_GAP;
             w += weatherIcon(cp) >= 0 ? WEATHER_ICON : font.width(new String(Character.toChars(cp)));
         }
         return w;
@@ -110,11 +110,11 @@ public final class FoeRBoxes {
             if (i >= 0) {
                 g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, WEATHER_ICONS, x, y, i * WEATHER_ICON, 0,
                         WEATHER_ICON, WEATHER_ICON, WEATHER_ICON, WEATHER_ICON, WEATHER_ICON * WEATHER_SYMBOLS.length(), WEATHER_ICON);
-                x += WEATHER_ICON + 1;
+                x += WEATHER_ICON + WEATHER_GAP;
             } else {
                 String s = new String(Character.toChars(cp));
                 g.text(font, s, x, y + 2, 0xFF000000 | color, true);
-                x += font.width(s) + 1;
+                x += font.width(s) + WEATHER_GAP;
             }
         }
     }
