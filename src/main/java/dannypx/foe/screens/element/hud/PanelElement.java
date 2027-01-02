@@ -426,8 +426,16 @@ public abstract class PanelElement extends Element {
     protected boolean iconPictureExact() { return false; }
     protected int iconGap() { return 3; }
 
-    /// A short line drawn just above the item boxes, centred on them (the pet's "Max Luck"), or null.
+    /// A short line (the pet's "Max Luck"), or null: just above the item boxes, centred on them, when they're in a row of
+    /// their own; after its first line when they're beside its text.
     protected Component iconCaption() { return null; }
+
+    /// Whether its pictures, beside its text, go under its first lines instead of in a column of their own (the pet's,
+    /// under its level bar): those lines then have the whole width.
+    protected boolean picturesUnder() { return false; }
+
+    /// The last line over its pictures (the pet's level bar), when [#picturesUnder]; none in it: its first line is.
+    protected boolean overPictures(Component line) { return false; }
 
     /// Whether its pictures are in a row at its top (it has HUDs inside it) instead of beside its text.
     private boolean iconsInRow = false;
@@ -435,22 +443,52 @@ public abstract class PanelElement extends Element {
     /// those), else -1.
     private int ownLinesBeside = -1;
 
+    /// With its pictures under its first lines: which line is the last one over them, and how many lines the pictures are
+    /// beside (-1 and 0: they're in a column of their own, or in a row).
+    private int linesOver = -1, linesBeside = 0;
+
     private int iconSpace() {
         if (iconsInRow) return 0;
         int n = this.icons().size();
-        if (n == 0) return 0;
-        int w = n * iconSize() + (n - 1) * iconGap();
-        Component caption = iconCaption();
-        if (caption != null) w = Math.max(w, net.minecraft.client.Minecraft.getInstance().font.width(caption));
-        return w + PADDING;
+        return n == 0 ? 0 : n * iconSize() + (n - 1) * iconGap() + PADDING;
     }
 
-    /// How tall the text part has to be for the item boxes and their caption to fit inside the box.
-    private int iconInnerHeight(Font font) {
-        // the usual 18-pixel boxes with no caption always fitted: those panels keep their height
-        if (iconsInRow || this.icons().isEmpty() || (iconCaption() == null && iconSize() <= 18)) return 0;
-        int caption = iconCaption() == null ? 0 : font.lineHeight + 2;
-        return caption + iconSize() + 4 - PADDING;
+    /// How tall the text part has to be for the item boxes to fit inside the box.
+    private int iconInnerHeight() {
+        // the usual 18-pixel boxes always fitted: those panels keep their height
+        if (iconsInRow || linesOver >= 0 || this.icons().isEmpty() || iconSize() <= 18) return 0;
+        return iconSize() + 4 - PADDING;
+    }
+
+    /// Whether the line over them is just the level bar (not letters over them too).
+    private boolean barOver = false;
+
+    /// From the top of the line over the pictures: where they can start, clear of the level bar, or of letters.
+    private int underFrom() { return (tiny ? 7 : 8) + (barOver ? 0 : 2); }
+
+    /// How far past the top of the last line beside them the pictures can go: to the box's edge, or clear of the title
+    /// of the next HUD in the box.
+    private int picturesPast(Font font) {
+        int lh = lineHeight(font);
+        return ownLinesBeside < 0 ? 11 : Math.min(11, lh + lh / 2 - 4);
+    }
+
+    /// Whether its title is a line in the box (no border, or FOE-R's).
+    private boolean titleInside() {
+        return !look().noTitle && (foeR() || theme(look()) == PanelTheme.OFF);
+    }
+
+    /// The last line its pictures are beside, when something has to stay clear of them under it (-1: nothing does).
+    private int lastBeside() {
+        return linesOver >= 0 ? linesOver + linesBeside : ownLinesBeside >= 0 ? ownLinesBeside - 1 + (titleInside() ? 1 : 0) : -1;
+    }
+
+    /// The room the pictures take beyond the lines they're beside (0: they fit).
+    private int pictureRoom(Font font) {
+        int last = lastBeside();
+        if (last < 0) return 0;
+        int from = linesOver >= 0 ? linesOver * lineHeight(font) + underFrom() : -1;
+        return Math.max(0, from + iconSize() - last * lineHeight(font) - picturesPast(font));
     }
     //endregion
 
@@ -680,8 +718,9 @@ public abstract class PanelElement extends Element {
     /// The parts of the box with a background of their own: {top, bottom, colour}, one under the other.
     private List<int[]> ownBands(List<Component> lines, dannypx.foe.handler.store.HudLooks.Look look, int opacity, int from, int bottom, int lineHeight, Font font) {
         List<int[]> out = new ArrayList<>();
-        int y = from - (lineHeight - font.lineHeight) / 2 - 1;
+        int y = from - (lineHeight - font.lineHeight) / 2 - 1, n = 0, pictured = lastBeside();
         for (Component line : lines) {
+            if (pictured >= 0 && n++ == pictured + 1) y += pictureRoom(font);
             // (a titled line of its own, like the Christmas Event's missions, is the HUD's too)
             PanelElement of = isRule(line) ? ruleOwners.getOrDefault(line, lineOwners.get(line)) : isIconRow(line) ? iconRows.get(line) : lineOwners.get(line);
             int rowH = isRule(line) ? (ruleTitle(line).isEmpty() ? lineHeight : lineHeight + RULE_TITLE_ROOM)
@@ -746,7 +785,23 @@ public abstract class PanelElement extends Element {
         // with HUDs inside it, its own pictures go in a row at its top too (beside the text they ran down the
         // whole box, over the HUDs inside it); on its own, when it's set to be narrow
         iconsInRow = !lines.isEmpty() && !this.icons().isEmpty() && dannypx.foe.handler.store.HudLooks.narrow(lookId(), hasMembers);
-        ownLinesBeside = hasMembers && !iconsInRow && !this.icons().isEmpty() ? ownCount : -1;
+        boolean beside = !lines.isEmpty() && !iconsInRow && !this.icons().isEmpty();
+        ownLinesBeside = hasMembers && beside ? ownCount : -1;
+        // (after its first line, its caption's own row over the pictures made the box wider)
+        Component caption = beside && ownCount > 0 ? iconCaption() : null;
+        if (caption != null) lines.set(0, join(lines.getFirst(), Component.literal(" "), caption));
+        // the pictures under its first lines, if there are any more of its own for them to be beside
+        linesOver = -1;
+        linesBeside = 0;
+        if (beside && picturesUnder() && ownCount > 1 && !look().twoColumns && !look().columns) {
+            int over = 0;
+            for (int i = 0; i < ownCount; i++) if (overPictures(lines.get(i))) over = i;
+            if (over < ownCount - 1) {
+                linesOver = over;
+                linesBeside = ownCount - 1 - over;
+                barOver = overPictures(lines.get(over)) && lines.get(over).getString().endsWith("  ");
+            }
+        }
         if (iconsInRow) {
             lines.addFirst(iconRow(this));
             owners.addFirst(this);
@@ -761,6 +816,8 @@ public abstract class PanelElement extends Element {
         } else if (!lines.isEmpty() && theme(look()) == PanelTheme.OFF) {
             lines.addFirst(titleColor() < 0 ? shownTitle().copy().withStyle(ChatFormatting.GRAY) : shownTitle());
         }
+        // (a title inside the box is a line over them too)
+        if (linesOver >= 0 && titleInside()) linesOver++;
         return lines;
     }
 
@@ -920,10 +977,14 @@ public abstract class PanelElement extends Element {
                 ? Math.max(colsWidth(colWidths(lines, font)), lines.stream().filter(l -> split(l) == null).mapToInt(l -> lineWidth(l, font)).max().orElse(0))
                 : lines.stream().mapToInt(l -> lineWidth(l, font)).max().orElse(0);
         int pic = picture().isEmpty() ? 0 : 11;
-        max = look().noTitle ? max + iconSpace() : Math.max(max + iconSpace(), font.width(shownTitle()) + 8 + pic);
-        // FOE-R's title is a line in the box, in its middle: clear of "Max Luck" over the pictures at the side
-        if (!look().noTitle && foeR() && iconSpace() > 0 && iconCaption() != null)
-            max = Math.max(max, font.width(foeRTitle(shownTitle())) + 2 * iconSpace());
+        if (linesOver >= 0) {
+            // its pictures under its first lines: only the lines beside them need the room
+            for (int i = linesOver + 1; i <= linesOver + linesBeside && i < lines.size(); i++)
+                max = Math.max(max, lineWidth(lines.get(i), font) + iconSpace());
+        } else {
+            max += iconSpace();
+        }
+        if (!look().noTitle) max = Math.max(max, font.width(shownTitle()) + 8 + pic);
         return max + PADDING * 4 + pad() * 2;
     }
 
@@ -981,7 +1042,7 @@ public abstract class PanelElement extends Element {
 
     private int outerHeight(List<Component> lines, Font font) {
         int inner = (Math.max(lines.size(), 1) - 1) * lineHeight(font) + pad() * 2 + picRoom(lines);
-        return Math.max(inner, iconInnerHeight(font)) + PADDING * 5;
+        return Math.max(inner, iconInnerHeight()) + PADDING * 5;
     }
 
     /// A line with a picture gets this many more pixels (half above, half below), so its full-size picture
@@ -994,7 +1055,7 @@ public abstract class PanelElement extends Element {
 
     /// The extra room the lines need: their pictures, and titled rules' badges.
     private int picRoom(List<Component> lines) {
-        int n = 0;
+        int n = pictureRoom(Minecraft.getInstance().font);
         for (Component l : lines) n += isRule(l) ? (ruleTitle(l).isEmpty() ? 0 : RULE_TITLE_ROOM) : isIconRow(l) ? iconRowRoom(l) : picRoom(l);
         return n;
     }
@@ -1434,9 +1495,9 @@ public abstract class PanelElement extends Element {
         sections.clear();
         spots.clear();
         // its title: on the border, or the box's first line where the look has it inside (FOE-R, no border)
-        boolean titleInside = !look.noTitle && (foeR() || theme(look) == PanelTheme.OFF);
+        boolean titleInside = titleInside();
         noteSection(lookId(), contentLeft - pad, titleInside ? top + PADDING + pad - 3 : top - PADDING - 4, contentRight - contentLeft + pad * 2, titleInside ? lineHeight + 3 : 12);
-        int innerHeight = Math.max((lines.size() - 1) * lineHeight + pad * 2 + preparedPicRoom, iconInnerHeight(font));
+        int innerHeight = Math.max((lines.size() - 1) * lineHeight + pad * 2 + preparedPicRoom, iconInnerHeight());
         // the whole box (with the HUDs beside this one in it): wider, and as tall as the tallest of them
         final int frameLeft = boxLeft - boxGrowLeft, frameRight = boxRight + boxGrowRight;
         final int frameInner = Math.max(innerHeight, boxInnerMin);
@@ -1564,22 +1625,26 @@ public abstract class PanelElement extends Element {
         final int ICON_SIZE = iconSize(), ICON_GAP = iconGap();
         int textLeft = contentLeft;
         int textRightEdge = contentRight;
+        boolean iconsRight = right;
         if (iconSpace > 0) {
-            int iconsWidth = iconSpace - PADDING;
-            // the caption (if any) and the boxes under it, together in the middle of the box's height
-            Component caption = iconCaption();
-            int captionH = caption == null ? 0 : font.lineHeight + 2;
-            // beside its own lines only when it has HUDs inside it (its title and own lines, not theirs)
-            int besideH = ownLinesBeside < 0 ? innerHeight
-                    : Math.min(innerHeight, (ownLinesBeside + (look().noTitle ? 0 : 1) - 1) * lineHeight);
-            int iconBoxY = top + PADDING - 1 + (besideH + lineHeight - ICON_SIZE - captionH) / 2 - 2 + captionH;
-            if (caption != null) iconBoxY = Math.max(iconBoxY, top + PADDING + 1 + captionH);
-            int x = right ? contentRight - iconsWidth : contentLeft;
-            if (caption != null) {
-                guiGraphics.text(font, caption, x + (iconsWidth - font.width(caption)) / 2, iconBoxY - captionH, 0xFFFFFFFF, true);
+            int iconsWidth = iconSpace - PADDING, iconBoxY;
+            if (linesOver >= 0) {
+                // under the level bar, in the middle of the room beside the lines under it
+                int room = linesBeside * lineHeight + picturesPast(font) - underFrom() + pictureRoom(font);
+                iconBoxY = top + PADDING + pad + linesOver * lineHeight + underFrom() + (room - ICON_SIZE) / 2;
+            } else {
+                // in the middle of the box's height; beside its own lines only when it has HUDs inside it (its title and
+                // own lines, not theirs)
+                int besideH = ownLinesBeside < 0 ? innerHeight
+                        : Math.min(innerHeight, (ownLinesBeside + (look().noTitle ? 0 : 1) - 1) * lineHeight);
+                iconBoxY = top + PADDING - 1 + (besideH + lineHeight - ICON_SIZE) / 2 - 2;
+                // clear of the title of the HUD under it
+                if (ownLinesBeside >= 0) iconBoxY = Math.max(top + PADDING + pad - 1, Math.min(iconBoxY,
+                        top + PADDING + pad + lastBeside() * lineHeight + picturesPast(font) + pictureRoom(font) - ICON_SIZE));
             }
-            // the boxes centred under a wider caption
-            x += (iconsWidth - (icons.size() * ICON_SIZE + (icons.size() - 1) * ICON_GAP)) / 2;
+            // (under its first lines: across from the text)
+            iconsRight = linesOver >= 0 ? look.textAlign() != dannypx.foe.type.TextAlign.RIGHT : right;
+            int x = iconsRight ? contentRight - iconsWidth : contentLeft;
             // The frames are drawn again over the items afterwards: a big item model (some pets)
             // can otherwise cover the frame's edge.
             List<int[]> frames = new java.util.ArrayList<>();
@@ -1607,7 +1672,7 @@ public abstract class PanelElement extends Element {
                     if (f[3] == 1) drawLock(guiGraphics, f[0], f[1], ICON_SIZE);
                 }
             }
-            if (right) textRightEdge -= iconSpace;
+            if (iconsRight) textRightEdge -= iconSpace;
             else textLeft += iconSpace;
         }
         // with HUDs inside it and its pictures beside its text, the pictures are beside its own lines only: the HUDs
@@ -1617,10 +1682,14 @@ public abstract class PanelElement extends Element {
         boolean textRight = right && alignTextToAnchor();
         int y = top + PADDING + pad;
         boolean first = true;
+        int n = -1, lastBeside = lastBeside();
         dannypx.foe.type.TextAlign align = look.textAlign() != dannypx.foe.type.TextAlign.AUTO ? look.textAlign() : textAlign();
         for (Component line : lines) {
-            PanelElement sectionOf = isRule(line) ? ruleOwners.get(line) : isIconRow(line) ? iconRows.get(line) : lineOwners.get(line);
-            boolean memberLine = ownLinesBeside >= 0 && sectionOf != null && sectionOf != this;
+            n++;
+            if (lastBeside >= 0 && n == lastBeside + 1) y += pictureRoom(font);
+            // (a titled line of its own, like the Christmas Event's missions, is the HUD's too)
+            PanelElement sectionOf = isRule(line) ? ruleOwners.getOrDefault(line, lineOwners.get(line)) : isIconRow(line) ? iconRows.get(line) : lineOwners.get(line);
+            boolean memberLine = ownLinesBeside >= 0 && sectionOf != null && sectionOf != this || linesOver >= 0 && n <= linesOver;
             textLeft = memberLine ? fullLeft : ownLeft;
             textRightEdge = memberLine ? fullRight : ownRight;
             if (isRule(line)) {

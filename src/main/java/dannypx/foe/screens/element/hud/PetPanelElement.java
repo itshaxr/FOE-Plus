@@ -163,17 +163,17 @@ public class PetPanelElement extends PanelElement {
 
     @Override protected int iconGap() { return 2; }
 
-    /// "Max Luck" / "Max Scale" / "Perfect" just above the pet, when its rolls here are as good as they get.
+    /// "Max Luck" / "Max Scale" / "Perfect" when its rolls here are as good as they get: just above the pet in its narrow
+    /// shape, after its name in its wide one.
     @Override
     protected Component iconCaption() {
-        if (!hasPet() || besideInBox()) return null;
-        return hudTag(InventoryHandler.instance().getCurrentPet());
+        return hasPet() ? hudTag(InventoryHandler.instance().getCurrentPet()) : null;
     }
 
-    /// Wide inside a box with other HUDs (its pictures beside its text): "Max Luck" goes after the pet's name.
-    private boolean besideInBox() {
-        return look().iconsBeside && !HudCombine.members(lookId()).isEmpty();
-    }
+    /// Wide, the pet and its item go under the level bar, beside the rating and the item: a column of their own made the
+    /// whole box wider, and cut the bar short.
+    @Override protected boolean picturesUnder() { return true; }
+    @Override protected boolean overPictures(Component line) { return line.getString().contains(BAR); }
 
     /// The HUD's Max Luck / Max Scale: the symbol and the words, or just the symbol with that setting on.
     private static Component hudTag(PetTagObject pet) {
@@ -202,13 +202,9 @@ public class PetPanelElement extends PanelElement {
         Component rating = pet.getRatingComponent();
         ItemStack held = PetHeldItem.of(pet);
         shows(pet.getName() + "/" + held.getHoverName().getString());
-        List<Component> out = petLines(pet.getRarityComponent(), pet.getName(), pet.getLevel(), current, needed,
+        return petLines(pet.getRarityComponent(), pet.getName(), pet.getLevel(), current, needed,
                 rating.getString().isBlank() ? null : rating, pet.getTotalPercent(),
                 held.isEmpty() || !dannypx.foe.config.Configs.hudConfig.petPanelItemLine.get() ? null : held.getHoverName(), xpStyle());
-        // wide inside a box: "♣ Max Luck" after the name, not over the pictures
-        Component tag = besideInBox() ? hudTag(pet) : null;
-        if (tag != null && !out.isEmpty()) out.set(0, join(out.get(0), Component.literal(" "), tag));
-        return out;
     }
 
     /// "♣ Max Luck" / "⚓ Max Scale" / "♣⚓ Perfect" when the pet's rolls here are as good as they get (also at the
@@ -311,9 +307,9 @@ public class PetPanelElement extends PanelElement {
         }
     }
 
-    /// The pet panel (the pet and its item to the side, "Max Luck" above them):
+    /// The pet panel (the pet and its item under the bar, at the side; "Max Luck" after the name):
     /// <pre>
-    /// [EPIC] Lynx Pet
+    /// [EPIC] Lynx Pet ♣ Max Luck
     /// ʟᴠʟ [17] ━━━━━━━━━━━━── (1.24M/2.00M)     (the numbers and the bar can be hidden)
     /// RATING EXCELLENT (82%)
     /// ITEM Cryptid Amulet

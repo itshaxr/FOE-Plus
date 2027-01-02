@@ -650,7 +650,7 @@ public class HUDConfig extends Config {
     public ValidatedFloat questPanelScale = ValidatedNumber.withIncrement(new ValidatedFloat(1.0f, 2.0f, 0.1f), 0.05f);
 
     @Name("Pet Panel")
-    @Desc("§7FOE's pet panel: the pet and its item, name, level, XP and rating, and Max Luck / Max Scale / Perfect above the pet (replaces the older pet element while on)")
+    @Desc("§7FOE's pet panel: the pet and its item, name, level, XP and rating, and Max Luck / Max Scale / Perfect by its name (replaces the older pet element while on)")
     public ConfigGroup petPanelGroup = new ConfigGroup("pet_panel_group");
 
     @Name("Show Pet Panel")
@@ -702,7 +702,7 @@ public class HUDConfig extends Config {
 
     // a new name, so it's back on (green) for everyone
     @Name("Green Max Luck")
-    @Desc("§7\"Max Luck\" above the pet in green, with a green ♣. Off: the clover and text in the Luck color")
+    @Desc("§7\"Max Luck\" on the pet HUD in green, with a green ♣. Off: the clover and text in the Luck color")
     public ValidatedBoolean petPanelGreenLuck = new ValidatedBoolean(true);
 
     @Name("X Position in %")
