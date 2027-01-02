@@ -118,6 +118,7 @@ final class MenuItems {
         put("beside", Items.CRAFTING_TABLE);
         put("chests", Items.CHEST);
         put("baitsort", Items.HOPPER);
+        put("slotlock", Items.OMINOUS_TRIAL_KEY);
         put("presetmenu", Items.ARMOR_STAND);
         put("rod", Items.FISHING_ROD);
         put("hat", Items.LEATHER_HELMET);

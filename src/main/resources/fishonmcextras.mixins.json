@@ -47,6 +47,7 @@
     "inject.CommandSuggestionsMixin",
     "inject.ClientPacketListenerMixin",
     "inject.MultiPlayerGameModeMixin",
+    "inject.MinecraftKeysMixin",
     "inject.MouseHandlerMixin",
     "inject.SoundEngineMixin",
     "inject.SoundManagerMixin",

@@ -459,6 +459,10 @@ sortBaitsKeybind|Sort key|Press it with your vault open.
 baitSortOrder|Order|By rarity, amount or name, or how you saved it.
 baitSortTopToBottom|Fill columns first|Off: row by row.
 baitSortClickSpeed|Speed|1 is safest, 8 is fastest.
+P slotlock|Locked slots|slotlock|lockSlots|slotLockGroup|lock slot inventory armor key L drop protect|Press a key on a slot and what's in it can't be moved.
+S Locking|1
+lockSlotKeybind|Lock key|In your inventory, with the mouse on the slot. Again to unlock.
+lockSlotsOutside|Outside the inventory too|Q, F and right-clicking armor leave a locked slot alone.
 P questmenu|Quest menu|quests|-|questsGroup|right click restart|Start the same quest again with one click.
 S Quick start|1
 questRightClickStart|Right-click an empty slot|Starts a quest like the last one you did here.
@@ -573,6 +577,7 @@ S Most used|2
 openMainKeybind|FOE+ menu|.
 inspectKeybind|Inspect|.
 sortBaitsKeybind|Sort baits|.
+lockSlotKeybind|Lock a slot|In your inventory.
 dismissWarningKeybind|Hide the warning|
 S Fishing|2
 openVariantTrackerKeybind|Variant Tracker|

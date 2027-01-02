@@ -62,7 +62,7 @@ public class FoeMainScreen extends Screen implements MenuScale.Fits {
             "lastcaught", "quests", "daily", "pet", "equipment", "luck", "power", "hotbar", "events", "alerts", "christmas",
             "candycane", "minievent", "community", "chummer", "fps", "instance", "warning", "backpack", "profile", "map", "catch",
             "petpopup", "notices", "bigcatch", "pulse", "rings", "chatcatch", "petmarks", "tooltips", "stacks", "beside", "chests",
-            "baitsort", "presetmenu", "world", "rod", "hat", "holding", "tab", "start", "packs", "developer");
+            "baitsort", "presetmenu", "world", "rod", "hat", "holding", "tab", "start", "packs", "developer", "slotlock");
     /// The room it gets (as wide as the search under it), and its own size in pixels.
     static final int LOGO_W = 440, LOGO_H = 132, LOGO_PW = 86, LOGO_PH = 27;
 
