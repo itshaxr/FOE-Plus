@@ -313,18 +313,14 @@ public final class LastEvents {
         return Component.literal(text).withStyle(ChatFormatting.WHITE);
     }
 
-    /// "42m ago at Nile River", "on now". When another could have come since, before you were on: "2h 21m to 8h 56m ago" (you've
-    /// been on for 2h 21m without one), on the HUD just "over 2h 21m ago", and "in the last 8h 56m" when you've only just come.
+    /// "42m ago at Nile River", "on now". Always the last one seen, and only that: "or less" and "6m to 10h ago" for one that
+    /// could have come unseen since only confused people (the title says "last seen").
     private static MutableComponent words(Kind kind, Event e, long now, boolean chat) {
         long ms = now - e.start;
         MutableComponent out;
         if (!e.missed && ms < kind.most && ongoing(kind, ms)) out = Component.literal("on now").withStyle(ChatFormatting.GREEN);
-        else if (e.missed) {
-            long on = here(now) == 0L ? 0L : now - onSince;
-            out = white(on < MIN || on >= ms ? "in the last " + ago(ms) : chat ? ago(on) + " to " + ago(ms) + " ago" : "over " + ago(on) + " ago");
-        } else out = white((e.level == ON ? "about " : "") + ago(ms) + " ago");
-        // (another could have been somewhere else)
-        if (kind.hasPlace() && !e.place.isEmpty() && !e.missed) out.append(Component.literal(" at ").withStyle(chat ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY))
+        else out = white((e.level == ON ? "about " : "") + ago(ms) + " ago");
+        if (kind.hasPlace() && !e.place.isEmpty()) out.append(Component.literal(" at ").withStyle(chat ? ChatFormatting.GRAY : ChatFormatting.DARK_GRAY))
                 .append(chat ? FoeLocations.styledName(e.place) : EventsPanelElement.place(e.place));
         return out;
     }
@@ -388,18 +384,15 @@ public final class LastEvents {
     private static void say() {
         long now = System.currentTimeMillis();
         boolean reached = now - answeredAt < FRESH_MS;
-        MutableComponent out = FoeChat.prefix().append(Component.literal("How long ago each event last started:").withStyle(ChatFormatting.GRAY));
-        boolean missed = false;
+        MutableComponent out = FoeChat.prefix().append(Component.literal("Last time each event was seen:").withStyle(ChatFormatting.GRAY));
         for (Kind k : Kind.values()) {
             Event e = last(k, now), m = maybe.get(k);
             out.append("\n ").append(Component.literal(k.title + ": ").withColor(EventsPanelElement.color(k)))
                     .append(e == null ? Component.literal("not seen yet").withStyle(ChatFormatting.GRAY) : words(k, e, now, true));
-            missed |= e != null && e.missed;
             if (reached && m != null && (e == null || m.start > e.start && !same(k, e, m)))
                 out.append(Component.literal(" (maybe " + ago(now - m.start) + " ago: not enough players saw it)").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (!reached) out.append(Component.literal("\n Only what you saw yourself: the times everyone shares can't be reached right now.").withStyle(ChatFormatting.GRAY));
-        else if (missed) out.append(Component.literal("\n No exact time: nobody with FOE+ was on for part of it, and one could have come then.").withStyle(ChatFormatting.GRAY));
         FoeChat.send(out);
     }
     //endregion
